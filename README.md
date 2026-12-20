@@ -1,60 +1,146 @@
+<div align="center">
+
+<img src="crates/gallery/assets/icon.png" alt="" width="96">
+
 # neo-ui
 
-[![CI](https://github.com/EggFine/neo-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/EggFine/neo-ui/actions/workflows/ci.yml)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+**建在 GPUI Kit 上的 Rust 桌面界面层**
 
-用 [GPUI Kit](https://github.com/longbridge/gpui-kit) 写桌面程序时的界面层：控件、主题、桌面集成和文案。[NeoCraft](https://github.com/EggFine/NeoCraft) 和 [NeoServer](https://github.com/EggFine/NeoServer) 的界面都建在它上面。
+控件 | 主题 | 应用外壳 | 桌面集成 | 中英双语
 
-A desktop UI layer on [GPUI Kit](https://github.com/longbridge/gpui-kit): controls, theming, desktop integration and i18n. [NeoCraft](https://github.com/EggFine/NeoCraft) and [NeoServer](https://github.com/EggFine/NeoServer) are built on it.
+<br>
 
-## 包含什么 / What is inside
+<a href="https://github.com/EggFine/neo-ui/releases"><img src="https://img.shields.io/github/v/release/EggFine/neo-ui?display_name=tag&style=flat-square&labelColor=0C1D26&color=3DD5FF&label=Gallery" alt="Gallery release"></a>
+<a href="https://github.com/EggFine/neo-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EggFine/neo-ui/ci.yml?branch=main&style=flat-square&labelColor=0C1D26&label=CI" alt="CI"></a>
+<br>
+<img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
+<img src="https://img.shields.io/badge/GPUI%20Kit-1.0-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.0">
+<img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0"></a>
 
-| crate | 中文 | English |
-| --- | --- | --- |
-| `neo-ui` | 控件（按钮、输入框、开关、分段选择、页签…）、设置页和“关于”页的骨架、窗口外壳组件 | Controls (buttons, inputs, switches, segmented choices, tabs…), settings and About page scaffolding, window chrome |
-| `neo-look` | 主题和设计变量：明暗、强调色、底色、圆角、界面大小、列表密度、字体、动效，以及可替换的主题目录 | Theme and design tokens: light and dark, accent, tone, roundness, scale, density, typeface, motion, and a replaceable theme catalog |
-| `neo-desktop` | 桌面集成：单实例与进程间通信、托盘、窗口效果、快捷方式、崩溃弹窗 | Desktop integration: single instance and IPC, tray, window effects, shortcuts, crash dialog |
-| `neo-runtime` | GPUI 和 Tokio 之间的桥接、异步任务工具 | Bridge between GPUI and Tokio, async task helpers |
-| `neo-media` | 图片解码限额、缓存和延迟释放 | Image decoding limits, caches and deferred release |
-| `neo-i18n` | 中英文通用词典（`common.*`）和各 crate 共用的文案宏 | Shared Chinese and English dictionary (`common.*`) and the text macro every crate uses |
-| `neo-winres` | 在 `build.rs` 里生成 Windows 资源（图标、版本信息、清单） | Windows resources from `build.rs` (icon, version info, manifest) |
-| `neo-gallery` | 组件展示程序：每个控件和外壳组件的实时效果，以及画出它的代码 | The gallery app: every control and shell piece live, with the code that draws it |
+<br>
+<br>
 
-## 组件展示 / Gallery
+**简体中文** | [English](README.en.md)
 
-`neo-gallery` 把所有组件实时摆出来，每个示例下面就是画出它的代码，复制到自己的视图里就能用。外观、主题、明暗和语言都能在程序里切换。Windows、macOS 和 Linux 的打包版在 [Releases](https://github.com/EggFine/neo-ui/releases) 里，也可以从源码运行：
+[亮点](#亮点) &emsp; [组件展示](#组件展示) &emsp; [包含什么](#包含什么) &emsp; [快速开始](#快速开始) &emsp; [开发](#开发) &emsp; [许可证](#许可证)
 
-`neo-gallery` shows every piece live, each sample above the code that draws it, ready to copy into your own view. The look, the theme, light or dark and the language can all be switched inside it. Builds for Windows, macOS and Linux are on [Releases](https://github.com/EggFine/neo-ui/releases); or run it from source:
+</div>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
+  <img src="docs/images/hero-light.webp" alt="neo-ui Gallery 的按钮页：左侧是分组导航，右侧是六种按钮样式和画出它们的代码" width="100%">
+</picture>
+
+<p align="center"><sub>附带的组件展示程序 neo-ui Gallery，截图随 GitHub 的明暗主题切换</sub></p>
+
+> [!NOTE]
+> neo-ui 还在早期（0.1），接口还会调整。用的时候请钉住具体的提交。
+
+## 亮点
+
+- **一个 Look 管全部外观**：明暗（含纯黑）、强调色、底色、四档圆角、界面大小、列表密度、字体和动效都由同一个 `Look` 决定。换一个，所有控件跟着变。自带 5 套主题预设，主题可以存成 `.neotheme.json`。
+- **常用控件齐全**：按钮、开关、勾选框、分段选择、滑块、颜色选择、输入框、搜索框、下拉选择、页签、进度条、标签、空状态与错误、保存条、确认框、表单字段、折叠区。
+- **现成的应用外壳**：标题栏、设置页侧栏与页头、外观设置面板、“关于”页、详情页头、欢迎横幅、指标条、迷你折线图和任务行。
+- **桌面集成**：单实例与进程间通信、托盘、Mica 等窗口效果、快捷方式、崩溃弹窗，以及在 `build.rs` 里生成 Windows 资源（图标、版本信息、清单）。
+- **中英双语**：通用文案都有中文和英文，文件大小、速度、下载量这类数字也按语言格式化。
+- **有分寸的动效**：悬停、按下、展开和滚动都带缓动，`Motion` 可以整体调低或关掉。
+
+## 组件展示
+
+`neo-gallery` 是仓库自带的展示程序，思路和 WinUI 3 Gallery 一样：每页讲一个组件，上面是实时效果，下面是画出它的代码，可以一键复制。外观、主题、明暗和语言都能在程序里随时切换。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/appearance.webp" alt="外观与主题页：五套主题预设和自定义主题的卡片"><br><sub>外观与主题：改任何一项，整个程序跟着变</sub></td>
+    <td width="50%"><img src="docs/images/metrics-dark.webp" alt="指标与任务页，深色：处理器、内存和在线人数的指标条"><br><sub>指标与任务（深色）</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/headers.webp" alt="页头与横幅页：带状态、版本和操作按钮的详情页头"><br><sub>页头与横幅</sub></td>
+    <td width="50%"><img src="docs/images/toggles-dark.webp" alt="开关与勾选框页，深色：三个开关和它们的代码"><br><sub>开关与勾选框（深色）</sub></td>
+  </tr>
+</table>
+
+到 [Releases](https://github.com/EggFine/neo-ui/releases) 下载 Windows x64、macOS（Apple 芯片）和 Linux x64 的打包版，或者从源码运行：
 
 ```bash
 cargo run -p neo-gallery
 cargo run -p neo-gallery -- --lang=en --dark --page=button
 ```
 
-## 用法 / Usage
+## 包含什么
+
+| crate | 内容 |
+| :-- | :-- |
+| `neo-ui` | 控件、设置页和“关于”页的骨架、标题栏等窗口外壳组件、数字格式化 |
+| `neo-look` | 主题和设计变量：明暗、强调色、底色、圆角、界面大小、列表密度、字体、动效，以及可替换的主题目录 |
+| `neo-desktop` | 桌面集成：单实例与进程间通信、托盘、窗口效果、快捷方式、崩溃弹窗 |
+| `neo-runtime` | GPUI 和 Tokio 之间的桥接、异步任务工具 |
+| `neo-media` | 图片解码限额、缓存和延迟释放 |
+| `neo-i18n` | 中英文通用词典和各 crate 共用的文案宏 |
+| `neo-winres` | 在 `build.rs` 里生成 Windows 资源 |
+| `neo-gallery` | 组件展示程序 |
+
+## 快速开始
+
+**1. 加上依赖。** neo-ui 还没有发到 crates.io，从 GitHub 引用并钉住提交：
 
 ```toml
 [dependencies]
+gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
-```
+neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 
-接口还在随 NeoCraft 和 NeoServer 一起演进，请钉住具体的提交。
-
-The API still evolves together with NeoCraft and NeoServer, so pin a commit.
-
-GPUI Kit 1.0.0 带的 gpui-fast 0.1.23 在 Windows 上有个问题：窗口画完 3 帧就不再自己刷新，之后只在有输入时才重画。上游已经修好（longbridge/gpui-fast#268），还没发版。在那之前，应用自己的根 `Cargo.toml` 里也要换上 neo-ui 带的补丁版，rev 和上面一致。Cargo 不会采用依赖包里的 `[patch]`，所以这一行得应用自己写：
-
-On Windows, gpui-fast 0.1.23 (the one GPUI Kit 1.0.0 uses) stops redrawing a window on its own after three frames and then only repaints on input. Upstream has fixed it (longbridge/gpui-fast#268) but not released it yet. Until it does, put the patched copy neo-ui carries in your app's root `Cargo.toml` too, with the same rev; Cargo ignores `[patch]` sections of dependencies, so the app has to declare it:
-
-```toml
 [patch.crates-io]
 gpui-fast-windows = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 ```
 
-gpui-fast 发下一版以后删掉这一段即可。Remove it once the next gpui-fast release is out.
+> [!IMPORTANT]
+> GPUI Kit 1.0.0 带的 gpui-fast 0.1.23 在 Windows 上有个问题：窗口画完 3 帧就不再自己刷新，之后只在有输入时才重画。上游已经修好（[longbridge/gpui-fast#268](https://github.com/longbridge/gpui-fast/pull/268)），还没发版。在那之前，用最后那行补丁换上 neo-ui 带的修好的版本。Cargo 不会采用依赖包里的 `[patch]`，所以这一行要写在应用自己的根 `Cargo.toml` 里。gpui-fast 发下一版以后删掉即可。
 
-## 开发 / Development
+**2. 启动应用，放一个控件：**
+
+```rust
+use gpui_kit::*;
+use neo_look::{Look, Mode};
+use neo_ui::Button;
+
+struct Hello;
+
+impl Render for Hello {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().p_6().child(Button::new("hello").primary().label("你好"))
+    }
+}
+
+fn main() {
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            neo_i18n::set_locale("zh-CN");
+            neo_look::choose(Look::default().with_mode(Mode::Light), cx);
+            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+                .detach();
+        });
+}
+```
+
+**3. 换个外观**，所有控件跟着变：
+
+```rust
+let look = neo_look::chosen(cx).with_mode(Mode::Dark).with_accent(Accent::Sky);
+neo_look::choose(look, cx);
+```
+
+每个控件的更多用法都在组件展示程序里，代码可以直接复制。
+
+## 开发
+
+需要 Rust 1.100（`rust-toolchain.toml` 会自动选中）。Windows 上还需要 MSVC 和 Windows SDK；如果 SDK 没有登记在注册表里，把 `GPUI_FXC_PATH` 设成 SDK 里 `fxc.exe` 的完整路径。Linux 需要的系统库见 [CI 配置](.github/workflows/ci.yml)。
 
 ```bash
 cargo clippy --no-deps --workspace --all-targets -- -D warnings
@@ -62,16 +148,12 @@ cargo test --workspace
 python scripts/check-guardrails.py --all-strict
 ```
 
-详见[贡献指南](CONTRIBUTING.md)和[架构说明](docs/ARCHITECTURE.md)。提交 pull request 前需要同意[贡献者许可协议](CLA.md)。
+贡献之前请看[贡献指南](CONTRIBUTING.md)和[架构说明](docs/ARCHITECTURE.md)。提交 pull request 前需要同意[贡献者许可协议](CLA.md)。
 
-See the [contributing guide](CONTRIBUTING.md) and the [architecture notes](docs/ARCHITECTURE.md) (both in Chinese). Pull requests need agreement to the [Contributor License Agreement](CLA.md).
+打一个 `gallery-v<版本>` 标签，[发版工作流](.github/workflows/gallery-release.yml)就会在三个平台上打包组件展示程序，并发布到 Releases。
 
-## 许可证 / License
+## 许可证
 
 [GPL-3.0-only](LICENSE)。“NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在授权范围内。
 
-[GPL-3.0-only](LICENSE). The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are not licensed.
-
 `vendor/gpui-fast-windows` 是 [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) 的代码，按 Apache-2.0 授权，见其中的 `LICENSE` 和 `PATCHED.md`。
-
-`vendor/gpui-fast-windows` is code from [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) under Apache-2.0; see its `LICENSE` and `PATCHED.md`.

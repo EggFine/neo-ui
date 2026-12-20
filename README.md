@@ -19,12 +19,6 @@ A desktop UI layer on [GPUI Kit](https://github.com/longbridge/gpui-kit): contro
 | `neo-i18n` | 中英文通用词典（`common.*`）和各 crate 共用的文案宏 | Shared Chinese and English dictionary (`common.*`) and the text macro every crate uses |
 | `neo-winres` | 在 `build.rs` 里生成 Windows 资源（图标、版本信息、清单） | Windows resources from `build.rs` (icon, version info, manifest) |
 
-## 和具体产品无关 / App-agnostic
-
-neo-ui 只依赖自己的 crate，代码、文案和测试里都不出现 Minecraft 或任何具体产品的内容。品牌、联系方式、主题目录这类东西由应用传进来，比如“关于”页的 `NeoAboutProduct`、主题的 `install_theme_catalog`。`scripts/check-guardrails.py` 会检查这一点。
-
-neo-ui depends only on its own crates, and neither its code, its strings nor its tests mention Minecraft or any particular product. Branding, contacts and theme catalogs come from the app, for example through `NeoAboutProduct` on the About page and `install_theme_catalog` for themes. `scripts/check-guardrails.py` checks this.
-
 ## 用法 / Usage
 
 ```toml

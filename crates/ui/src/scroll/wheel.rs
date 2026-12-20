@@ -30,7 +30,7 @@ pub(super) fn vertical_scrollbar_overlay<H: ScrollbarHandle + Clone>(
         )
 }
 
-/// Low-level element wrapper that drives smooth `ScrollDelta::Lines` interpolation
+/// Low-level element wrapper that drives smooth `ScrollDelta::Lines` and `Pages` interpolation
 /// and 1:1 `ScrollDelta::Pixels` touchpad scrolling on a [`ScrollHandle`].
 pub struct SmoothWheel {
     pub(super) id: ElementId,
@@ -175,13 +175,19 @@ impl Element for SmoothWheel {
                 let smooth_enabled = neo_look::motion(cx) == Motion::Full;
 
                 match event.delta {
-                    ScrollDelta::Lines(lines) => {
-                        if lines.x.abs() > lines.y.abs() || lines.y == 0.0 || !lines.y.is_finite()
+                    // `Pages` comes from "one screen at a time" in the Windows mouse
+                    // settings: each detent moves one viewport height, eased the same way.
+                    ScrollDelta::Lines(steps) | ScrollDelta::Pages(steps) => {
+                        if steps.x.abs() > steps.y.abs() || steps.y == 0.0 || !steps.y.is_finite()
                         {
                             restore_y(&handle, before.y);
                             return;
                         }
-                        let delta_top = -lines.y * f32::from(line_step);
+                        let step = match event.delta {
+                            ScrollDelta::Pages(_) => handle.bounds().size.height,
+                            _ => line_step,
+                        };
+                        let delta_top = -steps.y * f32::from(step);
                         let mut st = core.borrow_mut();
                         let was_animating = st.animating;
                         st.sync_external(f32::from(before.y), max_top);

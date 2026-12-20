@@ -2,6 +2,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -26,7 +27,7 @@ unimplemented = "warn"
 unused_workspace_dependencies = "warn"
 
 [workspace.dependencies]
-gpui-kit = { version = "0.10.0", features = ["gpui-fast"] }
+gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
 rust-i18n = "4.2"
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 chrono = "0.4"
@@ -79,6 +80,9 @@ opt-level = 3
 [profile.dist.package.gpui-fast-windows]
 opt-level = 3
 
+[profile.dist.package.gpui-fast-d3d11]
+opt-level = 3
+
 [profile.dist.package.image]
 opt-level = 3
 
@@ -93,9 +97,15 @@ gpui-component = { opt-level = 3 }
 gpui-kit = { opt-level = 3 }
 gpui-kit-assets = { opt-level = 3 }
 image = { opt-level = 3 }
-rustybuzz = { opt-level = 3 }
+harfrust = { opt-level = 3 }
 taffy = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 
 [profile.dev.package."*"]
 debug = false
+
+# gpui-fast 0.1.23 stops drawing a Windows window after three frames;
+# upstream fixed it in longbridge/gpui-fast#268 but has not released it.
+# Remove this and neo-ui/vendor/gpui-fast-windows after the next release.
+[patch.crates-io]
+gpui-fast-windows = { path = "vendor/gpui-fast-windows" }

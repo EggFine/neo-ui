@@ -37,6 +37,17 @@ neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 
 The API still evolves together with NeoCraft and NeoServer, so pin a commit.
 
+GPUI Kit 1.0.0 带的 gpui-fast 0.1.23 在 Windows 上有个问题：窗口画完 3 帧就不再自己刷新，之后只在有输入时才重画。上游已经修好（longbridge/gpui-fast#268），还没发版。在那之前，应用自己的根 `Cargo.toml` 里也要换上 neo-ui 带的补丁版，rev 和上面一致。Cargo 不会采用依赖包里的 `[patch]`，所以这一行得应用自己写：
+
+On Windows, gpui-fast 0.1.23 (the one GPUI Kit 1.0.0 uses) stops redrawing a window on its own after three frames and then only repaints on input. Upstream has fixed it (longbridge/gpui-fast#268) but not released it yet. Until it does, put the patched copy neo-ui carries in your app's root `Cargo.toml` too, with the same rev; Cargo ignores `[patch]` sections of dependencies, so the app has to declare it:
+
+```toml
+[patch.crates-io]
+gpui-fast-windows = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
+```
+
+gpui-fast 发下一版以后删掉这一段即可。Remove it once the next gpui-fast release is out.
+
 ## 开发 / Development
 
 ```bash
@@ -54,3 +65,7 @@ See the [contributing guide](CONTRIBUTING.md) and the [architecture notes](docs/
 [GPL-3.0-only](LICENSE)。“NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在授权范围内。
 
 [GPL-3.0-only](LICENSE). The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are not licensed.
+
+`vendor/gpui-fast-windows` 是 [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) 的代码，按 Apache-2.0 授权，见其中的 `LICENSE` 和 `PATCHED.md`。
+
+`vendor/gpui-fast-windows` is code from [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) under Apache-2.0; see its `LICENSE` and `PATCHED.md`.

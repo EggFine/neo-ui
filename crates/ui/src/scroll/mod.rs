@@ -512,3 +512,114 @@ mod tests {
         assert!(!core.animating);
     }
 }
+
+/// UI integration tests: real wheel events dispatched to a `SmoothScroll` pane in a
+/// headless window.
+#[cfg(test)]
+mod wheel_tests {
+    use gpui_kit::test::{TestSupportExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
+        Render, ScrollDelta, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div,
+        point, prelude::*, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{SmoothScroll, SmoothScrollExt};
+
+    const VIEWPORT: f32 = 200.;
+    const ROW: f32 = 50.;
+    const ROWS: usize = 20;
+
+    struct Pane {
+        scroll: SmoothScroll,
+    }
+
+    impl Render for Pane {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            // The wheel is aimed at the frame, which stays in view however far the pane scrolls.
+            div().size_full().child(
+                div()
+                    .id("frame")
+                    .w(px(300.))
+                    .h(px(VIEWPORT))
+                    .child(
+                        div()
+                            .id("pane")
+                            .size_full()
+                            .children((0..ROWS).map(|_| div().h(px(ROW))))
+                            .smooth_y_scrollbar_with(&self.scroll),
+                    )
+                    .test_support(),
+            )
+        }
+    }
+
+    /// A window showing a pane with `ROWS * ROW` of content in a `VIEWPORT`-tall view,
+    /// with motion off so every wheel step lands at once instead of gliding.
+    async fn open_pane(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Pane>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        cx.update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(640.), px(480.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| {
+                    cx.new(|_| Pane {
+                        scroll: SmoothScroll::new(),
+                    })
+                },
+            )
+        })
+        .await
+        .expect("open test window")
+    }
+
+    fn offset_y(pane: &Entity<Pane>, cx: &mut TestAppContext) -> Pixels {
+        cx.update(|cx| pane.read(cx).scroll.offset().y)
+    }
+
+    #[gpui_kit::test]
+    async fn page_wheel_steps_one_viewport_height(cx: &mut TestAppContext) {
+        let (window, pane) = open_pane(cx).await;
+        let wheel = |delta, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| window.scroll("frame", delta, cx))
+                .expect("window is open");
+        };
+
+        // "One screen at a time" in the Windows mouse settings: a detent down is a page.
+        wheel(ScrollDelta::Pages(point(0., -1.)), cx);
+        assert_eq!(offset_y(&pane, cx), px(-VIEWPORT));
+
+        wheel(ScrollDelta::Pages(point(0., 1.)), cx);
+        assert_eq!(offset_y(&pane, cx), px(0.));
+
+        // Pages never step past the end of the content.
+        let max_top = ROWS as f32 * ROW - VIEWPORT;
+        wheel(ScrollDelta::Pages(point(0., -10.)), cx);
+        assert_eq!(offset_y(&pane, cx), px(-max_top));
+    }
+
+    #[gpui_kit::test]
+    async fn line_wheel_still_steps_by_lines(cx: &mut TestAppContext) {
+        let (window, pane) = open_pane(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.scroll("frame", ScrollDelta::Lines(point(0., -1.)), cx);
+        })
+        .expect("window is open");
+
+        let moved = -offset_y(&pane, cx);
+        assert!(
+            moved > px(0.) && moved < px(VIEWPORT),
+            "a line step moves less than a page, moved {moved:?}"
+        );
+    }
+}

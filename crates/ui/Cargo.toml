@@ -1,6 +1,6 @@
 [package]
 name = "neo-ui"
-description = "The launcher's own components: the kit's behaviour (gpui-base), styled as the web interface styles its own"
+description = "Components built on the kit's behaviour (gpui-base), with their own styling from neo-look"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -13,6 +13,9 @@ gpui-kit.workspace = true
 neo-i18n.workspace = true
 neo-look.workspace = true
 rust-i18n.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

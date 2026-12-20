@@ -1,6 +1,6 @@
 [package]
 name = "neo-look"
-description = "NeoCraft's look: its colours, type sizes and radii on top of the kit's theme"
+description = "The look: colours, type sizes, radii and a replaceable theme catalog on top of the kit's theme"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

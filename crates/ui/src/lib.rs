@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The launcher's own components.
+//!
+//! Each is one of the kit's unstyled controls (`gpui_kit::base`), which owns
+//! how it behaves, dressed here the way the web interface styles its own
+//! (`src/components/ui/*.tsx` and `src/components/*.tsx`): the same heights,
+//! paddings, radii, states, and motion tokens from `neo_look`.
+
+// Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
+rust_i18n::i18n!("locales", fallback = "en");
+
+mod button;
+mod checkbox;
+mod collapse;
+mod colour;
+mod confirm;
+mod error_localize;
+mod field;
+pub mod format;
+mod input;
+mod kbd;
+mod motion;
+pub mod neo_chrome;
+pub mod neo_settings;
+mod page_tabs;
+mod progress;
+mod save_bar;
+mod scroll;
+mod search_field;
+mod segmented;
+mod select;
+mod slider;
+mod states;
+mod surface;
+mod switch;
+mod tag;
+
+neo_i18n::define_crate_text_macro!(ui_text);
+
+pub use button::Button;
+pub use checkbox::{Checkbox, CheckboxState};
+pub use collapse::CollapsibleSection;
+pub use colour::{ColourPicked, ColourPicker};
+pub use confirm::Confirm;
+pub use error_localize::localize_backend_error;
+pub use field::{Field, FieldSet, field, field_grid, field_set, fields};
+pub use input::{Input, Textarea};
+pub use kbd::{format_shortcut_chord, format_shortcut_chord_for, kbd};
+pub use motion::{
+    MotionDirection, MotionStage, MotionStageElement, RAPID_KEY_CHANGE_WINDOW, SmoothColor,
+    TAB_STAGE_DISTANCE, transition_color,
+};
+pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
+pub use progress::Progress;
+pub use save_bar::SaveBar;
+pub use scroll::{
+    ScrollWheelObserver, SmoothScroll, SmoothScrollExt, SmoothScrollable, SmoothUniformListExt,
+    SmoothUniformScroll, SmoothWheel, observe_scroll_wheel,
+};
+pub use search_field::SearchField;
+pub use segmented::{Choice, Segmented};
+pub use select::{select, select_small};
+pub use slider::slider;
+pub use states::{
+    ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,
+};
+pub use surface::{floating, inset, separator};
+pub use switch::Switch;
+pub use tag::Tag;
+
+use std::time::Duration;
+
+use gpui_kit::{Action, App, ElementId, FocusHandle, KeyBinding, Window};
+
+/// Unified duration (in milliseconds) that transient UI feedback banners and
+/// copy/saved confirmations remain visible before resetting.
+pub const FEEDBACK_DEBOUNCE_MS: u64 = 1600;
+
+/// Unified [`Duration`] equivalent of [`FEEDBACK_DEBOUNCE_MS`].
+pub const FEEDBACK_DEBOUNCE: Duration = Duration::from_millis(FEEDBACK_DEBOUNCE_MS);
+
+/// Builds a cross-platform primary-modifier [`KeyBinding`] (`Cmd` on macOS,
+/// `Ctrl` on Windows/Linux) using `cx.platform_info().is_mac()`.
+///
+/// Note: `gpui_kit::KeyBinding::new("secondary-...")` panics because
+/// `Keystroke::parse` has no host OS context; this helper selects `"cmd-..."`
+/// vs `"ctrl-..."` safely without panicking.
+pub fn primary_shortcut<A: Action>(
+    mac: &'static str,
+    other: &'static str,
+    action: A,
+    context: Option<&str>,
+    cx: &App,
+) -> KeyBinding {
+    KeyBinding::new(if cx.platform_info().is_mac() { mac } else { other }, action, context)
+}
+
+/// Shared mutex serializing tests in `neo-ui` that mutate process-global `rust_i18n::set_locale`.
+#[cfg(test)]
+pub(crate) static TEST_LOCALE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// One colour laid over another at a part of its strength: what the web's
+/// `color-mix` does.
+pub(crate) use neo_look::mix as mixed;
+
+/// The focus a control keeps under its id, and whether it should wear the
+/// ring: it has the focus, and the keyboard is what moved it there (the web's
+/// `focus-visible`).
+pub fn keyboard_focus(id: &ElementId, window: &mut Window, cx: &mut App) -> (FocusHandle, bool) {
+    let focus = window
+        .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    let ringed = focus.is_focused(window) && window.last_input_was_keyboard();
+    (focus, ringed)
+}

@@ -1,0 +1,756 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A choice of one out of a few, side by side (`Segmented` and `Choice`):
+//! - `Apart` & `Joined` (`toggle-group.tsx`), with `FAST` (`120ms ease_out_quint`)
+//!   hover, press, and selection color micro-transitions.
+//! - `Trough` (`tabs.tsx`), with a smoothly gliding lifted pill (`BASE = 180ms ease_out_quint`)
+//!   that slides between segments without mount flash or idle frames.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui_kit::base::{
+    ElementExt as _, MotionStatus, ReducedMotion, Toggle, ToggleGroup, Transition, TransitionState,
+};
+use gpui_kit::component::{ActiveTheme as _, Selectable, ThemeStyled as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::{
+    BASE, BODY, CONTROL, CONTROL_SM, FAST, Motion, ease_out_quint, radius_control_sm, radius_lg,
+    radius_md,
+};
+
+use crate::motion::transition_color;
+use crate::{keyboard_focus, mixed};
+
+type ChooseHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Apart,
+    Joined,
+    Trough,
+}
+
+#[derive(Default)]
+struct TroughBounds {
+    origin_x: Pixels,
+    items: Vec<Bounds<Pixels>>,
+}
+
+impl TroughBounds {
+    fn ensure_len(&mut self, len: usize) {
+        if self.items.len() != len {
+            self.items.resize(len, Bounds::default());
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct TroughPillState {
+    prev_chosen: Option<usize>,
+    sliding: bool,
+    left: TransitionState<Pixels>,
+    width: TransitionState<Pixels>,
+}
+
+fn resolve_trough_pill_duration(
+    prev_chosen: Option<usize>,
+    next_chosen: Option<usize>,
+    was_sliding: bool,
+    motion_mode: Motion,
+) -> (Duration, bool) {
+    if motion_mode != Motion::Full || next_chosen.is_none() {
+        return (Duration::ZERO, false);
+    }
+    let switched = prev_chosen.is_some() && prev_chosen != next_chosen;
+    if switched || was_sliding {
+        (BASE, true)
+    } else {
+        (Duration::ZERO, false)
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct ChoiceInteraction {
+    hovered: bool,
+    pressed: bool,
+}
+
+#[derive(IntoElement)]
+pub struct Segmented {
+    id: ElementId,
+    choices: Vec<SharedString>,
+    marks: Vec<Option<AnyElement>>,
+    chosen: Option<usize>,
+    after: Vec<AnyElement>,
+    shape: Shape,
+    small: bool,
+    dotted: bool,
+    disabled: bool,
+    on_click: Option<ChooseHandler>,
+    style: StyleRefinement,
+}
+
+impl Segmented {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            choices: Vec::new(),
+            marks: Vec::new(),
+            chosen: Some(0),
+            after: Vec::new(),
+            shape: Shape::Apart,
+            small: false,
+            dotted: false,
+            disabled: false,
+            on_click: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    pub fn child(mut self, choice: impl Into<SharedString>) -> Self {
+        self.choices.push(choice.into());
+        self.marks.push(None);
+        self
+    }
+
+    pub fn child_with(mut self, mark: impl IntoElement, choice: impl Into<SharedString>) -> Self {
+        self.choices.push(choice.into());
+        self.marks.push(Some(mark.into_any_element()));
+        self
+    }
+
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn dotted(mut self) -> Self {
+        self.dotted = true;
+        self
+    }
+
+    pub fn selected_index(mut self, chosen: usize) -> Self {
+        self.chosen = Some(chosen);
+        self
+    }
+
+    pub fn unselected(mut self) -> Self {
+        self.chosen = None;
+        self
+    }
+
+    pub fn after(mut self, element: impl IntoElement) -> Self {
+        self.after.push(element.into_any_element());
+        self
+    }
+
+    pub fn joined(mut self) -> Self {
+        self.shape = Shape::Joined;
+        self
+    }
+
+    pub fn trough(mut self) -> Self {
+        self.shape = Shape::Trough;
+        self
+    }
+
+    pub fn on_click(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl Styled for Segmented {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl Segmented {
+    /// The trough and its smoothly sliding lifted selection pill.
+    fn render_trough(self, window: &mut Window, cx: &mut App) -> ToggleGroup {
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let (foreground, background, trough) = (theme.foreground, theme.background, theme.muted);
+        let quiet = if dark {
+            theme.muted_foreground
+        } else {
+            foreground.opacity(0.65)
+        };
+        let (lifted, lifted_edge) = if dark {
+            (theme.input.opacity(0.3), theme.input)
+        } else {
+            (background, gpui_kit::transparent_black())
+        };
+        let (outer, inner) = (radius_lg(cx), radius_md(cx));
+        let clear = gpui_kit::transparent_black();
+
+        let count = self.choices.len();
+        let measured_rc: Rc<RefCell<TroughBounds>> = window
+            .use_keyed_state((self.id.clone(), "trough-bounds"), cx, |_, _| {
+                Rc::new(RefCell::new(TroughBounds::default()))
+            })
+            .read(cx)
+            .clone();
+        measured_rc.borrow_mut().ensure_len(count);
+
+        let pill_state = window.use_keyed_state((self.id.clone(), "trough-pill"), cx, |_, _| {
+            TroughPillState::default()
+        });
+
+        let chosen = self.chosen;
+        let motion_mode = neo_look::motion(cx);
+
+        let measured_pill = chosen.and_then(|ix| {
+            let m = measured_rc.borrow();
+            let b = m.items.get(ix).copied()?;
+            if b.size.width <= px(0.) {
+                return None;
+            }
+            Some((b.origin.x - m.origin_x, b.size.width))
+        });
+
+        let sliding_pill = measured_pill.map(|(to_left, to_width)| {
+            let st = pill_state.read(cx).clone();
+            let (dur, active_slide) =
+                resolve_trough_pill_duration(st.prev_chosen, chosen, st.sliding, motion_mode);
+            let policy = Transition::new(dur)
+                .ease(ease_out_quint)
+                .reduced_motion(ReducedMotion::Finish);
+            let left_sample = st.left.sample(to_left, policy.clone(), window, cx);
+            let width_sample = st.width.sample(to_width, policy, window, cx);
+            let still_running = matches!(
+                left_sample.status,
+                MotionStatus::Running | MotionStatus::Delayed
+            ) || matches!(
+                width_sample.status,
+                MotionStatus::Running | MotionStatus::Delayed
+            );
+            let next_sliding = active_slide && still_running;
+            if st.prev_chosen != chosen || st.sliding != next_sliding {
+                pill_state.update(cx, |s, _| {
+                    s.prev_chosen = chosen;
+                    s.sliding = next_sliding;
+                });
+            }
+            div()
+                .absolute()
+                .top_1()
+                .bottom_1()
+                .left(left_sample.value)
+                .w(width_sample.value)
+                .rounded(inner)
+                .border_1()
+                .border_color(lifted_edge)
+                .bg(lifted)
+                .shadow_xs()
+                .into_any_element()
+        });
+        let fallback_inline_pill = sliding_pill.is_none();
+
+        let on_click = self.on_click;
+        let disabled = self.disabled;
+        let mut choices = Vec::with_capacity(count);
+
+        for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
+            let is_chosen = Some(place) == chosen;
+            let on_click = on_click.clone();
+            let id = segment_id(&self.id, place);
+            let (focus, ringed) = keyboard_focus(&id, window, cx);
+            let has_label = !choice.is_empty();
+            let has_mark = mark.is_some();
+
+            let hover_state = window.use_keyed_state((id.clone(), "hover"), cx, |_, _| false);
+            let is_hovered = *hover_state.read(cx);
+
+            let hover_wash_target = if !is_chosen && is_hovered && !disabled {
+                background.opacity(0.5)
+            } else if is_chosen && fallback_inline_pill {
+                lifted
+            } else {
+                clear
+            };
+            let item_bg = transition_color((id.clone(), "bg"), hover_wash_target, FAST, window, cx);
+
+            let fg_target = if is_chosen || (is_hovered && !disabled) {
+                foreground
+            } else {
+                quiet
+            };
+            let item_fg = transition_color((id.clone(), "fg"), fg_target, FAST, window, cx);
+
+            let measured_for_item = measured_rc.clone();
+            let toggle_el = Toggle::new(id)
+                .track_focus(&focus)
+                .pressed(is_chosen)
+                .disabled(disabled)
+                .relative()
+                .flex()
+                .w_full()
+                .h_full()
+                .items_center()
+                .justify_center()
+                .when(has_mark && has_label, |t| t.gap(rems(0.375)))
+                .px_3()
+                .rounded(inner)
+                .border_1()
+                .border_color(if is_chosen && fallback_inline_pill {
+                    lifted_edge
+                } else {
+                    clear
+                })
+                .bg(item_bg)
+                .text_size(BODY)
+                .line_height(relative(1.45))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(item_fg)
+                .whitespace_nowrap()
+                .map(|t| if disabled { t.opacity(0.5) } else { t.cursor_pointer() })
+                .on_hover(move |hovered, _, cx| {
+                    hover_state.update(cx, |h, cx| {
+                        if *h != *hovered {
+                            *h = *hovered;
+                            if !disabled {
+                                cx.notify();
+                            }
+                        }
+                    });
+                })
+                .on_change(move |_, _, window, cx| {
+                    if let Some(on_click) = &on_click {
+                        on_click(&place, window, cx);
+                    }
+                })
+                .when(ringed, |this| this.focus_ring_style(window, cx))
+                .children(mark)
+                .when(has_label, |t| t.child(choice));
+
+            choices.push(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .on_prepaint(move |bounds, _, _| {
+                        if let Some(slot) = measured_for_item.borrow_mut().items.get_mut(place) {
+                            *slot = bounds;
+                        }
+                    })
+                    .child(toggle_el),
+            );
+        }
+
+        let measured_for_group = measured_rc;
+        let mut group = ToggleGroup::new(self.id)
+            .relative()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .h(if self.small { CONTROL_SM } else { rems(2.375) })
+            .p_1()
+            .rounded(outer)
+            .bg(trough)
+            .on_prepaint(move |bounds, _, _| {
+                measured_for_group.borrow_mut().origin_x = bounds.origin.x;
+            })
+            .children(sliding_pill)
+            .children(choices)
+            .children(self.after);
+        group.style().refine(&self.style);
+        group
+    }
+}
+
+impl RenderOnce for Segmented {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.shape == Shape::Trough {
+            return self.render_trough(window, cx);
+        }
+        let (small, disabled) = (self.small, self.disabled);
+        let (apart, end) = (
+            if small {
+                radius_control_sm(cx)
+            } else {
+                radius_lg(cx)
+            },
+            radius_lg(cx),
+        );
+        let on_click = self.on_click;
+        let (chosen, joined) = (self.chosen, self.shape == Shape::Joined);
+        let fill_joined = joined && self.style.size.width.is_some();
+        let last = self.choices.len().saturating_sub(1);
+        let mut choices = Vec::with_capacity(self.choices.len());
+        for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
+            let on_click = on_click.clone();
+            let id = segment_id(&self.id, place);
+            let (focus, ringed) = keyboard_focus(&id, window, cx);
+            let has_label = !choice.is_empty();
+            let has_mark = mark.is_some();
+            let shape = Outline {
+                radius: if joined { end } else { apart },
+                round_left: !joined || place == 0,
+                round_right: !joined || place == last,
+                joined_after: joined && place > 0,
+                fill: fill_joined,
+                pad: match (joined, fill_joined, small || self.dotted) {
+                    (true, true, true) => 0.375,
+                    (true, _, _) => 0.5,
+                    (false, _, true) => 0.625,
+                    (false, _, false) => 0.75,
+                },
+            };
+            choices.push(
+                toggle(
+                    ToggleSpec {
+                        id,
+                        chosen: Some(place) == chosen,
+                        small,
+                        disabled,
+                        shape,
+                        gapped: has_mark && has_label,
+                        focus: &focus,
+                    },
+                    window,
+                    cx,
+                )
+                .on_change(move |_, _, window, cx| {
+                    if let Some(on_click) = &on_click {
+                        on_click(&place, window, cx);
+                    }
+                })
+                .when(ringed, |this| this.focus_ring_style(window, cx))
+                .children(mark)
+                .when(has_label, |this| this.child(choice)),
+            );
+        }
+        let mut group = ToggleGroup::new(self.id)
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .when(!joined, |this| this.flex_wrap().gap(rems(0.375)))
+            .children(choices)
+            .children(self.after);
+        group.style().refine(&self.style);
+        group
+    }
+}
+
+fn segment_id(group_id: &ElementId, place: usize) -> ElementId {
+    const SLOTS: [&str; 16] = [
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+    ];
+    let slot: SharedString = match SLOTS.get(place) {
+        Some(&s) => SharedString::new_static(s),
+        None => place.to_string().into(),
+    };
+    ElementId::from((group_id.clone(), slot))
+}
+
+#[derive(Clone, Copy)]
+struct Outline {
+    radius: Pixels,
+    round_left: bool,
+    round_right: bool,
+    joined_after: bool,
+    fill: bool,
+    pad: f32,
+}
+
+struct ToggleSpec<'a> {
+    id: ElementId,
+    chosen: bool,
+    small: bool,
+    disabled: bool,
+    shape: Outline,
+    gapped: bool,
+    focus: &'a FocusHandle,
+}
+
+fn toggle(spec: ToggleSpec<'_>, window: &mut Window, cx: &mut App) -> Toggle {
+    let ToggleSpec {
+        id,
+        chosen,
+        small,
+        disabled,
+        shape,
+        gapped,
+        focus,
+    } = spec;
+    let ix_state = window.use_keyed_state((id.clone(), "ix"), cx, |_, _| ChoiceInteraction::default());
+    let snap = *ix_state.read(cx);
+
+    let theme = cx.theme();
+    let (foreground, muted, quiet, edge) = (
+        theme.foreground,
+        theme.muted,
+        theme.muted_foreground,
+        theme.input,
+    );
+    let pressed_muted = mixed(foreground, 0.06, muted);
+    let (primary, chosen_edge) = (theme.primary, theme.primary.opacity(0.4));
+    let (chosen_fill, chosen_fill_hover) = (theme.primary.opacity(0.1), theme.primary.opacity(0.15));
+    let clear = gpui_kit::transparent_black();
+
+    let (bg_target, fg_target, ring_target) = if disabled {
+        (
+            if chosen { chosen_fill } else { clear },
+            if chosen { primary } else { quiet },
+            if chosen { chosen_edge } else { clear },
+        )
+    } else if chosen {
+        (
+            if snap.hovered { chosen_fill_hover } else { chosen_fill },
+            primary,
+            chosen_edge,
+        )
+    } else if snap.pressed {
+        (pressed_muted, foreground, clear)
+    } else if snap.hovered {
+        (muted, foreground, clear)
+    } else {
+        (clear, quiet, clear)
+    };
+
+    let bg_col = transition_color((id.clone(), "bg"), bg_target, FAST, window, cx);
+    let fg_col = transition_color((id.clone(), "fg"), fg_target, FAST, window, cx);
+    let ring_col = transition_color((id.clone(), "ring"), ring_target, FAST, window, cx);
+
+    let height = if small { CONTROL_SM } else { CONTROL };
+    let Outline {
+        radius,
+        round_left,
+        round_right,
+        joined_after,
+        fill,
+        pad,
+    } = shape;
+    let within = (radius - px(1.)).max(px(0.));
+
+    let ix_hover = ix_state.clone();
+    let ix_down = ix_state.clone();
+    let ix_up = ix_state;
+
+    Toggle::new(id)
+        .track_focus(focus)
+        .pressed(chosen)
+        .disabled(disabled)
+        .relative()
+        .h(height)
+        .when(fill, |this| this.flex_1().min_w_0())
+        .when(!fill, |this| this.min_w(height).flex_shrink_0())
+        .px(rems(pad))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(gapped, |this| this.gap(rems(0.375)))
+        .border_1()
+        .when(joined_after, |this| this.border_l_0())
+        .border_color(edge)
+        .bg(bg_col)
+        .when(round_left, |this| this.rounded_l(radius))
+        .when(round_right, |this| this.rounded_r(radius))
+        .text_size(BODY)
+        .line_height(relative(1.45))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(fg_col)
+        .whitespace_nowrap()
+        .map(|this| if disabled { this.opacity(0.5) } else { this.cursor_pointer() })
+        .on_hover(move |hovered, _, cx| {
+            ix_hover.update(cx, |s, cx| {
+                let next = *hovered;
+                let changed = s.hovered != next || (!next && s.pressed);
+                s.hovered = next;
+                if !next {
+                    s.pressed = false;
+                }
+                if changed && !disabled {
+                    cx.notify();
+                }
+            });
+        })
+        .when(!disabled, move |this| {
+            this.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                ix_down.update(cx, |s, cx| {
+                    if !s.pressed {
+                        s.pressed = true;
+                        cx.notify();
+                    }
+                });
+            })
+            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                ix_up.update(cx, |s, cx| {
+                    if s.pressed {
+                        s.pressed = false;
+                        cx.notify();
+                    }
+                });
+            })
+        })
+        .when(Rgba::from(ring_col).a > 1e-3, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .border_1()
+                    .border_color(ring_col)
+                    .when(round_left, |this| this.rounded_l(within))
+                    .when(round_right, |this| this.rounded_r(within)),
+            )
+        })
+}
+
+/// One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).
+#[derive(IntoElement)]
+pub struct Choice {
+    id: ElementId,
+    label: SharedString,
+    mark: Option<AnyElement>,
+    chosen: bool,
+    small: bool,
+    dotted: bool,
+    disabled: bool,
+}
+
+impl Choice {
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            mark: None,
+            chosen: false,
+            small: false,
+            dotted: false,
+            disabled: false,
+        }
+    }
+
+    pub fn mark(mut self, mark: impl IntoElement) -> Self {
+        self.mark = Some(mark.into_any_element());
+        self
+    }
+
+    pub fn dot(mut self, dot: impl IntoElement) -> Self {
+        self.dotted = true;
+        self.mark(dot)
+    }
+
+    pub fn chosen(mut self, chosen: bool) -> Self {
+        self.chosen = chosen;
+        self
+    }
+
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+impl Selectable for Choice {
+    fn selected(self, _: bool) -> Self {
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.chosen
+    }
+}
+
+impl RenderOnce for Choice {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (focus, ringed) = keyboard_focus(&self.id, window, cx);
+        let shape = Outline {
+            radius: if self.small {
+                radius_control_sm(cx)
+            } else {
+                radius_lg(cx)
+            },
+            round_left: true,
+            round_right: true,
+            joined_after: false,
+            fill: false,
+            pad: if self.small || self.dotted { 0.625 } else { 0.75 },
+        };
+        let has_label = !self.label.is_empty();
+        let has_mark = self.mark.is_some();
+        toggle(
+            ToggleSpec {
+                id: self.id,
+                chosen: self.chosen,
+                small: self.small,
+                disabled: self.disabled,
+                shape,
+                gapped: has_mark && has_label,
+                focus: &focus,
+            },
+            window,
+            cx,
+        )
+        .when(ringed, |this| this.focus_ring_style(window, cx))
+        .children(self.mark)
+        .when(has_label, |this| this.child(self.label))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[::core::prelude::v1::test]
+    fn segment_id_is_distinct_across_icon_only_indices() {
+        let group = ElementId::from("browse-view-modes");
+        let ids: Vec<ElementId> = (0..4).map(|place| segment_id(&group, place)).collect();
+        let unique: HashSet<&ElementId> = ids.iter().collect();
+        assert_eq!(unique.len(), 4, "icon-only segments at 0..4 must not collide");
+
+        let other_group = ElementId::from("browse-paging-modes");
+        assert_ne!(
+            segment_id(&group, 0),
+            segment_id(&other_group, 0),
+            "segments in different groups must have distinct ElementIds"
+        );
+        assert_eq!(
+            segment_id(&group, 2),
+            segment_id(&group, 2),
+            "segment_id must be deterministic across frames"
+        );
+    }
+
+    #[::core::prelude::v1::test]
+    fn trough_pill_duration_persists_until_settled_and_retargets_smoothly() {
+        assert_eq!(
+            resolve_trough_pill_duration(None, Some(0), false, Motion::Full),
+            (Duration::ZERO, false)
+        );
+        assert_eq!(
+            resolve_trough_pill_duration(Some(0), Some(1), false, Motion::Full),
+            (BASE, true)
+        );
+        assert_eq!(
+            resolve_trough_pill_duration(Some(1), Some(1), true, Motion::Full),
+            (BASE, true)
+        );
+        assert_eq!(
+            resolve_trough_pill_duration(Some(1), Some(1), false, Motion::Full),
+            (Duration::ZERO, false)
+        );
+        assert_eq!(
+            resolve_trough_pill_duration(Some(0), Some(1), true, Motion::Reduced),
+            (Duration::ZERO, false)
+        );
+    }
+}

@@ -1,0 +1,618 @@
+_version: 2
+
+common:
+  settings:
+    title:
+      en: Settings
+      zh-CN: 设置
+    appearance:
+      en: Appearance
+      zh-CN: 外观
+    general:
+      en: General
+      zh-CN: 常规
+    behaviour:
+      en: Behavior
+      zh-CN: 行为
+    about:
+      en: About
+      zh-CN: 关于
+    downloads:
+      en: Downloads
+      zh-CN: 下载
+    folders:
+      en: Folders
+      zh-CN: 文件夹
+    network:
+      en: Network
+      zh-CN: 网络
+    shortcuts:
+      en: Shortcuts
+      zh-CN: 快捷键
+    search_placeholder:
+      en: Search settings
+      zh-CN: 搜索设置
+    no_matches:
+      en: No matching settings
+      zh-CN: 没有匹配的设置
+    clear_search:
+      en: Clear search
+      zh-CN: 清除搜索
+    all_sections:
+      en: All Sections
+      zh-CN: 返回全部设置
+    reload_config:
+      en: Reload Settings
+      zh-CN: 重新读取配置
+    reloaded:
+      en: Reloaded
+      zh-CN: 已重新读取
+    reload_failed:
+      en: Couldn't Reload Settings
+      zh-CN: 重新读取配置失败
+    restore_defaults:
+      en: Restore Defaults
+      zh-CN: 恢复默认设置
+    restore_defaults_title:
+      en: Restore Default Settings?
+      zh-CN: 恢复默认设置？
+    restore_defaults_ok:
+      en: Restore Defaults
+      zh-CN: 恢复默认
+    restore_defaults_done:
+      en: Default settings restored
+      zh-CN: 已恢复默认设置
+    back:
+      en: Back
+      zh-CN: 返回
+    unsaved:
+      en: You have unsaved changes
+      zh-CN: 有未保存的更改
+    discard:
+      en: Discard
+      zh-CN: 放弃更改
+    save_hint:
+      en: "Save (Ctrl+S)"
+      zh-CN: "保存（Ctrl+S）"
+    save_failed:
+      en: Couldn't Save Settings
+      zh-CN: 保存设置失败
+
+  appearance:
+    custom:
+      en: Custom
+      zh-CN: 自定义
+    more:
+      en: More Appearance Options
+      zh-CN: 更多外观选项
+    themes:
+      title:
+        en: Themes
+        zh-CN: 主题
+      import:
+        en: Import
+        zh-CN: 导入
+      save_as:
+        en: Save as Theme
+        zh-CN: 保存为主题
+      save:
+        en: Save
+        zh-CN: 保存
+      name:
+        en: Theme name
+        zh-CN: 主题名称
+      mine:
+        en: My Theme
+        zh-CN: 我的主题
+      more:
+        en: "More actions for %{name}"
+        zh-CN: "「%{name}」的更多操作"
+      rename:
+        en: Rename
+        zh-CN: 重命名
+      export:
+        en: Export to File
+        zh-CN: 导出为文件
+      delete:
+        en: Delete
+        zh-CN: 删除
+      deleted:
+        en: "Deleted the \"%{name}\" theme"
+        zh-CN: "已删除主题「%{name}」"
+      undo:
+        en: Undo
+        zh-CN: 撤销
+      exported:
+        en: "Exported \"%{name}\""
+        zh-CN: "已导出「%{name}」"
+      show_file:
+        en: Show in Folder
+        zh-CN: 在文件夹中显示
+      export_failed:
+        en: "Couldn't export the theme: %{reason}"
+        zh-CN: "导出主题失败：%{reason}"
+      import_refused:
+        en: Couldn't import this file
+        zh-CN: 导入不了这个文件
+      already_here:
+        en: "\"%{name}\" is already here"
+        zh-CN: "已经有「%{name}」了"
+      imported:
+        en: "Imported \"%{name}\""
+        zh-CN: "已导入「%{name}」"
+      imported_name:
+        en: Imported Theme
+        zh-CN: 导入的主题
+      use:
+        en: Use
+        zh-CN: 使用
+      builtin:
+        neo_dawn:
+          en: Neo Dawn
+          zh-CN: Neo 晨光
+        neo_night:
+          en: Neo Night
+          zh-CN: Neo 夜色
+        graphite:
+          en: Graphite
+          zh-CN: 石墨
+        parchment:
+          en: Parchment
+          zh-CN: 羊皮纸
+        night_flight:
+          en: Night Flight
+          zh-CN: 夜航
+        custom:
+          en: Custom
+          zh-CN: 自定义
+    mode:
+      title:
+        en: Light or Dark
+        zh-CN: 明暗
+      light:
+        en: Light
+        zh-CN: 浅色
+      dark:
+        en: Dark
+        zh-CN: 深色
+      black:
+        en: Black
+        zh-CN: 纯黑
+    follow_system:
+      title:
+        en: Follow System Theme
+        zh-CN: 跟随系统
+      note:
+        en: A manual switch lasts until the system theme next changes.
+        zh-CN: 手动切换后，系统下次切换浅色或深色时仍会同步。
+    accent:
+      title:
+        en: Accent Color
+        zh-CN: 强调色
+      custom_title:
+        en: Custom Accent
+        zh-CN: 自定义强调色
+      custom:
+        en: Custom
+        zh-CN: 自定义
+      darkened:
+        en: Shown a little darker in light mode so text stays readable
+        zh-CN: 浅色模式下会压暗一些，保证文字清晰
+      lightened:
+        en: Shown a little lighter in dark mode so text stays readable
+        zh-CN: 深色模式下会调亮一些，保证文字清晰
+      neo:
+        en: Neo
+        zh-CN: Neo 青
+      mono:
+        en: Monochrome
+        zh-CN: 黑白
+      emerald:
+        en: Green
+        zh-CN: 绿色
+      sky:
+        en: Blue
+        zh-CN: 蓝色
+      violet:
+        en: Purple
+        zh-CN: 紫色
+      amber:
+        en: Orange
+        zh-CN: 橙色
+      rose:
+        en: Red
+        zh-CN: 红色
+    tone:
+      title:
+        en: Surface Color
+        zh-CN: 底色
+      black:
+        en: Always black in Black.
+        zh-CN: 纯黑下固定为黑色。
+      custom_title:
+        en: Custom Surface Color
+        zh-CN: 自定义底色
+      custom:
+        en: Custom
+        zh-CN: 自定义
+      hue_only:
+        en: Only its hue is used; light or dark decides how deep it is.
+        zh-CN: 只取它的色调，深浅由明暗决定。
+      auto:
+        en: Follow Accent
+        zh-CN: 跟随强调色
+      neutral:
+        en: Neutral Gray
+        zh-CN: 中性灰
+      warm:
+        en: Warm Paper
+        zh-CN: 暖纸
+      navy:
+        en: Deep Blue
+        zh-CN: 深蓝
+    backdrop:
+      title:
+        en: Window Background
+        zh-CN: 窗口背景
+      none:
+        en: Solid
+        zh-CN: 纯色
+      mica:
+        en: Mica
+        zh-CN: 云母
+      mica_alt:
+        en: Mica Alt
+        zh-CN: 高彩云母
+      acrylic:
+        en: Acrylic
+        zh-CN: 亚克力
+      image:
+        en: Picture
+        zh-CN: 图片
+      change:
+        en: Change
+        zh-CN: 换一张
+      pick_image:
+        en: Choose Picture
+        zh-CN: 选择图片
+      clear:
+        en: Clear
+        zh-CN: 清除
+      strength:
+        en: Strength
+        zh-CN: 浓度
+      blur:
+        en: Blur
+        zh-CN: 模糊
+      no_blur:
+        en: None
+        zh-CN: 不模糊
+      image_note:
+        en: Shown behind the title bar and sidebar.
+        zh-CN: 铺在标题栏和侧栏后面。
+      broken:
+        en: This picture can no longer be opened, so the window shows none.
+        zh-CN: 无法加载背景图片，已按纯色背景显示。
+      pick_failed:
+        en: This file couldn't be opened as an image.
+        zh-CN: 无法打开该文件，或不受支持的图片格式。
+      mica_note:
+        en: The desktop's colors come through the title bar and sidebar.
+        zh-CN: 标题栏和侧栏透出桌面的颜色。
+      mica_alt_note:
+        en: Richer desktop wallpaper tint behind the title bar and sidebar.
+        zh-CN: 标题栏和侧栏透出更浓郁的桌面配色。
+      acrylic_note:
+        en: Frosted translucent blur behind the title bar and sidebar.
+        zh-CN: 标题栏和侧栏透出磨砂模糊的半透明背景。
+      mica_unsupported:
+        en: Mica and Acrylic require Windows 11.
+        zh-CN: 云母与亚克力效果需要 Windows 11。
+      tone_blend_note:
+        en: Blends softly with the active surface color behind the title bar and sidebar.
+        zh-CN: 与当前底色在标题栏和侧栏后方柔和融合，保持界面文字清晰可读。
+    scale:
+      title:
+        en: Interface Size
+        zh-CN: 界面大小
+      compact:
+        en: Compact
+        zh-CN: 紧凑
+      small:
+        en: Small
+        zh-CN: 较小
+      standard:
+        en: Standard
+        zh-CN: 标准
+      large:
+        en: Large
+        zh-CN: 大
+    density:
+      title:
+        en: List Density
+        zh-CN: 列表密度
+      compact:
+        en: Compact
+        zh-CN: 紧凑
+      standard:
+        en: Standard
+        zh-CN: 标准
+      roomy:
+        en: Roomy
+        zh-CN: 宽松
+    roundness:
+      title:
+        en: Corners
+        zh-CN: 圆角
+      sharp:
+        en: Sharp
+        zh-CN: 方正
+      standard:
+        en: Standard
+        zh-CN: 标准
+      round:
+        en: Round
+        zh-CN: 圆润
+    font:
+      title:
+        en: Font
+        zh-CN: 字体
+      default:
+        en: Default (Noto Sans SC)
+        zh-CN: 默认（思源黑体）
+      system:
+        en: System Font
+        zh-CN: 系统字体
+      named:
+        en: Named Font
+        zh-CN: 自己指定
+      name_placeholder:
+        en: Font name, e.g. Inter
+        zh-CN: 字体名称，如 霞鹜文楷
+      missing:
+        en: "\"%{name}\" isn't installed; a fallback font is showing."
+        zh-CN: "系统里没找到「%{name}」，现在显示的是备用字体。"
+    language:
+      title:
+        en: Language
+        zh-CN: 语言
+      zh_cn:
+        en: 简体中文
+        zh-CN: 简体中文
+      en:
+        en: English
+        zh-CN: English
+    motion:
+      title:
+        en: Motion
+        zh-CN: 动效
+      full:
+        en: Full
+        zh-CN: 完整
+      reduced:
+        en: Reduced
+        zh-CN: 减弱
+      "off":
+        en: "Off"
+        zh-CN: 关闭
+      system_reduces:
+        en: The system asks for reduced motion, so this shows as Reduced.
+        zh-CN: 系统开着「减少动画」，现在按减弱显示。
+
+  about:
+    version_label:
+      en: Version
+      zh-CN: 版本
+    version:
+      en: "Version %{version}"
+      zh-CN: "版本 %{version}"
+    beta:
+      en: Beta
+      zh-CN: 内测
+    website:
+      en: neomc.dev
+      zh-CN: neomc.dev
+    feedback_title:
+      en: Feedback
+      zh-CN: 反馈
+    copy_version_info:
+      en: Copy Version Info
+      zh-CN: 复制版本信息
+    copied:
+      en: Copied
+      zh-CN: 已复制
+    export_diag:
+      en: "Export Diagnostics..."
+      zh-CN: 导出诊断包…
+    export_diag_done:
+      en: "Saved sanitized diagnostic bundle to %{path}"
+      zh-CN: "已导出脱敏诊断包到 %{path}"
+    export_diag_failed:
+      en: "Couldn't export diagnostics: %{reason}"
+      zh-CN: "导出诊断包失败：%{reason}"
+    open_logs:
+      en: Open the Logs Folder
+      zh-CN: 打开日志文件夹
+    data_dir:
+      en: Data Directory
+      zh-CN: 数据目录
+    open_data_dir:
+      en: Open Data Folder
+      zh-CN: 打开数据目录
+    send_feedback:
+      en: Send Feedback
+      zh-CN: 去反馈
+    this_pc:
+      en: This Computer
+      zh-CN: 这台电脑
+    system:
+      en: System
+      zh-CN: 系统
+    legal_title:
+      en: Copyright & Legal
+      zh-CN: 版权与声明
+
+  actions:
+    save:
+      en: Save
+      zh-CN: 保存
+    cancel:
+      en: Cancel
+      zh-CN: 取消
+    confirm:
+      en: Confirm
+      zh-CN: 确认
+    delete:
+      en: Delete
+      zh-CN: 删除
+    remove:
+      en: Remove
+      zh-CN: 移除
+    close:
+      en: Close
+      zh-CN: 关闭
+    refresh:
+      en: Refresh
+      zh-CN: 刷新
+    retry:
+      en: Retry
+      zh-CN: 重试
+    copy:
+      en: Copy
+      zh-CN: 复制
+    copied:
+      en: Copied
+      zh-CN: 已复制
+    open_folder:
+      en: Open Folder
+      zh-CN: 打开文件夹
+    show_in_folder:
+      en: Show in Folder
+      zh-CN: 在文件夹中显示
+    search:
+      en: Search
+      zh-CN: 搜索
+    reset:
+      en: Reset
+      zh-CN: 重置
+    undo:
+      en: Undo
+      zh-CN: 撤销
+    all:
+      en: All
+      zh-CN: 全部
+    enable:
+      en: Enable
+      zh-CN: 启用
+    disable:
+      en: Disable
+      zh-CN: 禁用
+    enabled:
+      en: Enabled
+      zh-CN: 已启用
+    disabled:
+      en: Disabled
+      zh-CN: 已禁用
+    clear:
+      en: Clear
+      zh-CN: 清除
+    browse:
+      en: "Browse..."
+      zh-CN: 浏览…
+    back:
+      en: Back
+      zh-CN: 返回
+    next:
+      en: Next
+      zh-CN: 下一步
+    loading:
+      en: "Loading..."
+      zh-CN: 正在加载…
+    none:
+      en: None
+      zh-CN: 无
+    install:
+      en: Install
+      zh-CN: 安装
+    uninstall:
+      en: Uninstall
+      zh-CN: 卸载
+    export:
+      en: Export
+      zh-CN: 导出
+    import:
+      en: Import
+      zh-CN: 导入
+    edit:
+      en: Edit
+      zh-CN: 编辑
+    add:
+      en: Add
+      zh-CN: 添加
+    rename:
+      en: Rename
+      zh-CN: 重命名
+    open:
+      en: Open
+      zh-CN: 打开
+    resume:
+      en: Resume
+      zh-CN: 继续
+    update:
+      en: Update
+      zh-CN: 更新
+    empty:
+      en: Empty
+      zh-CN: 清空
+
+  punctuation:
+    list_separator:
+      en: ", "
+      zh-CN: "、"
+
+  update:
+    downloading_stage:
+      en: "Downloading NeoCraft update..."
+      zh-CN: 正在下载 NeoCraft 更新…
+    verified_stage:
+      en: Verified SHA-256 checksum
+      zh-CN: 已完成 SHA-256 校验
+
+  errors:
+    path_must_be_absolute:
+      en: The file path must be absolute
+      zh-CN: 文件路径必须是绝对路径
+    not_a_file:
+      en: "'%{path}' is not a file"
+      zh-CN: "「%{path}」不是文件"
+    file_too_large_to_read:
+      en: "'%{path}' is too large to read as text (%{bytes} bytes)"
+      zh-CN: "「%{path}」过大，无法作为文本读取（%{bytes} 字节）"
+    not_utf8_text:
+      en: "'%{path}' is not UTF-8 text"
+      zh-CN: "「%{path}」不是有效的 UTF-8 文本"
+    text_too_large_to_write:
+      en: "The text is too large to write (%{bytes} bytes)"
+      zh-CN: "文本内容过大，无法写入（%{bytes} 字节）"
+    path_is_folder:
+      en: "'%{path}' is a folder"
+      zh-CN: "「%{path}」是一个文件夹"
+    target_path_empty:
+      en: Target path cannot be empty
+      zh-CN: 目标路径不能为空
+    path_does_not_exist:
+      en: "Path does not exist: %{path}"
+      zh-CN: "路径不存在：%{path}"
+    open_explorer_failed:
+      en: "Failed to open '%{path}' in Windows Explorer: %{error}"
+      zh-CN: "无法在资源管理器中打开「%{path}」：%{error}"
+    reveal_finder_failed:
+      en: "Failed to reveal '%{path}' in Finder: %{error}"
+      zh-CN: "无法在访达中显示「%{path}」：%{error}"
+    open_xdg_failed:
+      en: "Failed to open '%{path}' with xdg-open: %{error}"
+      zh-CN: "无法使用系统文件管理器打开「%{path}」：%{error}"
+    locate_executable_failed:
+      en: "Failed to locate current executable: %{error}"
+      zh-CN: "无法定位当前可执行文件：%{error}"
+

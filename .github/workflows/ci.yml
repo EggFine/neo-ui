@@ -1,0 +1,125 @@
+name: CI
+
+# Action Pinning Policy:
+# - First-party & ecosystem actions are pinned to audited major tags (`@v4`, `@v2`).
+# - `dtolnay/rust-toolchain` does not publish semver tags; it pins the compiler via
+#   `with.toolchain: ${{ env.RUST_TOOLCHAIN }}` (matching root `rust-toolchain.toml`).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match `[toolchain].channel` in `rust-toolchain.toml`.
+  RUST_TOOLCHAIN: '1.100.0'
+
+jobs:
+  guardrails:
+    name: Format & Guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt
+
+      - name: Check Rust formatting (advisory)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+
+      - name: Run repository engineering guardrails (all strict gates)
+        run: python3 scripts/check-guardrails.py --all-strict
+
+      - name: Validate Python automation scripts syntax
+        run: python3 -B -c "compile(open('scripts/check-guardrails.py', encoding='utf-8').read(), 'check-guardrails.py', 'exec')"
+
+  cargo-deny:
+    name: Dependency & Security Advisories (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify root deny.toml policy exists
+        run: test -f deny.toml
+
+      - name: Run cargo-deny advisory check
+        continue-on-error: true
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --config deny.toml
+
+  build-and-test:
+    name: Check, Test & Clippy (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux x86_64
+            os: ubuntu-22.04
+          - label: Windows x86_64
+            os: windows-latest
+          - label: macOS aarch64
+            os: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: ci-v1-${{ runner.os }}
+
+      - name: Install Linux desktop system libraries
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libwayland-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxcb1-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxcb-render0-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libfontconfig1-dev \
+            libvulkan-dev \
+            libasound2-dev \
+            libssl-dev
+
+      - name: Cargo check workspace (all targets)
+        run: cargo check --workspace --all-targets
+
+      - name: Cargo test workspace
+        run: cargo test --workspace
+
+      - name: Clippy workspace (all targets, deny warnings)
+        run: cargo clippy --no-deps --workspace --all-targets -- -D warnings

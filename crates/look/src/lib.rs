@@ -1,0 +1,1095 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! NeoCraft's look, on top of the kit's light and dark themes: the colours,
+//! the size of a rem, the radii, the typeface and how much moves.
+//!
+//! The values are the web interface's own theme tokens (`src/index.css`),
+//! written as the stylesheet writes them (see `palette`). Which of them
+//! apply is the user's choice (see `choices`): light, dark or black, an
+//! accent, a tone for the surfaces, how round, how large, in which typeface.
+//! This crate is the one place a raw colour may be written: everything else
+//! reads the theme, or asks here for the few colours the kit's theme has no
+//! name for.
+
+mod choices;
+mod cover;
+mod palette;
+pub mod presets;
+
+use std::time::Duration;
+
+use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
+use gpui_kit::{
+    App, Background, Global, Hsla, Pixels, Rems, Rgba, SharedString, Styled, linear_color_stop,
+    linear_gradient, px, rems, rgb,
+};
+
+pub use choices::{
+    Accent, BACKDROP_BLUR_DEFAULT, BACKDROP_BLUR_MAX, BACKDROP_BLUR_MIN, BACKDROP_STRENGTH_DEFAULT,
+    BACKDROP_STRENGTH_MAX, BACKDROP_STRENGTH_MIN, BackdropKind, Density, Hex, Look, Mode, Motion, Roundness, Scale,
+    Tone, Typeface,
+};
+pub use cover::{
+    CoverAccent, cover_accent, generated_cover_tint, instance_cover_seed, sample_picture_tint,
+};
+pub use presets::{
+    DEFAULT_THEME_PRESETS, NEOTHEME_FILE_EXTENSION, NEOTHEME_FORMAT_ID, NEOTHEME_FORMAT_VERSION,
+    NeoThemeDocument, THEME_NAME_MAX_CHARS, THEME_PRESET_CUSTOM, THEME_PRESET_GRAPHITE,
+    THEME_PRESET_NEO_DAWN, THEME_PRESET_NEO_NIGHT, THEME_PRESET_NIGHT_FLIGHT,
+    THEME_PRESET_PARCHMENT, ThemeFileError, ThemeLabel, ThemePreset, ThemeSpec,
+    active_theme_preset_id, builtin_theme_presets, custom_theme_preset, find_builtin_theme_preset,
+    find_theme_preset, install_theme_catalog, installed_theme_label, match_builtin_theme_preset_id,
+    theme_presets,
+    parse_neotheme_json, sanitize_font_family, sanitize_theme_name, serialize_neotheme_json,
+    suggested_neotheme_filename,
+};
+use palette::Tokens;
+
+/// How tall the window's title bar is. Whatever slides in over the page (a
+/// sheet at the side) starts under it.
+pub const TITLE_BAR: Rems = Rems(2.625);
+
+/// How tall a control is (a button, a field, one choice of several), in the
+/// web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`.
+pub const CONTROL_XS: Rems = Rems(1.75);
+pub const CONTROL_SM: Rems = Rems(2.);
+pub const CONTROL: Rems = Rems(2.25);
+pub const CONTROL_LG: Rems = Rems(2.5);
+
+/// The web interface's four speeds (`--motion-fast`, `--motion-base`,
+/// `--motion-slow`, `--motion-slower`): a colour under the pointer; something
+/// small that moves; something that slides in or fills; a large-surface moment.
+pub const FAST: Duration = Duration::from_millis(120);
+pub const BASE: Duration = Duration::from_millis(180);
+pub const SLOW: Duration = Duration::from_millis(260);
+pub const SLOWER: Duration = Duration::from_millis(400);
+
+/// How entering or settling elements move (`--ease-out-quint`): off quickly, then settling.
+pub fn ease_out_quint(along: f32) -> f32 {
+    let t = along.clamp(0., 1.);
+    1. - (1. - t).powi(5)
+}
+
+/// Exponential ease-out (`--ease-out-expo`), used for card backdrop/scale reveals.
+pub fn ease_out_expo(along: f32) -> f32 {
+    let t = along.clamp(0., 1.);
+    if t >= 1. {
+        1.
+    } else {
+        1. - 2f32.powf(-10. * t)
+    }
+}
+
+/// Quadratic ease-in (`--ease-in` / `power2.in`), used for brisk exits.
+pub fn ease_in_quad(along: f32) -> f32 {
+    let t = along.clamp(0., 1.);
+    t * t
+}
+
+/// The look in force, with its colours worked out for both modes: a change
+/// of mode alone (the system going dark) then has them at hand.
+struct Chosen {
+    look: Look,
+    light: Tokens,
+    dark: Tokens,
+}
+
+impl Global for Chosen {}
+
+/// The look as it is chosen now.
+pub fn chosen(cx: &App) -> Look {
+    cx.try_global::<Chosen>()
+        .map(|chosen| chosen.look.clone())
+        .unwrap_or_default()
+}
+
+/// Makes this the look of the whole interface, from now on.
+pub fn choose(look: Look, cx: &mut App) {
+    let (light, dark) = (palette::tokens(&look, false), palette::tokens(&look, true));
+    let goes_dark = look.mode().is_dark();
+    // Said to the kit when it is first chosen and when it changes, not with
+    // every other change of the look.
+    let was = cx.try_global::<Chosen>().map(|chosen| chosen.look.motion());
+    if was != Some(look.motion()) {
+        // "Full" leaves it to the system, which may itself ask for less.
+        let preference = match look.motion() {
+            Motion::Full => ReduceMotionPreference::System,
+            Motion::Reduced | Motion::Off => ReduceMotionPreference::Reduce,
+        };
+        set_reduce_motion_preference(preference, cx);
+    }
+    cx.set_global(Chosen { look, light, dark });
+    if cx.theme().is_dark() != goes_dark {
+        // Loads that mode's theme afresh: what is ours is put back below.
+        let mode = if goes_dark { ThemeMode::Dark } else { ThemeMode::Light };
+        Theme::change(mode, None, cx);
+    }
+    apply(cx);
+}
+
+/// How much moves, as things stand: the choice, unless the system asks for
+/// less than the choice does.
+pub fn motion(cx: &App) -> Motion {
+    match chosen(cx).motion() {
+        Motion::Full if cx.reduce_motion() => Motion::Reduced,
+        motion => motion,
+    }
+}
+
+/// One rem, in pixels, at the chosen size.
+fn rem(cx: &App) -> f32 {
+    cx.try_global::<Chosen>()
+        .map(|chosen| chosen.look.scale())
+        .unwrap_or_default()
+        .rem()
+}
+
+/// The family name the chosen typeface goes by.
+fn family(typeface: &Typeface) -> SharedString {
+    match typeface {
+        // The web interface's typeface for Chinese; where it is not
+        // installed the system's own takes its place.
+        Typeface::Bundled => "Noto Sans SC".into(),
+        Typeface::System => ".SystemUIFont".into(),
+        Typeface::Named(name) => name.clone(),
+    }
+}
+
+/// What fills the dot that stands for an accent in the settings: the colour
+/// its buttons take in the mode that is on; for Neo the mark's own run of
+/// colours, and for Mono its two sides, the dark and the light.
+pub fn accent_dot(accent: Accent, cx: &App) -> Background {
+    match accent {
+        Accent::Neo => {
+            let run = brand_run();
+            linear_gradient(135., linear_color_stop(run[1].0, 0.), linear_color_stop(run[3].0, 1.))
+        }
+        // Two stops a hair apart: a clean edge across the middle.
+        Accent::Mono => linear_gradient(
+            135.,
+            linear_color_stop(solid(0x11191b), 0.495),
+            linear_color_stop(solid(0xedf4f3), 0.505),
+        ),
+        // One of the user's own shows as the buttons use it.
+        _ => palette::brand(accent, chosen(cx).custom_accent(), cx.theme().is_dark()).0.into(),
+    }
+}
+
+/// A ready-made tone's own colour, for its dot. `Auto` has none.
+pub fn tone_dot(tone: Tone) -> Option<Hsla> {
+    palette::tone_dot(tone)
+}
+
+/// A picked colour, as it is.
+pub fn picked(colour: Hex) -> Hsla {
+    let [red, green, blue] = colour.parts();
+    Rgba {
+        r: red,
+        g: green,
+        b: blue,
+        a: 1.,
+    }
+    .into()
+}
+
+/// A picked colour as the accent would use it in the mode that is on, and
+/// whether that is visibly darker or lighter than the pick: an accent has to
+/// read as a button under text and as text on the page.
+pub fn fitted_accent(colour: Hex, cx: &App) -> (Hsla, bool) {
+    let fitted = palette::custom_brand(colour, cx.theme().is_dark());
+    (fitted.brand, fitted.adjusted)
+}
+
+/// White and black, as a colour picker lays them over a hue and rings its
+/// knobs with them.
+pub fn picker_inks() -> (Hsla, Hsla) {
+    (solid(0xffffff), solid(0x000000))
+}
+
+/// Once round the wheel in six even steps, ending where it began: the strip
+/// a hue is picked from.
+pub fn hue_stops() -> [Hsla; 7] {
+    [
+        solid(0xff0000),
+        solid(0xffff00),
+        solid(0x00ff00),
+        solid(0x00ffff),
+        solid(0x0000ff),
+        solid(0xff00ff),
+        solid(0xff0000),
+    ]
+}
+
+/// Ready picks under a colour picker: the web interface's ten.
+pub fn quick_picks() -> [Hex; 10] {
+    [
+        Hex::new(0x06, 0xb6, 0xd4),
+        Hex::new(0x14, 0xb8, 0xa6),
+        Hex::new(0x84, 0xcc, 0x16),
+        Hex::new(0x3b, 0x82, 0xf6),
+        Hex::new(0x63, 0x66, 0xf1),
+        Hex::new(0xa8, 0x55, 0xf7),
+        Hex::new(0xec, 0x48, 0x99),
+        Hex::new(0xef, 0x44, 0x44),
+        Hex::new(0xf9, 0x73, 0x16),
+        Hex::new(0x64, 0x74, 0x8b),
+    ]
+}
+
+/// Four colours round the wheel, for the dot that stands for "any colour".
+pub fn any_colour() -> [Hsla; 4] {
+    [solid(0xef4444), solid(0xeab308), solid(0x22c55e), solid(0x3b82f6)]
+}
+
+/// White or near-black, whichever reads better on a picked colour: for a
+/// mark drawn on a swatch of it.
+pub fn mark_on(colour: Hex) -> Hsla {
+    let lit = |part: f32| {
+        if part <= 0.040_45 {
+            part / 12.92
+        } else {
+            ((part + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let [red, green, blue] = colour.parts().map(lit);
+    let bright = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    // Against white, and against near-black.
+    if 1.05 / (bright + 0.05) >= (bright + 0.05) / 0.056 {
+        solid(0xffffff)
+    } else {
+        solid(0x000000)
+    }
+}
+
+/// How close the rows of a list are, as chosen.
+pub fn density(cx: &App) -> Density {
+    cx.try_global::<Chosen>()
+        .map(|chosen| chosen.look.density())
+        .unwrap_or_default()
+}
+
+/// A length inside a list (a row's height, its padding, the picture in it),
+/// at the chosen density: `rems` is what it is at the standard one.
+pub fn in_list(rems: f32, cx: &App) -> Rems {
+    Rems(rems * density(cx).scale())
+}
+
+/// The colours of a look drawn small (a theme's picture in the settings):
+/// its page, its sidebar, a card on the page, text, a line, and the accent
+/// with what is written on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sketch {
+    page: Hsla,
+    side: Hsla,
+    card: Hsla,
+    text: Hsla,
+    line: Hsla,
+    accent: Hsla,
+    accent_text: Hsla,
+}
+
+impl Sketch {
+    pub fn page(&self) -> Hsla {
+        self.page
+    }
+
+    pub fn side(&self) -> Hsla {
+        self.side
+    }
+
+    pub fn card(&self) -> Hsla {
+        self.card
+    }
+
+    pub fn text(&self) -> Hsla {
+        self.text
+    }
+
+    pub fn line(&self) -> Hsla {
+        self.line
+    }
+
+    pub fn accent(&self) -> Hsla {
+        self.accent
+    }
+
+    pub fn accent_text(&self) -> Hsla {
+        self.accent_text
+    }
+}
+
+/// The colours a look would have, whether or not it is the one on show.
+pub fn sketch(look: &Look) -> Sketch {
+    let tokens = palette::tokens(look, look.mode().is_dark());
+    Sketch {
+        page: tokens.background,
+        side: tokens.sidebar,
+        card: tokens.popover,
+        text: tokens.foreground,
+        line: tokens.input,
+        accent: tokens.primary,
+        accent_text: tokens.primary_foreground,
+    }
+}
+
+/// The web interface's steps of roundness (`--radius-sm` to `--radius-xl`),
+/// each a part of the one radius the theme holds. Change that one and every
+/// corner follows, so a corner is always one of these and never a length
+/// written where it is used, nor the theme's own two fields (whose names are
+/// a step off: its `radius` is the `lg` here, its `radius_lg` the `xl`).
+///
+/// Which step, as the web interface uses them:
+/// - `sm`: a key cap, a mark inside a control.
+/// - `md`: a picture in a row (a mod's icon, a world's, a server's, an
+///   instance's), a chip, a note set into a card, a heading that can be pressed.
+/// - `lg`: a control; a row that can be pressed; a box set into a page or a
+///   form (an option with its explanation, a log, a task); the square behind
+///   an icon; a picture that is the thing shown (a screenshot, a head).
+/// - `xl`: a card; a bar floating over the page; the page's own corner; the
+///   picture and the button of a page's heading.
+pub fn radius_sm(cx: &App) -> Pixels {
+    cx.theme().radius * 0.6
+}
+
+pub fn radius_md(cx: &App) -> Pixels {
+    cx.theme().radius * 0.8
+}
+
+pub fn radius_lg(cx: &App) -> Pixels {
+    cx.theme().radius
+}
+
+pub fn radius_xl(cx: &App) -> Pixels {
+    cx.theme().radius * 1.4
+}
+
+/// The corner of a small control, the size a toolbar's are
+/// (`min(--radius-md, 12px)`): capped, so that the roundest setting does not
+/// make a pill of something this low.
+pub fn radius_control_sm(cx: &App) -> Pixels {
+    radius_md(cx).min(px(12.))
+}
+
+/// The same for the smallest controls (`min(--radius-md, 10px)`).
+pub fn radius_control_xs(cx: &App) -> Pixels {
+    radius_md(cx).min(px(10.))
+}
+
+fn tokens(cx: &App) -> Tokens {
+    let dark = cx.theme().is_dark();
+    match cx.try_global::<Chosen>() {
+        Some(chosen) if dark => chosen.dark,
+        Some(chosen) => chosen.light,
+        None => palette::tokens(&Look::default(), dark),
+    }
+}
+
+fn solid(hex: u32) -> Hsla {
+    rgb(hex).into()
+}
+
+/// `amount` of one colour over the rest of another, as CSS `color-mix` in
+/// sRGB does it.
+pub fn mix(of: Hsla, amount: f32, over: Hsla) -> Hsla {
+    let (of, over) = (Rgba::from(of), Rgba::from(over));
+    let along = |from: f32, to: f32| to + (from - to) * amount;
+    Rgba {
+        r: along(of.r, over.r),
+        g: along(of.g, over.g),
+        b: along(of.b, over.b),
+        a: along(of.a, over.a),
+    }
+    .into()
+}
+
+/// Puts NeoCraft's look into whichever theme is active. Call it after the
+/// kit is initialised and after every change of mode, since a change loads
+/// that mode's theme afresh.
+pub fn apply(cx: &mut App) {
+    let look = tokens(cx);
+    let choice = chosen(cx);
+    let dark = cx.theme().is_dark();
+    let (background, foreground) = (look.background, look.foreground);
+    let primary = look.primary;
+    let secondary = look.secondary;
+    let destructive = look.destructive;
+    let muted_foreground = look.muted_foreground;
+    let rem = rem(cx);
+    let radius = rem * choice.roundness().radius();
+    let family = family(choice.typeface());
+
+    Theme::update(cx, |theme| {
+        // Sizes. Everything in the interface is measured in rems.
+        theme.font_size = px(rem);
+        theme.sheet.margin_top = px(TITLE_BAR.0 * rem);
+        // The kit's two radii are the web's `--radius-lg` and `--radius-xl`.
+        theme.radius = px(radius);
+        theme.radius_lg = px(radius * 1.4);
+        theme.font_family = family;
+
+        theme.background = background;
+        theme.foreground = foreground;
+        theme.border = look.border;
+        theme.input = look.input;
+        theme.ring = primary;
+        theme.caret = foreground;
+        theme.selection = primary.opacity(0.25);
+        theme.link = primary;
+        theme.link_hover = mix(primary, 0.88, background);
+        theme.link_active = mix(primary, 0.8, background);
+
+        theme.primary = primary;
+        theme.primary_hover = mix(primary, 0.88, background);
+        theme.primary_active = mix(primary, 0.8, background);
+        theme.primary_foreground = look.primary_foreground;
+        theme.button_primary = theme.primary;
+        theme.button_primary_hover = theme.primary_hover;
+        theme.button_primary_active = theme.primary_active;
+        theme.button_primary_foreground = theme.primary_foreground;
+
+        theme.secondary = secondary;
+        theme.secondary_hover = mix(foreground, 0.05, secondary);
+        theme.secondary_active = mix(foreground, 0.09, secondary);
+        theme.secondary_foreground = look.secondary_foreground;
+        theme.button_secondary = theme.secondary;
+        theme.button_secondary_hover = theme.secondary_hover;
+        theme.button_secondary_active = theme.secondary_active;
+        theme.button_secondary_foreground = theme.secondary_foreground;
+        // The kit's plain button: the web interface's "outline" one.
+        theme.button = if dark { look.input.alpha(0.05) } else { background };
+        theme.button_hover = look.muted;
+        theme.button_active = mix(foreground, 0.06, look.muted);
+        theme.button_foreground = foreground;
+
+        theme.muted = look.muted;
+        theme.muted_foreground = muted_foreground;
+        theme.accent = look.accent;
+        theme.accent_foreground = look.accent_foreground;
+        theme.popover = look.popover;
+        theme.popover_foreground = foreground;
+        theme.group_box = look.card;
+        theme.group_box_foreground = foreground;
+        theme.skeleton = look.muted;
+
+        theme.danger = destructive;
+        theme.danger_hover = mix(destructive, 0.88, background);
+        theme.danger_active = mix(destructive, 0.8, background);
+        theme.danger_foreground = look.destructive_foreground;
+        theme.button_danger = theme.danger;
+        theme.button_danger_hover = theme.danger_hover;
+        theme.button_danger_active = theme.danger_active;
+        theme.button_danger_foreground = look.destructive_foreground;
+
+        theme.warning = look.warning;
+        theme.warning_hover = mix(look.warning, 0.88, background);
+        theme.warning_active = mix(look.warning, 0.8, background);
+        theme.warning_foreground = look.warning_foreground;
+        theme.button_warning = theme.warning;
+        theme.button_warning_hover = theme.warning_hover;
+        theme.button_warning_active = theme.warning_active;
+        theme.button_warning_foreground = look.warning_foreground;
+
+        theme.success = look.success;
+        theme.success_hover = mix(look.success, 0.88, background);
+        theme.success_active = mix(look.success, 0.8, background);
+        theme.success_foreground = look.success_foreground;
+        theme.button_success = theme.success;
+        theme.button_success_hover = theme.success_hover;
+        theme.button_success_active = theme.success_active;
+        theme.button_success_foreground = look.success_foreground;
+
+        // The chrome: the title bar and the sidebar are one surface.
+        theme.sidebar = look.sidebar;
+        theme.sidebar_foreground = look.sidebar_foreground;
+        theme.sidebar_border = look.sidebar_border;
+        theme.sidebar_accent = look.sidebar_accent;
+        theme.sidebar_accent_foreground = look.sidebar_accent_foreground;
+        theme.sidebar_primary = primary;
+        theme.sidebar_primary_foreground = theme.primary_foreground;
+        theme.title_bar = theme.sidebar;
+        theme.title_bar_border = theme.sidebar;
+
+        // Lists and tabs take the page's own tints instead of neutral greys.
+        // (`theme.list` itself is the kit's list settings, not a colour.)
+        theme.colors.list = background;
+        theme.list_even = background;
+        theme.list_head = look.muted;
+        theme.list_hover = look.muted;
+        theme.list_active = look.accent;
+        theme.list_active_border = primary.opacity(0.35);
+        theme.tab_bar_segmented = look.muted;
+        theme.tab_active = look.card;
+        theme.tab_active_foreground = foreground;
+        theme.tab_foreground = muted_foreground;
+        theme.switch = look.input;
+        theme.progress_bar = primary;
+        theme.slider_bar = primary;
+        theme.scrollbar_thumb = muted_foreground.opacity(0.26);
+        theme.scrollbar_thumb_hover = muted_foreground.opacity(0.48);
+        theme.drag_border = primary;
+        theme.drop_target = primary.opacity(0.15);
+    });
+}
+
+/// What a card is filled with: a surface lifted off the page.
+pub fn card(cx: &App) -> Hsla {
+    tokens(cx).card
+}
+
+/// Needs attention, but fixable (`--warning` in `index.css`).
+pub fn warning(cx: &App) -> Hsla {
+    tokens(cx).warning
+}
+
+/// The six group colour swatches (`GROUP_COLOR_SWATCHES` in `InstanceLifecycleModals.tsx`),
+/// each as `("#rrggbb", Hex, Hsla)`.
+pub fn group_swatches() -> [(&'static str, Hex, Hsla); 6] {
+    [
+        ("#10b981", Hex::new(0x10, 0xb9, 0x81), solid(0x10b981)),
+        ("#0ea5e9", Hex::new(0x0e, 0xa5, 0xe9), solid(0x0ea5e9)),
+        ("#8b5cf6", Hex::new(0x8b, 0x5c, 0xf6), solid(0x8b5cf6)),
+        ("#f59e0b", Hex::new(0xf5, 0x9e, 0x0b), solid(0xf59e0b)),
+        ("#f43f5e", Hex::new(0xf4, 0x3f, 0x5e), solid(0xf43f5e)),
+        ("#64748b", Hex::new(0x64, 0x74, 0x8b), solid(0x64748b)),
+    ]
+}
+
+/// The three ambient aurora colours for the Home hero (`HomeHeroAurora` in `index.css`).
+pub fn aurora_stops(cx: &App) -> [Hsla; 3] {
+    let dark = cx.theme().is_dark();
+    if chosen(cx).accent() == Accent::Neo {
+        let run = brand_run();
+        if dark {
+            [run[1].0.opacity(0.14), run[2].0.opacity(0.11), run[3].0.opacity(0.13)]
+        } else {
+            [run[1].0.opacity(0.18), run[2].0.opacity(0.14), run[3].0.opacity(0.16)]
+        }
+    } else {
+        let primary = cx.theme().primary;
+        if dark {
+            [primary.opacity(0.15), primary.opacity(0.11), primary.opacity(0.17)]
+        } else {
+            [primary.opacity(0.20), primary.opacity(0.15), primary.opacity(0.22)]
+        }
+    }
+}
+
+/// Opacity of the theme sidebar tint painted over native Windows 11 Mica.
+///
+/// Windows 11 Mica (`DWMSBT_MAINWINDOW`) is already a softly wallpaper-tinted
+/// system material (~92% tinted surface). Higher `strength_pct` (`10..=80`,
+/// default `40`) lets more native Mica shine through:
+/// - `80%` (maximum Mica strength) -> `0.00` (100% pure native Windows 11 Mica)
+/// - `40%` (default strength) -> `0.28` (clear Mica with a soft theme tint)
+/// - `10%` (subtle Mica strength) -> `0.49` (gentle Mica under theme chrome)
+pub fn mica_tint_alpha(strength_pct: u8) -> f32 {
+    let clamped = strength_pct.clamp(BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX);
+    (f32::from(BACKDROP_STRENGTH_MAX.saturating_sub(clamped)) * 0.007).clamp(0.0, 1.0)
+}
+
+/// Chrome tint over Windows 11 Mica, preserving a subtle [`Tone`]-aware tint
+/// floor when a non-neutral surface tone is active and staying crystal clear
+/// under [`Tone::Neutral`] or [`Mode::Black`].
+pub fn mica_chrome_fill(strength_pct: u8, cx: &App) -> Hsla {
+    backdrop_chrome_fill(BackdropKind::Mica, strength_pct, cx)
+}
+
+/// Opacity of the theme chrome tint painted over a native Windows 11 DWM material
+/// (`Mica`, `MicaAlt`, or `Acrylic`) under a neutral surface tone. Higher
+/// `strength_pct` (`10..=80`, default `40`) lets more of the native DWM surface
+/// show through (`80%` -> `0.00` pure native material).
+pub fn backdrop_tint_alpha(kind: BackdropKind, strength_pct: u8) -> f32 {
+    let clamped = strength_pct.clamp(BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX);
+    let remaining = f32::from(BACKDROP_STRENGTH_MAX.saturating_sub(clamped));
+    match kind {
+        BackdropKind::Mica | BackdropKind::MicaAlt => (remaining * 0.007).clamp(0.0, 1.0),
+        // Acrylic benefits from a slightly lighter tint veil so live frosted blur reads crisply.
+        BackdropKind::Acrylic => (remaining * 0.006).clamp(0.0, 1.0),
+        BackdropKind::None | BackdropKind::Image => 1.0,
+    }
+}
+
+/// Returns `true` when both a non-[`BackdropKind::None`] window backdrop and a
+/// non-[`Tone::Neutral`] surface tone are active simultaneously.
+///
+/// Settings UI uses this to show the calm blending caption
+/// (`common.appearance.backdrop.tone_blend_note`) without blocking the user.
+pub const fn backdrop_tone_conflict_hint(kind: BackdropKind, tone: Tone) -> bool {
+    !matches!(kind, BackdropKind::None) && !matches!(tone, Tone::Neutral)
+}
+
+/// Tone-aware chrome tint floor so non-neutral surface tones (`Warm`, `Navy`,
+/// `Custom`, and accent-tinted `Auto`) keep a cohesive colour presence over
+/// translucent backdrops instead of dropping to `0.0` at `80%` strength, while
+/// [`Tone::Neutral`] and [`Mode::Black`] remain crystal clear.
+fn tone_chrome_floor(kind: BackdropKind, tone: Tone, mode: Mode) -> f32 {
+    if mode == Mode::Black || tone == Tone::Neutral {
+        return 0.0;
+    }
+    match (kind, tone) {
+        (BackdropKind::None, _) | (_, Tone::Neutral) => 0.0,
+        (BackdropKind::Mica | BackdropKind::MicaAlt, Tone::Auto) => 0.14,
+        (BackdropKind::Mica | BackdropKind::MicaAlt, Tone::Warm | Tone::Navy | Tone::Custom) => 0.24,
+        (BackdropKind::Acrylic, Tone::Auto) => 0.12,
+        (BackdropKind::Acrylic, Tone::Warm | Tone::Navy | Tone::Custom) => 0.20,
+        (BackdropKind::Image, Tone::Auto) => 0.08,
+        (BackdropKind::Image, Tone::Warm | Tone::Navy | Tone::Custom) => 0.16,
+    }
+}
+
+/// Pure tone-aware opacity for window chrome (`titlebar` + `sidebar`) painted
+/// over `kind` at `strength_pct` (`10..=80`).
+///
+/// - Under [`Tone::Neutral`] or [`Mode::Black`], native DWM materials match
+///   [`backdrop_tint_alpha`] verbatim (reaching `0.0` pure glass at `80%`).
+/// - Under non-neutral tones (`Auto`, `Warm`, `Navy`, `Custom`), Porter-Duff
+///   composition with a subtle tone floor keeps the chosen surface tone visible
+///   and harmonized with the main content surface across the entire `10..=80%`
+///   range while remaining strictly monotonic.
+pub fn backdrop_chrome_alpha(
+    kind: BackdropKind,
+    strength_pct: u8,
+    tone: Tone,
+    mode: Mode,
+) -> f32 {
+    let clamped = strength_pct.clamp(BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX);
+    let base = match kind {
+        BackdropKind::None => return 1.0,
+        BackdropKind::Mica | BackdropKind::MicaAlt | BackdropKind::Acrylic => {
+            backdrop_tint_alpha(kind, clamped)
+        }
+        BackdropKind::Image => (1.0 - (f32::from(clamped) / 100.0) * 0.62).clamp(0.28, 0.96),
+    };
+    let floor = tone_chrome_floor(kind, tone, mode);
+    (floor + (1.0 - floor) * base).clamp(0.0, 1.0)
+}
+
+/// Pure tone-aware opacity for the main content page surface when `kind` is
+/// active at `strength_pct` (`10..=80`).
+///
+/// Returns `1.0` (fully opaque) for [`BackdropKind::None`], and a calibrated
+/// WCAG AA-safe translucency (`0.90..=0.98`) for `Mica`, `MicaAlt`, `Acrylic`,
+/// and `Image` so the transition between translucent chrome and the main page
+/// never looks abrupt or muddy while keeping foreground and muted text crisp.
+pub fn backdrop_page_alpha(
+    kind: BackdropKind,
+    strength_pct: u8,
+    tone: Tone,
+    mode: Mode,
+) -> f32 {
+    if kind == BackdropKind::None {
+        return 1.0;
+    }
+    let clamped = strength_pct.clamp(BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX);
+    let span = f32::from(BACKDROP_STRENGTH_MAX - BACKDROP_STRENGTH_MIN);
+    let frac = (f32::from(clamped - BACKDROP_STRENGTH_MIN) / span).clamp(0.0, 1.0);
+    let strong_surface =
+        mode == Mode::Black || matches!(tone, Tone::Warm | Tone::Navy | Tone::Custom);
+    let (at_min, at_max) = match (kind, strong_surface) {
+        (BackdropKind::Mica | BackdropKind::MicaAlt, false) => (0.97, 0.90),
+        (BackdropKind::Mica | BackdropKind::MicaAlt, true) => (0.98, 0.93),
+        (BackdropKind::Acrylic, false) => (0.97, 0.92),
+        (BackdropKind::Acrylic, true) => (0.98, 0.94),
+        (BackdropKind::Image, false) => (0.97, 0.92),
+        (BackdropKind::Image, true) => (0.98, 0.94),
+        (BackdropKind::None, _) => (1.0, 1.0),
+    };
+    (at_min + (at_max - at_min) * frac).clamp(0.90, 1.0)
+}
+
+/// Chrome tint (`titlebar` + `sidebar`) over `kind` at `strength` (`10..=80`),
+/// preserving a subtle [`Tone`]-aware tint floor when `Tone != Tone::Neutral`
+/// while keeping pure native Mica/Acrylic crystal clear under [`Tone::Neutral`].
+pub fn backdrop_chrome_fill(kind: BackdropKind, strength: u8, cx: &App) -> Hsla {
+    let choice = chosen(cx);
+    let alpha = backdrop_chrome_alpha(kind, strength, choice.tone(), choice.mode());
+    cx.theme().sidebar.opacity(alpha)
+}
+
+/// Main content page surface fill harmonized with `kind` at `strength`
+/// (`10..=80`). Returns clean opaque `theme.background` for [`BackdropKind::None`],
+/// and a calibrated WCAG AA-safe harmonious surface for `Mica`, `MicaAlt`,
+/// `Acrylic`, and `Image`.
+pub fn backdrop_page_fill(kind: BackdropKind, strength: u8, cx: &App) -> Hsla {
+    if kind == BackdropKind::None {
+        return cx.theme().background;
+    }
+    let choice = chosen(cx);
+    let alpha = backdrop_page_alpha(kind, strength, choice.tone(), choice.mode());
+    cx.theme().background.opacity(alpha)
+}
+
+/// What the chrome (title bar, sidebar) shows under the pointer: its accent,
+/// let through at 70%.
+pub fn chrome_hover(cx: &App) -> Hsla {
+    cx.theme().sidebar_accent.opacity(0.7)
+}
+
+/// The colours of what is drawn on top of a picture: the same in either
+/// mode, since the picture is what they have to be read against.
+pub struct OnPicture {
+    text: Hsla,
+    quiet_text: Hsla,
+    border: Hsla,
+    fill: Hsla,
+    fill_hover: Hsla,
+    fill_active: Hsla,
+}
+
+impl OnPicture {
+    pub fn text(&self) -> Hsla {
+        self.text
+    }
+
+    /// Secondary text: a little of the picture shows through.
+    pub fn quiet_text(&self) -> Hsla {
+        self.quiet_text
+    }
+
+    pub fn border(&self) -> Hsla {
+        self.border
+    }
+
+    /// The fill of a control laid over the picture.
+    pub fn fill(&self) -> Hsla {
+        self.fill
+    }
+
+    pub fn fill_hover(&self) -> Hsla {
+        self.fill_hover
+    }
+
+    pub fn fill_active(&self) -> Hsla {
+        self.fill_active
+    }
+}
+
+/// The plate a server's own message (its MOTD) is shown on, and the colour
+/// of what the message does not colour itself. The message is written for
+/// the game's dark screen, in the game's colours, so the plate is dark in
+/// either theme.
+pub fn server_message() -> (Hsla, Hsla) {
+    (solid(0x111214), solid(0xe4e4e7))
+}
+
+/// A colour that comes with what is shown rather than from the theme, such
+/// as one a server's message asks for: `#rrggbb`.
+pub fn colour_named(hex: &str) -> Option<Hsla> {
+    let digits = hex.trim().strip_prefix('#')?;
+    if digits.len() != 6 {
+        return None;
+    }
+    u32::from_str_radix(digits, 16).ok().map(solid)
+}
+
+/// What dims the window behind something laid over it, such as a drawer.
+pub fn scrim() -> Hsla {
+    solid(0x000000).opacity(0.25)
+}
+
+pub fn on_picture() -> OnPicture {
+    let white = solid(0xffffff);
+    let black = solid(0x000000);
+    OnPicture {
+        text: white,
+        quiet_text: white.opacity(0.9),
+        border: white.opacity(0.35),
+        fill: black.opacity(0.4),
+        fill_hover: black.opacity(0.55),
+        fill_active: black.opacity(0.65),
+    }
+}
+
+/// The shade laid over a picture that text sits on: a little at the top,
+/// none a third of the way down, most at the foot. Each with where it stands,
+/// from 0 at the top to 1 at the foot.
+pub fn picture_shade() -> [(Hsla, f32); 3] {
+    let shade = solid(0x08181c);
+    [(shade.opacity(0.3), 0.), (shade.opacity(0.), 0.34), (shade.opacity(0.8), 1.)]
+}
+
+/// The brand's own colours, from sky blue to green, as the logo and a
+/// picture drawn for an instance that has none run through them: each with
+/// where it stands along the way.
+pub fn brand_run() -> [(Hsla, f32); 4] {
+    [
+        (solid(0x8ce6ff), 0.),
+        (solid(0x3dd5ff), 0.24),
+        (solid(0x5fdfcb), 0.6),
+        (solid(0xa3ea6e), 1.),
+    ]
+}
+
+/// The web interface's type sizes that the kit's own scale has no step for.
+pub trait TypeScale: Styled + Sized {
+    /// The small size: captions, counts, second lines.
+    fn text_caption(self) -> Self {
+        self.text_size(CAPTION).line_height(rems(1.2))
+    }
+}
+
+impl<T: Styled> TypeScale for T {}
+
+/// The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`):
+/// second lines and counts; what a control and a label are written in; a
+/// heading over a group of fields.
+pub const CAPTION: Rems = Rems(0.8125);
+pub const BODY: Rems = Rems(0.8824);
+pub const HEADING: Rems = Rems(1.);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mica_tint_alpha_is_translucent_monotonic_and_pure_at_max_strength() {
+        let min_strength_alpha = mica_tint_alpha(BACKDROP_STRENGTH_MIN);
+        let default_alpha = mica_tint_alpha(BACKDROP_STRENGTH_DEFAULT);
+        let max_strength_alpha = mica_tint_alpha(BACKDROP_STRENGTH_MAX);
+
+        // Out-of-range inputs clamp cleanly to the [10, 80] domain.
+        assert_eq!(mica_tint_alpha(0), min_strength_alpha);
+        assert_eq!(mica_tint_alpha(100), max_strength_alpha);
+
+        // Max strength lets 100% native Windows 11 Mica show through.
+        assert_eq!(max_strength_alpha, 0.0);
+        // Default strength (40%) keeps a light theme tint without washing out Mica.
+        assert!(
+            (default_alpha - 0.28).abs() < 1e-5,
+            "unexpected default mica tint alpha: {default_alpha}"
+        );
+        // Even minimum strength stays genuinely translucent (< 0.55).
+        assert!(
+            min_strength_alpha < 0.55 && min_strength_alpha > default_alpha,
+            "unexpected min-strength mica tint alpha: {min_strength_alpha}"
+        );
+
+        // Strictly decreasing tint alpha as Mica strength increases.
+        let mut prev = mica_tint_alpha(BACKDROP_STRENGTH_MIN);
+        for strength in (BACKDROP_STRENGTH_MIN + 1)..=BACKDROP_STRENGTH_MAX {
+            let next = mica_tint_alpha(strength);
+            assert!(
+                next < prev,
+                "expected mica_tint_alpha({strength})={next} < previous {prev}"
+            );
+            prev = next;
+        }
+
+        // Mica Alt matches Mica tint curve; Acrylic stays slightly clearer and still reaches 0.0 at 80%.
+        assert_eq!(
+            backdrop_tint_alpha(BackdropKind::MicaAlt, BACKDROP_STRENGTH_DEFAULT),
+            backdrop_tint_alpha(BackdropKind::Mica, BACKDROP_STRENGTH_DEFAULT)
+        );
+        let acrylic_default = backdrop_tint_alpha(BackdropKind::Acrylic, BACKDROP_STRENGTH_DEFAULT);
+        assert!(acrylic_default > 0.15 && acrylic_default < default_alpha);
+        assert_eq!(
+            backdrop_tint_alpha(BackdropKind::Acrylic, BACKDROP_STRENGTH_MAX),
+            0.0
+        );
+        assert_eq!(
+            backdrop_tint_alpha(BackdropKind::None, BACKDROP_STRENGTH_DEFAULT),
+            1.0
+        );
+        assert_eq!(BackdropKind::named("mica_alt"), Some(BackdropKind::MicaAlt));
+        assert_eq!(BackdropKind::named("acrylic"), Some(BackdropKind::Acrylic));
+    }
+
+    #[test]
+    fn backdrop_tone_conflict_hint_flags_only_non_none_backdrop_with_non_neutral_tone() {
+        for &tone in Tone::ALL {
+            assert!(
+                !backdrop_tone_conflict_hint(BackdropKind::None, tone),
+                "solid backdrop never conflicts with tone {tone:?}"
+            );
+        }
+        for &kind in BackdropKind::ALL {
+            assert!(
+                !backdrop_tone_conflict_hint(kind, Tone::Neutral),
+                "neutral tone never conflicts with backdrop {kind:?}"
+            );
+        }
+        for kind in [
+            BackdropKind::Mica,
+            BackdropKind::MicaAlt,
+            BackdropKind::Acrylic,
+            BackdropKind::Image,
+        ] {
+            for tone in [Tone::Auto, Tone::Warm, Tone::Navy, Tone::Custom] {
+                assert!(
+                    backdrop_tone_conflict_hint(kind, tone),
+                    "expected conflict hint for {kind:?} + {tone:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn backdrop_chrome_alpha_keeps_neutral_crystal_clear_and_preserves_colored_tone_floor() {
+        for &tone in Tone::ALL {
+            for &mode in Mode::ALL {
+                assert_eq!(
+                    backdrop_chrome_alpha(BackdropKind::None, BACKDROP_STRENGTH_MAX, tone, mode),
+                    1.0
+                );
+            }
+        }
+
+        // Neutral and OLED Black keep pure native Mica/MicaAlt/Acrylic at 80% strength.
+        for kind in [BackdropKind::Mica, BackdropKind::MicaAlt, BackdropKind::Acrylic] {
+            for &(tone, mode) in &[
+                (Tone::Neutral, Mode::Light),
+                (Tone::Neutral, Mode::Dark),
+                (Tone::Warm, Mode::Black),
+                (Tone::Custom, Mode::Black),
+            ] {
+                assert_eq!(
+                    backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, tone, mode),
+                    0.0,
+                    "expected pure glass for {kind:?} under ({tone:?}, {mode:?})"
+                );
+                assert_eq!(
+                    backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_DEFAULT, tone, mode),
+                    backdrop_tint_alpha(kind, BACKDROP_STRENGTH_DEFAULT)
+                );
+            }
+        }
+
+        // Colored tones retain a non-zero tint floor even at 80% strength and stay strictly monotonic.
+        for kind in [
+            BackdropKind::Mica,
+            BackdropKind::MicaAlt,
+            BackdropKind::Acrylic,
+            BackdropKind::Image,
+        ] {
+            for mode in [Mode::Light, Mode::Dark] {
+                let neutral_max = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, Tone::Neutral, mode);
+                let auto_max = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, Tone::Auto, mode);
+                let warm_max = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, Tone::Warm, mode);
+                let navy_max = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, Tone::Navy, mode);
+                let custom_max = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MAX, Tone::Custom, mode);
+
+                assert!(
+                    auto_max > neutral_max,
+                    "Auto tone must preserve subtle tint floor over Neutral for {kind:?}"
+                );
+                assert!(
+                    warm_max > auto_max && warm_max == navy_max && warm_max == custom_max,
+                    "Explicit chromatic tones must preserve stronger tint floor for {kind:?}"
+                );
+                if kind.is_windows_material() {
+                    let min_warm = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MIN, Tone::Warm, mode);
+                    assert!(
+                        min_warm < 0.65 && warm_max >= 0.18,
+                        "Win11 material {kind:?} under Warm must remain both tinted and translucent: min={min_warm}, max={warm_max}"
+                    );
+                }
+
+                // Strictly monotonically decreasing from strength 10% to 80%.
+                for tone in [Tone::Neutral, Tone::Auto, Tone::Warm, Tone::Navy, Tone::Custom] {
+                    let mut prev = backdrop_chrome_alpha(kind, BACKDROP_STRENGTH_MIN, tone, mode);
+                    for strength in (BACKDROP_STRENGTH_MIN + 1)..=BACKDROP_STRENGTH_MAX {
+                        let next = backdrop_chrome_alpha(kind, strength, tone, mode);
+                        assert!(
+                            next < prev,
+                            "expected monotonic decrease for {kind:?}/{tone:?}/{mode:?} at {strength}%: {next} < {prev}"
+                        );
+                        prev = next;
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn backdrop_page_alpha_preserves_wcag_aa_contrast_across_all_tones_and_backdrops() {
+        let luminance = |rgb: Rgba| {
+            let lin = |c: f32| {
+                let c = c.clamp(0.0, 1.0);
+                if c <= 0.040_45 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b)
+        };
+        let contrast = |a: Rgba, b: Rgba| {
+            let (la, lb) = (luminance(a), luminance(b));
+            (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+        };
+        let composite_over = |fg: Hsla, alpha: f32, bg: Rgba| {
+            let f = Rgba::from(fg);
+            Rgba {
+                r: f.r * alpha + bg.r * (1.0 - alpha),
+                g: f.g * alpha + bg.g * (1.0 - alpha),
+                b: f.b * alpha + bg.b * (1.0 - alpha),
+                a: 1.0,
+            }
+        };
+
+        // BackdropKind::None is always 100% opaque.
+        for &tone in Tone::ALL {
+            for &mode in Mode::ALL {
+                assert_eq!(backdrop_page_alpha(BackdropKind::None, 80, tone, mode), 1.0);
+            }
+        }
+
+        // Simulated worst-case surface behind the page (light mode over dark wallpaper,
+        // dark mode over bright frosted Win11 Acrylic ~#525252).
+        let dark_underlay = Rgba {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0,
+        };
+        let bright_dark_acrylic_underlay = Rgba {
+            r: 0.32,
+            g: 0.32,
+            b: 0.32,
+            a: 1.0,
+        };
+
+        for (mode, dark) in [(Mode::Light, false), (Mode::Dark, true), (Mode::Black, true)] {
+            for accent in [Accent::Neo, Accent::Mono, Accent::Emerald, Accent::Amber, Accent::Sky] {
+                for tone in [Tone::Auto, Tone::Neutral, Tone::Warm, Tone::Navy, Tone::Custom] {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone)
+                        .keeping_custom_tone(Hex::new(0x5b, 0x7f, 0xd6));
+                    let tok = palette::tokens(&look, dark);
+                    let worst_underlay = if dark {
+                        bright_dark_acrylic_underlay
+                    } else {
+                        dark_underlay
+                    };
+                    for kind in [
+                        BackdropKind::Mica,
+                        BackdropKind::MicaAlt,
+                        BackdropKind::Acrylic,
+                        BackdropKind::Image,
+                    ] {
+                        let a_min = backdrop_page_alpha(kind, BACKDROP_STRENGTH_MIN, tone, mode);
+                        let a_max = backdrop_page_alpha(kind, BACKDROP_STRENGTH_MAX, tone, mode);
+                        assert!(a_min > a_max && a_max >= 0.90 && a_min <= 0.99);
+
+                        let effective_page = composite_over(tok.background, a_max, worst_underlay);
+                        let fg_ratio = contrast(Rgba::from(tok.foreground), effective_page);
+                        let muted_ratio = contrast(Rgba::from(tok.muted_foreground), effective_page);
+                        assert!(
+                            fg_ratio >= 7.0,
+                            "foreground contrast too low ({fg_ratio:.2}:1) for {mode:?}/{accent:?}/{tone:?}/{kind:?}"
+                        );
+                        assert!(
+                            muted_ratio >= 4.5,
+                            "muted_foreground contrast failed WCAG AA ({muted_ratio:.2}:1) for {mode:?}/{accent:?}/{tone:?}/{kind:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The button (`button.tsx`), with `FAST` (`120ms ease_out_quint`) hover,
+//! active, and selected color micro-transitions (`0` idle frames at rest).
+
+use std::rc::Rc;
+
+use gpui_kit::base::Button as BaseButton;
+use gpui_kit::component::menu::DropdownMenu;
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Sizable as _, ThemeStyled as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::{
+    BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, radius_control_sm,
+    radius_control_xs, radius_lg,
+};
+
+use crate::motion::transition_color;
+use crate::{keyboard_focus, mixed};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Look {
+    Primary,
+    Outline,
+    Secondary,
+    Ghost,
+    Destructive,
+    /// Filled with the red itself: the one press that cannot be taken back.
+    Danger,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Size {
+    Xs,
+    Sm,
+    Default,
+    Lg,
+}
+
+#[derive(Clone, Copy, Default)]
+struct ButtonInteraction {
+    hovered: bool,
+    pressed: bool,
+}
+
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// A button. Filled and quiet looks, four sizes, a label, an icon before it,
+/// or an icon alone.
+#[derive(IntoElement)]
+pub struct Button {
+    id: ElementId,
+    /// The kit's button, kept from the start so that what is asked of this
+    /// one as an element (a listener, a menu hung on it) lands on it.
+    base: BaseButton,
+    look: Look,
+    size: Size,
+    label: Option<SharedString>,
+    icon: Option<Icon>,
+    disabled: bool,
+    loading: bool,
+    selected: bool,
+    tooltip: Option<SharedString>,
+    on_click: Option<ClickHandler>,
+    children: Vec<AnyElement>,
+    style: StyleRefinement,
+}
+
+impl Button {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        let id = id.into();
+        Self {
+            base: BaseButton::new(id.clone()),
+            id,
+            look: Look::Outline,
+            size: Size::Default,
+            label: None,
+            icon: None,
+            disabled: false,
+            loading: false,
+            selected: false,
+            tooltip: None,
+            on_click: None,
+            children: Vec::new(),
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// The one thing most worth doing where it stands.
+    pub fn primary(mut self) -> Self {
+        self.look = Look::Primary;
+        self
+    }
+
+    pub fn outline(mut self) -> Self {
+        self.look = Look::Outline;
+        self
+    }
+
+    pub fn secondary(mut self) -> Self {
+        self.look = Look::Secondary;
+        self
+    }
+
+    /// No fill until it is pointed at.
+    pub fn ghost(mut self) -> Self {
+        self.look = Look::Ghost;
+        self
+    }
+
+    /// For what removes something: red on a wash of red.
+    pub fn danger(mut self) -> Self {
+        self.look = Look::Destructive;
+        self
+    }
+
+    /// For the last press before something is gone for good: white on red.
+    pub fn danger_filled(mut self) -> Self {
+        self.look = Look::Danger;
+        self
+    }
+
+    pub fn xsmall(mut self) -> Self {
+        self.size = Size::Xs;
+        self
+    }
+
+    pub fn small(mut self) -> Self {
+        self.size = Size::Sm;
+        self
+    }
+
+    pub fn large(mut self) -> Self {
+        self.size = Size::Lg;
+        self
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// An icon before the label, or by itself. It takes the size that goes
+    /// with the button's.
+    pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// At work on what it was pressed for: it turns, and cannot be pressed.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// The one of several that is chosen, or the one whose menu is open.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    pub fn on_click(mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+}
+
+/// So that a popover or a menu can hold it as its trigger.
+impl Selectable for Button {
+    fn selected(self, selected: bool) -> Self {
+        Button::selected(self, selected)
+    }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+}
+
+impl Styled for Button {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl InteractiveElement for Button {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.base.interactivity()
+    }
+}
+
+/// `.dropdown_menu(...)`: the kit's menu, opened by this button.
+impl DropdownMenu for Button {}
+
+impl ParentElement for Button {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (focus, ringed) = keyboard_focus(&self.id, window, cx);
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let (height, pad, gap, icon_size) = match self.size {
+            Size::Xs => (CONTROL_XS, 0.625, 0.25, 0.875),
+            Size::Sm => (CONTROL_SM, 0.75, 0.375, 1.),
+            Size::Default => (CONTROL, 0.875, 0.5, 1.),
+            Size::Lg => (CONTROL_LG, 1., 0.5, 1.),
+        };
+        let radius = match self.size {
+            Size::Xs => radius_control_xs(cx),
+            Size::Sm => radius_control_sm(cx),
+            Size::Default | Size::Lg => radius_lg(cx),
+        };
+        let (foreground, muted, background) = (theme.foreground, theme.muted, theme.background);
+        let pressed_muted = mixed(foreground, 0.06, muted);
+        let clear = gpui_kit::transparent_black();
+
+        let (fill, fill_hover, fill_active, text, border, border_hover) = match self.look {
+            Look::Primary => (
+                theme.primary,
+                theme.primary_hover,
+                theme.primary_active,
+                theme.primary_foreground,
+                clear,
+                clear,
+            ),
+            Look::Outline if dark => (
+                theme.input.opacity(0.3),
+                theme.input.opacity(0.5),
+                theme.input.opacity(0.7),
+                foreground,
+                theme.input,
+                theme.input,
+            ),
+            Look::Outline => (
+                background,
+                muted,
+                pressed_muted,
+                foreground,
+                theme.border,
+                mixed(foreground, 0.18, background),
+            ),
+            Look::Secondary => (
+                theme.secondary,
+                mixed(foreground, 0.05, theme.secondary),
+                mixed(foreground, 0.09, theme.secondary),
+                theme.secondary_foreground,
+                clear,
+                clear,
+            ),
+            Look::Ghost if dark => (
+                clear,
+                muted.opacity(0.5),
+                muted.opacity(0.7),
+                foreground,
+                clear,
+                clear,
+            ),
+            Look::Ghost => (clear, muted, pressed_muted, foreground, clear, clear),
+            Look::Destructive => {
+                let (rest, hover, active) = if dark { (0.2, 0.3, 0.4) } else { (0.1, 0.2, 0.25) };
+                (
+                    theme.danger.opacity(rest),
+                    theme.danger.opacity(hover),
+                    theme.danger.opacity(active),
+                    theme.danger,
+                    clear,
+                    clear,
+                )
+            }
+            Look::Danger => (
+                theme.danger,
+                theme.danger_hover,
+                theme.danger_active,
+                theme.danger_foreground,
+                clear,
+                clear,
+            ),
+        };
+
+        let is_disabled = self.disabled || self.loading;
+        let ix_state = window.use_keyed_state((self.id.clone(), "ix"), cx, |_, _| {
+            ButtonInteraction::default()
+        });
+        let snap = *ix_state.read(cx);
+
+        let (target_bg, target_border) = if is_disabled {
+            (fill, border)
+        } else if snap.pressed {
+            (fill_active, border_hover)
+        } else if self.selected || snap.hovered {
+            (fill_hover, border_hover)
+        } else {
+            (fill, border)
+        };
+
+        let animated_bg = transition_color((self.id.clone(), "bg"), target_bg, FAST, window, cx);
+        let animated_border =
+            transition_color((self.id.clone(), "bd"), target_border, FAST, window, cx);
+
+        let icon_alone = self.label.is_none() && self.children.is_empty();
+        let leading = if self.loading {
+            Some(Spinner::new().small().color(text).into_any_element())
+        } else {
+            self.icon
+                .map(|icon| icon.size(rems(icon_size)).flex_shrink_0().into_any_element())
+        };
+
+        let ix_hover = ix_state.clone();
+        let ix_down = ix_state.clone();
+        let ix_up = ix_state;
+
+        let width_constrained =
+            self.style.size.width.is_some() || self.style.max_size.width.is_some();
+        let label_el = self.label.map(|label| {
+            if width_constrained {
+                div().min_w_0().truncate().child(label).into_any_element()
+            } else {
+                label.into_any_element()
+            }
+        });
+
+        let mut button = self
+            .base
+            .track_focus(&focus)
+            .h(height)
+            .flex_shrink_0()
+            .gap(rems(gap))
+            .rounded(radius)
+            .border_1()
+            .border_color(animated_border)
+            .bg(animated_bg)
+            .text_color(text)
+            .text_size(if self.size == Size::Xs { CAPTION } else { BODY })
+            // Override `gpui-base`'s `line_height(relative(1.))`: with `overflow_hidden()`
+            // (`.truncate()`) children, `1.0x` slices off DirectWrite Latin/CJK descenders
+            // (`g`, `y`, `p`, `q`, `j`) whose `ascent + descent` reaches ~1.45× `font_size`.
+            .line_height(relative(1.45))
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .cursor_pointer()
+            .map(|this| {
+                if icon_alone {
+                    this.w(height)
+                } else {
+                    this.px(rems(pad))
+                }
+            })
+            .on_hover(move |hovered, _, cx| {
+                ix_hover.update(cx, |s, cx| {
+                    let next = *hovered;
+                    let changed = s.hovered != next || (!next && s.pressed);
+                    s.hovered = next;
+                    if !next {
+                        s.pressed = false;
+                    }
+                    if changed && !is_disabled {
+                        cx.notify();
+                    }
+                });
+            })
+            .when(!is_disabled, move |this| {
+                this.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    ix_down.update(cx, |s, cx| {
+                        if !s.pressed {
+                            s.pressed = true;
+                            cx.notify();
+                        }
+                    });
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    ix_up.update(cx, |s, cx| {
+                        if s.pressed {
+                            s.pressed = false;
+                            cx.notify();
+                        }
+                    });
+                })
+            })
+            .styles(|styles| styles.disabled(|style| style.opacity(0.5).cursor_default()))
+            .selected(self.selected)
+            .disabled(is_disabled)
+            .children(leading)
+            .children(label_el)
+            .children(self.children);
+
+        button.style().refine(&self.style);
+        if ringed {
+            button = button.focus_ring_style(window, cx);
+        }
+        if let Some(tooltip) = self.tooltip {
+            button = button.tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx));
+        }
+        match self.on_click {
+            Some(on_click) => button.on_click(move |event, window, cx| on_click(event, window, cx)),
+            None => button,
+        }
+    }
+}

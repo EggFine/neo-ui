@@ -1,0 +1,33 @@
+# Rust / Cargo
+/target
+**/*.rs.bk
+*.pdb
+
+# Packaging & release artifacts
+/dist
+*.AppImage
+*.dmg
+*.deb
+
+# Python helper scripts bytecode
+__pycache__/
+*.py[cod]
+
+# Logs
+/logs
+*.log
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local sandbox data for --data=<folder> testing
+/.sandbox

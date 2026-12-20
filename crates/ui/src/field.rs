@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! What goes round a control in a form (`field.tsx`): its label over it, a
+//! line about it under it; and several of them under one heading.
+
+use std::rc::Rc;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+use neo_look::{BODY, CAPTION, HEADING};
+
+type Described = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// A control with its label and what is said about it.
+#[derive(IntoElement)]
+pub struct Field {
+    label: Option<SharedString>,
+    description: Option<Described>,
+    beside: bool,
+    children: Vec<AnyElement>,
+    style: StyleRefinement,
+}
+
+/// A field, to be given a label and a control.
+pub fn field() -> Field {
+    Field {
+        label: None,
+        description: None,
+        beside: false,
+        children: Vec::new(),
+        style: StyleRefinement::default(),
+    }
+}
+
+impl Field {
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// A line about the control, in the quiet colour.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        let description: SharedString = description.into();
+        self.description = Some(Rc::new(move |_, cx| {
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(description.clone())
+                .into_any_element()
+        }));
+        self
+    }
+
+    /// The same line, drawn by the caller: for one that says what went wrong,
+    /// in another colour.
+    pub fn description_fn<E: IntoElement>(mut self, describe: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.description = Some(Rc::new(move |window, cx| describe(window, cx).into_any_element()));
+        self
+    }
+
+    /// The label and its line at the left, the control at the right: for a
+    /// switch, which is small and says nothing by itself.
+    pub fn horizontal(mut self) -> Self {
+        self.beside = true;
+        self
+    }
+}
+
+impl Styled for Field {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl ParentElement for Field {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Field {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let label = self.label.map(|label| {
+            div()
+                .text_size(BODY)
+                .font_weight(FontWeight::MEDIUM)
+                .child(label)
+        });
+        let description = self.description.map(|describe| {
+            div()
+                .text_size(CAPTION)
+                .line_height(relative(1.625))
+                .child(describe(window, cx))
+        });
+        let mut field = div().flex().w_full().min_w_0().gap_2();
+        field = if self.beside {
+            field
+                .items_center()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(rems(0.125))
+                        .children(label)
+                        .children(description),
+                )
+                .children(self.children)
+        } else {
+            field
+                .flex_col()
+                .children(label)
+                .children(self.children)
+                .children(description)
+        };
+        field.style().refine(&self.style);
+        field
+    }
+}
+
+/// Fields one under another, as far apart as fields are.
+pub fn fields() -> Div {
+    div().flex().flex_col().w_full().gap_5()
+}
+
+/// Fields side by side in two columns, or one under another where there is
+/// not the room. A field that should take both columns says `.col_span_full()`.
+pub fn field_grid(window: &Window) -> Div {
+    let wide = window.viewport_size().width >= window.rem_size() * TWO_COLUMNS_FROM;
+    div()
+        .grid()
+        .w_full()
+        .gap_4()
+        .grid_cols(if wide { 2 } else { 1 })
+}
+
+/// How wide the window is, in rems, before fields go two to a row.
+const TWO_COLUMNS_FROM: f32 = 56.;
+
+/// Fields under one heading.
+#[derive(IntoElement)]
+pub struct FieldSet {
+    legend: SharedString,
+    children: Vec<AnyElement>,
+}
+
+/// A set of fields, under what they are together.
+pub fn field_set(legend: impl Into<SharedString>) -> FieldSet {
+    FieldSet {
+        legend: legend.into(),
+        children: Vec::new(),
+    }
+}
+
+impl ParentElement for FieldSet {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for FieldSet {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            // The heading sits close over its fields: a legend, on the web,
+            // is not one of the things the set spaces apart.
+            .gap(rems(0.375))
+            .child(
+                div()
+                    .text_size(HEADING)
+                    .line_height(rems(1.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.legend),
+            )
+            .child(fields().children(self.children))
+    }
+}

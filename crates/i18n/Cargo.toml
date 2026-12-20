@@ -1,0 +1,16 @@
+[package]
+name = "neo-i18n"
+description = "Shared i18n dictionary and locale helpers for the Neo Launcher series"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+rust-i18n.workspace = true
+
+[lints]
+workspace = true

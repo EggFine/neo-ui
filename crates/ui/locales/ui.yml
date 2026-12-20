@@ -1,0 +1,127 @@
+_version: 2
+
+save_bar:
+  unsaved:
+    en: You have unsaved changes
+    zh-CN: 有未保存的更改
+  saved:
+    en: Saved
+    zh-CN: 已保存
+  blocked:
+    en: Can't Save Yet
+    zh-CN: 还不能保存
+  discard:
+    en: Discard
+    zh-CN: 放弃更改
+  save:
+    en: Save
+    zh-CN: 保存
+  save_hint:
+    en: Save (Ctrl+S)
+    zh-CN: 保存（Ctrl+S）
+
+states:
+  retry:
+    en: Retry
+    zh-CN: 重试
+  dismiss:
+    en: Dismiss
+    zh-CN: 关闭
+  clear_filters:
+    en: Clear Filters
+    zh-CN: 清除筛选
+  clear_search:
+    en: Clear Search
+    zh-CN: 清除搜索
+  refresh_failed:
+    en: Couldn't Refresh, Showing Earlier Results
+    zh-CN: 刷新失败，下面是上次读到的内容
+
+search_field:
+  placeholder:
+    en: Search
+    zh-CN: 搜索
+  clear:
+    en: Clear Search (Esc)
+    zh-CN: 清空搜索 (Esc)
+  items_total:
+    en: "%{total} items"
+    zh-CN: "%{total} 项"
+
+errors:
+  timeout:
+    en: Request timed out. Check your network connection and try again.
+    zh-CN: 网络请求超时，请检查网络连接后重试。
+  connection_refused:
+    en: Connection was refused by the remote host. Check that the service is running or verify your proxy settings.
+    zh-CN: 连接被目标服务器拒绝，请检查服务是否在线或代理设置。
+  connection_reset:
+    en: Connection was interrupted before completing. Please try again.
+    zh-CN: 网络连接意外中断，请重试。
+  dns:
+    en: Could not resolve the server address. Check your internet connection or DNS settings.
+    zh-CN: 无法解析服务器域名，请检查网络连接或 DNS 设置。
+  tls:
+    en: Secure connection (TLS/SSL) failed. Check your system clock, network proxy, or antivirus HTTPS scanning.
+    zh-CN: 安全连接（TLS/SSL）握手失败，请检查系统时间、代理设置或安全软件的 HTTPS 拦截。
+  proxy:
+    en: Proxy connection failed. Check your proxy host, port, and credentials in Settings.
+    zh-CN: 代理服务器连接失败，请在设置中检查代理地址、端口与认证信息。
+  network_unreachable:
+    en: Unable to reach the server. Check your network connection or try switching download mirror.
+    zh-CN: 无法连接到服务器，请检查网络连接或尝试切换下载源。
+  rate_limited:
+    en: Too many requests. Please wait a moment and try again.
+    zh-CN: 请求过于频繁，请稍候再试。
+  unauthorized:
+    en: Authentication expired or invalid. Please sign in again.
+    zh-CN: 身份验证已失效或凭证无效，请重新登录。
+  forbidden:
+    en: Access was denied by the server. Check your account permissions or API key.
+    zh-CN: 服务器拒绝访问，请检查账号权限或 API 密钥设置。
+  http_not_found:
+    en: The requested file or resource could not be found on the server.
+    zh-CN: 服务器上未找到请求的资源或文件。
+  server_unavailable:
+    en: The remote service is temporarily unavailable. Please try again later.
+    zh-CN: 远程服务暂时不可用，请稍后重试。
+  file_in_use:
+    en: The file is in use by another program. Close that program and try again.
+    zh-CN: 文件正被其他程序占用，请先关闭那个程序后重试。
+  disk_full:
+    en: Not enough free disk space to complete this operation.
+    zh-CN: 磁盘剩余空间不足，无法完成此操作。
+  permission_denied:
+    en: Permission denied. Check folder access permissions or run with sufficient rights.
+    zh-CN: 权限不足，无法读写目标目录或文件，请检查文件夹权限。
+  file_not_found:
+    en: The target file or folder could not be found.
+    zh-CN: 未找到目标文件或文件夹。
+  corrupt_archive:
+    en: The downloaded file or archive is incomplete or corrupted. Please try again.
+    zh-CN: 文件或压缩包校验失败（可能已损坏或下载不完整），请重新尝试。
+
+neo_chrome:
+  titlebar:
+    search_placeholder:
+      en: "Search..."
+      zh-CN: "搜索…"
+    fold_sidebar:
+      en: Fold sidebar
+      zh-CN: 收起侧边栏
+    unfold_sidebar:
+      en: Unfold sidebar
+      zh-CN: 展开侧边栏
+    back:
+      en: Back
+      zh-CN: 后退
+    forward:
+      en: Forward
+      zh-CN: 前进
+    to_light:
+      en: Switch to light mode
+      zh-CN: 切换到浅色模式
+    to_dark:
+      en: Switch to dark mode
+      zh-CN: 切换到深色模式
+

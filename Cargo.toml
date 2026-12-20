@@ -1,0 +1,101 @@
+# neo-ui: an app-agnostic desktop UI layer on GPUI Kit (controls, theme, desktop integration, i18n)
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+# GPL-3.0-only.
+license = "GPL-3.0-only"
+authors = ["EggFine"]
+repository = "https://github.com/EggFine/neo-ui"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unexpected_cfgs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "warn"
+
+[workspace.dependencies]
+gpui-kit = { version = "0.10.0", features = ["gpui-fast"] }
+rust-i18n = "4.2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+chrono = "0.4"
+anyhow = "1"
+futures = "0.3"
+parking_lot = "0.12"
+hex = "0.4"
+# The same image the renderer builds; here it makes thumbnails and decodes WebP/GIF hub banners & icons.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "ico"] }
+# The same reqwest the backend builds, so it is compiled once.
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
+url = { version = "2.5", features = ["serde"] }
+urlencoding = "2.1"
+raw-window-handle = "0.6"
+# The same sysinfo the backend builds: only OS version, RAM, and process inspection.
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+# The same serde and serde_json the backend builds: theme files are the web interface's JSON.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The same uuid the backend builds.
+uuid = { version = "1", features = ["v3", "v4", "v5", "serde"] }
+sha2 = "0.10"
+dirs = "6"
+tempfile = "3"
+lru = "0.19"
+tracing = "0.1"
+windows = "0.62"
+
+# This workspace's own crates.
+neo-i18n = { path = "crates/i18n" }
+neo-look = { path = "crates/look" }
+neo-runtime = { path = "crates/runtime" }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.dist]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+opt-level = "s"
+
+# Keep full optimization on GPU rendering, image decoding, cover masking, and 3D skin raster hot paths.
+[profile.dist.package.gpui-fast]
+opt-level = 3
+
+[profile.dist.package.gpui-fast-windows]
+opt-level = 3
+
+[profile.dist.package.image]
+opt-level = 3
+
+[profile.dev]
+debug = "line-tables-only"
+
+# A debug build is only usable when the renderer, text layout, and 3D skin rasterizer are optimised.
+[profile.dev.package]
+gpui-fast = { opt-level = 3 }
+gpui-base = { opt-level = 3 }
+gpui-component = { opt-level = 3 }
+gpui-kit = { opt-level = 3 }
+gpui-kit-assets = { opt-level = 3 }
+image = { opt-level = 3 }
+rustybuzz = { opt-level = 3 }
+taffy = { opt-level = 3 }
+ttf-parser = { opt-level = 3 }
+
+[profile.dev.package."*"]
+debug = false

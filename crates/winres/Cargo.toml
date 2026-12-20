@@ -1,0 +1,17 @@
+[package]
+name = "neo-winres"
+description = "Shared Windows resource (.rc/.res/manifest) build helper for NeoCraft and NeoServer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

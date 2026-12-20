@@ -1,0 +1,26 @@
+[package]
+name = "neo-gallery"
+description = "neo-ui Gallery: every control and shell piece of neo-ui, live, beside the code that draws it"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "neo-gallery"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+neo-i18n.workspace = true
+neo-look.workspace = true
+neo-ui.workspace = true
+rust-i18n.workspace = true
+
+[build-dependencies]
+neo-winres.workspace = true
+
+[lints]
+workspace = true

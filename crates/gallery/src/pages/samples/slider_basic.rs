@@ -1,0 +1,5 @@
+v_flex()
+    .w(rems(18.))
+    .gap_2()
+    .child(slider(&self.volume))
+    .child(format!("音量 {:.0}", self.volume_value))

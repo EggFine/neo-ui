@@ -1,0 +1,588 @@
+_version: 2
+
+app:
+  name:
+    en: neo-ui Gallery
+    zh-CN: neo-ui 组件展示
+
+ui:
+  copy:
+    en: Copy code
+    zh-CN: 复制代码
+  switch_language:
+    en: 中文
+    zh-CN: English
+
+nav:
+  search:
+    en: Search controls
+    zh-CN: 搜索组件
+  nothing:
+    en: Nothing matches.
+    zh-CN: 没有匹配的页面。
+  group:
+    start:
+      en: Get started
+      zh-CN: 开始
+    input:
+      en: Basic input
+      zh-CN: 基础输入
+    text:
+      en: Text
+      zh-CN: 文本
+    choose:
+      en: Choosing
+      zh-CN: 选择与切换
+    status:
+      en: Status and feedback
+      zh-CN: 状态与反馈
+    layout:
+      en: Layout
+      zh-CN: 布局
+    shell:
+      en: App shell
+      zh-CN: 应用外壳
+
+home:
+  intro:
+    en: "neo-ui is a desktop UI layer on GPUI Kit: controls, theming, desktop integration and wording shared by several apps. Every page here shows a piece live, with the code that draws it underneath; copy the code into your own view and it works the same."
+    zh-CN: neo-ui 是建在 GPUI Kit 上的桌面界面层，提供控件、主题、桌面集成和通用文案。这里的每一页都在上面实时展示一个组件，下面是画出它的代码。把代码复制到自己的视图里，效果一样。
+  step1:
+    title:
+      en: 1. Add the crates
+      zh-CN: 1. 加上依赖
+    body:
+      en: Pin neo-ui to a commit; the interface still changes with the apps built on it. Until gpui-fast 0.1.24 is out, the patch line keeps windows redrawing on Windows.
+      zh-CN: 把 neo-ui 钉在一个具体的提交上，接口还在随上面的应用一起变化。在 gpui-fast 0.1.24 发布之前，Windows 上需要最后那行补丁，窗口才会一直刷新。
+  step2:
+    title:
+      en: 2. Start the app
+      zh-CN: 2. 启动应用
+    body:
+      en: Initialise the kit, choose the language and the look, then open a window. Any neo-ui control can go in a view from here on.
+      zh-CN: 先初始化 GPUI Kit，再选好语言和外观，然后打开窗口。之后任何 neo-ui 控件都可以放进视图里。
+  step3:
+    title:
+      en: 3. Change the look
+      zh-CN: 3. 切换外观
+    body:
+      en: Light or dark, the accent, the tone, the corners and the size all come from one Look. Choose another and every control follows; the Appearance page does this live.
+      zh-CN: 明暗、强调色、底色、圆角和大小都由同一个 Look 决定。换一个，所有控件都会跟着变。“外观与主题”页可以实时试。
+  all:
+    en: Everything in the gallery
+    zh-CN: 全部页面
+
+page:
+  home:
+    title:
+      en: Home
+      zh-CN: 首页
+    summary:
+      en: What neo-ui is, how to add it to an app, and every page of the gallery.
+      zh-CN: neo-ui 是什么、怎么接入应用，以及展示程序里的所有页面。
+  appearance:
+    title:
+      en: Appearance
+      zh-CN: 外观与主题
+    summary:
+      en: The appearance settings the apps share. Change anything here and the whole gallery follows.
+      zh-CN: 各应用共用的外观设置面板。在这里改任何一项，整个展示程序都会跟着变。
+  tokens:
+    title:
+      en: Design tokens
+      zh-CN: 设计变量
+    summary:
+      en: The colours, corners, type sizes, control heights and durations every control is built from.
+      zh-CN: 所有控件共用的颜色、圆角、字号、控件高度和动画时长。
+  button:
+    title:
+      en: Button
+      zh-CN: 按钮
+    summary:
+      en: Starts an action. One primary button per area; the rest step back as secondary, outline or ghost.
+      zh-CN: 触发一个操作。一块区域里只放一个主按钮，其余用次要、描边或幽灵样式退后一步。
+  toggles:
+    title:
+      en: Switch and checkbox
+      zh-CN: 开关与勾选框
+    summary:
+      en: A switch takes effect at once; a checkbox is a choice that is saved or sent later.
+      zh-CN: 开关拨动后立即生效；勾选框是稍后一起保存或提交的选择。
+  segmented:
+    title:
+      en: Segmented
+      zh-CN: 分段选择
+    summary:
+      en: One of a few options, all in sight. For more than five, use a select.
+      zh-CN: 从几个选项里选一个，所有选项一眼可见。超过五个时改用下拉选择。
+  slider:
+    title:
+      en: Slider
+      zh-CN: 滑块
+    summary:
+      en: A value in a range, where the feel of it matters more than the exact number.
+      zh-CN: 在一个范围里取值，适合手感比精确数字更重要的场合。
+  colour:
+    title:
+      en: Colour picker
+      zh-CN: 颜色选择
+    summary:
+      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code.
+      zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值。
+  input:
+    title:
+      en: Input and textarea
+      zh-CN: 输入框
+    summary:
+      en: One line of text, or several. Prefixes and suffixes say what goes in.
+      zh-CN: 单行或多行文字。前缀和后缀说明里面该填什么。
+  search:
+    title:
+      en: Search field
+      zh-CN: 搜索框
+    summary:
+      en: Filters a list as you type, with a shortcut, a count of what matches and a busy state.
+      zh-CN: 边输入边筛选列表，带快捷键、匹配数量和搜索中的状态。
+  select:
+    title:
+      en: Select
+      zh-CN: 下拉选择
+    summary:
+      en: One of many options in a list that drops down, searchable from the keyboard.
+      zh-CN: 从下拉列表的众多选项里选一个，可以用键盘搜索。
+  tabs:
+    title:
+      en: Page tabs
+      zh-CN: 页签
+    summary:
+      en: Switches between views of the same thing, with counts and icons.
+      zh-CN: 在同一内容的几个视图之间切换，可以带数量和图标。
+  progress:
+    title:
+      en: Progress
+      zh-CN: 进度条
+    summary:
+      en: How far a task has come, or that it is at work when nobody can say how far.
+      zh-CN: 显示任务进行到哪了；说不准进度时，显示它正在工作。
+  tags:
+    title:
+      en: Tags and keys
+      zh-CN: 标签与快捷键
+    summary:
+      en: Short labels beside a name, and keys written the way the system writes them.
+      zh-CN: 名字旁边的简短标记，以及按系统习惯写出的按键。
+  states:
+    title:
+      en: Empty and error states
+      zh-CN: 空状态与错误
+    summary:
+      en: What a page says when it has nothing to show or could not load, and what to do next.
+      zh-CN: 页面没有内容或加载失败时说什么，以及下一步可以做什么。
+  saving:
+    title:
+      en: Saving and confirming
+      zh-CN: 保存与确认
+    summary:
+      en: The bar that holds unsaved changes, and the question asked before something cannot be undone.
+      zh-CN: 承载未保存改动的保存条，以及执行无法撤销的操作前的确认。
+  form:
+    title:
+      en: Forms
+      zh-CN: 表单
+    summary:
+      en: Fields with labels and descriptions, field sets, and the rows of a settings page.
+      zh-CN: 带标签和说明的字段、字段组，以及设置页里的设置行。
+  containers:
+    title:
+      en: Sections and surfaces
+      zh-CN: 折叠区与表面
+    summary:
+      en: A section that folds away, and the surfaces that set content apart.
+      zh-CN: 可以收起的区块，以及把内容区分开的几种表面。
+  headers:
+    title:
+      en: Headers and banners
+      zh-CN: 页头与横幅
+    summary:
+      en: The top of a detail page, a welcome banner and the heading over a section.
+      zh-CN: 详情页的页头、欢迎横幅和区块标题。
+  metrics:
+    title:
+      en: Metrics and tasks
+      zh-CN: 指标与任务
+    summary:
+      en: A strip of figures, a sparkline, and rows for tasks at work, done or failed.
+      zh-CN: 一排数字指标、迷你折线图，以及进行中、已完成和失败的任务行。
+  about:
+    title:
+      en: About
+      zh-CN: 关于
+    summary:
+      en: The About page the apps share, filled in for this gallery.
+      zh-CN: 各应用共用的“关于”页，这里填的是本展示程序自己的信息。
+
+sample:
+  tokens_colours:
+    title:
+      en: Colours
+      zh-CN: 颜色
+    note:
+      en: Read them from the theme, never write them out; they change with the look.
+      zh-CN: 颜色要从主题里读，不要写死，它们会随外观变化。
+  tokens_radii:
+    title:
+      en: Corners
+      zh-CN: 圆角
+    note:
+      en: Four steps, all following the roundness chosen in the look.
+      zh-CN: 四档圆角，都跟着外观里选的圆角程度走。
+  tokens_type:
+    title:
+      en: Type sizes
+      zh-CN: 字号
+    note:
+      en: In rem, so they grow with the interface size.
+      zh-CN: 单位是 rem，会随界面大小一起缩放。
+  tokens_controls:
+    title:
+      en: Control heights
+      zh-CN: 控件高度
+    note:
+      en: Buttons, fields and selects of one size stand level beside each other.
+      zh-CN: 同一档的按钮、输入框和下拉框并排时高度对齐。
+  tokens_motion:
+    title:
+      en: Durations
+      zh-CN: 动画时长
+    note:
+      en: Hover and press take FAST; things that open and move take BASE or SLOW.
+      zh-CN: 悬停和按下用 FAST，展开和移动用 BASE 或 SLOW。
+  button_variants:
+    title:
+      en: Variants
+      zh-CN: 样式
+    note:
+      en: Danger is for what removes something; filled danger for what cannot be undone.
+      zh-CN: 危险样式用于移除类操作，实心危险样式用于无法撤销的操作。
+  button_sizes:
+    title:
+      en: Sizes
+      zh-CN: 尺寸
+    note:
+      en: Small in toolbars and dense rows; large for the one action a page is about.
+      zh-CN: 工具栏和紧凑的行里用小号；页面的核心操作用大号。
+  button_icons:
+    title:
+      en: With icons
+      zh-CN: 带图标
+    note:
+      en: A button with only an icon needs a tooltip that says what it does.
+      zh-CN: 只有图标的按钮要加提示，说明它做什么。
+  button_states:
+    title:
+      en: States
+      zh-CN: 状态
+    note:
+      en: Loading keeps the button's width, so nothing beside it moves.
+      zh-CN: 加载中的按钮宽度不变，旁边的东西不会跟着动。
+  button_click:
+    title:
+      en: Handling a click
+      zh-CN: 响应点击
+    note:
+      en: cx.listener hands the view to the handler, to change its state and redraw.
+      zh-CN: cx.listener 把视图交给回调，在里面改状态再重绘。
+  switch_basic:
+    title:
+      en: Switch
+      zh-CN: 开关
+    note:
+      en: The handler gets what the switch would become.
+      zh-CN: 回调收到的是开关将要变成的状态。
+  checkbox_basic:
+    title:
+      en: Checkbox
+      zh-CN: 勾选框
+    note:
+      en: The label is part of the control; clicking it ticks the box.
+      zh-CN: 标签是控件的一部分，点标签也能勾选。
+  checkbox_all:
+    title:
+      en: Select all
+      zh-CN: 全选
+    note:
+      en: When only some are ticked, the parent shows as indeterminate.
+      zh-CN: 只勾了一部分时，上级显示为半选状态。
+  segmented_basic:
+    title:
+      en: Text choices
+      zh-CN: 文字选项
+    note:
+      en: The thumb slides to the chosen segment.
+      zh-CN: 选中块会滑到被选的那一段。
+  segmented_marks:
+    title:
+      en: With icons
+      zh-CN: 带图标
+    note:
+      en: An icon in front of each label, for choices people recognise by sight.
+      zh-CN: 每个选项前加图标，适合一看就认得出的选项。
+  segmented_kinds:
+    title:
+      en: Kinds
+      zh-CN: 变体
+    note:
+      en: Small, in a trough, joined, and disabled.
+      zh-CN: 小号、凹槽、相连和禁用。
+  slider_basic:
+    title:
+      en: Continuous
+      zh-CN: 连续取值
+    note:
+      en: Subscribe to the state's SliderEvent to follow the value.
+      zh-CN: 订阅状态的 SliderEvent 就能跟上当前值。
+  slider_steps:
+    title:
+      en: In steps
+      zh-CN: 分档
+    note:
+      en: The state's step snaps the thumb; here every quarter.
+      zh-CN: 状态里的 step 会让滑块按档位停，这里是每 25 一档。
+  colour_picker:
+    title:
+      en: Colour picker
+      zh-CN: 颜色选择器
+    note:
+      en: The picker is a view of its own; it emits ColourPicked when the colour changes.
+      zh-CN: 颜色选择器是一个独立视图，颜色变化时发出 ColourPicked 事件。
+  input_basic:
+    title:
+      en: Text field
+      zh-CN: 单行输入
+    note:
+      en: The text lives in an InputState the view creates once and keeps.
+      zh-CN: 文字存在 InputState 里，由视图创建一次并一直持有。
+  input_affixes:
+    title:
+      en: Prefix, suffix and clearing
+      zh-CN: 前缀、后缀和清除
+    note:
+      en: The clear button shows once there is text.
+      zh-CN: 有文字时才会出现清除按钮。
+  input_password:
+    title:
+      en: Password
+      zh-CN: 密码
+    note:
+      en: The state is created masked; the field hides what is typed.
+      zh-CN: 状态创建时设成 masked，输入的内容会被隐藏。
+  textarea_basic:
+    title:
+      en: Textarea
+      zh-CN: 多行输入
+    note:
+      en: The state sets how many rows it shows.
+      zh-CN: 显示几行由状态决定。
+  search_basic:
+    title:
+      en: Search field
+      zh-CN: 搜索框
+    note:
+      en: Press / to jump in. The count says how many of how many match.
+      zh-CN: 按 / 键可以直接聚焦。右侧显示匹配数和总数。
+  select_basic:
+    title:
+      en: Select
+      zh-CN: 下拉选择
+    note:
+      en: As tall as a field, to stand beside one in a form.
+      zh-CN: 和输入框一样高，适合放在表单里。
+  select_small:
+    title:
+      en: Small select
+      zh-CN: 小号下拉
+    note:
+      en: As tall as the small buttons, for a toolbar.
+      zh-CN: 和小号按钮一样高，适合放在工具栏里。
+  tabs_basic:
+    title:
+      en: Page tabs
+      zh-CN: 页面页签
+    note:
+      en: For the top of a page. The underline slides to the chosen tab.
+      zh-CN: 用在页面顶部，下划线会滑到选中的页签。
+  tabs_compact:
+    title:
+      en: Compact
+      zh-CN: 紧凑页签
+    note:
+      en: For tabs inside a page or a side panel.
+      zh-CN: 用在页面内部或侧边面板里。
+  progress_value:
+    title:
+      en: How far
+      zh-CN: 确定进度
+    note:
+      en: The value is out of a hundred.
+      zh-CN: 取值范围是 0 到 100。
+  progress_kinds:
+    title:
+      en: Working, failed and paused
+      zh-CN: 进行中、失败和暂停
+    note:
+      en: Loading runs a piece along the bar when nobody can say how far.
+      zh-CN: 说不准进度时用 loading，会有一段在进度条上来回跑。
+  tag_kinds:
+    title:
+      en: Kinds
+      zh-CN: 样式
+    note:
+      en: Chips are for filters people can take off.
+      zh-CN: chip 用于可以移除的筛选条件。
+  tag_small:
+    title:
+      en: Small
+      zh-CN: 小号
+    note:
+      en: Beside a name in a list row.
+      zh-CN: 用在列表行里的名字旁边。
+  kbd_keys:
+    title:
+      en: Keys
+      zh-CN: 按键
+    note:
+      en: format_shortcut_chord writes a chord the way the system does.
+      zh-CN: format_shortcut_chord 会按当前系统的习惯写出组合键。
+  empty_state:
+    title:
+      en: Empty state
+      zh-CN: 空状态
+    note:
+      en: Say what would be here, and how to get it there.
+      zh-CN: 说明这里本该有什么，以及怎么让它出现。
+  empty_inline:
+    title:
+      en: Inline
+      zh-CN: 内嵌
+    note:
+      en: Inside a list that filters found nothing, with a way to clear them.
+      zh-CN: 用在筛选后为空的列表里，附带清除筛选的按钮。
+  error_state:
+    title:
+      en: Error state
+      zh-CN: 错误状态
+    note:
+      en: What went wrong in plain words, and a retry that shows it is at work.
+      zh-CN: 用直白的话说明出了什么错，重试时显示正在进行。
+  inline_alert:
+    title:
+      en: Inline error
+      zh-CN: 内嵌错误提示
+    note:
+      en: For an error that belongs to one part of a page.
+      zh-CN: 用于只属于页面某一部分的错误。
+  save_bar:
+    title:
+      en: Save bar
+      zh-CN: 保存条
+    note:
+      en: Rises when there are unsaved changes; after saving it says so for a moment.
+      zh-CN: 有未保存的改动时升起；保存后会短暂显示“已保存”。
+  confirm_ask:
+    title:
+      en: Confirm
+      zh-CN: 确认对话框
+    note:
+      en: Ask only before what cannot be undone, and name it in the button.
+      zh-CN: 只在无法撤销的操作前询问，并把操作写在按钮上。
+  field_basic:
+    title:
+      en: Field
+      zh-CN: 字段
+    note:
+      en: A label over the control and a description under it.
+      zh-CN: 控件上方是标签，下方是说明。
+  field_set:
+    title:
+      en: Field set
+      zh-CN: 字段组
+    note:
+      en: Fields that belong together, under one heading.
+      zh-CN: 把相关的字段放在同一个标题下。
+  field_horizontal:
+    title:
+      en: Side by side
+      zh-CN: 横向字段
+    note:
+      en: The label on the left and the control on the right, for switches.
+      zh-CN: 标签在左、控件在右，适合开关。
+  setting_rows:
+    title:
+      en: Setting rows
+      zh-CN: 设置行
+    note:
+      en: The rows of a settings page; stacked puts the control under the name.
+      zh-CN: 设置页里的行；stacked 把控件放在名称下方。
+  collapse_section:
+    title:
+      en: Collapsible section
+      zh-CN: 折叠区
+    note:
+      en: The view keeps whether it is open; the section animates the height.
+      zh-CN: 是否展开由视图保存，高度变化由折叠区负责动画。
+  surfaces:
+    title:
+      en: Surfaces
+      zh-CN: 表面
+    note:
+      en: Inset sinks into the page; floating rises over it.
+      zh-CN: inset 嵌进页面，floating 浮在页面上方。
+  entity_header:
+    title:
+      en: Entity header
+      zh-CN: 详情页头
+    note:
+      en: The top of a detail page, with its status, version and actions.
+      zh-CN: 详情页顶部，带状态、版本和操作按钮。
+  hero_banner:
+    title:
+      en: Hero banner
+      zh-CN: 欢迎横幅
+    note:
+      en: The first thing on a home page.
+      zh-CN: 放在首页最上方。
+  section_header:
+    title:
+      en: Section header
+      zh-CN: 区块标题
+    note:
+      en: The heading over a run of cards, with actions on the right.
+      zh-CN: 一组卡片上方的标题，右侧放操作。
+  kpi_strip:
+    title:
+      en: Figures
+      zh-CN: 指标条
+    note:
+      en: A few figures side by side; a sparkline shows how one has moved.
+      zh-CN: 几个数字并排；迷你折线图显示数值的变化。
+  sparkline:
+    title:
+      en: Sparkline
+      zh-CN: 迷你折线图
+    note:
+      en: A line of recent values, scaled to the largest.
+      zh-CN: 最近一段数值连成的线，按最大值缩放。
+  task_rows:
+    title:
+      en: Task rows
+      zh-CN: 任务行
+    note:
+      en: A task at work shows its progress, speed and time left; a failed one says why.
+      zh-CN: 进行中的任务显示进度、速度和剩余时间；失败的任务说明原因。
+  about_page:
+    title:
+      en: About page
+      zh-CN: “关于”页
+    note:
+      en: The app passes in its name, version, links and legal lines; the page lays them out.
+      zh-CN: 应用传入名称、版本、链接和法律声明，页面负责排版。

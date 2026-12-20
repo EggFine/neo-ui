@@ -48,8 +48,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # What this repository holds; the checks below read their crate lists from here.
 REPO_CONFIG = {
-    'forbid_unsafe': ['runtime', 'media'],
-    'ui_layer': {'winres': 'neo-winres', 'desktop': 'neo-desktop', 'runtime': 'neo-runtime', 'i18n': 'neo-i18n', 'look': 'neo-look', 'media': 'neo-media', 'ui': 'neo-ui'},
+    'forbid_unsafe': ['runtime', 'media', 'gallery'],
+    'ui_layer': {'winres': 'neo-winres', 'desktop': 'neo-desktop', 'runtime': 'neo-runtime', 'i18n': 'neo-i18n', 'look': 'neo-look', 'media': 'neo-media', 'ui': 'neo-ui', 'gallery': 'neo-gallery'},
     'common_dictionary': 'neo-i18n',
     'mc_dictionary': None,
     'arch': [],

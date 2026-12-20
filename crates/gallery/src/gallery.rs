@@ -1,0 +1,489 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The gallery's window: the title bar, the sidebar of pages, and the page.
+//!
+//! The samples' own state lives here too, in the fields their code names
+//! (`self.clicks`, `self.volume`…): a sample reads as it would in any view.
+
+use std::time::Duration;
+
+use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::component::select::SelectState;
+use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, IndexPath, Sizable as _, StyledExt as _, h_flex, v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::{Hex, Mode};
+use neo_ui::neo_chrome::{
+    NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
+};
+use neo_ui::neo_settings::neo_chrome_row;
+use neo_ui::{
+    ColourPicked, ColourPicker, Input, SmoothScroll, SmoothScrollExt as _, primary_shortcut,
+};
+
+use crate::nav::{GROUPS, Page, group_title};
+use crate::{app_icon, pages, ui_text};
+
+actions!(neo_gallery, [FocusSearch]);
+
+const KEY_CONTEXT: &str = "NeoGallery";
+
+pub fn bind_keys(cx: &mut App) {
+    let binding = primary_shortcut("cmd-k", "ctrl-k", FocusSearch, Some(KEY_CONTEXT), cx);
+    cx.bind_keys([binding]);
+}
+
+/// How wide the sidebar is.
+const SIDEBAR_WIDTH: Rems = Rems(15.5);
+/// How wide a page's column grows at most.
+const PAGE_WIDTH: Rems = Rems(56.);
+
+pub struct Gallery {
+    page: Page,
+    back: Vec<Page>,
+    forward: Vec<Page>,
+    sidebar_folded: bool,
+    search: Entity<InputState>,
+    nav_scroll: SmoothScroll,
+    page_scroll: SmoothScroll,
+    focus: FocusHandle,
+
+    // The samples' state, by the names their code uses.
+    pub(crate) clicks: usize,
+    pub(crate) wifi: bool,
+    pub(crate) airplane: bool,
+    pub(crate) chores: [bool; 3],
+    pub(crate) agree: bool,
+    pub(crate) view: usize,
+    pub(crate) align: usize,
+    pub(crate) density: usize,
+    pub(crate) volume: Entity<SliderState>,
+    pub(crate) volume_value: f32,
+    pub(crate) brightness: Entity<SliderState>,
+    pub(crate) picker: Entity<ColourPicker>,
+    pub(crate) picked: Hex,
+    pub(crate) name: Entity<InputState>,
+    pub(crate) password: Entity<InputState>,
+    pub(crate) site: Entity<InputState>,
+    pub(crate) notes: Entity<TextareaState>,
+    pub(crate) query: Entity<InputState>,
+    pub(crate) searching: bool,
+    pub(crate) fruit: Entity<SelectState<Vec<SharedString>>>,
+    pub(crate) sort: Entity<SelectState<Vec<SharedString>>>,
+    pub(crate) tab: usize,
+    pub(crate) inner_tab: usize,
+    pub(crate) progress: f32,
+    pub(crate) retrying: bool,
+    pub(crate) dirty: bool,
+    pub(crate) saving: bool,
+    pub(crate) just_saved: bool,
+    pub(crate) deleted: bool,
+    pub(crate) advanced_open: bool,
+
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Gallery {
+    pub fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(ui_text!("nav.search")));
+        let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(40.));
+        let brightness = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .step(25.)
+                .default_value(50.)
+        });
+        let picked = Hex::new(0x3d, 0xd5, 0xff);
+        let picker = cx.new(|cx| ColourPicker::new(picked, window, cx));
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder("你的名字"));
+        let password = cx.new(|cx| {
+            InputState::new(window, cx)
+                .masked(true)
+                .default_value("hunter2")
+        });
+        let site = cx.new(|cx| InputState::new(window, cx).default_value("neo-ui.dev"));
+        let notes = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(3)
+                .placeholder("写点什么…")
+        });
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder("搜索组件"));
+        let fruit = cx.new(|cx| {
+            let items: Vec<SharedString> = vec!["苹果".into(), "香蕉".into(), "樱桃".into()];
+            SelectState::new(items, Some(IndexPath::new(0)), window, cx)
+        });
+        let sort = cx.new(|cx| {
+            let items: Vec<SharedString> = vec!["最新".into(), "最热".into(), "名称".into()];
+            SelectState::new(items, Some(IndexPath::new(1)), window, cx)
+        });
+
+        let subscriptions = vec![
+            cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.nav_scroll.set_offset(point(px(0.), px(0.)));
+                    cx.notify();
+                }
+            }),
+            cx.subscribe(&volume, |this, _, event: &SliderEvent, cx| {
+                let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
+                if let SliderValue::Single(value) = value {
+                    this.volume_value = *value;
+                    cx.notify();
+                }
+            }),
+            cx.subscribe(&picker, |this, _, ColourPicked(hex): &ColourPicked, cx| {
+                this.picked = *hex;
+                cx.notify();
+            }),
+        ];
+
+        Self {
+            page,
+            back: Vec::new(),
+            forward: Vec::new(),
+            sidebar_folded: false,
+            search,
+            nav_scroll: SmoothScroll::new(),
+            page_scroll: SmoothScroll::new(),
+            focus: cx.focus_handle(),
+            clicks: 0,
+            wifi: true,
+            airplane: false,
+            chores: [true, false, false],
+            agree: false,
+            view: 0,
+            align: 1,
+            density: 1,
+            volume,
+            volume_value: 40.,
+            brightness,
+            picker,
+            picked,
+            name,
+            password,
+            site,
+            notes,
+            query,
+            searching: false,
+            fruit,
+            sort,
+            tab: 0,
+            inner_tab: 0,
+            progress: 0.4,
+            retrying: false,
+            dirty: true,
+            saving: false,
+            just_saved: false,
+            deleted: false,
+            advanced_open: false,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    pub(crate) fn open(&mut self, page: Page, cx: &mut Context<Self>) {
+        if page == self.page {
+            return;
+        }
+        self.back.push(self.page);
+        self.forward.clear();
+        self.show(page, cx);
+    }
+
+    fn go_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = self.back.pop() {
+            self.forward.push(self.page);
+            self.show(page, cx);
+        }
+    }
+
+    fn go_forward(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = self.forward.pop() {
+            self.back.push(self.page);
+            self.show(page, cx);
+        }
+    }
+
+    fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        self.page_scroll = SmoothScroll::new();
+        cx.notify();
+    }
+
+    /// Runs `then` on the gallery after `delay`: for the samples that show a
+    /// moment of work (saving, retrying).
+    pub(crate) fn after(
+        &mut self,
+        delay: Duration,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+    ) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update(cx, |this, cx| {
+                then(this, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn switch_locale(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let next = if neo_i18n::is_zh() { "en" } else { "zh-CN" };
+        self.set_locale(next, window, cx);
+    }
+
+    pub(crate) fn set_locale(&mut self, locale: &str, window: &mut Window, cx: &mut Context<Self>) {
+        neo_i18n::set_locale(locale);
+        self.search.update(cx, |state, cx| {
+            state.set_placeholder(ui_text!("nav.search"), window, cx)
+        });
+        cx.refresh_windows();
+    }
+
+    fn render_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
+        let props = NeoTitlebarProps::new(
+            ui_text!("app.name"),
+            img(app_icon()).size(rems(1.5)).flex_shrink_0(),
+        )
+        .search_placeholder(ui_text!("nav.search"))
+        .shortcut_hint(if cx.platform_info().is_mac() {
+            "⌘K"
+        } else {
+            "Ctrl K"
+        })
+        .sidebar_folded(self.sidebar_folded)
+        .history(NeoTitlebarHistory::new(
+            !self.back.is_empty(),
+            !self.forward.is_empty(),
+        ))
+        .is_dark(cx.theme().is_dark())
+        .push_right(
+            neo_ui::Button::new("gallery-locale")
+                .ghost()
+                .small()
+                .icon(Lucide::Languages)
+                .tooltip(ui_text!("ui.switch_language"))
+                .on_click(cx.listener(|this, _, window, cx| this.switch_locale(window, cx))),
+        );
+
+        let fold = cx.weak_entity();
+        let back = cx.weak_entity();
+        let forward = cx.weak_entity();
+        let search = self.search.clone();
+        let callbacks = NeoTitlebarCallbacks::new()
+            .on_toggle_sidebar(move |_, cx| {
+                let _ = fold.update(cx, |this, cx| {
+                    this.sidebar_folded = !this.sidebar_folded;
+                    cx.notify();
+                });
+            })
+            .on_back(move |_, cx| {
+                let _ = back.update(cx, |this, cx| this.go_back(cx));
+            })
+            .on_forward(move |_, cx| {
+                let _ = forward.update(cx, |this, cx| this.go_forward(cx));
+            })
+            .on_open_search(move |window, cx| {
+                search.update(cx, |state, cx| state.focus(window, cx));
+            })
+            .on_toggle_dark(|_, _, cx| {
+                let look = neo_look::chosen(cx);
+                let mode = if look.mode().is_dark() {
+                    Mode::Light
+                } else {
+                    Mode::Dark
+                };
+                neo_look::choose(look.with_mode(mode), cx);
+            });
+        render_neo_titlebar(props, callbacks, window, cx)
+    }
+
+    fn render_nav_row(
+        &self,
+        page: Page,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let active = page == self.page;
+        let theme = cx.theme();
+        let (primary, muted) = (theme.primary, theme.muted_foreground);
+        neo_chrome_row(
+            ElementId::Name(format!("gallery-nav-{}", page.id()).into()),
+            active,
+            window,
+            cx,
+        )
+        .h(rems(2.125))
+        .gap(rems(0.625))
+        .px(rems(0.5625))
+        .child(
+            Icon::new(page.icon())
+                .size(rems(1.0625))
+                .text_color(if active { primary } else { muted }),
+        )
+        .child(div().flex_1().min_w_0().truncate().child(page.title()))
+        .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
+    }
+
+    fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme();
+        let (muted, sidebar_fg) = (theme.muted_foreground, theme.sidebar_foreground);
+        let query = self.search.read(cx).value();
+        let mut body = v_flex().gap(px(1.)).pb_3();
+        if query.trim().is_empty() {
+            for group in GROUPS {
+                body = body.child(
+                    div()
+                        .pt_3()
+                        .pb_1()
+                        .px(rems(0.5625))
+                        .text_xs()
+                        .font_medium()
+                        .text_color(muted)
+                        .child(group_title(group)),
+                );
+                for page in group.pages {
+                    body = body.child(self.render_nav_row(*page, window, cx));
+                }
+            }
+        } else {
+            let found: Vec<Page> = Page::all().filter(|page| page.matches(&query)).collect();
+            body = body.pt_2();
+            if found.is_empty() {
+                body = body.child(
+                    div()
+                        .px(rems(0.5625))
+                        .py_2()
+                        .text_sm()
+                        .text_color(muted)
+                        .child(ui_text!("nav.nothing")),
+                );
+            }
+            for page in found {
+                body = body.child(self.render_nav_row(page, window, cx));
+            }
+        }
+
+        v_flex()
+            .w(SIDEBAR_WIDTH)
+            .h_full()
+            .flex_shrink_0()
+            .px_2()
+            .pt_1()
+            .gap_1()
+            .text_color(sidebar_fg)
+            .child(
+                Input::new(&self.search)
+                    .small()
+                    .cleanable(true)
+                    .prefix(Icon::new(Lucide::Search).xsmall().text_color(muted)),
+            )
+            .child(
+                div()
+                    .id("gallery-nav-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .smooth_y_scrollbar_with(&self.nav_scroll)
+                    .child(body),
+            )
+    }
+
+    fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let page = self.page;
+        let body = pages::render(self, page, window, cx);
+        let theme = cx.theme();
+        let header = v_flex()
+            .gap_2()
+            .child(
+                div()
+                    .text_2xl()
+                    .font_semibold()
+                    .text_color(theme.foreground)
+                    .child(page.title()),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(page.summary()),
+            )
+            .when_some(page.import(), |d, import| {
+                d.child(div().pt_2().child(crate::code::code_block(
+                    &format!("gallery-import-{}", page.id()),
+                    import,
+                    cx,
+                )))
+            });
+
+        div()
+            .id(ElementId::Name(
+                format!("gallery-page-{}", page.id()).into(),
+            ))
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(theme.background)
+            .rounded_tl(neo_look::radius_xl(cx))
+            .border_t_1()
+            .border_l_1()
+            .border_color(theme.border)
+            .smooth_y_scrollbar_with(&self.page_scroll)
+            .child(
+                h_flex().w_full().justify_center().child(
+                    v_flex()
+                        .w_full()
+                        .max_w(PAGE_WIDTH)
+                        .px_8()
+                        .pt_7()
+                        .pb_12()
+                        .gap_8()
+                        .child(header)
+                        .child(body),
+                ),
+            )
+            .into_any_element()
+    }
+}
+
+impl Focusable for Gallery {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for Gallery {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title_bar = self.render_title_bar(window, cx);
+        let sidebar = (!self.sidebar_folded).then(|| self.render_sidebar(window, cx));
+        let page = self.render_page(window, cx);
+        let theme = cx.theme();
+        v_flex()
+            .id("neo-gallery")
+            .key_context(KEY_CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
+                this.search.update(cx, |state, cx| state.focus(window, cx));
+            }))
+            .size_full()
+            .bg(theme.sidebar)
+            .text_color(theme.foreground)
+            .font_family(theme.font_family.clone())
+            .child(title_bar)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .items_stretch()
+                    .children(sidebar)
+                    .child(page),
+            )
+    }
+}

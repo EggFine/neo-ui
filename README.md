@@ -18,6 +18,18 @@ A desktop UI layer on [GPUI Kit](https://github.com/longbridge/gpui-kit): contro
 | `neo-media` | 图片解码限额、缓存和延迟释放 | Image decoding limits, caches and deferred release |
 | `neo-i18n` | 中英文通用词典（`common.*`）和各 crate 共用的文案宏 | Shared Chinese and English dictionary (`common.*`) and the text macro every crate uses |
 | `neo-winres` | 在 `build.rs` 里生成 Windows 资源（图标、版本信息、清单） | Windows resources from `build.rs` (icon, version info, manifest) |
+| `neo-gallery` | 组件展示程序：每个控件和外壳组件的实时效果，以及画出它的代码 | The gallery app: every control and shell piece live, with the code that draws it |
+
+## 组件展示 / Gallery
+
+`neo-gallery` 把所有组件实时摆出来，每个示例下面就是画出它的代码，复制到自己的视图里就能用。外观、主题、明暗和语言都能在程序里切换。Windows、macOS 和 Linux 的打包版在 [Releases](https://github.com/EggFine/neo-ui/releases) 里，也可以从源码运行：
+
+`neo-gallery` shows every piece live, each sample above the code that draws it, ready to copy into your own view. The look, the theme, light or dark and the language can all be switched inside it. Builds for Windows, macOS and Linux are on [Releases](https://github.com/EggFine/neo-ui/releases); or run it from source:
+
+```bash
+cargo run -p neo-gallery
+cargo run -p neo-gallery -- --lang=en --dark --page=button
+```
 
 ## 用法 / Usage
 

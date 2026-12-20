@@ -1,0 +1,10 @@
+h_flex()
+    .items_start()
+    .gap_6()
+    .child(self.picker.clone())
+    .child(
+        v_flex()
+            .gap_2()
+            .child(div().size_12().rounded_full().bg(neo_look::picked(self.picked)))
+            .child(self.picked.text()),
+    )

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! Layout: form fields, setting rows, collapsible sections and surfaces.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};
+use neo_ui::{
+    Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields,
+    floating, inset, separator,
+};
+
+use crate::gallery::Gallery;
+use crate::sample::Sample;
+
+impl Gallery {
+    pub(super) fn form_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "field_basic",
+                include_str!("samples/field_basic.rs"),
+                include!("samples/field_basic.rs"),
+            ),
+            Sample::new(
+                "field_set",
+                include_str!("samples/field_set.rs"),
+                include!("samples/field_set.rs"),
+            ),
+            Sample::new(
+                "field_horizontal",
+                include_str!("samples/field_horizontal.rs"),
+                include!("samples/field_horizontal.rs"),
+            ),
+            Sample::new(
+                "setting_rows",
+                include_str!("samples/setting_rows.rs"),
+                include!("samples/setting_rows.rs"),
+            ),
+        ]
+    }
+
+    pub(super) fn container_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "collapse_section",
+                include_str!("samples/collapse_section.rs"),
+                include!("samples/collapse_section.rs"),
+            ),
+            Sample::new(
+                "surfaces",
+                include_str!("samples/surfaces.rs"),
+                include!("samples/surfaces.rs"),
+            ),
+        ]
+    }
+}

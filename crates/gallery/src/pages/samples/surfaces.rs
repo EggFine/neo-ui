@@ -1,0 +1,6 @@
+v_flex()
+    .w_full()
+    .gap_4()
+    .child(inset(cx).p_4().child("inset：嵌在页面里，放次要内容。"))
+    .child(separator(cx))
+    .child(floating(cx).p_4().child("floating：浮在内容上面，比如弹出层。"))

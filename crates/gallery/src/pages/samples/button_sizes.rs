@@ -1,0 +1,7 @@
+h_flex()
+    .items_center()
+    .gap_2()
+    .child(Button::new("xs").outline().xsmall().label("特小"))
+    .child(Button::new("sm").outline().small().label("小"))
+    .child(Button::new("md").outline().label("默认"))
+    .child(Button::new("lg").outline().large().label("大"))

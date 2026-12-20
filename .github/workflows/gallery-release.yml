@@ -1,0 +1,164 @@
+name: Gallery release
+
+# Builds neo-ui Gallery (crates/gallery) for Windows, macOS and Linux and, for
+# a `gallery-v*` tag, publishes the three packages as a GitHub release.
+# Run it by hand to build the packages without releasing them.
+
+on:
+  push:
+    tags:
+      - 'gallery-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gallery-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match `[toolchain].channel` in `rust-toolchain.toml`.
+  RUST_TOOLCHAIN: '1.100.0'
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x64
+            os: windows-latest
+          - label: macos-arm64
+            os: macos-latest
+          - label: linux-x64
+            os: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: gallery-v1-${{ runner.os }}
+
+      - name: Install Linux desktop system libraries
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libxcb-render0-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev \
+            libvulkan-dev libasound2-dev libssl-dev
+
+      - name: Build the gallery
+        run: cargo build --locked --profile dist -p neo-gallery
+
+      - name: Package
+        id: package
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          name="neo-gallery-${version}-${{ matrix.label }}"
+          mkdir -p out
+          case "${{ runner.os }}" in
+            Windows)
+              mkdir -p "stage/$name"
+              cp target/dist/neo-gallery.exe LICENSE "stage/$name/"
+              (cd stage && 7z a -tzip "../out/$name.zip" "$name" > /dev/null)
+              ;;
+            macOS)
+              app="stage/neo-ui Gallery.app"
+              mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+              cp target/dist/neo-gallery "$app/Contents/MacOS/"
+              cp crates/gallery/assets/icon.icns "$app/Contents/Resources/AppIcon.icns"
+              cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>neo-ui Gallery</string>
+            <key>CFBundleDisplayName</key><string>neo-ui Gallery</string>
+            <key>CFBundleIdentifier</key><string>io.github.eggfine.neo-gallery</string>
+            <key>CFBundleExecutable</key><string>neo-gallery</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${version}</string>
+            <key>CFBundleVersion</key><string>${version}</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+              # Not notarised: an ad-hoc signature keeps the bundle whole.
+              codesign --force --deep --sign - "$app"
+              cp LICENSE stage/
+              (cd stage && ditto -c -k --keepParent "neo-ui Gallery.app" "../out/$name.zip")
+              ;;
+            Linux)
+              mkdir -p "stage/$name"
+              cp target/dist/neo-gallery LICENSE "stage/$name/"
+              tar -C stage -czf "out/$name.tar.gz" "$name"
+              ;;
+          esac
+          ls -l out
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-${{ matrix.label }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/gallery-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check the tag against the crate's version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          tag="${GITHUB_REF_NAME#gallery-v}"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the workspace version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l packages
+          gh release create "$GITHUB_REF_NAME" packages/* \
+            --title "neo-ui Gallery ${{ steps.version.outputs.version }}" \
+            --notes-file .github/gallery-release-notes.md

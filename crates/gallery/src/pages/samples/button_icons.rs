@@ -1,0 +1,6 @@
+h_flex()
+    .gap_2()
+    .child(Button::new("download").primary().icon(IconName::Download).label("下载"))
+    .child(Button::new("refresh").outline().icon(IconName::RefreshCw).label("刷新"))
+    .child(Button::new("settings").ghost().icon(IconName::Settings).tooltip("设置"))
+    .child(Button::new("trash").ghost().icon(IconName::Trash).tooltip("删除"))

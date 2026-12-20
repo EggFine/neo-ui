@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! Text and choosing: fields, the search field, selects and page tabs.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
+use gpui_kit::*;
+use neo_ui::{
+    Input, PageTab, PageTabs, PageTabsVariant, SearchField, Switch, Textarea, select, select_small,
+};
+
+use crate::gallery::Gallery;
+use crate::sample::Sample;
+
+impl Gallery {
+    pub(super) fn input_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "input_basic",
+                include_str!("samples/input_basic.rs"),
+                include!("samples/input_basic.rs"),
+            ),
+            Sample::new(
+                "input_affixes",
+                include_str!("samples/input_affixes.rs"),
+                include!("samples/input_affixes.rs"),
+            ),
+            Sample::new(
+                "input_password",
+                include_str!("samples/input_password.rs"),
+                include!("samples/input_password.rs"),
+            ),
+            Sample::new(
+                "textarea_basic",
+                include_str!("samples/textarea_basic.rs"),
+                include!("samples/textarea_basic.rs"),
+            ),
+        ]
+    }
+
+    pub(super) fn search_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![Sample::new(
+            "search_basic",
+            include_str!("samples/search_basic.rs"),
+            include!("samples/search_basic.rs"),
+        )]
+    }
+
+    pub(super) fn select_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "select_basic",
+                include_str!("samples/select_basic.rs"),
+                include!("samples/select_basic.rs"),
+            ),
+            Sample::new(
+                "select_small",
+                include_str!("samples/select_small.rs"),
+                include!("samples/select_small.rs"),
+            ),
+        ]
+    }
+
+    pub(super) fn tab_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "tabs_basic",
+                include_str!("samples/tabs_basic.rs"),
+                include!("samples/tabs_basic.rs"),
+            ),
+            Sample::new(
+                "tabs_compact",
+                include_str!("samples/tabs_compact.rs"),
+                include!("samples/tabs_compact.rs"),
+            ),
+        ]
+    }
+}

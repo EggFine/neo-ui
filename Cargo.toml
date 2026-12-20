@@ -60,6 +60,8 @@ windows = "0.62"
 neo-i18n = { path = "crates/i18n" }
 neo-look = { path = "crates/look" }
 neo-runtime = { path = "crates/runtime" }
+neo-ui = { path = "crates/ui" }
+neo-winres = { path = "crates/winres" }
 
 [profile.release]
 opt-level = 3

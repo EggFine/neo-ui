@@ -4576,6 +4576,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "neo-gallery"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "neo-i18n",
+ "neo-look",
+ "neo-ui",
+ "neo-winres",
+ "rust-i18n",
+]
+
+[[package]]
 name = "neo-i18n"
 version = "0.1.0"
 dependencies = [

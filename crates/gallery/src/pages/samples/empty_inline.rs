@@ -1,0 +1,5 @@
+EmptyState::new("没有匹配的结果")
+    .inline()
+    .icon(IconName::SearchX)
+    .description("换个关键词试试。")
+    .action(ClearFiltersButton::new("clear").on_click(|_, _, _| {}))

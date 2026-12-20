@@ -1,0 +1,5 @@
+h_flex()
+    .gap_2()
+    .child(Tag::primary().small().child("新"))
+    .child(Tag::secondary().small().child("v1.2"))
+    .child(Tag::outline().small().child("只读"))

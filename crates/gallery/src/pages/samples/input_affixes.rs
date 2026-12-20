@@ -1,0 +1,10 @@
+Input::new(&self.site)
+    .prefix(Icon::new(IconName::Globe).xsmall())
+    .suffix(
+        div()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child("已验证"),
+    )
+    .cleanable(true)
+    .w(rems(22.))

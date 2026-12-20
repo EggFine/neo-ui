@@ -1,0 +1,6 @@
+v_flex()
+    .w(rems(22.))
+    .gap_4()
+    .child(Progress::new("working").loading(true))
+    .child(Progress::new("failed").value(72.).danger())
+    .child(Progress::new("paused").value(35.).muted())

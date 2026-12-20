@@ -1,6 +1,6 @@
 # 架构说明
 
-neo-ui 是 NeoCraft 和 NeoServer 共用的界面层，7 个 crate 都和具体产品无关：不依赖任何 Minecraft 的 crate，代码、文案和测试里也不出现 Minecraft 相关的词（由 `scripts/check-guardrails.py --all-strict` 的 `ui-layer` 检查）。
+neo-ui 是 NeoCraft 和 NeoServer 共用的界面层，7 个库 crate 和组件展示程序都和具体产品无关：不依赖任何 Minecraft 的 crate，代码、文案和测试里也不出现 Minecraft 相关的词（由 `scripts/check-guardrails.py --all-strict` 的 `ui-layer` 检查）。
 
 ## 四个仓库
 
@@ -25,7 +25,7 @@ neo-ui  ←  neo-mc-kit  ←  NeoCraft
 - **“关于”页**：网站、联系方式、法律声明和许可证链接都是 `NeoAboutProduct` 的参数。
 - **文案**：`neo-i18n` 只放通用文字（`common.*`），产品自己的词典由各自的 crate 提供。
 
-## crate（7 个）
+## crate（7 个库，加一个展示程序）
 
 | crate | 职责 |
 | --- | --- |
@@ -36,3 +36,4 @@ neo-ui  ←  neo-mc-kit  ←  NeoCraft
 | `neo-media` | `#![forbid(unsafe_code)]` 共享图片解码限额、96×96 高斯光晕光栅化、`O(1)` `BoundedLru`、`StaleImageQueue` 延迟 VRAM 释放队列与防 SSRF 可热换代理 `HttpImageCache` |
 | `neo-i18n` | Neo 系列共享国际化字典（`common.yml`）、唯一 `define_crate_text_macro!` 宏生成器、语言切换辅助与统一品牌 URL 常量 |
 | `neo-winres` | 双端共享 `build.rs` Windows `.rc`/`.res`/Manifest 资源生成辅助（自动探测 Windows SDK，零个人本机路径） |
+| `neo-gallery` | 组件展示程序（可执行文件，不给别的 crate 依赖）：每页一个组件，示例放在 `src/pages/samples/` 下，一个文件一个表达式，页面用 `include!` 运行、用 `include_str!` 显示，所以屏幕上的代码就是画出示例的代码；发版走 `.github/workflows/gallery-release.yml`，打 `gallery-v<版本>` 标签即发布到 Releases |

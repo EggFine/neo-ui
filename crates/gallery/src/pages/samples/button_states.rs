@@ -1,0 +1,5 @@
+h_flex()
+    .gap_2()
+    .child(Button::new("off").primary().label("不可用").disabled(true))
+    .child(Button::new("busy").outline().label("提交中").loading(true))
+    .child(Button::new("on").outline().label("已选中").selected(true))

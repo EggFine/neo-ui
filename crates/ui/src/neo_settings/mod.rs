@@ -19,7 +19,7 @@ pub mod chrome;
 pub use about::{
     NeoAboutActionCallback, NeoAboutActions, NeoAboutChannelStyle, NeoAboutCopyObserver,
     NeoAboutIcon, NeoAboutLink, NeoAboutProduct, NeoAboutSectionWrapper, NeoContact,
-    fallback_os_summary, render_neo_about,
+    fallback_os_summary, render_neo_about, website_host,
 };
 pub use appearance::{
     NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID, NeoAccentSelectCallback,

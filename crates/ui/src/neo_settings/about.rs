@@ -90,6 +90,17 @@ impl NeoAboutIcon {
     }
 }
 
+/// What the website button says when the app names nothing else: the site
+/// it opens, without scheme, `www.` or path (`https://www.example.com/a`
+/// reads `example.com`).
+pub fn website_host(url: &str) -> SharedString {
+    let bare = url.trim();
+    let bare = bare.split_once("://").map_or(bare, |(_, rest)| rest);
+    let bare = bare.strip_prefix("www.").unwrap_or(bare);
+    let host = bare.split(['/', '?', '#']).next().unwrap_or(bare);
+    SharedString::from(host.to_string())
+}
+
 /// Builds a concise cross-platform fallback OS description (`"Windows, x86_64"`).
 pub fn fallback_os_summary() -> SharedString {
     let os = match std::env::consts::OS {
@@ -110,6 +121,8 @@ pub struct NeoAboutProduct {
     pub channel_style: NeoAboutChannelStyle,
     /// Website opened by the hero's button; no button when empty.
     pub website_url: SharedString,
+    /// What the website button says; the site's host when `None`.
+    pub website_label: Option<SharedString>,
     pub os_summary: SharedString,
     pub data_dir_display: Option<SharedString>,
     pub version_report_override: Option<SharedString>,
@@ -135,6 +148,7 @@ impl NeoAboutProduct {
             channel_badge: None,
             channel_style: NeoAboutChannelStyle::Primary,
             website_url: SharedString::default(),
+            website_label: None,
             os_summary: fallback_os_summary(),
             data_dir_display: None,
             version_report_override: None,
@@ -153,6 +167,12 @@ impl NeoAboutProduct {
     ) -> Self {
         self.channel_badge = Some(badge.into());
         self.channel_style = style;
+        self
+    }
+
+    /// What the website button says instead of the site's host.
+    pub fn website_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.website_label = Some(label.into());
         self
     }
 
@@ -351,6 +371,10 @@ pub fn render_neo_about(
 
     let version_report = product.version_report();
     let website_url = product.website_url.clone();
+    let website_said = product
+        .website_label
+        .clone()
+        .unwrap_or_else(|| website_host(&website_url));
     let feedback_desc = product.feedback_desc.clone();
     let contacts_list = product.contacts.clone();
     let legal_lines = product.legal_lines.clone();
@@ -429,7 +453,7 @@ pub fn render_neo_about(
                     .outline()
                     .small()
                     .icon(Lucide::ExternalLink)
-                    .label(neo_i18n::text("common.about.website"))
+                    .label(website_said)
                     .on_click(move |_, _, cx| cx.open_url(website_url.as_ref())),
             )
         });
@@ -702,6 +726,14 @@ pub fn render_neo_about(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    fn the_website_button_names_the_site_it_opens() {
+        assert_eq!(website_host("https://neomc.dev").as_ref(), "neomc.dev");
+        assert_eq!(website_host("https://neomc.dev/launcher").as_ref(), "neomc.dev");
+        assert_eq!(website_host("https://www.example.com/?a=1").as_ref(), "example.com");
+        assert_eq!(website_host("example.org").as_ref(), "example.org");
+    }
 
     #[::core::prelude::v1::test]
     fn neo_about_product_starts_without_product_content_and_reports_its_version() {

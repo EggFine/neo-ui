@@ -210,10 +210,11 @@ mod imp {
         let Ok(meta) = fs::symlink_metadata(sock_path) else {
             return;
         };
-        if !meta.file_type().is_symlink() && meta.file_type().is_socket() {
-            if let Err(err) = fs::remove_file(sock_path) {
-                tracing::debug!(path = %sock_path.display(), %err, "failed to remove stale IPC socket");
-            }
+        if !meta.file_type().is_symlink()
+            && meta.file_type().is_socket()
+            && let Err(err) = fs::remove_file(sock_path)
+        {
+            tracing::debug!(path = %sock_path.display(), %err, "failed to remove stale IPC socket");
         }
     }
 

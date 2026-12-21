@@ -248,6 +248,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     rows confirm a copy as the About page does (`copy_and_flash`), which
     repaints the window by itself: `on_copied` is told once a copy, where
     `on_copy_notify` was also called at the end of the confirmation.
+  - `chrome::HeroBanner` and `chrome::EntityHeader`, as `NeoHeroBanner`
+    and `NeoEntityHeader` were, with `EntityIcon`, `StatusIndicator` and
+    `Breadcrumb` (`Breadcrumb::new(label)`, and `.on_click(f)` for one that
+    leads back, in place of `label_only` and `clickable`). Their fields are
+    neo-ui's own now, set through their setters.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -294,7 +299,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and `NeoNavSelectCallback`; `neo_chrome_row_state` is neo-ui's own.
 - In `neo_chrome`: `ChannelPopoverProps` and `render_channel_popover`
   (`ChannelPopover`), and `NeoChannelOpenChangeCallback` and
-  `NeoChannelFooterBuilder`.
+  `NeoChannelFooterBuilder`; `NeoHeroBanner`, `NeoEntityHeader`,
+  `NeoEntityIcon`, `NeoStatusIndicator` and `NeoBreadcrumbItem`, aliases of
+  the new names, and `render_neo_hero_banner` and
+  `render_neo_entity_header` (the elements go to `child` as they are);
+  `Breadcrumb::label_only` and `clickable`; `COMPACT_ENTITY_ICON_PX` is
+  neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -386,6 +396,8 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `render_settings_header(NeoSettingsHeader::new(title)…, cx)` (deprecated) | `settings::Header::new(title)…`, an element |
 | `neo_setting_named(label, note, cx)`, `neo_setting_row(label, note, control, wide, cx)`, `neo_setting_stacked(label, note, control, cx)` (deprecated) | `settings::SettingRow::new(label).note(note)`, `….control(control).wide(wide)`, `….control(control).stacked()`, an element (`note` takes the line itself; leave it out for none) |
 | `render_channel_popover(ChannelPopoverProps::new("beta", badge, aria_label, title, body).controlled_open(open, \|open: bool, ..\| ..).on_copy_notify(f).contacts(vec![NeoContact::new(..)]))` (deprecated) | `chrome::ChannelPopover::new("beta", badge).accessibility_label(aria_label).title(title).body(body).open(open).on_open_change(\|open: &bool, ..\| ..).on_copied(\|copied: &Copied, ..\| ..).contacts(vec![Contact::new(..)])`, an element |
+| `render_neo_hero_banner(NeoHeroBanner::new(headline)…, cx)`, `render_neo_entity_header(NeoEntityHeader::new(title, NeoEntityIcon::monogram(..))…, cx)` (deprecated) | `chrome::HeroBanner::new(headline)…`, `chrome::EntityHeader::new(title, EntityIcon::monogram(..))…`, as elements; reading their fields (`banner.headline`) is no longer possible |
+| `NeoBreadcrumbItem::label_only(label)`, `NeoBreadcrumbItem::clickable(label, f)`, `NeoStatusIndicator::new(color)` | `chrome::Breadcrumb::new(label)`, `Breadcrumb::new(label).on_click(f)`, `chrome::StatusIndicator::new(color)` |
 
 ## [0.1.1] - 2026-12-21
 

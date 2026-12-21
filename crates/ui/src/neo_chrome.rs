@@ -12,16 +12,19 @@ pub use crate::chrome::channel_pill::{
     ChannelPopoverProps, NeoChannelFooterBuilder, NeoChannelOpenChangeCallback,
     render_channel_popover,
 };
+pub use crate::chrome::hero::{
+    NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoStatusIndicator,
+    render_neo_entity_header, render_neo_hero_banner,
+};
 pub use crate::chrome::titlebar::{
     NEO_TITLEBAR_CAPTION_WIDTH, NEO_TITLEBAR_CAPTIONS_WIDTH, NEO_TITLEBAR_HEIGHT,
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
 pub use crate::chrome::{
-    ChannelPill, NeoBreadcrumbItem, NeoChromeCallback, NeoEntityHeader, NeoEntityIcon,
-    NeoHeroBanner, NeoKpiItem, NeoStatusIndicator, NeoTaskRowProps, NeoTaskStatus, SparklineProps,
+    ChannelPill, NeoChromeCallback, NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,
     build_neo_task_progress, monogram_initials, normalize_sparkline_samples, render_kpi_strip,
-    render_neo_entity_header, render_neo_hero_banner, render_neo_task_row,
-    render_neo_task_status_icon, render_open_section_header, render_sparkline, sparkline_points,
+    render_neo_task_row, render_neo_task_status_icon, render_open_section_header, render_sparkline,
+    sparkline_points,
 };
 
 use gpui_kit::{App, ElementId, Entity, InteractiveElement, StatefulInteractiveElement, Window};
@@ -74,10 +77,7 @@ pub mod channel_pill {
 
 /// The 0.1 path of the hero banner and the entity header.
 pub mod hero {
-    pub use crate::chrome::hero::{
-        COMPACT_ENTITY_ICON_PX, NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,
-        NeoStatusIndicator, monogram_initials, render_neo_entity_header, render_neo_hero_banner,
-    };
+    pub use crate::chrome::hero::{COMPACT_ENTITY_ICON_PX, NeoHeroBanner};
 }
 
 /// The 0.1 path of the section header and the summary strip.

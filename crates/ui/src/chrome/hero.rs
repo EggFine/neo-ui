@@ -2,8 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Atmospheric hero banners ([`NeoHeroBanner`], NCL `OverviewHero` aesthetic)
-//! and spatial entity headers ([`NeoEntityHeader`], NCL `InstanceHeader`
+//! Atmospheric hero banners ([`HeroBanner`], NCL `OverviewHero` aesthetic)
+//! and spatial entity headers ([`EntityHeader`], NCL `InstanceHeader`
 //! aesthetic) for Clusters, Nodes, and Instances.
 
 use std::sync::Arc;
@@ -65,18 +65,19 @@ pub fn monogram_initials(name: &str) -> SharedString {
 /// ONE primary CTA, optional secondary CTA, and an optional right-side
 /// quick-stat or quick-switch slot — zero harsh boxy borders.
 #[derive(IntoElement)]
-pub struct NeoHeroBanner {
-    pub eyebrow: Option<SharedString>,
-    pub headline: SharedString,
-    pub subtitle: Option<SharedString>,
-    pub accent_override: Option<Hsla>,
-    pub primary_cta: Option<AnyElement>,
-    pub secondary_cta: Option<AnyElement>,
-    pub right_slot: Option<AnyElement>,
+pub struct HeroBanner {
+    eyebrow: Option<SharedString>,
+    headline: SharedString,
+    subtitle: Option<SharedString>,
+    accent_override: Option<Hsla>,
+    primary_cta: Option<AnyElement>,
+    secondary_cta: Option<AnyElement>,
+    right_slot: Option<AnyElement>,
     style: StyleRefinement,
 }
 
-impl NeoHeroBanner {
+impl HeroBanner {
+    /// A banner whose headline is `headline`.
     pub fn new(headline: impl Into<SharedString>) -> Self {
         Self {
             eyebrow: None,
@@ -90,11 +91,13 @@ impl NeoHeroBanner {
         }
     }
 
+    /// The small accent line over the headline.
     pub fn eyebrow(mut self, eyebrow: impl Into<SharedString>) -> Self {
         self.eyebrow = Some(eyebrow.into());
         self
     }
 
+    /// The line under the headline.
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
         self
@@ -121,37 +124,41 @@ impl NeoHeroBanner {
     }
 }
 
-impl Styled for NeoHeroBanner {
+impl Styled for HeroBanner {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl RenderOnce for NeoHeroBanner {
+impl RenderOnce for HeroBanner {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        render_neo_hero_banner(self, cx)
+        self.into_banner(cx)
     }
 }
 
-/// Renders a [`NeoHeroBanner`] with multi-stop luminous ambient washes derived
-/// from `theme.primary` and `theme.sidebar`.
-pub fn render_neo_hero_banner(banner: NeoHeroBanner, cx: &App) -> Div {
-    let theme = cx.theme();
-    let dark = theme.is_dark();
-    let accent = banner.accent_override.unwrap_or(theme.primary);
-    let sidebar = theme.sidebar;
-    let fg = theme.foreground;
-    let muted = theme.muted_foreground;
+impl HeroBanner {
+    /// The banner itself, with multi-stop luminous ambient washes derived from
+    /// `theme.primary` and `theme.sidebar`, as a [`Div`]: what the deprecated
+    /// [`render_neo_hero_banner`] returned.
+    fn into_banner(self, cx: &App) -> Div {
+        let banner = self;
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let accent = banner.accent_override.unwrap_or(theme.primary);
+        let sidebar = theme.sidebar;
+        let fg = theme.foreground;
+        let muted = theme.muted_foreground;
 
-    let base_surface = mix(accent, if dark { 0.08 } else { 0.06 }, sidebar);
-    let primary_wash_a = accent.opacity(if dark { 0.22 } else { 0.16 });
-    let secondary_wash_a = mix(accent, 0.55, theme.accent).opacity(if dark { 0.14 } else { 0.11 });
-    let calm_floor = sidebar.opacity(if dark { 0.36 } else { 0.24 });
-    let clear = gpui_kit::transparent_black();
+        let base_surface = mix(accent, if dark { 0.08 } else { 0.06 }, sidebar);
+        let primary_wash_a = accent.opacity(if dark { 0.22 } else { 0.16 });
+        let secondary_wash_a =
+            mix(accent, 0.55, theme.accent).opacity(if dark { 0.14 } else { 0.11 });
+        let calm_floor = sidebar.opacity(if dark { 0.36 } else { 0.24 });
+        let clear = gpui_kit::transparent_black();
 
-    let has_actions = banner.primary_cta.is_some() || banner.secondary_cta.is_some();
+        let has_actions = banner.primary_cta.is_some() || banner.secondary_cta.is_some();
 
-    let mut root = div()
+        let mut root = div()
         .relative()
         .w_full()
         .flex_shrink_0()
@@ -243,32 +250,49 @@ pub fn render_neo_hero_banner(banner: NeoHeroBanner, cx: &App) -> Div {
                 }),
         );
 
-    root.style().refine(&banner.style);
-    root
+        root.style().refine(&banner.style);
+        root
+    }
 }
 
-/// One segment in [`NeoEntityHeader`]'s optional breadcrumb trail.
-pub struct NeoBreadcrumbItem {
-    pub label: SharedString,
-    pub on_click: Option<NeoChromeCallback>,
+/// One segment of [`EntityHeader`]'s breadcrumb trail: where the page
+/// stands, or, given [`Self::on_click`], a button that leads back there.
+pub struct Breadcrumb {
+    label: SharedString,
+    on_click: Option<NeoChromeCallback>,
 }
 
-impl NeoBreadcrumbItem {
-    pub fn label_only(label: impl Into<SharedString>) -> Self {
+impl Breadcrumb {
+    /// A segment that says `label`.
+    pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
             on_click: None,
         }
     }
 
+    /// Makes it a button that `Tab` reaches, calling `on_click` when pressed.
+    pub fn on_click(mut self, on_click: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(std::rc::Rc::new(on_click));
+        self
+    }
+
+    /// A segment that only says `label`.
+    #[deprecated(since = "0.2.0", note = "use `Breadcrumb::new(label)`")]
+    pub fn label_only(label: impl Into<SharedString>) -> Self {
+        Self::new(label)
+    }
+
+    /// A segment that leads back, calling `on_click`.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `Breadcrumb::new(label).on_click(on_click)`"
+    )]
     pub fn clickable(
         label: impl Into<SharedString>,
         on_click: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
-        Self {
-            label: label.into(),
-            on_click: Some(std::rc::Rc::new(on_click)),
-        }
+        Self::new(label).on_click(on_click)
     }
 }
 
@@ -305,9 +329,9 @@ impl RenderOnce for Crumb {
     }
 }
 
-/// Icon source rendered in [`NeoEntityHeader`]'s `56x56` (`52x52` compact)
+/// Icon source rendered in [`EntityHeader`]'s `56x56` (`52x52` compact)
 /// rounded squircle tile.
-pub enum NeoEntityIcon {
+pub enum EntityIcon {
     /// Custom decoded raster artwork such as a 64x64 `server-icon.png`.
     Image(Arc<RenderImage>),
     /// Procedural core-colored monogram tile (1-2 crisp uppercase initials).
@@ -318,7 +342,7 @@ pub enum NeoEntityIcon {
     Custom(AnyElement),
 }
 
-impl NeoEntityIcon {
+impl EntityIcon {
     pub fn image(image: Arc<RenderImage>) -> Self {
         Self::Image(image)
     }
@@ -346,14 +370,15 @@ impl NeoEntityIcon {
     }
 }
 
-/// Status dot shown beside [`NeoEntityHeader`]'s title.
+/// Status dot shown beside [`EntityHeader`]'s title.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NeoStatusIndicator {
-    pub color: Hsla,
-    pub tooltip: Option<SharedString>,
+pub struct StatusIndicator {
+    color: Hsla,
+    tooltip: Option<SharedString>,
 }
 
-impl NeoStatusIndicator {
+impl StatusIndicator {
+    /// A dot of `color`.
     pub fn new(color: Hsla) -> Self {
         Self {
             color,
@@ -361,6 +386,7 @@ impl NeoStatusIndicator {
         }
     }
 
+    /// What the dot means, in its tooltip and to a screen reader.
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
@@ -384,25 +410,26 @@ fn status_with_name(dot: Stateful<Div>, tooltip: Option<SharedString>) -> AnyEle
 /// Spatial entity header matching NCL's `InstanceHeader` aesthetic for
 /// Clusters, Nodes, and Instances, sitting flush above [`crate::PageTabs`].
 #[derive(IntoElement)]
-pub struct NeoEntityHeader {
-    pub breadcrumbs: Vec<NeoBreadcrumbItem>,
-    pub icon: NeoEntityIcon,
-    pub compact_icon: bool,
-    pub title: SharedString,
-    pub status: Option<NeoStatusIndicator>,
-    pub core_tag: Option<SharedString>,
-    pub metadata: Option<SharedString>,
-    pub accent_override: Option<Hsla>,
-    pub primary_action: Option<AnyElement>,
-    pub secondary_actions: Vec<AnyElement>,
-    pub bottom_border: bool,
+pub struct EntityHeader {
+    breadcrumbs: Vec<Breadcrumb>,
+    icon: EntityIcon,
+    compact_icon: bool,
+    title: SharedString,
+    status: Option<StatusIndicator>,
+    core_tag: Option<SharedString>,
+    metadata: Option<SharedString>,
+    accent_override: Option<Hsla>,
+    primary_action: Option<AnyElement>,
+    secondary_actions: Vec<AnyElement>,
+    bottom_border: bool,
     /// Sleek single-line `~42-44px` horizontal bar mode (see [`Self::compact`]).
-    pub compact: bool,
+    compact: bool,
     style: StyleRefinement,
 }
 
-impl NeoEntityHeader {
-    pub fn new(title: impl Into<SharedString>, icon: NeoEntityIcon) -> Self {
+impl EntityHeader {
+    /// The header of the entity called `title`, shown by `icon`.
+    pub fn new(title: impl Into<SharedString>, icon: EntityIcon) -> Self {
         Self {
             breadcrumbs: Vec::new(),
             icon,
@@ -420,12 +447,12 @@ impl NeoEntityHeader {
         }
     }
 
-    pub fn breadcrumbs(mut self, items: Vec<NeoBreadcrumbItem>) -> Self {
+    pub fn breadcrumbs(mut self, items: Vec<Breadcrumb>) -> Self {
         self.breadcrumbs = items;
         self
     }
 
-    pub fn breadcrumb(mut self, item: NeoBreadcrumbItem) -> Self {
+    pub fn breadcrumb(mut self, item: Breadcrumb) -> Self {
         self.breadcrumbs.push(item);
         self
     }
@@ -437,7 +464,7 @@ impl NeoEntityHeader {
         self
     }
 
-    pub fn status(mut self, status: NeoStatusIndicator) -> Self {
+    pub fn status(mut self, status: StatusIndicator) -> Self {
         self.status = Some(status);
         self
     }
@@ -496,93 +523,323 @@ impl NeoEntityHeader {
     }
 }
 
-impl Styled for NeoEntityHeader {
+impl Styled for EntityHeader {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
 }
 
-impl RenderOnce for NeoEntityHeader {
+impl RenderOnce for EntityHeader {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        render_neo_entity_header(self, cx)
+        self.into_header(cx)
     }
 }
 
-/// Renders a [`NeoEntityHeader`] sitting seamlessly flush above
-/// [`crate::PageTabs`].
-pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
-    if header.compact {
-        return render_compact_neo_entity_header(header, cx);
-    }
-    let theme = cx.theme();
-    let dark = theme.is_dark();
-    let (bg, fg, muted, border) = (
-        theme.background,
-        theme.foreground,
-        theme.muted_foreground,
-        theme.border,
-    );
-    let accent = header
-        .accent_override
-        .or_else(|| header.icon.accent_color());
-    let tile_size = if header.compact_icon {
-        rems(3.25)
-    } else {
-        rems(3.5)
-    };
-    let tile_radius = radius_xl(cx);
+impl EntityHeader {
+    /// The header itself, sitting seamlessly flush above [`crate::PageTabs`],
+    /// as a [`Div`]: what the deprecated [`render_neo_entity_header`] returned.
+    fn into_header(self, cx: &App) -> Div {
+        let header = self;
+        if header.compact {
+            return header.into_compact_header(cx);
+        }
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let (bg, fg, muted, border) = (
+            theme.background,
+            theme.foreground,
+            theme.muted_foreground,
+            theme.border,
+        );
+        let accent = header
+            .accent_override
+            .or_else(|| header.icon.accent_color());
+        let tile_size = if header.compact_icon {
+            rems(3.25)
+        } else {
+            rems(3.5)
+        };
+        let tile_radius = radius_xl(cx);
 
-    let wash = accent.map(|acc| {
-        let alpha = if dark { 0.14 } else { 0.09 };
-        div().absolute().inset_0().bg(linear_gradient(
-            90.,
-            linear_color_stop(acc.opacity(alpha), 0.0),
-            linear_color_stop(acc.opacity(0.0), 0.55),
-        ))
-    });
+        let wash = accent.map(|acc| {
+            let alpha = if dark { 0.14 } else { 0.09 };
+            div().absolute().inset_0().bg(linear_gradient(
+                90.,
+                linear_color_stop(acc.opacity(alpha), 0.0),
+                linear_color_stop(acc.opacity(0.0), 0.55),
+            ))
+        });
 
-    let icon_tile: Div = match header.icon {
-        NeoEntityIcon::Image(image) => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .overflow_hidden()
-            .rounded(tile_radius)
-            .bg(card(cx))
-            .border_1()
-            .border_color(accent.map_or(border, |c| c.opacity(0.35)))
-            .child(img(image).size_full().object_fit(ObjectFit::Cover)),
-        NeoEntityIcon::Monogram { text, color } => {
-            let soft_top = color.opacity(if dark { 0.24 } else { 0.18 });
-            let soft_bot = color.opacity(if dark { 0.10 } else { 0.07 });
-            div()
-                .relative()
+        let icon_tile: Div = match header.icon {
+            EntityIcon::Image(image) => div()
                 .size(tile_size)
                 .flex_shrink_0()
                 .overflow_hidden()
                 .rounded(tile_radius)
                 .bg(card(cx))
                 .border_1()
+                .border_color(accent.map_or(border, |c| c.opacity(0.35)))
+                .child(img(image).size_full().object_fit(ObjectFit::Cover)),
+            EntityIcon::Monogram { text, color } => {
+                let soft_top = color.opacity(if dark { 0.24 } else { 0.18 });
+                let soft_bot = color.opacity(if dark { 0.10 } else { 0.07 });
+                div()
+                    .relative()
+                    .size(tile_size)
+                    .flex_shrink_0()
+                    .overflow_hidden()
+                    .rounded(tile_radius)
+                    .bg(card(cx))
+                    .border_1()
+                    .border_color(color.opacity(if dark { 0.38 } else { 0.30 }))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(div().absolute().inset_0().bg(linear_gradient(
+                        135.,
+                        linear_color_stop(soft_top, 0.0),
+                        linear_color_stop(soft_bot, 1.0),
+                    )))
+                    .child(
+                        div()
+                            .relative()
+                            .text_size(rems(1.25))
+                            .font_semibold()
+                            .text_color(color)
+                            .child(text),
+                    )
+            }
+            EntityIcon::Icon { icon, color } => {
+                let soft = color.opacity(if dark { 0.20 } else { 0.14 });
+                div()
+                    .size(tile_size)
+                    .flex_shrink_0()
+                    .rounded(tile_radius)
+                    .bg(mix(color, if dark { 0.14 } else { 0.10 }, card(cx)))
+                    .border_1()
+                    .border_color(color.opacity(if dark { 0.35 } else { 0.25 }))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .rounded(radius_md(cx))
+                            .bg(soft)
+                            .p_1p5()
+                            .child(Icon::new(icon).size(rems(1.375)).text_color(color)),
+                    )
+            }
+            EntityIcon::Custom(el) => div()
+                .size(tile_size)
+                .flex_shrink_0()
+                .overflow_hidden()
+                .rounded(tile_radius)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(el),
+        };
+
+        let breadcrumb_row = (!header.breadcrumbs.is_empty()).then(|| {
+            let last_idx = header.breadcrumbs.len().saturating_sub(1);
+            let mut row = h_flex()
+                .min_w_0()
+                .items_center()
+                .gap_1()
+                .text_size(CAPTION)
+                .text_color(muted);
+            for (idx, crumb) in header.breadcrumbs.into_iter().enumerate() {
+                let is_last = idx == last_idx;
+                let segment: AnyElement = match crumb.on_click {
+                    Some(cb) => Crumb {
+                        id: ElementId::Name(format!("neo-entity-crumb-{idx}").into()),
+                        label: crumb.label,
+                        hover: fg,
+                        on_click: cb,
+                    }
+                    .into_any_element(),
+                    None => div()
+                        .min_w_0()
+                        .truncate()
+                        .when(is_last, |d| d.text_color(fg.opacity(0.85)))
+                        .child(crumb.label)
+                        .into_any_element(),
+                };
+                row = row.child(segment);
+                if !is_last {
+                    row = row.child(
+                        Icon::new(Lucide::ChevronRight)
+                            .size(rems(0.75))
+                            .flex_shrink_0()
+                            .text_color(muted.opacity(0.65)),
+                    );
+                }
+            }
+            row
+        });
+
+        let status_dot = header.status.map(|status| {
+            let dot = h_flex()
+                .id("neo-entity-status-dot")
+                .size(rems(0.75))
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(status.color.opacity(0.20))
+                .child(div().size(rems(0.4375)).rounded_full().bg(status.color));
+            status_with_name(dot, status.tooltip)
+        });
+
+        let core_chip = header.core_tag.map(|tag| Tag::chip().small().child(tag));
+        let meta_row = (core_chip.is_some() || header.metadata.is_some()).then(|| {
+            h_flex()
+                .min_w_0()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .children(core_chip)
+                .when_some(header.metadata, |row, meta| {
+                    row.child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(BODY)
+                            .text_color(muted)
+                            .child(meta),
+                    )
+                })
+        });
+
+        let has_actions = header.primary_action.is_some() || !header.secondary_actions.is_empty();
+        let has_breadcrumbs = breadcrumb_row.is_some();
+
+        let mut root = div()
+            .relative()
+            .w_full()
+            .flex_shrink_0()
+            .overflow_hidden()
+            .bg(bg)
+            .when(header.bottom_border, |d| {
+                d.border_b_1().border_color(border)
+            })
+            .children(wash)
+            .child(
+                v_flex()
+                    .relative()
+                    .w_full()
+                    .px(rems(1.75))
+                    .pt(if has_breadcrumbs {
+                        rems(0.875)
+                    } else {
+                        rems(1.25)
+                    })
+                    .pb(rems(1.25))
+                    .gap_2p5()
+                    .children(breadcrumb_row)
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .items_center()
+                            .gap(rems(1.125))
+                            .child(icon_tile)
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_1()
+                                    .child(
+                                        h_flex()
+                                            .min_w_0()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .min_w_0()
+                                                    .text_size(rems(1.5))
+                                                    .line_height(relative(1.35))
+                                                    .font_semibold()
+                                                    .text_color(fg)
+                                                    .truncate()
+                                                    .child(header.title),
+                                            )
+                                            .children(status_dot),
+                                    )
+                                    .children(meta_row),
+                            )
+                            .when(has_actions, |row| {
+                                row.child(
+                                    h_flex()
+                                        .flex_shrink_0()
+                                        .items_center()
+                                        .gap_2()
+                                        .children(header.primary_action)
+                                        .children(header.secondary_actions),
+                                )
+                            }),
+                    ),
+            );
+
+        root.style().refine(&header.style);
+        root
+    }
+
+    /// The header as a sleek single-line `~42-44px` bar.
+    fn into_compact_header(self, cx: &App) -> Div {
+        let header = self;
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let (bg, fg, muted, border) = (
+            theme.background,
+            theme.foreground,
+            theme.muted_foreground,
+            theme.border,
+        );
+        let accent = header
+            .accent_override
+            .or_else(|| header.icon.accent_color());
+        let tile_size = px(COMPACT_ICON_PX);
+        let tile_radius = radius_md(cx);
+
+        let wash = accent.map(|acc| {
+            let alpha = if dark { 0.12 } else { 0.08 };
+            div().absolute().inset_0().bg(linear_gradient(
+                90.,
+                linear_color_stop(acc.opacity(alpha), 0.0),
+                linear_color_stop(acc.opacity(0.0), 0.45),
+            ))
+        });
+
+        let icon_tile: Div = match header.icon {
+            EntityIcon::Image(image) => div()
+                .size(tile_size)
+                .flex_shrink_0()
+                .overflow_hidden()
+                .rounded(tile_radius)
+                .bg(card(cx))
+                .border_1()
+                .border_color(accent.map_or(border, |c| c.opacity(0.35)))
+                .child(img(image).size_full().object_fit(ObjectFit::Cover)),
+            EntityIcon::Monogram { text, color } => div()
+                .size(tile_size)
+                .flex_shrink_0()
+                .overflow_hidden()
+                .rounded(tile_radius)
+                .bg(mix(color, if dark { 0.18 } else { 0.12 }, card(cx)))
+                .border_1()
                 .border_color(color.opacity(if dark { 0.38 } else { 0.30 }))
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(div().absolute().inset_0().bg(linear_gradient(
-                    135.,
-                    linear_color_stop(soft_top, 0.0),
-                    linear_color_stop(soft_bot, 1.0),
-                )))
                 .child(
                     div()
-                        .relative()
-                        .text_size(rems(1.25))
+                        .text_size(rems(0.625))
                         .font_semibold()
                         .text_color(color)
                         .child(text),
-                )
-        }
-        NeoEntityIcon::Icon { icon, color } => {
-            let soft = color.opacity(if dark { 0.20 } else { 0.14 });
-            div()
+                ),
+            EntityIcon::Icon { icon, color } => div()
                 .size(tile_size)
                 .flex_shrink_0()
                 .rounded(tile_radius)
@@ -592,38 +849,30 @@ pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(
-                    div()
-                        .rounded(radius_md(cx))
-                        .bg(soft)
-                        .p_1p5()
-                        .child(Icon::new(icon).size(rems(1.375)).text_color(color)),
-                )
-        }
-        NeoEntityIcon::Custom(el) => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .overflow_hidden()
-            .rounded(tile_radius)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(el),
-    };
+                .child(Icon::new(icon).size(rems(0.875)).text_color(color)),
+            EntityIcon::Custom(el) => div()
+                .size(tile_size)
+                .flex_shrink_0()
+                .overflow_hidden()
+                .rounded(tile_radius)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(el),
+        };
 
-    let breadcrumb_row = (!header.breadcrumbs.is_empty()).then(|| {
-        let last_idx = header.breadcrumbs.len().saturating_sub(1);
-        let mut row = h_flex()
+        let crumb_count = header.breadcrumbs.len();
+        let mut crumbs = h_flex()
+            .flex_shrink(1.)
             .min_w_0()
             .items_center()
             .gap_1()
             .text_size(CAPTION)
             .text_color(muted);
         for (idx, crumb) in header.breadcrumbs.into_iter().enumerate() {
-            let is_last = idx == last_idx;
             let segment: AnyElement = match crumb.on_click {
                 Some(cb) => Crumb {
-                    id: ElementId::Name(format!("neo-entity-crumb-{idx}").into()),
+                    id: ElementId::Name(format!("neo-entity-compact-crumb-{idx}").into()),
                     label: crumb.label,
                     hover: fg,
                     on_click: cb,
@@ -632,304 +881,140 @@ pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
                 None => div()
                     .min_w_0()
                     .truncate()
-                    .when(is_last, |d| d.text_color(fg.opacity(0.85)))
                     .child(crumb.label)
                     .into_any_element(),
             };
-            row = row.child(segment);
-            if !is_last {
-                row = row.child(
-                    Icon::new(Lucide::ChevronRight)
-                        .size(rems(0.75))
-                        .flex_shrink_0()
-                        .text_color(muted.opacity(0.65)),
-                );
-            }
+            crumbs = crumbs.child(segment).child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(muted.opacity(0.55))
+                    .child("/"),
+            );
         }
-        row
-    });
 
-    let status_dot = header.status.map(|status| {
-        let dot = h_flex()
-            .id("neo-entity-status-dot")
-            .size(rems(0.75))
+        let status_dot = header.status.map(|status| {
+            let dot = h_flex()
+                .id("neo-entity-compact-status-dot")
+                .size(rems(0.625))
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(status.color.opacity(0.20))
+                .child(div().size(rems(0.375)).rounded_full().bg(status.color));
+            status_with_name(dot, status.tooltip)
+        });
+
+        let core_chip = header
+            .core_tag
+            .map(|tag| div().flex_shrink_0().child(Tag::chip().small().child(tag)));
+        let has_actions = header.primary_action.is_some() || !header.secondary_actions.is_empty();
+
+        let mut root = div()
+            .relative()
+            .w_full()
             .flex_shrink_0()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(status.color.opacity(0.20))
-            .child(div().size(rems(0.4375)).rounded_full().bg(status.color));
-        status_with_name(dot, status.tooltip)
-    });
-
-    let core_chip = header.core_tag.map(|tag| Tag::chip().small().child(tag));
-    let meta_row = (core_chip.is_some() || header.metadata.is_some()).then(|| {
-        h_flex()
-            .min_w_0()
-            .flex_wrap()
-            .items_center()
-            .gap_2()
-            .children(core_chip)
-            .when_some(header.metadata, |row, meta| {
-                row.child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(BODY)
-                        .text_color(muted)
-                        .child(meta),
-                )
+            .overflow_hidden()
+            .bg(bg)
+            .when(header.bottom_border, |d| {
+                d.border_b_1().border_color(border)
             })
-    });
-
-    let has_actions = header.primary_action.is_some() || !header.secondary_actions.is_empty();
-    let has_breadcrumbs = breadcrumb_row.is_some();
-
-    let mut root = div()
-        .relative()
-        .w_full()
-        .flex_shrink_0()
-        .overflow_hidden()
-        .bg(bg)
-        .when(header.bottom_border, |d| d.border_b_1().border_color(border))
-        .children(wash)
-        .child(
-            v_flex()
-                .relative()
-                .w_full()
-                .px(rems(1.75))
-                .pt(if has_breadcrumbs {
-                    rems(0.875)
-                } else {
-                    rems(1.25)
-                })
-                .pb(rems(1.25))
-                .gap_2p5()
-                .children(breadcrumb_row)
-                .child(
-                    h_flex()
-                        .w_full()
-                        .min_w_0()
-                        .items_center()
-                        .gap(rems(1.125))
-                        .child(icon_tile)
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_1()
-                                .child(
-                                    h_flex()
-                                        .min_w_0()
-                                        .items_center()
-                                        .gap_2()
-                                        .child(
-                                            div()
-                                                .min_w_0()
-                                                .text_size(rems(1.5))
-                                                .line_height(relative(1.35))
-                                                .font_semibold()
-                                                .text_color(fg)
-                                                .truncate()
-                                                .child(header.title),
-                                        )
-                                        .children(status_dot),
-                                )
-                                .children(meta_row),
-                        )
-                        .when(has_actions, |row| {
-                            row.child(
-                                h_flex()
-                                    .flex_shrink_0()
-                                    .items_center()
-                                    .gap_2()
-                                    .children(header.primary_action)
-                                    .children(header.secondary_actions),
+            .children(wash)
+            .child(
+                h_flex()
+                    .relative()
+                    .w_full()
+                    .min_w_0()
+                    .min_h(px(42.))
+                    .px_4()
+                    .py_1p5()
+                    .items_center()
+                    .gap_2p5()
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .gap_2()
+                            .when(crumb_count > 0, |row| row.child(crumbs))
+                            .child(icon_tile)
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .text_size(BODY)
+                                    .font_semibold()
+                                    .text_color(fg)
+                                    .truncate()
+                                    .child(header.title),
                             )
-                        }),
-                ),
-        );
+                            .children(status_dot)
+                            .children(core_chip),
+                    )
+                    .when(has_actions, |row| {
+                        row.child(
+                            h_flex()
+                                .flex_shrink_0()
+                                .items_center()
+                                .gap_1p5()
+                                .children(header.primary_action)
+                                .children(header.secondary_actions),
+                        )
+                    }),
+            );
 
-    root.style().refine(&header.style);
-    root
+        root.style().refine(&header.style);
+        root
+    }
 }
 
-/// Pixel size of the icon tile in [`NeoEntityHeader::compact`] mode.
-pub const COMPACT_ENTITY_ICON_PX: f32 = 24.0;
+/// Pixel size of the icon tile in [`EntityHeader::compact`] mode.
+pub(crate) const COMPACT_ICON_PX: f32 = 24.0;
 
-/// Renders a [`NeoEntityHeader`] as a sleek single-line `~42-44px` bar.
-fn render_compact_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
-    let theme = cx.theme();
-    let dark = theme.is_dark();
-    let (bg, fg, muted, border) = (
-        theme.background,
-        theme.foreground,
-        theme.muted_foreground,
-        theme.border,
-    );
-    let accent = header
-        .accent_override
-        .or_else(|| header.icon.accent_color());
-    let tile_size = px(COMPACT_ENTITY_ICON_PX);
-    let tile_radius = radius_md(cx);
+// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
 
-    let wash = accent.map(|acc| {
-        let alpha = if dark { 0.12 } else { 0.08 };
-        div().absolute().inset_0().bg(linear_gradient(
-            90.,
-            linear_color_stop(acc.opacity(alpha), 0.0),
-            linear_color_stop(acc.opacity(0.0), 0.45),
-        ))
-    });
+/// Pixel size of the icon tile in the entity header's compact mode.
+#[deprecated(since = "0.2.0", note = "neo-ui's own: it leaves the API in 0.3")]
+pub const COMPACT_ENTITY_ICON_PX: f32 = COMPACT_ICON_PX;
 
-    let icon_tile: Div = match header.icon {
-        NeoEntityIcon::Image(image) => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .overflow_hidden()
-            .rounded(tile_radius)
-            .bg(card(cx))
-            .border_1()
-            .border_color(accent.map_or(border, |c| c.opacity(0.35)))
-            .child(img(image).size_full().object_fit(ObjectFit::Cover)),
-        NeoEntityIcon::Monogram { text, color } => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .overflow_hidden()
-            .rounded(tile_radius)
-            .bg(mix(color, if dark { 0.18 } else { 0.12 }, card(cx)))
-            .border_1()
-            .border_color(color.opacity(if dark { 0.38 } else { 0.30 }))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .text_size(rems(0.625))
-                    .font_semibold()
-                    .text_color(color)
-                    .child(text),
-            ),
-        NeoEntityIcon::Icon { icon, color } => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .rounded(tile_radius)
-            .bg(mix(color, if dark { 0.14 } else { 0.10 }, card(cx)))
-            .border_1()
-            .border_color(color.opacity(if dark { 0.35 } else { 0.25 }))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(Icon::new(icon).size(rems(0.875)).text_color(color)),
-        NeoEntityIcon::Custom(el) => div()
-            .size(tile_size)
-            .flex_shrink_0()
-            .overflow_hidden()
-            .rounded(tile_radius)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(el),
-    };
+/// Atmospheric overview hero banner.
+#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::HeroBanner`")]
+pub type NeoHeroBanner = HeroBanner;
 
-    let crumb_count = header.breadcrumbs.len();
-    let mut crumbs = h_flex()
-        .flex_shrink(1.)
-        .min_w_0()
-        .items_center()
-        .gap_1()
-        .text_size(CAPTION)
-        .text_color(muted);
-    for (idx, crumb) in header.breadcrumbs.into_iter().enumerate() {
-        let segment: AnyElement = match crumb.on_click {
-            Some(cb) => Crumb {
-                id: ElementId::Name(format!("neo-entity-compact-crumb-{idx}").into()),
-                label: crumb.label,
-                hover: fg,
-                on_click: cb,
-            }
-            .into_any_element(),
-            None => div()
-                .min_w_0()
-                .truncate()
-                .child(crumb.label)
-                .into_any_element(),
-        };
-        crumbs = crumbs
-            .child(segment)
-            .child(div().flex_shrink_0().text_color(muted.opacity(0.55)).child("/"));
-    }
+/// One segment in the entity header's breadcrumb trail.
+#[deprecated(
+    since = "0.2.0",
+    note = "use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back"
+)]
+pub type NeoBreadcrumbItem = Breadcrumb;
 
-    let status_dot = header.status.map(|status| {
-        let dot = h_flex()
-            .id("neo-entity-compact-status-dot")
-            .size(rems(0.625))
-            .flex_shrink_0()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(status.color.opacity(0.20))
-            .child(div().size(rems(0.375)).rounded_full().bg(status.color));
-        status_with_name(dot, status.tooltip)
-    });
+/// Icon source rendered in the entity header's tile.
+#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::EntityIcon`")]
+pub type NeoEntityIcon = EntityIcon;
 
-    let core_chip = header
-        .core_tag
-        .map(|tag| div().flex_shrink_0().child(Tag::chip().small().child(tag)));
-    let has_actions = header.primary_action.is_some() || !header.secondary_actions.is_empty();
+/// Status dot shown beside the entity header's title.
+#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::StatusIndicator`")]
+pub type NeoStatusIndicator = StatusIndicator;
 
-    let mut root = div()
-        .relative()
-        .w_full()
-        .flex_shrink_0()
-        .overflow_hidden()
-        .bg(bg)
-        .when(header.bottom_border, |d| d.border_b_1().border_color(border))
-        .children(wash)
-        .child(
-            h_flex()
-                .relative()
-                .w_full()
-                .min_w_0()
-                .min_h(px(42.))
-                .px_4()
-                .py_1p5()
-                .items_center()
-                .gap_2p5()
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_center()
-                        .gap_2()
-                        .when(crumb_count > 0, |row| row.child(crumbs))
-                        .child(icon_tile)
-                        .child(
-                            div()
-                                .min_w_0()
-                                .text_size(BODY)
-                                .font_semibold()
-                                .text_color(fg)
-                                .truncate()
-                                .child(header.title),
-                        )
-                        .children(status_dot)
-                        .children(core_chip),
-                )
-                .when(has_actions, |row| {
-                    row.child(
-                        h_flex()
-                            .flex_shrink_0()
-                            .items_center()
-                            .gap_1p5()
-                            .children(header.primary_action)
-                            .children(header.secondary_actions),
-                    )
-                }),
-        );
+/// Spatial entity header.
+#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::EntityHeader`")]
+pub type NeoEntityHeader = EntityHeader;
 
-    root.style().refine(&header.style);
-    root
+/// Renders a hero banner.
+#[deprecated(
+    since = "0.2.0",
+    note = "`HeroBanner` is an element: give it to `child` as it is"
+)]
+pub fn render_neo_hero_banner(banner: HeroBanner, cx: &App) -> Div {
+    banner.into_banner(cx)
+}
+
+/// Renders an entity header.
+#[deprecated(
+    since = "0.2.0",
+    note = "`EntityHeader` is an element: give it to `child` as it is"
+)]
+pub fn render_neo_entity_header(header: EntityHeader, cx: &App) -> Div {
+    header.into_header(cx)
 }
 
 #[cfg(test)]
@@ -938,8 +1023,8 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn entity_header_compact_defaults_off_and_toggles() {
-        let icon = NeoEntityIcon::icon(Lucide::Server, gpui_kit::black());
-        let header = NeoEntityHeader::new("lobby", icon);
+        let icon = EntityIcon::icon(Lucide::Server, gpui_kit::black());
+        let header = EntityHeader::new("lobby", icon);
         assert!(!header.compact);
         assert!(!header.compact_icon);
         let header = header.compact(true);
@@ -947,7 +1032,39 @@ mod tests {
         assert!(!header.compact_icon);
         let header = header.compact(false);
         assert!(!header.compact);
-        assert!((COMPACT_ENTITY_ICON_PX - 24.0).abs() < f32::EPSILON);
+        assert!((COMPACT_ICON_PX - 24.0).abs() < f32::EPSILON);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_breadcrumb_leads_back_only_with_on_click_and_a_status_says_its_tooltip() {
+        let here = Breadcrumb::new("构建服务器");
+        assert_eq!(here.label.as_ref(), "构建服务器");
+        assert!(here.on_click.is_none());
+        assert!(
+            Breadcrumb::new("全部")
+                .on_click(|_, _| {})
+                .on_click
+                .is_some()
+        );
+        let dot = StatusIndicator::new(gpui_kit::black()).tooltip("运行中");
+        assert_eq!(dot.tooltip.as_deref(), Some("运行中"));
+        assert_eq!(dot.color, gpui_kit::black());
+    }
+
+    #[::core::prelude::v1::test]
+    #[allow(deprecated)]
+    fn the_0_1_names_are_the_elements() {
+        let crumb: NeoBreadcrumbItem = NeoBreadcrumbItem::clickable("全部", |_, _| {});
+        assert!(crumb.on_click.is_some());
+        assert!(NeoBreadcrumbItem::label_only("这里").on_click.is_none());
+        let header: NeoEntityHeader =
+            NeoEntityHeader::new("lobby", NeoEntityIcon::monogram("lobby", gpui_kit::black()))
+                .status(NeoStatusIndicator::new(gpui_kit::black()))
+                .compact(true);
+        assert!(header.compact && header.status.is_some());
+        let banner: NeoHeroBanner = NeoHeroBanner::new("欢迎").eyebrow("早上好");
+        assert_eq!(banner.eyebrow.as_deref(), Some("早上好"));
+        assert!((COMPACT_ENTITY_ICON_PX - COMPACT_ICON_PX).abs() < f32::EPSILON);
     }
 
     #[::core::prelude::v1::test]
@@ -983,31 +1100,46 @@ mod names {
     };
     use neo_look::{Look, Motion};
 
-    use super::{NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoStatusIndicator};
+    use super::{Breadcrumb, EntityHeader, EntityIcon, StatusIndicator};
 
-    struct Headers;
+    /// Both headers, as elements or, when `old`, drawn by the 0.1
+    /// `render_neo_entity_header`.
+    struct Headers {
+        old: bool,
+    }
 
     impl Render for Headers {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        #[allow(deprecated)]
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let green = hsla(0.4, 0.6, 0.45, 1.);
             let header = |compact: bool| {
-                NeoEntityHeader::new("构建服务器", NeoEntityIcon::icon(Lucide::Server, green))
-                    .breadcrumb(NeoBreadcrumbItem::clickable("全部服务器", |_, _| {}))
-                    .breadcrumb(NeoBreadcrumbItem::label_only("构建服务器"))
-                    .status(NeoStatusIndicator::new(green).tooltip("运行中"))
+                EntityHeader::new("构建服务器", EntityIcon::icon(Lucide::Server, green))
+                    .breadcrumb(Breadcrumb::new("全部服务器").on_click(|_, _| {}))
+                    .breadcrumb(Breadcrumb::new("构建服务器"))
+                    .status(StatusIndicator::new(green).tooltip("运行中"))
                     .compact(compact)
             };
-            div()
-                .w_full()
-                .flex()
-                .flex_col()
-                .child(header(false))
-                .child(header(true))
+            let page = div().w_full().flex().flex_col();
+            if self.old {
+                page.child(super::render_neo_entity_header(header(false), cx))
+                    .child(super::render_neo_entity_header(header(true), cx))
+            } else {
+                page.child(header(false)).child(header(true))
+            }
         }
     }
 
     #[gpui_kit::test]
     async fn a_crumb_that_leads_back_and_the_status_are_named(cx: &mut TestAppContext) {
+        names_are_given(false, cx).await;
+    }
+
+    #[gpui_kit::test]
+    async fn the_0_1_render_fn_draws_the_same_names(cx: &mut TestAppContext) {
+        names_are_given(true, cx).await;
+    }
+
+    async fn names_are_given(old: bool, cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -1023,7 +1155,7 @@ mod names {
                         ..Default::default()
                     },
                     cx,
-                    |_, cx| cx.new(|_| Headers),
+                    move |_, cx| cx.new(|_| Headers { old }),
                 )
             })
             .await
@@ -1061,7 +1193,7 @@ mod keys {
     };
     use neo_look::{Look, Motion};
 
-    use super::{NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon};
+    use super::{Breadcrumb, EntityHeader, EntityIcon};
 
     /// Both headers, each with a crumb back, counting the times it led back.
     struct Headers {
@@ -1072,13 +1204,13 @@ mod keys {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let header = |compact: bool| {
                 let back = self.back.clone();
-                let icon = NeoEntityIcon::icon(Lucide::Server, hsla(0.4, 0.6, 0.45, 1.));
-                NeoEntityHeader::new("构建服务器", icon)
-                    .breadcrumb(NeoBreadcrumbItem::clickable(
-                        "全部服务器",
-                        move |_, _| back.set(back.get() + 1),
-                    ))
-                    .breadcrumb(NeoBreadcrumbItem::label_only("构建服务器"))
+                let icon = EntityIcon::icon(Lucide::Server, hsla(0.4, 0.6, 0.45, 1.));
+                EntityHeader::new("构建服务器", icon)
+                    .breadcrumb(
+                        Breadcrumb::new("全部服务器")
+                            .on_click(move |_, _| back.set(back.get() + 1)),
+                    )
+                    .breadcrumb(Breadcrumb::new("构建服务器"))
                     .compact(compact)
             };
             div()

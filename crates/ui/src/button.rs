@@ -262,10 +262,14 @@ impl ParentElement for Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (focus, ringed) = keyboard_focus(&self.id, window, cx);
-        if self.autofocus && !self.disabled {
+        if self.autofocus {
+            // Read on every frame, disabled or not: state not read in a frame
+            // is dropped, and a button that was disabled for a moment (Save
+            // while a name is empty) would take the focus again from the
+            // field being typed in.
             let taken =
                 window.use_keyed_state((self.id.clone(), "neo-button-autofocus"), cx, |_, _| false);
-            if !*taken.read(cx) {
+            if !self.disabled && !*taken.read(cx) {
                 taken.update(cx, |taken, _| *taken = true);
                 // After this frame: a dialog moves the focus to its first
                 // control once its own frame is drawn, and this comes after.
@@ -587,6 +591,108 @@ mod tests {
             // One that opens something says whether it is open; the rest say nothing of it.
             assert_eq!(window.find("advanced").expanded(), Some(true));
             assert_eq!(window.find("save").expanded(), None);
+        })
+        .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which may glob-import GPUI's `test` attribute.
+#[cfg(test)]
+mod autofocus {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+        Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Button;
+
+    /// A field and a Save button that takes the focus when it appears.
+    struct Form {
+        disabled: bool,
+        field: FocusHandle,
+    }
+
+    impl Render for Form {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(div().id("field").track_focus(&self.field).size_8())
+                .child(
+                    Button::new("save")
+                        .label("保存")
+                        .autofocus(true)
+                        .disabled(self.disabled),
+                )
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn it_takes_the_focus_once_even_across_being_disabled(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, form) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(400.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| {
+                        cx.new(|cx| Form {
+                            disabled: false,
+                            field: cx.focus_handle(),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        let frame = |cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        };
+        frame(cx);
+        frame(cx);
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(
+                window.find("save").focused(),
+                Some(true),
+                "it took the focus"
+            );
+        })
+        .expect("window is open");
+
+        // The user moves on to the field; Save is disabled for a while, then
+        // enabled again as they type.
+        cx.update_window(window, |_, window, cx| {
+            let field = form.read(cx).field.clone();
+            window.focus(&field, cx);
+        })
+        .expect("window is open");
+        for disabled in [true, false] {
+            cx.update(|cx| {
+                form.update(cx, |form, cx| {
+                    form.disabled = disabled;
+                    cx.notify();
+                })
+            });
+            frame(cx);
+            frame(cx);
+        }
+        cx.update_window(window, |_, window, cx| {
+            assert!(
+                form.read(cx).field.is_focused(window),
+                "the field keeps the focus"
+            );
         })
         .expect("window is open");
     }

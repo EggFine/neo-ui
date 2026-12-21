@@ -58,7 +58,11 @@ impl IpcPayload {
     /// trailing `\n` appended if absent).
     ///
     /// Returns `None` if `bytes` is empty, exceeds [`MAX_IPC_PAYLOAD_BYTES`],
-    /// contains NUL bytes, or is not valid UTF-8.
+    /// contains NUL bytes, is not valid UTF-8, or holds a control character
+    /// before its end (a line break or tab inside it, say): the receiving
+    /// socket would drop such a line, so it is refused here instead. A
+    /// Windows payload that needs them can still give its Unix line apart,
+    /// with [`Self::with_unix_line`].
     pub fn new(copydata_tag: usize, bytes: impl Into<Vec<u8>>) -> Option<Self> {
         let raw = bytes.into();
         validate_ipc_frame_bytes(&raw)?;
@@ -69,6 +73,7 @@ impl IpcPayload {
         if unix_line.len() > MAX_IPC_PAYLOAD_BYTES {
             return None;
         }
+        unix::parse_raw_unix_line(&unix_line)?;
         Some(Self {
             copydata_tag,
             copydata_bytes: raw,
@@ -88,7 +93,9 @@ impl IpcPayload {
         if !unix_line.ends_with(b"\n") {
             unix_line.push(b'\n');
         }
-        validate_ipc_frame_bytes(&unix_line)?;
+        // What the receiving socket accepts, so that a line sent is not
+        // dropped there while this side reports it delivered.
+        unix::parse_raw_unix_line(&unix_line)?;
         Some(Self {
             copydata_tag,
             copydata_bytes,
@@ -251,6 +258,24 @@ mod tests {
         assert!(IpcPayload::new(1, b"bad\0nul".to_vec()).is_none());
         assert!(IpcPayload::new(1, vec![0xFF, 0xFE]).is_none());
         assert!(IpcPayload::new(1, vec![b'a'; MAX_IPC_PAYLOAD_BYTES + 1]).is_none());
+    }
+
+    #[test]
+    fn a_payload_the_receiving_socket_would_drop_is_refused_when_made() {
+        for line in ["JOIN a\nb", "JOIN a\tb", "JOIN \x1b[31m", "\n"] {
+            assert!(IpcPayload::new(1, line).is_none(), "{line:?}");
+            assert!(
+                IpcPayload::with_unix_line(1, b"ok".to_vec(), line.as_bytes().to_vec()).is_none(),
+                "{line:?}"
+            );
+            if let Some(payload) = IpcPayload::new(1, line) {
+                assert!(unix::parse_raw_unix_line(&payload.unix_line).is_some());
+            }
+        }
+        // Windows bytes may still hold a line break when the Unix line is given apart.
+        let apart =
+            IpcPayload::with_unix_line(1, b"a\nb".to_vec(), b"JOIN ab".to_vec()).expect("valid");
+        assert_eq!(apart.unix_line, b"JOIN ab\n");
     }
 
     #[test]

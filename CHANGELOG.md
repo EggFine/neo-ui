@@ -129,6 +129,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   sideways, and a menu lists every sheet. A tab list of tabs to a screen
   reader, which hears where a moved tab went. neo-look: `SHEET_TAB`,
   `SHEET_TAB_MIN`. On the gallery's new Sheet tabs page.
+- `ThumbnailList<D: ThumbnailDelegate>`, a list of thumbnails as
+  PowerPoint's pane of slides or a viewer's strip of pages
+  (`ThumbnailAxis`): the delegate gives the count, a key that stays with
+  each one, their shape, what each shows (asked only of those in view), a
+  label, a number and whether it is dimmed. It keeps the chosen ones by key
+  (`selection`, `set_selection`, `scroll_to`, `refresh`) and emits
+  `ThumbnailEvent`s: `SelectionChanged`, `Activated` (a double click),
+  `Reorder { keys, before }` (a drag of one or of all chosen, or Ctrl+Up
+  and Ctrl+Down, with Shift to the ends), `Delete`, `Insert { after }`
+  (Enter) and `ContextMenu` (a right click or Shift+F10). Clicks choose
+  one, Ctrl+click adds or takes away, Shift a run; the list scrolls on its
+  own while a drag nears an end. A multi-selectable list box to a screen
+  reader. neo-look: `THUMB_GAP`, `THUMB_NUMBER`. On the gallery's new
+  Thumbnails page.
 
 ### Changed
 

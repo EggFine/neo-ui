@@ -18,9 +18,10 @@ use gpui_kit::*;
 
 use crate::Button;
 
-/// Whether pressing `Enter` on the dialog host itself (outside an explicitly
-/// focused button) may confirm the dialog. Destructive confirmations always
-/// disable host-level Enter so an accidental keypress can never trigger data loss.
+/// Whether `Enter` may confirm: the yes button takes the focus when the
+/// question opens, and `Enter` on the dialog itself answers yes. Destructive
+/// confirmations open on Cancel instead and never answer yes to `Enter`, so
+/// an accidental keypress can never trigger data loss.
 fn host_enter_confirms(dangerous: bool) -> bool {
     !dangerous
 }
@@ -69,8 +70,9 @@ impl Confirm {
         self
     }
 
-    /// Puts the question up. `on_ok` runs on a yes (and on `Enter` only for
-    /// non-dangerous confirmations when focus is not on Cancel).
+    /// Puts the question up. `on_ok` runs on a yes. A plain question opens
+    /// with its yes focused, so `Enter` answers yes; a dangerous one opens on
+    /// Cancel, and `Enter` there says no. Tab moves between the two.
     pub fn ask(self, window: &mut Window, cx: &mut App, on_ok: impl Fn(&mut Window, &mut App) + 'static) {
         let on_ok = Rc::new(on_ok);
         let on_cancel = self.on_cancel;
@@ -96,7 +98,11 @@ impl Confirm {
                 run_cancel_once.clone(),
                 run_cancel_once.clone(),
             );
-            let yes = Button::new("confirm-yes").label(self.ok.clone());
+            let yes = Button::new("confirm-yes")
+                .label(self.ok.clone())
+                // The kit would start on the first button, Cancel, so that
+                // `Enter` said no; a plain question starts on its yes.
+                .autofocus(host_enter_confirms(self.dangerous));
             let yes = if self.dangerous {
                 yes.danger_filled()
             } else {
@@ -169,5 +175,150 @@ mod tests {
             !host_enter_confirms(true),
             "dangerous Confirm dialogs must omit Dialog's Enter -> on_ok shortcut"
         );
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod flows {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui_kit::base::TestSupportExt as _;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div,
+        px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Confirm;
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full()
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(720.), px(560.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page),
+                )
+            })
+            .await
+            .expect("open test window");
+        window
+    }
+
+    fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..4 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+    }
+
+    /// Asks a question whose yes opens another dialog, and counts the answers.
+    fn ask(
+        dangerous: bool,
+        window: AnyWindowHandle,
+        cx: &mut TestAppContext,
+    ) -> (Rc<Cell<usize>>, Rc<Cell<usize>>) {
+        let (yes, no) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let (said_yes, said_no) = (yes.clone(), no.clone());
+        cx.update_window(window, |_, window, cx| {
+            let question = Confirm::new("导出“笔记”吗？", "导出", "取消")
+                .on_cancel(move |_, _| said_no.set(said_no.get() + 1));
+            let question = if dangerous {
+                question.dangerous()
+            } else {
+                question
+            };
+            question.ask(window, cx, move |window, cx| {
+                said_yes.set(said_yes.get() + 1);
+                crate::Dialog::open(window, cx, |dialog, _, _| {
+                    dialog
+                        .title("导出到")
+                        .child(div().id("next-dialog").test_support().h(px(20.)))
+                });
+            });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        (yes, no)
+    }
+
+    fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        cx.update_window(window, |_, window, _| {
+            window.find(id).focused() == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        settle(window, cx);
+    }
+
+    #[gpui_kit::test]
+    async fn enter_answers_yes_to_a_plain_question(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        let (yes, no) = ask(false, window, cx);
+        assert!(focused("confirm-yes", window, cx), "it opens on its yes");
+        press("enter", window, cx);
+        assert_eq!(
+            (yes.get(), no.get()),
+            (1, 0),
+            "a yes, and no cancel with it"
+        );
+        cx.update_window(window, |_, window, _| {
+            assert!(
+                window.try_find("confirm-yes").is_none(),
+                "the question closed"
+            );
+            assert!(
+                window.try_find("next-dialog").is_some(),
+                "the dialog the yes opened stays open"
+            );
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn the_keyboard_can_still_say_no_to_a_plain_question(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        let (yes, no) = ask(false, window, cx);
+        press("shift-tab", window, cx);
+        assert!(focused("confirm-no", window, cx));
+        press("enter", window, cx);
+        assert_eq!((yes.get(), no.get()), (0, 1));
+    }
+
+    #[gpui_kit::test]
+    async fn enter_says_no_to_a_dangerous_question(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        let (yes, no) = ask(true, window, cx);
+        assert!(focused("confirm-no", window, cx), "it opens on Cancel");
+        press("enter", window, cx);
+        assert_eq!((yes.get(), no.get()), (0, 1));
     }
 }

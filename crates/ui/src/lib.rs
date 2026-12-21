@@ -13,10 +13,11 @@
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
-//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`], [`select`],
-//! [`slider`] and [`chrome`] (the window chrome of [`neo_chrome`], with the options a
-//! window drawing its own title bar opens with). Everything that was at the
-//! root before these modules came stays there too.
+//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
+//! [`select`](mod@select), [`slider`](mod@slider) and [`chrome`] (the window
+//! chrome of [`neo_chrome`], with the options a window drawing its own title
+//! bar opens with). Everything that was at the root before these modules
+//! came stays there too.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");

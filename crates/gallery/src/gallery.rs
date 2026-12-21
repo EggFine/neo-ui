@@ -12,12 +12,9 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::select::SelectState;
 use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{
-    ActiveTheme as _, Icon, IndexPath, Sizable as _, StyledExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Hex, Look, Mode, SLOW};
@@ -84,8 +81,10 @@ pub struct Gallery {
     pub(crate) notes: Entity<TextareaState>,
     pub(crate) query: Entity<InputState>,
     pub(crate) searching: bool,
-    pub(crate) fruit: Entity<SelectState<Vec<SharedString>>>,
-    pub(crate) sort: Entity<SelectState<Vec<SharedString>>>,
+    pub(crate) fruits: Rc<[SelectOption<SharedString>]>,
+    pub(crate) fruit: SharedString,
+    pub(crate) sorts: Rc<[SelectOption<SharedString>]>,
+    pub(crate) sort: SharedString,
     pub(crate) weekdays: Rc<[SelectOption<usize>]>,
     pub(crate) weekday: Option<usize>,
     pub(crate) fonts: Rc<[SelectOption<SharedString>]>,
@@ -160,14 +159,6 @@ impl Gallery {
                 .placeholder("写点什么…")
         });
         let query = cx.new(|cx| InputState::new(window, cx).placeholder("搜索组件"));
-        let fruit = cx.new(|cx| {
-            let items: Vec<SharedString> = vec!["苹果".into(), "香蕉".into(), "樱桃".into()];
-            SelectState::new(items, Some(IndexPath::new(0)), window, cx)
-        });
-        let sort = cx.new(|cx| {
-            let items: Vec<SharedString> = vec!["最新".into(), "最热".into(), "名称".into()];
-            SelectState::new(items, Some(IndexPath::new(1)), window, cx)
-        });
 
         let subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
@@ -222,8 +213,10 @@ impl Gallery {
             notes,
             query,
             searching: false,
-            fruit,
-            sort,
+            fruits: options(["苹果", "香蕉", "樱桃"]),
+            fruit: "苹果".into(),
+            sorts: options(["最新", "最热", "名称"]),
+            sort: "最热".into(),
             weekdays: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
                 .into_iter()
                 .enumerate()
@@ -728,4 +721,12 @@ impl Render for Gallery {
             .bg(base)
             .child(self.reveal.render(body, window))
     }
+}
+
+/// Options that stand for their own labels.
+fn options<const N: usize>(labels: [&'static str; N]) -> Rc<[SelectOption<SharedString>]> {
+    labels
+        .into_iter()
+        .map(|label| SelectOption::new(SharedString::from(label), label))
+        .collect()
 }

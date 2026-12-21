@@ -332,6 +332,17 @@ sheet_tabs:
     en: "%{name}: %{position} of %{count}"
     zh-CN: "%{name}：第 %{position} 个，共 %{count} 个"
 
+grid:
+  grid:
+    en: Grid
+    zh-CN: 表格
+  selected:
+    en: "%{range} selected"
+    zh-CN: "已选择 %{range}"
+  read_only:
+    en: This sheet can't be changed
+    zh-CN: 此工作表不能更改
+
 thumbnails:
   list:
     en: Thumbnails

@@ -20,7 +20,9 @@ use gpui_kit::*;
 use neo_look::{CAPTION, radius_sm};
 
 use super::delegate::GridDelegate;
-use super::edit::{CellEdit, CellEditEvent, EDITOR_CONTEXT, EditAsk, EditMode, EditSurface};
+use super::edit::{
+    CellEdit, CellEditEvent, Complete, EDITOR_CONTEXT, EditAsk, EditMode, EditSurface,
+};
 use super::frame::{CELL_PAD, Inks, LINE_HEIGHT, measure};
 use super::hit::Geometry;
 use super::keys::Command;
@@ -103,6 +105,8 @@ impl<D: GridDelegate> DataGrid<D> {
                 self.commit_with(then, false, Some(Command::Move(dir)), window, cx)
                     .ok();
             }
+            EditAsk::Point { dir, extend } => self.point(dir, extend, window, cx),
+            EditAsk::Complete(ask) => self.complete(ask, window, cx),
             EditAsk::Cancel if self.edit.read(cx).is_editing() => self.cancel_edit(window, cx),
             // Escape in the bar while nothing is edited: back to the grid.
             EditAsk::Cancel => window.focus(&self.focus, cx),
@@ -151,7 +155,6 @@ impl<D: GridDelegate> DataGrid<D> {
         let input = self.edit.read(cx).input().clone();
         input.update(cx, |input, cx| input.focus(window, cx));
         self.reveal = Some(cell);
-        self.found_references(cx);
         cx.notify();
         true
     }
@@ -264,7 +267,7 @@ impl<D: GridDelegate> DataGrid<D> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (cell, surface, error, input, text) = {
+        let (cell, surface, error, input, text, offered) = {
             let edit = self.edit.read(cx);
             (
                 edit.editing_cell()?,
@@ -272,6 +275,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 edit.error(),
                 edit.input().clone(),
                 edit.text(cx),
+                edit.completion().cloned(),
             )
         };
         let range = self.merges.at(cell).unwrap_or(GridRange::cell(cell));
@@ -387,6 +391,49 @@ impl<D: GridDelegate> DataGrid<D> {
             .child(body);
         let theme = cx.theme();
         let (danger, danger_text) = (theme.danger, theme.danger_foreground);
+        let (popover, popover_text, border) =
+            (theme.popover, theme.popover_foreground, theme.border);
+        let (accent, accent_text) = (theme.accent, theme.accent_foreground);
+        // The function names that start with the word being typed.
+        let names = offered
+            .filter(|_| surface == EditSurface::Cell)
+            .map(|offered| {
+                let rows = offered.names.iter().enumerate().map(|(ix, name)| {
+                    let edit = self.edit.clone();
+                    let on = ix == offered.at;
+                    div()
+                        .id(("grid-edit-name", ix))
+                        .test_support()
+                        .role(Role::ListBoxOption)
+                        .aria_label(name.clone())
+                        .aria_selected(on)
+                        .px_2()
+                        .when(on, |this| this.bg(accent).text_color(accent_text))
+                        .child(name.clone())
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            let ask = EditAsk::Complete(Complete::Pick(ix));
+                            CellEdit::ask(&edit, ask, window, cx);
+                        })
+                });
+                div()
+                    .id("grid-edit-names")
+                    .test_support()
+                    .role(Role::ListBox)
+                    .aria_label(ui_text!("grid.functions"))
+                    .min_w(rems(10.))
+                    .py_1()
+                    .rounded(radius_sm(cx))
+                    .border_1()
+                    .border_color(border)
+                    .bg(popover)
+                    .text_color(popover_text)
+                    .text_size(CAPTION)
+                    .shadow_md()
+                    .occlude()
+                    .children(rows)
+            });
         // Said at once, as an alert is, by the field.
         let said_wrong = error.map(|message| {
             div()
@@ -418,6 +465,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 .items_start()
                 .gap_1()
                 .child(editor)
+                .children(names)
                 .children(said_wrong)
                 .into_any_element(),
         )

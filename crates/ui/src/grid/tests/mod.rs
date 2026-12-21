@@ -9,5 +9,6 @@ mod bar;
 mod edit;
 mod logic;
 mod parts;
+mod point;
 mod tsv;
 mod window;

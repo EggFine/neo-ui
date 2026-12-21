@@ -4,9 +4,10 @@
 
 //! Paints a [`Frame`]: in each pane, clipped to it, the paper, gridlines,
 //! merges as one block and fills (over the gridlines, which they hide),
-//! the selection's tint, text, borders, the copied range's marquee and the
-//! selection's outline; then the freeze lines and the headers, with the
-//! selected rows and columns picked out.
+//! the selection's tint, text, borders, the copied range's marquee, the
+//! selection's outline and the references of a formula being typed; then
+//! the freeze lines and the headers, with the selected rows and columns
+//! picked out.
 
 use gpui_kit::{App, Bounds, ContentMask, Pixels, TextAlign, Window, fill, point, px, size};
 
@@ -96,6 +97,9 @@ fn paint_pane(frame: &Frame, pane: &PaneFrame, window: &mut Window, cx: &mut App
     }
     for side in &pane.outlines {
         window.paint_quad(fill(*side, inks.outline));
+    }
+    for (side, ink) in &pane.references {
+        window.paint_quad(fill(*side, *ink));
     }
 }
 

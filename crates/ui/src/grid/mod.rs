@@ -33,7 +33,12 @@
 //! a [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;
 //! Enter, Tab and the arrows (in Enter mode) keep it through
 //! [`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every
-//! selected cell, Escape lets it go. Ctrl+C, Ctrl+X and Ctrl+V ask the
+//! selected cell, Escape lets it go. In a formula, an arrow or a click
+//! after an operator points at a cell, putting its reference in (Point
+//! mode); the references the delegate finds
+//! ([`GridDelegate::formula_references`]) are outlined in colours, and the
+//! names of [`GridDelegate::function_names`] are offered as one is typed.
+//! Ctrl+C, Ctrl+X and Ctrl+V ask the
 //! delegate to copy, cut and paste ([`tsv`] writes and reads the text Excel
 //! puts on the clipboard); a copied range is outlined until Escape.
 //!
@@ -53,6 +58,7 @@ mod keys;
 mod merges;
 mod mouse;
 mod paint;
+mod point;
 mod scroll;
 mod selection;
 mod text;
@@ -210,6 +216,7 @@ pub struct DataGrid<D: GridDelegate> {
     spill_found: RefCell<HashMap<(u32, u32, bool), Option<u32>>>,
     /// What is being typed, shared with a formula bar.
     edit: Entity<CellEdit>,
+    _edit_events: Subscription,
 }
 
 impl<D: GridDelegate> EventEmitter<GridEvent> for DataGrid<D> {}
@@ -236,6 +243,13 @@ impl<D: GridDelegate> DataGrid<D> {
             grid.update(cx, |grid, cx| grid.asked(ask, window, cx)).ok();
         });
         edit.update(cx, |edit, _| edit.set_hook(hook, focus.clone()));
+        // The references in a formula are looked for as it is typed.
+        let edit_events = cx.subscribe(&edit, |grid, _, event: &CellEditEvent, cx| {
+            if matches!(event, CellEditEvent::Started | CellEditEvent::Changed) {
+                grid.found_references(cx);
+                grid.offer_names(cx);
+            }
+        });
         let grid = Self {
             delegate,
             rows: AxisSizes::uniform(1 << 20, 20.),
@@ -264,6 +278,7 @@ impl<D: GridDelegate> DataGrid<D> {
             asked: 0,
             spill_found: RefCell::new(HashMap::new()),
             edit,
+            _edit_events: edit_events,
         };
         grid.sync_edit(cx);
         grid

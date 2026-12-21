@@ -85,6 +85,18 @@ pub const RIBBON_LAUNCHER: Rems = Rems(1.);
 pub const BACKSTAGE_NAV: Rems = Rems(10.);
 pub const PAGE_TITLE: Rems = Rems(1.75);
 
+/// How wide the zoom slider in a status bar is, between its minus and plus
+/// buttons, as Word and Excel draw theirs.
+pub const ZOOM_SLIDER: Rems = Rems(6.);
+
+/// How tall a list that drops down from a select or a combo box grows before
+/// it scrolls: about ten rows.
+pub const LIST_MENU_MAX: Rems = Rems(20.);
+
+/// How long a pause between keys starts typing a choice's name afresh, in a
+/// select that is not searched (the web's and Windows' one second).
+pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);
+
 /// The web interface's four speeds (`--motion-fast`, `--motion-base`,
 /// `--motion-slow`, `--motion-slower`): a colour under the pointer; something
 /// small that moves; something that slides in or fills; a large-surface moment.

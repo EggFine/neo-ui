@@ -2,7 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Text and choosing: fields, the search field, selects and page tabs.
+//! Text and choosing: fields, the search field, selects, combo boxes and page
+//! tabs.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
@@ -61,6 +62,10 @@ impl Gallery {
                 include!("samples/select_small.rs"),
             ),
         ]
+    }
+
+    pub(super) fn combobox_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
+        Vec::new()
     }
 
     pub(super) fn tab_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

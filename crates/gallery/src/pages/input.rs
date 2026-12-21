@@ -2,8 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Basic input: buttons, switches and checkboxes, segmented choices, sliders
-//! and the colour picker.
+//! Basic input: buttons, switches and checkboxes, segmented choices, sliders,
+//! the zoom control and the colour picker.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
@@ -97,6 +97,10 @@ impl Gallery {
                 include!("samples/slider_steps.rs"),
             ),
         ]
+    }
+
+    pub(super) fn zoom_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
+        Vec::new()
     }
 
     pub(super) fn colour_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {

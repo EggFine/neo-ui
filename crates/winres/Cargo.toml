@@ -3,6 +3,7 @@ name = "neo-winres"
 description = "Shared Windows resource (.rc/.res/manifest) build helper for desktop apps"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 authors.workspace = true

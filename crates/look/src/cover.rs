@@ -17,6 +17,25 @@ use crate::palette;
 
 const MIN_TINT_SATURATION: f32 = 0.45;
 
+/// The widest and tallest picture [`sample_picture_tint`] decodes, and the
+/// memory its decoder may take: a cover the user picks can be any photo,
+/// and a huge one must not hold the thread or exhaust memory for a tint.
+const PICTURE_MAX_EDGE: u32 = 8192;
+const PICTURE_MAX_ALLOC: u64 = 256 * 1024 * 1024;
+
+fn decode_bounded(path: &Path) -> Option<image::DynamicImage> {
+    let mut reader = image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(PICTURE_MAX_EDGE);
+    limits.max_image_height = Some(PICTURE_MAX_EDGE);
+    limits.max_alloc = Some(PICTURE_MAX_ALLOC);
+    reader.limits(limits);
+    reader.decode().ok()
+}
+
 fn hash_string(input: &str) -> u32 {
     let mut h: u32 = 2_166_136_261;
     for unit in input.encode_utf16() {
@@ -158,7 +177,7 @@ pub fn generated_cover_tint(seed: &str) -> Hex {
 /// thumbnail, 12 hue bins weighted by `weight²`, deepened to `>= 0.45` saturation),
 /// matching `samplePictureTint` in `src/features/instances/cover-accent.ts`.
 pub fn sample_picture_tint(path: &Path) -> Option<Hex> {
-    let decoded = image::open(path).ok()?;
+    let decoded = decode_bounded(path)?;
     let thumb = decoded.resize_exact(32, 18, FilterType::Triangle).to_rgba8();
 
     #[derive(Clone, Copy, Default)]
@@ -261,6 +280,27 @@ pub fn cover_accent(tint: Hex, dark: bool) -> CoverAccent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_past_the_decode_limits_gives_no_tint() {
+        let dir = std::env::temp_dir().join(format!("neo-look-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let vivid = image::RgbaImage::from_pixel(64, 36, image::Rgba([220, 40, 60, 255]));
+        let small = dir.join("small.png");
+        vivid.save(&small).expect("save small");
+        assert!(
+            sample_picture_tint(&small).is_some(),
+            "a normal picture gives a tint"
+        );
+
+        // Wider than any cover needs: refused from its header, before decoding.
+        let wide =
+            image::RgbaImage::from_pixel(PICTURE_MAX_EDGE + 1, 1, image::Rgba([220, 40, 60, 255]));
+        let wide_path = dir.join("wide.png");
+        wide.save(&wide_path).expect("save wide");
+        assert!(sample_picture_tint(&wide_path).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn cover_seed_matches_web_format() {

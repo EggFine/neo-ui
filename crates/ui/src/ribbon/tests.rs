@@ -846,6 +846,81 @@ fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -
 }
 
 #[gpui_kit::test]
+async fn escape_closes_the_panel_shown_for_the_moment_and_gives_the_document_the_focus(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.collapsed = true;
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("ribbon-tab-home", cx))
+        .expect("window is open");
+    settle(window, cx);
+    // Into the panel, as Tab goes from the tabs.
+    for _ in 0..12 {
+        if focused("paste", window, cx) {
+            break;
+        }
+        press("tab", window, cx);
+    }
+    assert!(
+        focused("paste", window, cx),
+        "Tab reaches the panel's commands"
+    );
+    press("escape", window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(
+            window.try_find("ribbon-panel").is_none(),
+            "Escape closed it"
+        );
+        assert!(
+            harness.read(cx).document.is_focused(window),
+            "the document has the focus back"
+        );
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        assert!(harness.read(cx).collapsed, "and the ribbon stays folded");
+        assert!(harness.read(cx).ran.is_empty());
+    });
+}
+
+#[gpui_kit::test]
+async fn a_folded_group_closes_on_escape_and_after_its_command(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.simulate_window_resize(window, size(px(480.), px(400.)));
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        window.click("ribbon-group-editing-fold", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("find").is_some(), "it opened");
+    })
+    .expect("window is open");
+    press("escape", window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("find").is_none(), "Escape closed it");
+        window.click("ribbon-group-editing-fold", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("find", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["find"]));
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("find").is_none(), "its command closed it");
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
 async fn a_tab_the_keyboard_moves_to_scrolls_into_view(cx: &mut TestAppContext) {
     let (window, harness) = open(1100., cx).await;
     cx.update(|cx| {
@@ -880,4 +955,83 @@ async fn a_tab_the_keyboard_moves_to_scrolls_into_view(cx: &mut TestAppContext) 
         assert!(!past_the_edge(window), "the tab came into view");
     })
     .expect("window is open");
+}
+
+/// A folded ribbon told nothing of what its commands act on.
+struct Unaware {
+    ran: usize,
+}
+
+impl Render for Unaware {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            Ribbon::new("ribbon")
+                .tab(RibbonTab::new("home", "开始"))
+                .tab(RibbonTab::new("insert", "插入"))
+                .selected("home")
+                .collapsed(true)
+                .group(RibbonGroup::new("pages", "页面").child(
+                    RibbonButton::new("page-break", IconName::File, "分页").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.ran += 1;
+                            cx.notify();
+                        },
+                    )),
+                )),
+        )
+    }
+}
+
+#[gpui_kit::test]
+async fn without_the_content_escape_leaves_the_focus_on_the_ribbon(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(400.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| Unaware { ran: 0 }),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    // From the tab that showed it, Escape closes the panel and the tab
+    // keeps the focus.
+    cx.update_window(window, |_, window, cx| window.click("ribbon-tab-home", cx))
+        .expect("window is open");
+    settle(window, cx);
+    press("escape", window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("ribbon-panel").is_none());
+    })
+    .expect("window is open");
+    assert!(focused("ribbon-tab-home", window, cx));
+    // From a command in it, the focus stays with the ribbon, not lost with
+    // the panel.
+    cx.update_window(window, |_, window, cx| window.click("ribbon-tab-home", cx))
+        .expect("window is open");
+    settle(window, cx);
+    press("tab", window, cx);
+    assert!(focused("page-break", window, cx));
+    press("escape", window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-panel").is_none());
+        assert!(window.focused(cx).is_some(), "the focus is not lost");
+    })
+    .expect("window is open");
+    press("tab", window, cx);
+    assert!(
+        focused("ribbon-tab-home", window, cx),
+        "Tab goes on from the ribbon"
+    );
 }

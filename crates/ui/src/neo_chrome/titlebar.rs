@@ -25,7 +25,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::{InteractiveElementExt as _, TestSupportExt as _};
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -33,7 +33,7 @@ use neo_look::{
 };
 
 use super::{NeoChromeCallback, hover_progress, keeps_the_press, track_hover};
-use crate::Button;
+use crate::{Button, keyboard_focus, ring_inside};
 
 fn to_shared(s: std::borrow::Cow<'_, str>) -> SharedString {
     SharedString::from(s.into_owned())
@@ -286,16 +286,25 @@ impl NeoTitlebarCallbacks {
     }
 }
 
+/// One of the window's buttons. With no `on_click` and `system_hit_test`
+/// (Windows), the system answers the pointer from its own hit test of the
+/// window, and the button answers only `Enter` and `Space`.
+#[allow(clippy::too_many_arguments)]
 fn render_caption_button(
     id: &'static str,
     icon: Lucide,
     area: WindowControlArea,
     closes: bool,
     on_click: Option<NeoChromeCallback>,
+    system_hit_test: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let elem_id = ElementId::Name(id.into());
+    // A stop for `Tab` like any button, at the end of the bar. A press of
+    // the pointer leaves the focus where it was, as the system's own
+    // window buttons do: it stays in what the window was being used for.
+    let focus = keyboard_focus(&elem_id, window, cx).0.tab_stop(true);
     let said = match area {
         WindowControlArea::Min => rust_i18n::t!("neo_chrome.titlebar.minimize"),
         WindowControlArea::Max if window.is_maximized() => {
@@ -319,6 +328,9 @@ fn render_caption_button(
         .role(Role::Button)
         .aria_label(to_shared(said))
         .test_support()
+        .track_focus(&focus)
+        // Inside its edge: the button meets the window's.
+        .focus_visible(ring_inside(theme.ring))
         .h_full()
         .w(NEO_TITLEBAR_CAPTION_WIDTH)
         .flex()
@@ -329,22 +341,32 @@ fn render_caption_button(
         .when(hover_t > 0.001, |d| d.bg(over_bg.opacity(hover_t)))
         .child(Icon::new(icon).size_3());
 
+    let act = move |window: &mut Window| match area {
+        WindowControlArea::Min => window.minimize_window(),
+        WindowControlArea::Max => window.zoom_window(),
+        _ => window.remove_window(),
+    };
     let interactive = match on_click {
         Some(cb) => keeps_the_press(btn)
             .cursor_pointer()
             .on_click(move |_, window, cx| cb(window, cx)),
-        // Windows answers these from its own hit test of the window.
-        None if cfg!(target_os = "windows") => btn.window_control_area(area),
+        // Windows answers the pointer from its own hit test of the window;
+        // the keyboard is the button's to answer. The press is let through
+        // to the system, and only kept from moving the focus.
+        None if system_hit_test => btn
+            .window_control_area(area)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_click(move |click, window, _| {
+                if click.is_keyboard() {
+                    act(window);
+                }
+            }),
         // Elsewhere nothing asks the window what lies under the pointer, so
         // the button does its work itself (macOS draws its own buttons and
         // never gets here).
         None => keeps_the_press(btn)
             .cursor_pointer()
-            .on_click(move |_, window, _| match area {
-                WindowControlArea::Min => window.minimize_window(),
-                WindowControlArea::Max => window.zoom_window(),
-                _ => window.remove_window(),
-            }),
+            .on_click(move |_, window, _| act(window)),
     };
 
     track_hover(interactive, hovered).into_any_element()
@@ -540,6 +562,9 @@ pub fn render_neo_titlebar(
     let show_shortcut = search_width >= rem * 12. && !effective_shortcut.trim().is_empty();
 
     let search_said = props.search_placeholder.clone();
+    let opens_search = !controls_disabled && on_open_search.is_some();
+    let (search_focus, search_ringed) = keyboard_focus(&search_id, window, cx);
+    let search_focus = search_focus.tab_stop(opens_search);
     let search = track_hover(
         keeps_the_press(h_flex().id(search_id))
             // It opens the search, so it is a button, named by what it shows.
@@ -548,6 +573,8 @@ pub fn render_neo_titlebar(
             .when(show_shortcut, |el| el.aria_keyshortcuts(effective_shortcut.clone()))
             .aria_disabled(controls_disabled)
             .test_support()
+            .track_focus(&search_focus)
+            .when(search_ringed && opens_search, |el| el.focus_ring_style(window, cx))
             .h(rems(1.875))
             .w(search_width)
             .flex_shrink_0()
@@ -632,6 +659,7 @@ pub fn render_neo_titlebar(
                 .when(mode_toggle, |row| row.child(dark_btn)),
         );
 
+    let system_hit_test = cfg!(target_os = "windows");
     let caption_buttons = if is_mac {
         Vec::new()
     } else {
@@ -642,6 +670,7 @@ pub fn render_neo_titlebar(
                 WindowControlArea::Min,
                 false,
                 callbacks.on_minimize,
+                system_hit_test,
                 window,
                 cx,
             ),
@@ -655,6 +684,7 @@ pub fn render_neo_titlebar(
                 WindowControlArea::Max,
                 false,
                 callbacks.on_maximize,
+                system_hit_test,
                 window,
                 cx,
             ),
@@ -664,6 +694,7 @@ pub fn render_neo_titlebar(
                 WindowControlArea::Close,
                 true,
                 callbacks.on_close,
+                system_hit_test,
                 window,
                 cx,
             ),
@@ -1124,5 +1155,228 @@ mod shape {
             );
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::assets::IconName as Lucide;
+    use gpui_kit::test::{TestSupportExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, Window, WindowBounds, WindowControlArea,
+        WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{
+        NeoTitlebarCallbacks, NeoTitlebarProps, render_caption_button, render_neo_titlebar,
+    };
+
+    /// A launcher's title bar over a page, and what its buttons were asked to do.
+    struct Bar {
+        page: FocusHandle,
+        pressed: Rc<RefCell<Vec<&'static str>>>,
+    }
+
+    impl Render for Bar {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let log = |what: &'static str| {
+                let pressed = self.pressed.clone();
+                move |_: &mut Window, _: &mut gpui_kit::App| pressed.borrow_mut().push(what)
+            };
+            let callbacks = NeoTitlebarCallbacks::new()
+                .on_open_search(log("search"))
+                .on_minimize(log("minimize"))
+                .on_maximize(log("maximize"))
+                .on_close(log("close"));
+            let props = NeoTitlebarProps::new("App", div().size_4());
+            div()
+                .size_full()
+                .child(render_neo_titlebar(props, callbacks, window, cx))
+                .child(
+                    div()
+                        .id("page")
+                        .track_focus(&self.page)
+                        .test_support()
+                        .size_full(),
+                )
+        }
+    }
+
+    /// A window button the system answers the pointer for, as on Windows.
+    struct SystemButton {
+        page: FocusHandle,
+    }
+
+    impl Render for SystemButton {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(div().h(px(40.)).flex().child(render_caption_button(
+                    "neo-titlebar-maximize",
+                    Lucide::Square,
+                    WindowControlArea::Max,
+                    false,
+                    None,
+                    true,
+                    window,
+                    cx,
+                )))
+                .child(
+                    div()
+                        .id("page")
+                        .track_focus(&self.page)
+                        .test_support()
+                        .size_full(),
+                )
+        }
+    }
+
+    async fn open<V: Render>(
+        cx: &mut TestAppContext,
+        view: impl FnOnce(&mut Context<V>) -> V + 'static,
+    ) -> (AnyWindowHandle, gpui_kit::Entity<V>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let entity = cx.new(view);
+        let shown = entity.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(1100.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, _| shown,
+                )
+            })
+            .await
+            .expect("open test window");
+        (window, entity)
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+
+    fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).focused() == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    /// Presses Tab until `id` has the focus, as someone at the keyboard does.
+    fn tab_to(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..12 {
+            if focused(id, window, cx) {
+                return;
+            }
+            press("tab", window, cx);
+        }
+        panic!("Tab never reached {id}");
+    }
+
+    #[gpui_kit::test]
+    async fn the_search_and_the_window_buttons_are_pressed_from_the_keyboard(
+        cx: &mut TestAppContext,
+    ) {
+        if cfg!(target_os = "macos") {
+            // The system's traffic lights stand in for the window buttons.
+            return;
+        }
+        let pressed = Rc::new(RefCell::new(Vec::new()));
+        let log = pressed.clone();
+        let (window, _) = open(cx, move |cx| Bar {
+            page: cx.focus_handle(),
+            pressed: log,
+        })
+        .await;
+        tab_to("neo-titlebar-search", window, cx);
+        press("enter", window, cx);
+        tab_to("neo-titlebar-minimize", window, cx);
+        press("space", window, cx);
+        press("tab", window, cx);
+        assert!(focused("neo-titlebar-maximize", window, cx));
+        press("enter", window, cx);
+        press("tab", window, cx);
+        assert!(focused("neo-titlebar-close", window, cx));
+        press("enter", window, cx);
+        assert_eq!(
+            *pressed.borrow(),
+            ["search", "minimize", "maximize", "close"]
+        );
+    }
+
+    #[gpui_kit::test]
+    async fn a_click_on_a_window_button_leaves_the_focus_where_it_was(cx: &mut TestAppContext) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
+        let pressed = Rc::new(RefCell::new(Vec::new()));
+        let log = pressed.clone();
+        let (window, bar) = open(cx, move |cx| Bar {
+            page: cx.focus_handle(),
+            pressed: log,
+        })
+        .await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("page", cx);
+            window.click("neo-titlebar-maximize", cx);
+            window.render_frame(cx);
+            assert!(bar.read(cx).page.is_focused(window), "the page keeps it");
+        })
+        .expect("window is open");
+        assert_eq!(*pressed.borrow(), ["maximize"]);
+    }
+
+    #[gpui_kit::test]
+    async fn where_the_system_answers_the_pointer_the_button_leaves_it_alone(
+        cx: &mut TestAppContext,
+    ) {
+        let (window, view) = open(cx, |cx| SystemButton {
+            page: cx.focus_handle(),
+        })
+        .await;
+        // Zooming the test window would panic: a click asks the button for
+        // nothing, the system having answered it already.
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("page", cx);
+            window.click("neo-titlebar-maximize", cx);
+            window.render_frame(cx);
+            assert!(view.read(cx).page.is_focused(window), "the page keeps it");
+        })
+        .expect("window is open");
+    }
+
+    // The test platform's `zoom` is `unimplemented!()`, so reaching it shows
+    // up as this panic.
+    #[gpui_kit::test]
+    #[should_panic(expected = "not implemented")]
+    async fn where_the_system_answers_the_pointer_the_keyboard_still_presses_the_button(
+        cx: &mut TestAppContext,
+    ) {
+        let (window, _) = open(cx, |cx| SystemButton {
+            page: cx.focus_handle(),
+        })
+        .await;
+        tab_to("neo-titlebar-maximize", window, cx);
+        press("enter", window, cx);
     }
 }

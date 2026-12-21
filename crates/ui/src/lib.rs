@@ -105,7 +105,10 @@ pub use toast::{Toast, ToastKind};
 
 use std::time::Duration;
 
-use gpui_kit::{Action, App, ElementId, FocusHandle, KeyBinding, Window};
+use gpui_kit::{
+    Action, App, BoxShadow, ElementId, FocusHandle, KeyBinding, StyleRefinement, Styled as _,
+    Window, point, px,
+};
 
 /// Unified duration (in milliseconds) that transient UI feedback banners and
 /// copy/saved confirmations remain visible before resetting.
@@ -180,6 +183,21 @@ pub(crate) fn test_locale(locale: &str) -> TestLocale {
 /// One colour laid over another at a part of its strength: what the web's
 /// `color-mix` does.
 pub(crate) use neo_look::mix as mixed;
+
+/// The focus ring drawn inside a control's edge, for `focus_visible`: for a
+/// control where the ring outside it would be cut off, such as a row of a
+/// scrolled list or a button at the window's edge.
+pub(crate) fn ring_inside(ring: gpui_kit::Hsla) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
+    move |style| {
+        style.shadow(vec![BoxShadow {
+            color: ring,
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(0.),
+            spread_radius: px(2.),
+            inset: true,
+        }])
+    }
+}
 
 /// The focus a control keeps under its id, and whether it should wear the
 /// ring: it has the focus, and the keyboard is what moved it there (the web's

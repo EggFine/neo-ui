@@ -14,16 +14,26 @@ const TIB: u64 = 1024 * 1024 * 1024 * 1024;
 /// `"1 KB"`, `"4.2 MB"`, `"1.3 GB"`, `"2.5 TB"`).
 pub fn format_bytes(bytes: u64) -> String {
     if bytes < KIB {
-        format!("{bytes} B")
-    } else if bytes < MIB {
-        format!("{:.0} KB", bytes as f64 / KIB as f64)
-    } else if bytes < GIB {
-        format!("{:.1} MB", bytes as f64 / MIB as f64)
-    } else if bytes < TIB {
-        format!("{:.1} GB", bytes as f64 / GIB as f64)
-    } else {
-        format!("{:.1} TB", bytes as f64 / TIB as f64)
+        return format!("{bytes} B");
     }
+    // The first unit whose rounded value stays under the next one: 1,048,575
+    // bytes is "1.0 MB", not "1024 KB".
+    let units = [
+        (KIB, "KB", 0),
+        (MIB, "MB", 1),
+        (GIB, "GB", 1),
+        (TIB, "TB", 1),
+    ];
+    let mut written = String::new();
+    for (size, name, decimals) in units {
+        let value = format!("{:.decimals$}", bytes as f64 / size as f64);
+        let fits = value.parse::<f64>().is_ok_and(|value| value < KIB as f64);
+        written = format!("{value} {name}");
+        if fits {
+            break;
+        }
+    }
+    written
 }
 
 /// Formats memory in MiB (`< 1024` -> `"768 MB"`, `>= 1024` -> `"4 GB"`,
@@ -58,20 +68,24 @@ pub fn format_downloads(count: u64) -> String {
     if count < 1_000 {
         return count.to_string();
     }
-    let (value, suffix) = if count < 1_000_000 {
-        (count as f64 / THOUSAND, "K")
-    } else if count < 1_000_000_000 {
-        (count as f64 / MILLION, "M")
-    } else {
-        (count as f64 / BILLION, "B")
-    };
-    if value >= 100.0 {
-        format!("{value:.0}{suffix}")
-    } else {
-        let raw = format!("{value:.1}");
-        let trimmed = raw.trim_end_matches('0').trim_end_matches('.');
-        format!("{trimmed}{suffix}")
+    // The first tier whose rounded value stays under a thousand: 999,950 is
+    // "1M", not "1000K".
+    let mut written = String::new();
+    for (size, suffix) in [(THOUSAND, "K"), (MILLION, "M"), (BILLION, "B")] {
+        let value = count as f64 / size;
+        let shown = if value >= 100.0 {
+            format!("{value:.0}")
+        } else {
+            let raw = format!("{value:.1}");
+            raw.trim_end_matches('0').trim_end_matches('.').to_string()
+        };
+        let fits = shown.parse::<f64>().is_ok_and(|shown| shown < THOUSAND);
+        written = format!("{shown}{suffix}");
+        if fits {
+            break;
+        }
     }
+    written
 }
 
 /// Formats a transfer speed in bytes per second (`"0 B/s"`, `"512 B/s"`,
@@ -143,6 +157,16 @@ mod tests {
         assert_eq!(format_downloads(1_000_000), "1M");
         assert_eq!(format_downloads(3_450_000), "3.5M");
         assert_eq!(format_downloads(2_300_000_000), "2.3B");
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_value_that_rounds_up_to_the_next_unit_is_written_in_it() {
+        assert_eq!(format_bytes(1_048_575), "1.0 MB");
+        assert_eq!(format_bytes(1024 * 1024 * 1024 - 1), "1.0 GB");
+        assert_eq!(format_bytes(1024 * 1024 * 1023), "1023.0 MB");
+        assert_eq!(format_downloads(999_499), "999K");
+        assert_eq!(format_downloads(999_950), "1M");
+        assert_eq!(format_downloads(999_999_999), "1B");
     }
 
     #[::core::prelude::v1::test]

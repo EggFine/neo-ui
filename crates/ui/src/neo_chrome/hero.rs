@@ -22,45 +22,34 @@ use crate::Tag;
 
 /// Extracts crisp 1-2 character uppercase monogram initials from a cluster,
 /// node, or instance name (handling ASCII, CJK, and whitespace safely without
-/// ever panicking on UTF-8 boundaries).
+/// ever panicking on UTF-8 boundaries). Words are runs of letters and digits,
+/// so punctuation around them (`"-abc"`, `"(beta) x"`) is never an initial.
 pub fn monogram_initials(name: &str) -> SharedString {
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
-        return SharedString::new_static("N");
-    }
-    let words: Vec<&str> = trimmed
-        .split(|c: char| c.is_whitespace() || c == '-' || c == '_')
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|segment| !segment.is_empty())
         .collect();
-    if words.len() >= 2 {
-        let mut out = String::new();
-        if let Some(first) = words[0].chars().next() {
-            for up in first.to_uppercase() {
-                out.push(up);
-            }
-        }
-        if let Some(second) = words[1].chars().next() {
-            for up in second.to_uppercase() {
-                out.push(up);
-            }
-        }
-        if !out.is_empty() {
-            return SharedString::from(out);
-        }
-    }
-    let mut chars = trimmed.chars();
     let mut out = String::new();
-    if let Some(first) = chars.next() {
-        for up in first.to_uppercase() {
-            out.push(up);
+    match words.as_slice() {
+        [] => {}
+        [word] => {
+            let mut chars = word.chars();
+            if let Some(first) = chars.next() {
+                out.extend(first.to_uppercase());
+                // Keep a single glyph for CJK/non-ASCII ideographs so the tile stays balanced.
+                if first.is_ascii()
+                    && let Some(second) = chars.next()
+                    && second.is_ascii_alphanumeric()
+                {
+                    out.extend(second.to_uppercase());
+                }
+            }
         }
-        // Keep a single glyph for CJK/non-ASCII ideographs so the tile stays balanced.
-        if first.is_ascii()
-            && let Some(second) = chars.next()
-            && second.is_ascii_alphanumeric()
-        {
-            for up in second.to_uppercase() {
-                out.push(up);
+        [first, second, ..] => {
+            for word in [first, second] {
+                if let Some(initial) = word.chars().next() {
+                    out.extend(initial.to_uppercase());
+                }
             }
         }
     }
@@ -950,6 +939,15 @@ mod tests {
         assert_eq!(monogram_initials("Velocity Proxy"), "VP");
         assert_eq!(monogram_initials("生存主服"), "生");
         assert_eq!(monogram_initials("主服 一区"), "主一");
+    }
+
+    #[::core::prelude::v1::test]
+    fn monogram_initials_skip_punctuation_around_words() {
+        assert_eq!(monogram_initials("-abc"), "AB");
+        assert_eq!(monogram_initials("_srv"), "SR");
+        assert_eq!(monogram_initials("(beta) x"), "BX");
+        assert_eq!(monogram_initials("“生存”"), "生");
+        assert_eq!(monogram_initials("---"), "N");
     }
 }
 

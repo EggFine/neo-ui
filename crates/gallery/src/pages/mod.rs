@@ -62,7 +62,7 @@ pub fn render(
         Page::SheetTabs => gallery.sheet_tab_samples(cx),
         Page::Thumbnails => gallery.thumbnail_samples(cx),
         Page::Metrics => gallery.metric_samples(cx),
-        Page::About => gallery.about_samples(window, cx),
+        Page::About => gallery.about_samples(),
 
         Page::Toast => gallery.toast_samples(cx),
         Page::Dialog => gallery.dialog_samples(cx),

@@ -182,7 +182,7 @@ PUB_USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])pub\s+use\s+gpui_kit::([^;]*);")
 KIT_API_ALLOWED = {
     "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
     "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/neo_settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
+    "crates/ui/src/settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
 }
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).

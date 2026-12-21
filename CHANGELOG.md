@@ -210,6 +210,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     `on_toggle_dark` a `&RevealOrigin`; `channel_badge` takes the badge,
     and `channel` the element that stands in its place. `TitlebarHistory`,
     `TITLEBAR_HEIGHT`, `CAPTION_WIDTH` and `CAPTIONS_WIDTH`.
+  - `settings::About::new(icon, name, version)`, with a setter for each
+    field of `NeoAboutProduct` and each slot and callback of
+    `NeoAboutActions`; `channel_style` and `exporting_diagnostics` are
+    setters of their own. `on_copied` is handed `&Copied { id, value }`
+    (`neo_ui::Copied`, also `settings::Copied`), where `on_copy` had two
+    `&str`. `Contact::new(id, label, value)` and `AboutLink::new(id, label,
+    url)` take any `SharedString` id, not only a `&'static str`; the icon is
+    any `Into<AboutIcon>` (an `Arc<Image>` as it is). `AboutIcon`,
+    `ChannelStyle` and `os_summary()`.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -230,6 +239,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `hover_progress` and `track_hover` are neo-ui's own and leave the API.
   The names it shares with `chrome` (`ChannelPill`…) are re-exports there,
   which warn nothing until they go in 0.3.
+- `neo_ui::neo_settings`: use `neo_ui::settings`, in the same way.
+  `NeoAboutProduct`, `NeoAboutActions` and `render_neo_about` (`About`),
+  `NeoContact` and `NeoAboutLink` (`Contact`, `AboutLink`), `NeoAboutIcon`,
+  `NeoAboutChannelStyle`, `fallback_os_summary` (`os_summary`), and the
+  callback aliases `NeoAboutActionCallback`, `NeoAboutCopyObserver` and
+  `NeoAboutSectionWrapper`; `website_host` is neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -304,6 +319,11 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `.channel_badge(Some(badge))`, `.channel_element(element)`, `.extra_right(vec![a, b])` | `.channel_badge(badge)`, `.channel(element)`, `.push_right(a).push_right(b)` |
 | `NeoTitlebarHistory`, `NEO_TITLEBAR_HEIGHT`, `NEO_TITLEBAR_CAPTION_WIDTH`, `NEO_TITLEBAR_CAPTIONS_WIDTH` (deprecated) | `chrome::TitlebarHistory`, `chrome::TITLEBAR_HEIGHT`, `CAPTION_WIDTH`, `CAPTIONS_WIDTH` |
 | the kit's `TitleBar::title_bar_options()`, `TitleBar::window_options()` | `neo_ui::chrome::titlebar_options()`, `neo_ui::chrome::window_options()` |
+| `neo_settings::render_neo_about(NeoAboutProduct::new(NeoAboutIcon::from_image(icon), name, version)…, NeoAboutActions::new()…, window, cx)` (deprecated) | `settings::About::new(icon, name, version)…`, an element, with the actions' setters on it |
+| `NeoAboutProduct::channel_badge(badge, style)`, `NeoAboutActions::on_export_diagnostics(exporting, f)` | `About::channel_badge(badge).channel_style(style)`, `About::on_export_diagnostics(f).exporting_diagnostics(exporting)` |
+| `NeoAboutActions::on_copy(\|id: &str, value: &str, window, cx\| ..)` | `About::on_copied(\|copied: &Copied, window, cx\| ..)`, with `copied.id` and `copied.value` |
+| `NeoContact::new(id, label, value)`, `NeoAboutLink::new(id, label, url)`, `NeoContact { id: "copy-chat", .. }` | `settings::Contact::new(id, label, value)`, `settings::AboutLink::new(id, label, url)`; their fields are neo-ui's own now |
+| `NeoAboutIcon`, `NeoAboutChannelStyle`, `fallback_os_summary()` | `settings::AboutIcon`, `settings::ChannelStyle`, `settings::os_summary()` |
 
 ## [0.1.1] - 2026-12-21
 

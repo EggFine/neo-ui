@@ -152,6 +152,7 @@ impl RenderOnce for ChannelPill {
 
 /// Configuration for [`render_channel_popover`], covering both NCL's `Beta`
 /// notice popover and NSL's `Canary` preview popover.
+#[allow(deprecated)]
 pub struct ChannelPopoverProps {
     pub id_prefix: &'static str,
     pub badge_label: SharedString,
@@ -166,9 +167,10 @@ pub struct ChannelPopoverProps {
     pub on_copy_notify: Option<NeoChromeCallback>,
     pub footer: Option<NeoChannelFooterBuilder>,
     /// Contacts listed with copy buttons under the description.
-    pub contacts: Vec<crate::neo_settings::NeoContact>,
+    pub contacts: Vec<crate::settings::about::NeoContact>,
 }
 
+#[allow(deprecated)]
 impl ChannelPopoverProps {
     pub fn new(
         id_prefix: &'static str,
@@ -195,7 +197,7 @@ impl ChannelPopoverProps {
     }
 
     /// Contacts listed with copy buttons under the description.
-    pub fn contacts(mut self, contacts: Vec<crate::neo_settings::NeoContact>) -> Self {
+    pub fn contacts(mut self, contacts: Vec<crate::settings::about::NeoContact>) -> Self {
         self.contacts = contacts;
         self
     }
@@ -249,6 +251,7 @@ impl ChannelPopoverProps {
 /// Renders a complete titlebar release-channel [`Popover`] anchored to a
 /// [`ChannelPill`], including title, description, one-click copy rows for the
 /// host's contacts (`1600ms` reset), and an optional footer slot.
+#[allow(deprecated)]
 pub fn render_channel_popover(props: ChannelPopoverProps) -> impl IntoElement + use<> {
     let prefix = props.id_prefix;
     let mut trigger = ChannelPill::new(

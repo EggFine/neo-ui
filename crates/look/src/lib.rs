@@ -103,6 +103,11 @@ pub const SWATCH_GAP: Rems = Rems(0.25);
 pub const SHEET_TAB: Rems = Rems(1.75);
 pub const SHEET_TAB_MIN: Rems = Rems(3.5);
 
+/// The space round each thumbnail of a list of slides or pages, and how
+/// wide the column of their numbers is.
+pub const THUMB_GAP: Rems = Rems(0.5);
+pub const THUMB_NUMBER: Rems = Rems(1.75);
+
 /// One square of the chequered ground an opacity is shown over.
 pub const CHECKER: Rems = Rems(0.25);
 

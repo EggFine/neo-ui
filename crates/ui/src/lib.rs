@@ -55,6 +55,7 @@ mod states;
 mod surface;
 mod switch;
 mod tag;
+mod thumbnails;
 mod zoom;
 
 mod dialog;
@@ -120,6 +121,7 @@ pub use states::{
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;
+pub use thumbnails::{ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList};
 pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
 pub use dialog::{Dialog, DialogFooter};

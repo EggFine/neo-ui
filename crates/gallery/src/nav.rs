@@ -20,10 +20,12 @@ pub enum Page {
     Toggles,
     Segmented,
     Slider,
+    Zoom,
     Colour,
     Input,
     Search,
     Select,
+    Combobox,
     Tabs,
     Menu,
     Tooltip,
@@ -64,6 +66,7 @@ pub const GROUPS: &[Group] = &[
             Page::Toggles,
             Page::Segmented,
             Page::Slider,
+            Page::Zoom,
             Page::Colour,
         ],
     },
@@ -73,7 +76,7 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "choose",
-        pages: &[Page::Select, Page::Tabs],
+        pages: &[Page::Select, Page::Combobox, Page::Tabs],
     },
     Group {
         id: "overlay",
@@ -114,10 +117,12 @@ impl Page {
             Page::Toggles => "toggles",
             Page::Segmented => "segmented",
             Page::Slider => "slider",
+            Page::Zoom => "zoom",
             Page::Colour => "colour",
             Page::Input => "input",
             Page::Search => "search",
             Page::Select => "select",
+            Page::Combobox => "combobox",
             Page::Tabs => "tabs",
             Page::Menu => "menu",
             Page::Tooltip => "tooltip",
@@ -154,10 +159,12 @@ impl Page {
             Page::Toggles => Lucide::SquareCheck,
             Page::Segmented => Lucide::Columns2,
             Page::Slider => Lucide::SlidersHorizontal,
+            Page::Zoom => Lucide::ZoomIn,
             Page::Colour => Lucide::Sparkles,
             Page::Input => Lucide::Pencil,
             Page::Search => Lucide::Search,
             Page::Select => Lucide::ChevronsUpDown,
+            Page::Combobox => Lucide::TextCursorInput,
             Page::Tabs => Lucide::LayoutDashboard,
             Page::Menu => Lucide::SquareMenu,
             Page::Tooltip => Lucide::MessageSquare,
@@ -209,14 +216,16 @@ impl Page {
             Page::Slider => {
                 "use neo_ui::slider;\nuse gpui_kit::component::slider::{SliderEvent, SliderState};"
             }
+            Page::Zoom => "use neo_ui::ZoomControl;",
             Page::Colour => "use neo_ui::{ColourPicked, ColourPicker};",
             Page::Input => {
                 "use neo_ui::{Input, Textarea};\nuse gpui_kit::base::input::{InputState, TextareaState};"
             }
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
             Page::Select => {
-                "use neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
+                "use neo_ui::{Select, SelectOption, SelectSize};\nuse neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
             }
+            Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",
             Page::Menu => {
                 "use neo_ui::{\n    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, PointMenu,\n    menu_picker, more_button,\n};"

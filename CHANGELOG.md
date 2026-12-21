@@ -78,6 +78,30 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
   and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
   the second.
+- `scripts/check-guardrails.py --strict-no-kit-in-api` (part of
+  `--all-strict`): a new public item of neo-ui names none of the kit's
+  component state or event types (`SelectState`, `SliderValue`,
+  `IndexPath`…); the signatures that still do are listed until the API
+  unification takes them out.
+- neo-look: `ZOOM_SLIDER`, `LIST_MENU_MAX` and `TYPEAHEAD_RESET`.
+- `ZoomControl`, the zoom of a document window's status bar: minus, a
+  slider with 100% in its middle (`zoom_to_fraction`, `fraction_to_zoom`),
+  plus, and the level, which drops presets and fits; a fit button as in
+  PowerPoint; a drag near the middle lands on the centre. The slider says its
+  value as "120%" to a screen reader. On the gallery's Zoom page.
+- `Select<V>`, a select of the owner's own options (`SelectOption`: a
+  value, a label, a hint, disabled, a preview drawn in place of the label),
+  kept by the owner (`selected`, `shown_text` for a value none of them is,
+  `on_change`), in three sizes (`SelectSize`), searchable or not. Typing a
+  choice's name goes to it, as a native select does: closed, it picks it;
+  open, it moves the keys to it until Enter. Its list is a list box of
+  options a screen reader reads with where each stands.
+- `ComboBox`, a field that takes a value of its own or one of its
+  suggestions (`ComboFilter`), committed on Enter, a pick or leaving the
+  field; a commit the owner refuses keeps the text and says why. `numeric`
+  selects the text on focus and steps the suggestions with Up and Down, for
+  a font size box. On the gallery's new Combo box page; the Select page
+  shows `Select<V>` too.
 
 ### Changed
 

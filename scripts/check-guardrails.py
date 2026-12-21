@@ -35,7 +35,12 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      neo-ui was taken from (NeoCraft, NeoMC); an app's own names come from the app.
      `PRODUCT_NAME_COMPAT` lists the old wire names kept so that older files and builds
      keep working.
- 13. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
+ 13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no `pub fn`, `pub struct`,
+     `pub enum` or `pub trait` signature in `crates/ui` names one of the kit's component state or
+     event types (`KIT_API_TYPES`, such as `SelectState`, `SliderValue`, `IndexPath`); apps reach
+     neo-ui's controls through its own types. `KIT_API_ALLOWED` lists today's signatures that
+     still do, until the API unification takes them out.
+ 14. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
 from __future__ import annotations
@@ -142,6 +147,38 @@ PRODUCT_NAME_COMPAT = {
     # The release channel variable's earlier name, still read as a deprecated fallback.
     "crates/winres/src/lib.rs": ("NEOCRAFT_RELEASE_CHANNEL",),
     "crates/winres/src/format.rs": ("NEOCRAFT_RELEASE_CHANNEL",),
+}
+
+# The kit's component state and event types (`gpui_kit::base::*`, `gpui_kit::component::*`), which
+# `--strict-no-kit-in-api` keeps out of the signatures of neo-ui's public items. Names neo-ui gives
+# types of its own (`CheckboxState`) are left out.
+KIT_API_TYPES = (
+    "SelectState", "SelectEvent", "SearchableVec", "SearchableListState", "IndexPath",
+    "SliderState", "SliderEvent", "SliderValue",
+    "InputState", "InputEvent", "TextareaState", "NumberInputEvent",
+    "TableState", "TableEvent", "ListState", "ListEvent", "SelectionModel",
+    "ColorPickerState", "ColorPickerEvent", "ComboboxState", "ComboboxEvent",
+    "DatePickerState", "DatePickerEvent", "CalendarState", "CalendarEvent",
+    "TimeFieldState", "TimeFieldEvent", "TreeState", "TreeEvent", "TabGroupEvent",
+    "OtpState", "OtpEvent", "ResizableState", "ResizablePanelEvent", "DockState", "DockEvent",
+    "PopoverState", "NavStackState", "NavStackEvent", "CarouselState", "CarouselEvent",
+)
+KIT_API_TYPES_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(KIT_API_TYPES) + r")(?![A-Za-z0-9_])")
+# A public item (`pub fn`, `pub struct`, `pub enum`, `pub trait`, not `pub(crate)`) and its name.
+PUB_API_ITEM_RE = re.compile(
+    r"(?<![A-Za-z0-9_])pub\s+(?:(?:const|async|unsafe)\s+)*(fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)"
+)
+# Signatures that name a kit type today, by file and item: the API unification
+# (`neo-ui-plans/api-unification.md`, steps N1/N2) moves them behind neo-ui's own types or
+# re-exports, and takes each entry out as it goes. Add none: a new public item takes neo-ui types.
+KIT_API_ALLOWED = {
+    "crates/ui/src/input.rs": ("new",),
+    "crates/ui/src/search_field.rs": ("new",),
+    "crates/ui/src/overlays/popover.rs": ("content",),
+    "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
+    "crates/ui/src/slider.rs": ("slider",),
+    "crates/ui/src/neo_settings/chrome.rs": ("search_input",),
+    "crates/ui/src/neo_settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
 }
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
@@ -649,6 +686,11 @@ def parse_args() -> argparse.Namespace:
         help="Fail if production code, a locale file or a manifest under `crates/` names NeoCraft or NeoMC",
     )
     parser.add_argument(
+        "--strict-no-kit-in-api",
+        action="store_true",
+        help="Fail if a public item's signature in `crates/ui` names a kit component state or event type",
+    )
+    parser.add_argument(
         "--strict-svg",
         action="store_true",
         help="Treat unreferenced `.svg` files under `assets/` as errors rather than warnings",
@@ -660,7 +702,7 @@ def parse_args() -> argparse.Namespace:
             "Enable all permanent Phase 3 strict gates (--strict-no-nsl-backend --strict-no-nsl-sqlite "
             "--strict-no-ui-core --strict-no-dup-assets --strict-no-i18n-bypass --strict-file-size "
             "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer "
-            "--strict-product-names)"
+            "--strict-product-names --strict-no-kit-in-api)"
         ),
     )
     parser.add_argument(
@@ -682,6 +724,7 @@ def parse_args() -> argparse.Namespace:
         args.strict_lf = True
         args.strict_ui_layer = True
         args.strict_product_names = True
+        args.strict_no_kit_in_api = True
     return args
 
 
@@ -1421,6 +1464,60 @@ def check_product_names(
         print(f"[ok] product-name check: {scanned} production files, locale files and manifests name no product")
 
 
+def pub_item_signature(code: str, start: int) -> str:
+    """The signature of the item starting at `start`: up to its body's `{` or its `;`."""
+    depth = 0
+    for k in range(start, len(code)):
+        ch = code[k]
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        elif depth == 0 and ch in "{;":
+            return code[start:k]
+    return code[start:]
+
+
+def check_no_kit_in_api(
+    parsed_files: list[ParsedRustFile], errors: list[str], warnings: list[str], *, strict: bool
+) -> None:
+    """neo-ui's public items name none of the kit's component state or event types."""
+    found: list[str] = []
+    allowed_hits: set[tuple[str, str]] = set()
+    scanned = 0
+    for pf in parsed_files:
+        if pf.is_test_only or pf.crate_name != "ui":
+            continue
+        scanned += 1
+        code = pf.prod_code_only
+        allowed = KIT_API_ALLOWED.get(pf.rel, ())
+        for m in PUB_API_ITEM_RE.finditer(code):
+            signature = pub_item_signature(code, m.start())
+            kit_types = sorted(set(KIT_API_TYPES_RE.findall(signature)))
+            if not kit_types:
+                continue
+            if m.group(2) in allowed:
+                allowed_hits.add((pf.rel, m.group(2)))
+                continue
+            lineno = code.count("\n", 0, m.start()) + 1
+            found.append(
+                f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` names "
+                f"{', '.join(kit_types)}; take neo-ui's own types instead"
+            )
+    # An entry whose item no longer names a kit type (or is gone) comes off the list.
+    for rel, names in KIT_API_ALLOWED.items():
+        for name in names:
+            if (rel, name) not in allowed_hits:
+                warnings.append(f"kit-in-api: KIT_API_ALLOWED lists `{name}` in {rel}, which names no kit type now")
+    if found:
+        (errors if strict else warnings).extend(found)
+    else:
+        print(
+            f"[ok] kit-in-api check: {scanned} neo-ui files, no new public item names a kit state or "
+            f"event type ({len(allowed_hits)} listed in KIT_API_ALLOWED)"
+        )
+
+
 def check_lf(errors: list[str], warnings: list[str], *, strict: bool) -> None:
     scan_specs = (
         (REPO_ROOT / "crates", "*.rs"),
@@ -1493,6 +1590,7 @@ def main() -> int:
     check_lf(errors, warnings, strict=args.strict_lf)
     check_ui_layer(errors, warnings, strict=args.strict_ui_layer)
     check_product_names(parsed_files, errors, warnings, strict=args.strict_product_names)
+    check_no_kit_in_api(parsed_files, errors, warnings, strict=args.strict_no_kit_in_api)
 
     if args.strict_no_nsl_backend or args.strict_no_nsl_sqlite or args.strict_no_ui_core:
         for package, forbidden, reason in REPO_CONFIG["arch"]:

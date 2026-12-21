@@ -39,6 +39,21 @@ enum Width {
     Fit(AbsoluteLength),
 }
 
+/// The dialog [`Dialog::open`] opened, kept to close it later.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DialogHandle(DialogId);
+
+impl DialogHandle {
+    /// Closes this dialog, whether it is on top or others have been opened
+    /// over it since. As [`Dialog::close`], it does not run
+    /// [`Dialog::on_close`] and it closes a [busy](Dialog::busy) dialog too.
+    /// The focus goes back to where it was only when the dialog was on top;
+    /// nothing happens when it has closed already.
+    pub fn close(self, window: &mut Window, cx: &mut App) {
+        window.close_dialog_by_id(self.0, cx);
+    }
+}
+
 /// A dialog as [`Dialog::open`] hands it to be filled in.
 pub struct Dialog {
     title: Option<SharedString>,
@@ -77,7 +92,8 @@ impl Dialog {
 
     /// Opens a dialog over the window. `build` fills it in, and runs again
     /// whenever the dialog is drawn: read state there, but make it (an
-    /// input's state, an entity) before opening.
+    /// input's state, an entity) before opening. What comes back closes
+    /// this dialog later, even with others opened over it.
     ///
     /// ```ignore
     /// let name = cx.new(|cx| InputState::new(window, cx).default_value(old));
@@ -93,10 +109,10 @@ impl Dialog {
         window: &mut Window,
         cx: &mut App,
         build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
-    ) -> DialogId {
-        window.open_dialog(cx, move |kit, window, cx| {
+    ) -> DialogHandle {
+        DialogHandle(window.open_dialog(cx, move |kit, window, cx| {
             build(Dialog::new(), window, cx).dress(kit, window, cx)
-        })
+        }))
     }
 
     /// Closes the dialog on top, the one opened last: for a button of the
@@ -677,6 +693,51 @@ mod tests {
             .expect("window is open");
         settle(window, cx);
         assert!(!is_open(window, cx));
+    }
+
+    #[gpui_kit::test]
+    async fn a_handle_closes_its_own_dialog_under_another(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        let closed = Rc::new(Cell::new(0));
+        let mut handles = Vec::new();
+        for body in ["under", "over"] {
+            let closed = closed.clone();
+            let handle = cx
+                .update_window(window, |_, window, cx| {
+                    Dialog::open(window, cx, move |dialog, _, _| {
+                        let closed = closed.clone();
+                        dialog
+                            .title("导出")
+                            .on_close(move |_, _, _| closed.set(closed.get() + 1))
+                            .child(div().id(body).test_support().h(px(20.)))
+                    })
+                })
+                .expect("window is open");
+            handles.push(handle);
+            settle(window, cx);
+        }
+        let shown = |body: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, _| window.try_find(body).is_some())
+                .expect("window is open")
+        };
+        let (under, over) = (handles[0], handles[1]);
+        assert_ne!(under, over);
+
+        cx.update_window(window, |_, window, cx| under.close(window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!shown("under", cx), "the one under closed");
+        assert!(shown("over", cx), "and the one over it stayed");
+        // Closing it again does nothing.
+        cx.update_window(window, |_, window, cx| under.close(window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(shown("over", cx));
+        cx.update_window(window, |_, window, cx| over.close(window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!is_open(window, cx));
+        assert_eq!(closed.get(), 0, "on_close is for the dialog's own ways out");
     }
 
     #[gpui_kit::test]

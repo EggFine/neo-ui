@@ -147,8 +147,8 @@ page:
       en: Colour picker
       zh-CN: 颜色选择
     summary:
-      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code.
-      zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值。
+      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code, with its opacity if it has one; swatches and the colour menu of Office's colour buttons.
+      zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值，需要时还能调不透明度；以及色块和 Office 颜色按钮的颜色菜单。
   input:
     title:
       en: Input and textarea
@@ -460,6 +460,27 @@ sample:
     note:
       en: The picker is a view of its own; it emits ColourPicked when the colour changes.
       zh-CN: 颜色选择器是一个独立视图，颜色变化时发出 ColourPicked 事件。
+  colour_alpha:
+    title:
+      en: With opacity
+      zh-CN: 带不透明度
+    note:
+      en: "with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too."
+      zh-CN: with_alpha 会加上棋盘格底的不透明度条和百分比输入框；十六进制输入框可以写八位（RRGGBBAA）。色板和色条也可以用方向键调节。
+  colour_swatches:
+    title:
+      en: Swatches
+      zh-CN: 色块
+    note:
+      en: A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+      zh-CN: 一组现成的颜色，Tab 只停一次；方向键可以上下左右移动，按 Enter 选中。
+  colour_menu:
+    title:
+      en: Colour menu
+      zh-CN: 颜色菜单
+    note:
+      en: What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+      zh-CN: Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。
   input_basic:
     title:
       en: Text field

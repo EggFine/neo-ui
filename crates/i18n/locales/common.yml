@@ -435,7 +435,7 @@ common:
       zh-CN: 数据目录
     open_data_dir:
       en: Open Data Folder
-      zh-CN: 打开数据目录
+      zh-CN: 打开数据文件夹
     send_feedback:
       en: Send Feedback
       zh-CN: 去反馈

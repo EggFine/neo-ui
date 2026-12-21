@@ -23,7 +23,7 @@ h_flex()
                     .standard(neo_look::standard_colours())
                     .recent(self.fill_recent.clone())
                     .none("无填充")
-                    .more("其他颜色…")
+                    .more("更多颜色…")
                     .selected(self.fill)
                     .on_pick({
                         let view = cx.weak_entity();

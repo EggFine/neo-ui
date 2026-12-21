@@ -207,6 +207,24 @@ zoom:
   group:
     en: Zoom
     zh-CN: 缩放
+  slider:
+    en: Zoom
+    zh-CN: 缩放
+  zoom_out:
+    en: Zoom Out
+    zh-CN: 缩小
+  zoom_in:
+    en: Zoom In
+    zh-CN: 放大
+  level:
+    en: Zoom Level
+    zh-CN: 缩放级别
+  percent:
+    en: "%{percent}%"
+    zh-CN: "%{percent}%"
+  reset:
+    en: "Zoom to %{percent}%"
+    zh-CN: "缩放到 %{percent}%"
 
 select:
   search:

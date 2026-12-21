@@ -46,6 +46,7 @@ mod states;
 mod surface;
 mod switch;
 mod tag;
+mod zoom;
 
 mod dialog;
 mod skeleton;
@@ -97,6 +98,7 @@ pub use states::{
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;
+pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
 pub use dialog::{Dialog, DialogFooter};
 pub use skeleton::{Skeleton, SkeletonGroup};

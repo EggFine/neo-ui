@@ -638,23 +638,32 @@ struct ThemeCardFocus {
     count: usize,
 }
 
+/// One theme card as [`render_theme_card`] draws it.
+struct ThemeCard<'a> {
+    preset_id: &'static str,
+    label: SharedString,
+    preview: ThemeCardPreview<'a>,
+    chosen: bool,
+    dashed: bool,
+    on_select: Option<NeoThemeSelectCallback>,
+    keys: ThemeCardFocus,
+}
+
 /// The id a theme card's picture goes by, which takes the focus.
 fn theme_card_id(preset_id: &str) -> ElementId {
     ElementId::Name(format!("neo-theme-{preset_id}").into())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn render_theme_card(
-    preset_id: &'static str,
-    label: SharedString,
-    preview: ThemeCardPreview<'_>,
-    chosen: bool,
-    dashed: bool,
-    on_select: Option<NeoThemeSelectCallback>,
-    keys: ThemeCardFocus,
-    window: &Window,
-    cx: &App,
-) -> Div {
+fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: &App) -> Div {
+    let ThemeCard {
+        preset_id,
+        label,
+        preview,
+        chosen,
+        dashed,
+        on_select,
+        keys,
+    } = card_shown;
     let theme = cx.theme();
     let (primary, on_primary, strong, quiet, edge) = (
         theme.primary,
@@ -862,20 +871,19 @@ pub fn render_neo_appearance(
         .zip(builtin_sketches)
         .enumerate()
     {
-        cards_grid = cards_grid.child(render_theme_card(
-            preset.id,
-            neo_theme_preset_label(preset),
-            ThemeCardPreview {
+        let shown = ThemeCard {
+            preset_id: preset.id,
+            label: neo_theme_preset_label(preset),
+            preview: ThemeCardPreview {
                 sketch: preset_sketch,
                 roundness: preset.roundness,
             },
-            active_theme == preset.id,
-            false,
-            callbacks.on_select_theme.clone(),
-            card_keys(place),
-            window,
-            cx,
-        ));
+            chosen: active_theme == preset.id,
+            dashed: false,
+            on_select: callbacks.on_select_theme.clone(),
+            keys: card_keys(place),
+        };
+        cards_grid = cards_grid.child(render_theme_card(shown, window, cx));
     }
     for extra_card in state.extra_theme_cards {
         cards_grid = cards_grid.child(extra_card);
@@ -887,20 +895,19 @@ pub fn render_neo_appearance(
         state.custom_theme_preview.as_ref().unwrap_or(&state.look)
     };
     let custom_sketch = cached_sketch_for_look(custom_preview);
-    cards_grid = cards_grid.child(render_theme_card(
-        custom_preset.id,
-        neo_theme_preset_label(custom_preset),
-        ThemeCardPreview {
+    let custom_card = ThemeCard {
+        preset_id: custom_preset.id,
+        label: neo_theme_preset_label(custom_preset),
+        preview: ThemeCardPreview {
             sketch: &custom_sketch,
             roundness: custom_preview.roundness(),
         },
-        custom_chosen,
-        true,
-        callbacks.on_select_theme.clone(),
-        card_keys(card_count - 1),
-        window,
-        cx,
-    ));
+        chosen: custom_chosen,
+        dashed: true,
+        on_select: callbacks.on_select_theme.clone(),
+        keys: card_keys(card_count - 1),
+    };
+    cards_grid = cards_grid.child(render_theme_card(custom_card, window, cx));
 
     let import_btn = callbacks.on_import_theme.map(|cb| {
         Button::new("neo-import-theme")

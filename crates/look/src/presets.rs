@@ -350,15 +350,21 @@ impl ThemeSpec {
     /// Parses the `"look"` JSON object of a `*.neotheme.json` document.
     pub fn from_json_value(look: &serde_json::Value) -> Option<Self> {
         let written = |key: &str| look.get(key).and_then(serde_json::Value::as_str);
+        // A choice by its id, however a hand-edited file spells or spaces it.
+        let choice = |key: &str| written(key).map(|id| id.trim().to_ascii_lowercase());
         // Without mode and accent it is not a valid look object.
-        let (raw_mode, raw_accent) = (written("mode")?, written("accent")?);
-        let mode = Mode::named(raw_mode).unwrap_or(Mode::Dark);
-        let accent = Accent::named(raw_accent).unwrap_or_default();
+        let (raw_mode, raw_accent) = (choice("mode")?, choice("accent")?);
+        // An id this version does not know falls back to the default, as the
+        // other choices do.
+        let mode = Mode::named(&raw_mode).unwrap_or_default();
+        let accent = Accent::named(&raw_accent).unwrap_or_default();
         let custom_accent = written("customAccent").and_then(Hex::written);
-        let tone = written("tone").and_then(Tone::named).unwrap_or_default();
+        let tone = choice("tone")
+            .and_then(|id| Tone::named(&id))
+            .unwrap_or_default();
         let custom_tone = written("customTone").and_then(Hex::written);
-        let roundness = written("radius")
-            .and_then(Roundness::named)
+        let roundness = choice("radius")
+            .and_then(|id| Roundness::named(&id))
             .unwrap_or_default();
         let raw_font = written("font").unwrap_or("default");
         let custom_font = sanitize_font_family(written("customFont").unwrap_or(""));
@@ -439,17 +445,32 @@ pub fn sanitize_theme_name(raw: &str) -> String {
         .collect()
 }
 
-/// Builds a cross-platform safe `*.neotheme.json` filename from a theme name.
+/// Names Windows keeps for devices, with any extension after them.
+const WINDOWS_RESERVED_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Builds a cross-platform safe `*.neotheme.json` filename from a theme name:
+/// without the characters Windows refuses, a leading dot (a hidden file on
+/// macOS and Linux) or a name Windows keeps for a device.
 pub fn suggested_neotheme_filename(name: &str) -> String {
     let safe: String = name
         .chars()
         .filter(|ch| !"\\/:*?\"<>|".contains(*ch) && !ch.is_control())
         .collect();
-    let trimmed = safe.trim();
-    format!(
-        "{}{NEOTHEME_FILE_EXTENSION}",
-        if trimmed.is_empty() { "theme" } else { trimmed }
-    )
+    let trimmed = safe.trim().trim_start_matches('.').trim();
+    let stem = if trimmed.is_empty() {
+        "theme".to_string()
+    } else if WINDOWS_RESERVED_NAMES
+        .iter()
+        .any(|reserved| trimmed.eq_ignore_ascii_case(reserved))
+    {
+        format!("{trimmed} theme")
+    } else {
+        trimmed.to_string()
+    };
+    format!("{stem}{NEOTHEME_FILE_EXTENSION}")
 }
 
 /// Serializes `(name, spec)` into a pretty-printed `*.neotheme.json` document
@@ -474,10 +495,13 @@ pub fn parse_neotheme_json(raw: &str) -> Result<NeoThemeDocument, ThemeFileError
     if doc.get("format").and_then(serde_json::Value::as_str) != Some(NEOTHEME_FORMAT_ID) {
         return Err(ThemeFileError::InvalidFormat);
     }
-    if let Some(version) = doc.get("version").and_then(serde_json::Value::as_u64)
-        && version > NEOTHEME_FORMAT_VERSION
-    {
-        return Err(ThemeFileError::NewerVersion(version));
+    if let Some(version) = doc.get("version") {
+        // A version written as text, a fraction or below zero is not one this
+        // can compare: it might be newer.
+        let version = version.as_u64().ok_or(ThemeFileError::InvalidFormat)?;
+        if version > NEOTHEME_FORMAT_VERSION {
+            return Err(ThemeFileError::NewerVersion(version));
+        }
     }
     let spec = doc
         .get("look")
@@ -551,5 +575,51 @@ mod tests {
         );
         assert_eq!(suggested_neotheme_filename("夜航 / 2"), "夜航  2.neotheme.json");
         assert_eq!(suggested_neotheme_filename("???"), "theme.neotheme.json");
+    }
+
+    #[test]
+    fn a_hand_edited_theme_file_is_read_as_meant_or_refused() {
+        let with = |version: &str, mode: &str| {
+            format!(
+                r#"{{"format":"neocraft-theme","version":{version},"look":{{"mode":"{mode}","accent":"neo","tone":" Navy ","radius":"ROUND"}}}}"#
+            )
+        };
+        // A version this cannot compare might be newer.
+        for version in [r#""2""#, "2.0", "-1", "true"] {
+            assert_eq!(
+                parse_neotheme_json(&with(version, "dark")),
+                Err(ThemeFileError::InvalidFormat),
+                "version {version}"
+            );
+        }
+        // Ids read whatever their case and spaces.
+        let parsed = parse_neotheme_json(&with("1", " Light ")).expect("parse");
+        assert_eq!(parsed.spec.mode, Mode::Light);
+        assert_eq!(parsed.spec.tone, Tone::Navy);
+        assert_eq!(parsed.spec.roundness, Roundness::Round);
+        // An id this version does not know falls back to the default.
+        let unknown = parse_neotheme_json(&with("1", "sepia")).expect("parse");
+        assert_eq!(unknown.spec.mode, Mode::default());
+    }
+
+    #[test]
+    fn a_suggested_file_name_is_neither_hidden_nor_a_windows_device() {
+        assert_eq!(
+            suggested_neotheme_filename(".hidden"),
+            "hidden.neotheme.json"
+        );
+        assert_eq!(suggested_neotheme_filename("..."), "theme.neotheme.json");
+        assert_eq!(
+            suggested_neotheme_filename("con"),
+            "con theme.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("COM1"),
+            "COM1 theme.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("Console"),
+            "Console.neotheme.json"
+        );
     }
 }

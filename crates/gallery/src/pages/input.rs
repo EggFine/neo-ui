@@ -3,15 +3,18 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! Basic input: buttons, switches and checkboxes, segmented choices, sliders,
-//! the zoom control and the colour picker.
+//! the zoom control, and the colour picker, swatches and menu.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{
     Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch,
     ZoomControl,
 };
+use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -122,11 +125,28 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn colour_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
-        vec![Sample::new(
-            "colour_picker",
-            include_str!("samples/colour_picker.rs"),
-            include!("samples/colour_picker.rs"),
-        )]
+    pub(super) fn colour_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "colour_picker",
+                include_str!("samples/colour_picker.rs"),
+                include!("samples/colour_picker.rs"),
+            ),
+            Sample::new(
+                "colour_alpha",
+                include_str!("samples/colour_alpha.rs"),
+                include!("samples/colour_alpha.rs"),
+            ),
+            Sample::new(
+                "colour_swatches",
+                include_str!("samples/colour_swatches.rs"),
+                include!("samples/colour_swatches.rs"),
+            ),
+            Sample::new(
+                "colour_menu",
+                include_str!("samples/colour_menu.rs"),
+                include!("samples/colour_menu.rs"),
+            ),
+        ]
     }
 }

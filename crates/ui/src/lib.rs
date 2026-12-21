@@ -49,12 +49,14 @@ pub mod scroll;
 mod search_field;
 mod segmented;
 pub mod select;
+mod sheet_tabs;
 mod sidebar_fold;
 pub mod slider;
 mod states;
 mod surface;
 mod switch;
 mod tag;
+mod thumbnails;
 mod zoom;
 
 mod dialog;
@@ -74,7 +76,9 @@ neo_i18n::define_crate_text_macro!(ui_text);
 pub use button::Button;
 pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
-pub use colour::{ColourPicked, ColourPicker};
+pub use colour::{
+    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades,
+};
 pub use confirm::Confirm;
 pub use copy::CopyButton;
 pub use error_localize::localize_backend_error;
@@ -109,6 +113,7 @@ pub use segmented::{Choice, Segmented};
 pub use select::{ComboBox, ComboFilter, Select, SelectOption, SelectSize};
 #[allow(deprecated)]
 pub use select::{select, select_compact, select_small};
+pub use sheet_tabs::{SheetTab, SheetTabs};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::Slider;
 #[allow(deprecated)]
@@ -119,6 +124,7 @@ pub use states::{
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;
+pub use thumbnails::{ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList};
 pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
 pub use dialog::{Dialog, DialogFooter, DialogHandle};

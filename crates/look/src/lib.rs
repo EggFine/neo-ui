@@ -93,6 +93,24 @@ pub const ZOOM_SLIDER: Rems = Rems(6.);
 /// it scrolls: about ten rows.
 pub const LIST_MENU_MAX: Rems = Rems(20.);
 
+/// One swatch of a palette of colours, as Word's and Excel's colour menus
+/// draw theirs, and the space between two of them.
+pub const SWATCH: Rems = Rems(1.125);
+pub const SWATCH_GAP: Rems = Rems(0.25);
+
+/// How tall the row of a workbook's sheet tabs is, at the foot of its
+/// window, and how narrow a tab gets.
+pub const SHEET_TAB: Rems = Rems(1.75);
+pub const SHEET_TAB_MIN: Rems = Rems(3.5);
+
+/// The space round each thumbnail of a list of slides or pages, and how
+/// wide the column of their numbers is.
+pub const THUMB_GAP: Rems = Rems(0.5);
+pub const THUMB_NUMBER: Rems = Rems(1.75);
+
+/// One square of the chequered ground an opacity is shown over.
+pub const CHECKER: Rems = Rems(0.25);
+
 /// How long a pause between keys starts typing a choice's name afresh, in a
 /// select that is not searched (the web's and Windows' one second).
 pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);
@@ -274,6 +292,48 @@ pub fn quick_picks() -> [Hex; 10] {
         Hex::new(0xef, 0x44, 0x44),
         Hex::new(0xf9, 0x73, 0x16),
         Hex::new(0x64, 0x74, 0x8b),
+    ]
+}
+
+/// The light and the dark squares of the chequered ground an opacity is
+/// shown over.
+pub fn checker_inks() -> (Hsla, Hsla) {
+    (solid(0xffffff), solid(0xcccccc))
+}
+
+/// The ten standard colours of Office's colour menus, in their order: dark
+/// red, red, orange, yellow, light green, green, light blue, blue, dark
+/// blue and purple.
+pub fn standard_colours() -> [Hex; 10] {
+    [
+        Hex::new(0xc0, 0x00, 0x00),
+        Hex::new(0xff, 0x00, 0x00),
+        Hex::new(0xff, 0xc0, 0x00),
+        Hex::new(0xff, 0xff, 0x00),
+        Hex::new(0x92, 0xd0, 0x50),
+        Hex::new(0x00, 0xb0, 0x50),
+        Hex::new(0x00, 0xb0, 0xf0),
+        Hex::new(0x00, 0x70, 0xc0),
+        Hex::new(0x00, 0x20, 0x60),
+        Hex::new(0x70, 0x30, 0xa0),
+    ]
+}
+
+/// The ten colours of Office's default theme, as its colour menus' first
+/// row shows them: background 1 and text 1, background 2 and text 2, then
+/// the six accents.
+pub fn theme_colours() -> [Hex; 10] {
+    [
+        Hex::new(0xff, 0xff, 0xff),
+        Hex::new(0x00, 0x00, 0x00),
+        Hex::new(0xe7, 0xe6, 0xe6),
+        Hex::new(0x44, 0x54, 0x6a),
+        Hex::new(0x44, 0x72, 0xc4),
+        Hex::new(0xed, 0x7d, 0x31),
+        Hex::new(0xa5, 0xa5, 0xa5),
+        Hex::new(0xff, 0xc0, 0x00),
+        Hex::new(0x5b, 0x9b, 0xd5),
+        Hex::new(0x70, 0xad, 0x47),
     ]
 }
 

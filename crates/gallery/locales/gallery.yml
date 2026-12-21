@@ -147,8 +147,8 @@ page:
       en: Colour picker
       zh-CN: 颜色选择
     summary:
-      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code.
-      zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值。
+      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code, with its opacity if it has one; swatches and the colour menu of Office's colour buttons.
+      zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值，需要时还能调不透明度；以及色块和 Office 颜色按钮的颜色菜单。
   input:
     title:
       en: Input and textarea
@@ -261,6 +261,20 @@ page:
     summary:
       en: A document window's commands in tabs and named groups, as Word has them, folding to fit a narrow window.
       zh-CN: 文档窗口的命令，像 Word 那样分在选项卡和带名字的分组里；窗口变窄时分组折叠起来。
+  sheet_tabs:
+    title:
+      en: Sheet tabs
+      zh-CN: 工作表标签
+    summary:
+      en: "The row of a workbook's sheets: open, add, rename in place, drag or move from the keys, delete; scrolled when there are too many, with a menu of all."
+      zh-CN: 工作簿底部的一排工作表：切换、新建、就地重命名、拖动或用键盘移动、删除；放不下时可以滚动，还有列出全部工作表的菜单。
+  thumbnails:
+    title:
+      en: Thumbnails
+      zh-CN: 缩略图列表
+    summary:
+      en: "The slides of a presentation, or the pages of a document, as a list of pictures: chosen one or several at a time, dragged to another place, drawn only while in view."
+      zh-CN: 演示文稿的幻灯片或文档的页面排成的一列缩略图：可以单选或多选，拖到别的位置，只画出看得见的那些。
   metrics:
     title:
       en: Metrics and tasks
@@ -460,6 +474,55 @@ sample:
     note:
       en: The picker is a view of its own; it emits ColourPicked when the colour changes.
       zh-CN: 颜色选择器是一个独立视图，颜色变化时发出 ColourPicked 事件。
+  colour_alpha:
+    title:
+      en: With opacity
+      zh-CN: 带不透明度
+    note:
+      en: "with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too."
+      zh-CN: with_alpha 会加上棋盘格底的不透明度条和百分比输入框；十六进制输入框可以写八位（RRGGBBAA）。色板和色条也可以用方向键调节。
+  colour_swatches:
+    title:
+      en: Swatches
+      zh-CN: 色块
+    note:
+      en: A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+      zh-CN: 一组现成的颜色，Tab 只停一次；方向键可以上下左右移动，按 Enter 选中。
+  thumbnails_slides:
+    title:
+      en: A presentation's slides
+      zh-CN: 演示文稿的幻灯片
+    note:
+      en: "Up and Down move, Shift chooses a run, Ctrl+Up and Ctrl+Down move the chosen slides, Enter adds one after the current one, Delete deletes; drag one or several to another place. The third slide is hidden, so drawn dimmed."
+      zh-CN: 上下方向键移动，Shift 连选，Ctrl+上下方向键移动选中的幻灯片，Enter 在当前幻灯片后新建一张，Delete 删除；也可以把一张或几张拖到别的位置。第三张是隐藏的幻灯片，所以显示为淡色。
+  thumbnails_strip:
+    title:
+      en: Along a strip
+      zh-CN: 横向排列
+    note:
+      en: The same list running across, as a viewer's strip of pages; Left and Right move along it.
+      zh-CN: 同样的列表横向排列，像阅读器的页面条；左右方向键沿着它移动。
+  sheet_tabs_workbook:
+    title:
+      en: A workbook
+      zh-CN: 一个工作簿
+    note:
+      en: "Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why."
+      zh-CN: 双击或按 F2 重命名，Ctrl+Shift+左右方向键移动，Delete 删除，右键或 Shift+F10 打开标签菜单。Excel 不接受的名称会留在输入框里，并说明原因。
+  sheet_tabs_many:
+    title:
+      en: More sheets than room
+      zh-CN: 工作表放不下时
+    note:
+      en: The active tab is scrolled into view; the arrows scroll by a tab, the wheel sideways, and the menu lists every sheet.
+      zh-CN: 当前工作表的标签会滚动到可见处；箭头按钮按标签滚动，滚轮横向滚动，菜单列出所有工作表。
+  colour_menu:
+    title:
+      en: Colour menu
+      zh-CN: 颜色菜单
+    note:
+      en: What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+      zh-CN: Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。
   input_basic:
     title:
       en: Text field

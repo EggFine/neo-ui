@@ -1,0 +1,561 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The colour picker, swatches and menu, driven from the keys and the
+//! pointer, and what a screen reader hears of them.
+
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
+use gpui_kit::{
+    AnyWindowHandle, AppContext, Bounds, Context, ElementId, Entity, IntoElement, ParentElement,
+    Render, Role, SharedString, Styled, Subscription, TestAppContext, Window, WindowBounds,
+    WindowOptions, div, px, size,
+};
+use neo_look::{Hex, Look, Mode, Motion, standard_colours, theme_colours};
+
+use super::{AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades};
+
+/// A picker with its opacity, a grid of twelve swatches in rows of five and
+/// a colour menu, kept here as an owner keeps them.
+struct Harness {
+    picker: Entity<ColourPicker>,
+    picked: Vec<Hex>,
+    alphas: Vec<f32>,
+    swatch: Option<Hex>,
+    menu_picks: Vec<(Option<Hex>, Option<f32>)>,
+    menu_selected: Option<Hex>,
+    menu_alpha: bool,
+    recent: Vec<Hex>,
+    _subscriptions: Vec<Subscription>,
+}
+
+/// The twelve colours of the grid.
+fn twelve() -> Vec<Hex> {
+    (0..12u8).map(|n| Hex::new(n * 20, 0x40, 0x80)).collect()
+}
+
+impl Harness {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let picker =
+            cx.new(|cx| ColourPicker::new(Hex::new(0x33, 0x66, 0xcc), window, cx).with_alpha(0.5));
+        let subscriptions = vec![
+            cx.subscribe(
+                &picker,
+                |this, _, ColourPicked(colour): &ColourPicked, cx| {
+                    this.picked.push(*colour);
+                    cx.notify();
+                },
+            ),
+            cx.subscribe(&picker, |this, _, AlphaPicked(alpha): &AlphaPicked, cx| {
+                this.alphas.push(*alpha);
+                cx.notify();
+            }),
+        ];
+        Self {
+            picker,
+            picked: Vec::new(),
+            alphas: Vec::new(),
+            swatch: Some(twelve()[7]),
+            menu_picks: Vec::new(),
+            menu_selected: Some(standard_colours()[1]),
+            menu_alpha: false,
+            recent: Vec::new(),
+            _subscriptions: subscriptions,
+        }
+    }
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (on_menu, on_swatch) = (cx.weak_entity(), cx.weak_entity());
+        div()
+            .size_full()
+            .p_4()
+            .flex()
+            .gap_4()
+            .child(div().w(px(300.)).child(self.picker.clone()))
+            .child(
+                ColourSwatches::new("grid", twelve(), 5)
+                    .selected(self.swatch)
+                    .on_pick(move |colour, _, cx| {
+                        on_swatch
+                            .update(cx, |this, cx| {
+                                this.swatch = Some(colour);
+                                cx.notify();
+                            })
+                            .ok();
+                    }),
+            )
+            .child(
+                ColourMenu::new("menu")
+                    .automatic("自动")
+                    .theme(theme_shades(&theme_colours()))
+                    .standard(standard_colours())
+                    .recent(self.recent.clone())
+                    .none("无填充")
+                    .more("其他颜色…")
+                    .selected(self.menu_selected)
+                    .alpha(self.menu_alpha)
+                    .on_pick(move |colour, alpha, _, cx| {
+                        on_menu
+                            .update(cx, |this, cx| {
+                                this.menu_picks.push((colour, alpha));
+                                this.menu_selected = colour;
+                                if let Some(colour) = colour {
+                                    ColourMenu::remember(&mut this.recent, colour);
+                                }
+                                cx.notify();
+                            })
+                            .ok();
+                    }),
+            )
+    }
+}
+
+async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let made = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let keep = made.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(1000.), px(760.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |window, cx| {
+                    let harness = cx.new(|cx| Harness::new(window, cx));
+                    *keep.borrow_mut() = Some(harness.clone());
+                    harness
+                },
+            )
+        })
+        .await
+        .expect("open test window");
+    let harness = made
+        .borrow_mut()
+        .take()
+        .expect("the harness is made with the window");
+    // Focus and blur are told only in a window in front, as a real one is.
+    cx.update_window(window, |_, window, _| window.activate_window())
+        .expect("window is open");
+    settle(window, cx);
+    (window, harness)
+}
+
+/// Draws a few frames, running what they set off.
+fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for _ in 0..3 {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+}
+
+fn press(keys: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for key in keys.split_whitespace() {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        settle(window, cx);
+    }
+}
+
+fn click(id: impl Into<ElementId>, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    let id = id.into();
+    cx.update_window(window, |_, window, cx| window.click(id, cx))
+        .expect("window is open");
+    settle(window, cx);
+}
+
+/// Moves the focus as Tab does until `there` says it has arrived.
+fn tab_to(window: AnyWindowHandle, cx: &mut TestAppContext, there: impl Fn(&Window) -> bool) {
+    for _ in 0..40 {
+        let arrived = cx
+            .update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                if there(window) {
+                    return true;
+                }
+                window.focus_next(cx);
+                false
+            })
+            .expect("window is open");
+        if arrived {
+            return;
+        }
+    }
+    panic!("Tab never got there");
+}
+
+fn is_focused(window: &Window, id: impl Into<ElementId>) -> bool {
+    window.try_find(id).and_then(|found| found.focused()) == Some(true)
+}
+
+fn focused(id: impl Into<ElementId>, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    let id = id.into();
+    cx.update_window(window, |_, window, _| is_focused(window, id))
+        .expect("window is open")
+}
+
+fn swatch(grid: &'static str, place: usize) -> ElementId {
+    (
+        ElementId::from(grid),
+        SharedString::from(format!("swatch-{place}")),
+    )
+        .into()
+}
+
+fn menu_part(name: &'static str) -> ElementId {
+    (ElementId::from("menu"), name).into()
+}
+
+fn menu_swatch(part: &'static str, place: usize) -> ElementId {
+    (
+        menu_part(part),
+        SharedString::from(format!("swatch-{place}")),
+    )
+        .into()
+}
+
+#[gpui_kit::test]
+async fn the_picker_names_its_plane_strips_and_fields(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, _) = open(cx).await;
+    cx.update_window(window, |_, window, _| {
+        let plane = window.find("colour-plane");
+        assert_eq!(plane.role(), Some(Role::Slider));
+        assert_eq!(plane.label(), Some("饱和度和亮度"));
+        // 3366CC: saturation 75%, brightness 80%.
+        assert_eq!(plane.value(), Some("饱和度 75%，亮度 80%"));
+        let hue = window.find("colour-hue");
+        assert_eq!(hue.role(), Some(Role::Slider));
+        assert_eq!(hue.label(), Some("色相"));
+        assert_eq!(hue.value(), Some("220°"));
+        let alpha = window.find("colour-alpha");
+        assert_eq!(alpha.role(), Some(Role::Slider));
+        assert_eq!(alpha.label(), Some("不透明度"));
+        assert_eq!(alpha.value(), Some("50%"));
+        assert_eq!(alpha.numeric_value(), Some(50.));
+        // With its opacity the colour is written with eight digits.
+        assert_eq!(
+            window.find_by_label("颜色值（十六进制）").value(),
+            Some("3366CC80")
+        );
+        assert_eq!(window.find_by_label("不透明度（%）").value(), Some("50"));
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn the_plane_and_the_strips_move_from_the_keys_and_say_so(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    tab_to(window, cx, |window| is_focused(window, "colour-plane"));
+    press("right shift-up", window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(
+            window.find("colour-plane").value(),
+            Some("Saturation 76%, brightness 90%")
+        );
+    })
+    .expect("window is open");
+    let picked = cx.update(|cx| harness.read(cx).picked.clone());
+    assert_eq!(picked.len(), 2, "each move told: {picked:?}");
+
+    press("tab end", window, cx);
+    assert!(focused("colour-hue", window, cx));
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("colour-hue").value(), Some("360°"));
+    })
+    .expect("window is open");
+    press("home pageup left", window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("colour-hue").value(), Some("9°"));
+    })
+    .expect("window is open");
+
+    press("tab left pagedown", window, cx);
+    assert!(focused("colour-alpha", window, cx));
+    cx.update(|cx| {
+        let harness = harness.read(cx);
+        assert_eq!(harness.alphas, [0.49, 0.39]);
+        assert_eq!(harness.picker.read(cx).alpha(), Some(0.39));
+    });
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("colour-alpha").value(), Some("39%"));
+        assert_eq!(window.find_by_label("Opacity (%)").value(), Some("39"));
+    })
+    .expect("window is open");
+    press("end", window, cx);
+    cx.update_window(window, |_, window, _| {
+        let written = window.find_by_label("Colour (hex)");
+        assert_eq!(
+            written.value().map(str::len),
+            Some(6),
+            "wholly opaque: six digits"
+        );
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn eight_digits_typed_set_the_colour_and_how_opaque(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    tab_to(window, cx, |window| {
+        window.find_by_label("Colour (hex)").focused() == Some(true)
+    });
+    press("ctrl-a", window, cx);
+    cx.update_window(window, |_, window, cx| window.input("#ff000040", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| {
+        let harness = harness.read(cx);
+        assert_eq!(harness.picked.last(), Some(&Hex::new(0xff, 0, 0)));
+        assert_eq!(harness.alphas, [64. / 255.]);
+    });
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(
+            window.find_by_label("Colour (hex)").value(),
+            Some("FF000040")
+        );
+        assert_eq!(window.find_by_label("Opacity (%)").value(), Some("25"));
+        assert_eq!(window.find("colour-alpha").value(), Some("25%"));
+    })
+    .expect("window is open");
+
+    // The opacity typed in per cent writes the colour's last two digits.
+    press("tab ctrl-a", window, cx);
+    cx.update_window(window, |_, window, cx| window.input("100", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find_by_label("Colour (hex)").value(), Some("FF0000"));
+    })
+    .expect("window is open");
+    assert_eq!(
+        cx.update(|cx| harness.read(cx).alphas.clone()),
+        [64. / 255., 1.]
+    );
+}
+
+#[gpui_kit::test]
+async fn the_swatches_are_one_stop_moved_in_two_directions(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    cx.update_window(window, |_, window, _| {
+        let grid = window.find("grid");
+        assert_eq!(grid.role(), Some(Role::RadioGroup));
+        assert_eq!(grid.label(), Some("Colours"));
+        let seventh = window.find(swatch("grid", 7));
+        assert_eq!(seventh.role(), Some(Role::RadioButton));
+        assert_eq!(seventh.selected(), Some(true));
+        let said = twelve()[7].text().to_uppercase();
+        assert_eq!(seventh.label(), Some(said.as_str()));
+    })
+    .expect("window is open");
+    // Tab enters on the colour chosen.
+    tab_to(window, cx, |window| is_focused(window, swatch("grid", 7)));
+    press("up", window, cx);
+    assert!(focused(swatch("grid", 2), window, cx));
+    press("up", window, cx);
+    assert!(focused(swatch("grid", 2), window, cx), "the top row stops");
+    press("down down", window, cx);
+    assert!(
+        focused(swatch("grid", 11), window, cx),
+        "to the short row's last"
+    );
+    press("right", window, cx);
+    assert!(focused(swatch("grid", 11), window, cx), "the last stops");
+    press("home", window, cx);
+    assert!(focused(swatch("grid", 0), window, cx));
+    press("right right", window, cx);
+    assert_eq!(
+        cx.update(|cx| harness.read(cx).swatch),
+        Some(twelve()[7]),
+        "moving picks nothing"
+    );
+    press("enter", window, cx);
+    assert_eq!(cx.update(|cx| harness.read(cx).swatch), Some(twelve()[2]));
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find(swatch("grid", 2)).selected(), Some(true));
+        assert_eq!(window.find(swatch("grid", 7)).selected(), Some(false));
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn the_menu_picks_a_swatch_or_none_and_keeps_the_latest(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx).await;
+    cx.update_window(window, |_, window, _| {
+        let menu = window.find("menu");
+        assert_eq!(menu.role(), Some(Role::Group));
+        assert_eq!(menu.label(), Some("颜色"));
+        let standard = window.find(menu_part("standard"));
+        assert_eq!(standard.role(), Some(Role::RadioGroup));
+        assert_eq!(standard.label(), Some("标准色"));
+        let red = window.find(menu_swatch("standard", 1));
+        assert_eq!(red.label(), Some("红色"));
+        assert_eq!(red.selected(), Some(true));
+        assert_eq!(
+            window.find(menu_swatch("standard", 0)).label(),
+            Some("深红")
+        );
+        assert_eq!(window.find(menu_part("theme")).label(), Some("主题颜色"));
+        assert!(
+            window.try_find(menu_part("recent")).is_none(),
+            "none used yet"
+        );
+        assert_eq!(window.find(menu_part("automatic")).label(), Some("自动"));
+        assert_eq!(window.find(menu_part("more")).expanded(), Some(false));
+    })
+    .expect("window is open");
+
+    click(menu_swatch("standard", 7), window, cx);
+    click(menu_swatch("theme", 14), window, cx);
+    click(menu_part("automatic"), window, cx);
+    let blue = standard_colours()[7];
+    let shade = theme_shades(&theme_colours())[1][4];
+    assert_eq!(
+        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        [(Some(blue), None), (Some(shade), None), (None, None)]
+    );
+    cx.update_window(window, |_, window, _| {
+        // The latest first.
+        let recent: Vec<Option<String>> = (0..2)
+            .map(|place| {
+                window
+                    .find(menu_swatch("recent", place))
+                    .label()
+                    .map(str::to_owned)
+            })
+            .collect();
+        assert_eq!(
+            recent,
+            [Some(shade.text().to_uppercase()), Some("蓝色".to_owned())]
+        );
+        assert_eq!(
+            window.find(menu_part("recent")).label(),
+            Some("最近使用的颜色")
+        );
+        // Automatic is what there is now; no swatch is.
+        assert_eq!(
+            window.find(menu_swatch("standard", 7)).selected(),
+            Some(false)
+        );
+    })
+    .expect("window is open");
+
+    // With an opacity, a swatch is wholly opaque; none has none.
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.menu_alpha = true;
+            this.menu_picks.clear();
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    click(menu_swatch("standard", 3), window, cx);
+    click(menu_part("none"), window, cx);
+    assert_eq!(
+        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        [(Some(standard_colours()[3]), Some(1.)), (None, None)]
+    );
+}
+
+#[gpui_kit::test]
+async fn the_menu_arrows_go_on_from_part_to_part_in_the_column(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(cx).await;
+    // Tab enters the standard row on the colour there is, red.
+    tab_to(window, cx, |window| {
+        is_focused(window, menu_swatch("standard", 1))
+    });
+    press("up", window, cx);
+    assert!(
+        focused(menu_swatch("theme", 51), window, cx),
+        "up to the theme's last row, the same column"
+    );
+    press("up up up up up", window, cx);
+    assert!(focused(menu_swatch("theme", 1), window, cx));
+    press("up", window, cx);
+    assert!(focused(menu_part("automatic"), window, cx));
+    press("up", window, cx);
+    assert!(focused(menu_part("automatic"), window, cx), "the top stops");
+    press("down down", window, cx);
+    assert!(focused(menu_swatch("theme", 10), window, cx));
+    // From the standard row down: no recent ones yet, so "No Fill".
+    press("down down down down down", window, cx);
+    assert!(focused(menu_swatch("standard", 0), window, cx));
+    press("down", window, cx);
+    assert!(focused(menu_part("none"), window, cx));
+    press("down", window, cx);
+    assert!(focused(menu_part("more"), window, cx));
+}
+
+#[gpui_kit::test]
+async fn more_colours_opens_a_picker_whose_ok_picks(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.menu_alpha = true;
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    click(menu_part("more"), window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find(menu_part("more")).expanded(), Some(true));
+        // A second picker, with its opacity: a plane and two strips more.
+        assert_eq!(window.find_all_by_role(Role::Slider).len(), 6);
+    })
+    .expect("window is open");
+    click(menu_part("more-cancel"), window, cx);
+    assert!(
+        cx.update(|cx| harness.read(cx).menu_picks.is_empty()),
+        "Cancel picks nothing"
+    );
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find(menu_part("more")).expanded(), Some(false));
+    })
+    .expect("window is open");
+
+    // It opens on the colour there is, and OK picks it.
+    click(menu_part("more"), window, cx);
+    click(menu_part("more-apply"), window, cx);
+    assert_eq!(
+        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        [(Some(standard_colours()[1]), Some(1.))]
+    );
+}
+
+#[gpui_kit::test]
+async fn the_parts_draw_in_the_dark_too(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(cx).await;
+    cx.update(|cx| {
+        neo_look::choose(
+            Look::default()
+                .with_mode(Mode::Dark)
+                .with_motion(Motion::Off),
+            cx,
+        )
+    });
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.find("colour-alpha").visible());
+        assert!(window.find(menu_swatch("standard", 0)).visible());
+        // The grid and the menu's theme and standard colours.
+        assert_eq!(window.find_all_by_role(Role::RadioGroup).len(), 3);
+    })
+    .expect("window is open");
+}

@@ -268,6 +268,13 @@ page:
     summary:
       en: "The row of a workbook's sheets: open, add, rename in place, drag or move from the keys, delete; scrolled when there are too many, with a menu of all."
       zh-CN: 工作簿底部的一排工作表：切换、新建、就地重命名、拖动或用键盘移动、删除；放不下时可以滚动，还有列出全部工作表的菜单。
+  thumbnails:
+    title:
+      en: Thumbnails
+      zh-CN: 缩略图列表
+    summary:
+      en: "The slides of a presentation, or the pages of a document, as a list of pictures: chosen one or several at a time, dragged to another place, drawn only while in view."
+      zh-CN: 演示文稿的幻灯片或文档的页面排成的一列缩略图：可以单选或多选，拖到别的位置，只画出看得见的那些。
   metrics:
     title:
       en: Metrics and tasks
@@ -481,6 +488,20 @@ sample:
     note:
       en: A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
       zh-CN: 一组现成的颜色，Tab 只停一次；方向键可以上下左右移动，按 Enter 选中。
+  thumbnails_slides:
+    title:
+      en: A presentation's slides
+      zh-CN: 演示文稿的幻灯片
+    note:
+      en: "Up and Down move, Shift chooses a run, Ctrl+Up and Ctrl+Down move the chosen slides, Enter adds one after the current one, Delete deletes; drag one or several to another place. The third slide is hidden, so drawn dimmed."
+      zh-CN: 上下方向键移动，Shift 连选，Ctrl+上下方向键移动选中的幻灯片，Enter 在当前幻灯片后新建一张，Delete 删除；也可以把一张或几张拖到别的位置。第三张是隐藏的幻灯片，所以显示为淡色。
+  thumbnails_strip:
+    title:
+      en: Along a strip
+      zh-CN: 横向排列
+    note:
+      en: The same list running across, as a viewer's strip of pages; Left and Right move along it.
+      zh-CN: 同样的列表横向排列，像阅读器的页面条；左右方向键沿着它移动。
   sheet_tabs_workbook:
     title:
       en: A workbook

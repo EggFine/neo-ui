@@ -39,6 +39,7 @@ pub enum Page {
     Headers,
     Ribbon,
     SheetTabs,
+    Thumbnails,
     Metrics,
     About,
 
@@ -101,6 +102,7 @@ pub const GROUPS: &[Group] = &[
             Page::Headers,
             Page::Ribbon,
             Page::SheetTabs,
+            Page::Thumbnails,
             Page::Metrics,
             Page::About,
         ],
@@ -143,6 +145,7 @@ impl Page {
             Page::Headers => "headers",
             Page::Ribbon => "ribbon",
             Page::SheetTabs => "sheet_tabs",
+            Page::Thumbnails => "thumbnails",
             Page::Metrics => "metrics",
             Page::About => "about",
 
@@ -186,6 +189,7 @@ impl Page {
             Page::Headers => Lucide::LayoutGrid,
             Page::Ribbon => Lucide::PanelTop,
             Page::SheetTabs => Lucide::PanelBottom,
+            Page::Thumbnails => Lucide::GalleryVerticalEnd,
             Page::Metrics => Lucide::Activity,
             Page::About => Lucide::Info,
 
@@ -260,6 +264,9 @@ impl Page {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::DropdownMenu as _;"
             }
             Page::SheetTabs => "use neo_ui::{SheetTab, SheetTabs};",
+            Page::Thumbnails => {
+                "use neo_ui::{\n    ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList,\n};"
+            }
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"
             }

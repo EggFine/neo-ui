@@ -144,7 +144,9 @@ PANIC_PATTERNS = (
     ("unimplemented!(", re.compile(r"(?<![A-Za-z0-9_])unimplemented!\s*[\(\[\{]")),
 )
 
-TOO_MANY_ARGS_RE = re.compile(r"#!?\s*\[\s*allow\s*\([^)]*clippy::too_many_arguments[^)]*\)\s*\]")
+TOO_MANY_ARGS_RE = re.compile(
+    r"#!?\s*\[\s*(?:allow|expect)\s*\([^)]*clippy::too_many_arguments[^)]*\)\s*\]"
+)
 FORBID_UNSAFE_RE = re.compile(r"#!\s*\[\s*forbid\s*\(\s*unsafe_code\s*\)\s*\]")
 
 # Crates required to enforce `#![forbid(unsafe_code)]` (`--strict-forbid-unsafe`).
@@ -1046,8 +1048,9 @@ def check_assets(
         else:
             warnings.append(msg)
 
+    asset_status = "[FAIL]" if orphan_errors or (strict_no_dup and dup_groups) else "[ok]"
     print(
-        f"[ok] asset check: {len(asset_files)} assets scanned, "
+        f"{asset_status} asset check: {len(asset_files)} assets scanned, "
         f"{len(orphan_errors)} orphans, {len(dup_groups)} duplicate hash groups"
     )
 
@@ -1055,6 +1058,7 @@ def check_assets(
 def check_forbidden_patterns(parsed_files: list[ParsedRustFile], errors: list[str]) -> None:
     personal_sdk_re = re.compile(r"D:\\\\?SDK\\\\?msvc", re.IGNORECASE)
     private_issues_re = re.compile(r"github\.com/EggFine/NeoCraft/issues", re.IGNORECASE)
+    before = len(errors)
 
     for root in (REPO_ROOT / "packaging", REPO_ROOT / ".github"):
         if not root.is_dir():
@@ -1079,7 +1083,11 @@ def check_forbidden_patterns(parsed_files: list[ParsedRustFile], errors: list[st
                 if private_issues_re.search(line):
                     errors.append(f"forbidden: private 404 GitHub issues URL at {pf.rel}:{lineno}")
 
-    print("[ok] forbidden pattern check: 0 personal SDK paths, 0 private 404 URLs in active code/packaging")
+    found = len(errors) - before
+    if found:
+        print(f"[FAIL] forbidden pattern check: {found} personal SDK path(s) or private 404 URL(s)")
+    else:
+        print("[ok] forbidden pattern check: 0 personal SDK paths, 0 private 404 URLs in active code/packaging")
 
 
 def check_file_sizes(

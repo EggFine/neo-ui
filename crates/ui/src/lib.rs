@@ -89,7 +89,9 @@ pub use scroll::{
 };
 pub use search_field::SearchField;
 pub use segmented::{Choice, Segmented};
-pub use select::{select, select_compact, select_small};
+pub use select::{
+    ComboBox, ComboFilter, Select, SelectOption, SelectSize, select, select_compact, select_small,
+};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::slider;
 pub use states::{

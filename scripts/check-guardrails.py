@@ -175,7 +175,7 @@ KIT_API_ALLOWED = {
     "crates/ui/src/input.rs": ("new",),
     "crates/ui/src/search_field.rs": ("new",),
     "crates/ui/src/overlays/popover.rs": ("content",),
-    "crates/ui/src/select.rs": ("select", "select_small", "select_compact"),
+    "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
     "crates/ui/src/slider.rs": ("slider",),
     "crates/ui/src/neo_settings/chrome.rs": ("search_input",),
     "crates/ui/src/neo_settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),

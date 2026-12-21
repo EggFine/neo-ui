@@ -220,7 +220,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Linux `.desktop` files carry the categories the app gives, and none by
   default, instead of `Game`.
 - An unnamed `TokioBridge` keeps Tokio's own thread names.
-- `common.about.website` is gone from neo-i18n.
+- `common.about.website` is gone from neo-i18n, and so are the strings of
+  an updater and of text-file commands neo-ui never had:
+  `common.update.downloading_stage` and `verified_stage`, and
+  `common.errors.path_must_be_absolute`, `not_a_file`,
+  `file_too_large_to_read`, `not_utf8_text`, `text_too_large_to_write`,
+  `path_is_folder`, `target_path_empty` and `path_does_not_exist`.
 - Closing a collapse section or the save bar with the focus inside leaves
   the focus with the section or gives it back to where it was; a press on
   the ribbon's or the save bar's background no longer moves the focus.

@@ -72,6 +72,8 @@ pub struct Button {
     /// Whether what it shows and hides is shown, for a button that does.
     expanded: Option<bool>,
     on_click: Option<ClickHandler>,
+    /// Takes the focus once, when it first appears.
+    autofocus: bool,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -93,6 +95,7 @@ impl Button {
             said: None,
             expanded: None,
             on_click: None,
+            autofocus: false,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -168,6 +171,14 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Takes the focus once, when it first appears: the answer a dialog
+    /// gives to `Enter`. A dialog otherwise starts on its first control,
+    /// which is usually the way out. A disabled button does not take it.
+    pub fn autofocus(mut self, autofocus: bool) -> Self {
+        self.autofocus = autofocus;
         self
     }
 
@@ -251,6 +262,17 @@ impl ParentElement for Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (focus, ringed) = keyboard_focus(&self.id, window, cx);
+        if self.autofocus && !self.disabled {
+            let taken =
+                window.use_keyed_state((self.id.clone(), "neo-button-autofocus"), cx, |_, _| false);
+            if !*taken.read(cx) {
+                taken.update(cx, |taken, _| *taken = true);
+                // After this frame: a dialog moves the focus to its first
+                // control once its own frame is drawn, and this comes after.
+                let focus = focus.clone();
+                window.defer(cx, move |window, cx| focus.focus(window, cx));
+            }
+        }
         let theme = cx.theme();
         let dark = theme.is_dark();
         let (height, pad, gap, icon_size) = match self.size {

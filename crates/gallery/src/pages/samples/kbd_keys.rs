@@ -1,5 +1,5 @@
 h_flex()
     .gap_3()
     .child(kbd("Ctrl+K", cx))
-    .child(kbd(format_shortcut_chord("ctrl-shift-p"), cx))
+    .child(kbd(format_shortcut_chord("Ctrl+Shift+P"), cx))
     .child(kbd("Esc", cx))

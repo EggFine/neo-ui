@@ -204,7 +204,7 @@ impl RenderOnce for SearchField {
         let clear_btn = show_clear.then(|| {
             let state = self.state.clone();
             let clear_id = ElementId::NamedInteger("search-field-clear".into(), entity_key);
-            let clear_tip = SharedString::from(t!("search_field.clear").into_owned());
+            let clear_tip = crate::with_shortcut(t!("search_field.clear"), "Esc");
             BaseButton::new(clear_id)
                 .accessibility_label(SharedString::from(t!("a11y.clear_search").into_owned()))
                 .aria_keyshortcuts("Escape")

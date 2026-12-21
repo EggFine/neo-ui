@@ -16,9 +16,6 @@ save_bar:
   save:
     en: Save
     zh-CN: 保存
-  save_hint:
-    en: Save (Ctrl+S)
-    zh-CN: 保存（Ctrl+S）
 
 states:
   retry:
@@ -42,13 +39,18 @@ menu:
     en: More
     zh-CN: 更多
 
+shortcut:
+  with_label:
+    en: "%{label} (%{keys})"
+    zh-CN: "%{label}（%{keys}）"
+
 search_field:
   placeholder:
     en: Search
     zh-CN: 搜索
   clear:
-    en: Clear Search (Esc)
-    zh-CN: 清空搜索（Esc）
+    en: Clear Search
+    zh-CN: 清空搜索
   items_one:
     en: "1 item"
     zh-CN: "1 项"
@@ -174,6 +176,9 @@ ribbon:
   back:
     en: Back
     zh-CN: 返回
+  split_options:
+    en: "%{label} options"
+    zh-CN: "%{label}选项"
 
 dialog:
   cancel:

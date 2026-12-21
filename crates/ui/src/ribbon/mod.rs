@@ -519,7 +519,7 @@ impl Ribbon {
             )
         };
         let tooltip = match &self.collapse_shortcut {
-            Some(shortcut) => SharedString::from(format!("{label} ({shortcut})")),
+            Some(shortcut) => crate::with_shortcut(&label, shortcut),
             None => label.clone(),
         };
         let on_collapse = self.on_collapse.clone();

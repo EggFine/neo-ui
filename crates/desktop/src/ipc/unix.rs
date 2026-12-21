@@ -174,8 +174,9 @@ mod imp {
         let xdg = std::env::var_os("XDG_RUNTIME_DIR");
         let tmpdir = std::env::var_os("TMPDIR");
         let data_override = data_dir.zip(identity.data_dir_ipc_socket_name);
+        let socket_name = identity.ipc_socket_filename();
         resolve_socket_path_from(&UnixSocketPathQuery {
-            socket_name: identity.ipc_socket_name,
+            socket_name: &socket_name,
             slug: identity.slug,
             data_dir_override: data_override,
             xdg_runtime_dir: xdg.as_deref(),

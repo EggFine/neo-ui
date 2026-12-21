@@ -63,6 +63,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `RevealOrigin::from_pointer(&Window)`: the origin itself, where
   `click_reveal_origin` and `pointer_reveal_origin` give its point (they
   stay, and now call these).
+- Constructors for neo-desktop's configuration: `AppIdentity::new(app_id,
+  slug, display_name)` and its `with_*` setters, all `const fn`;
+  `CrashConfig::with_dialog_title` and `with_log_path`;
+  `DesktopShortcutSpec::new(id, display_name, exe_path)` and its `with_*`
+  setters. An empty `single_instance_mutex` or `ipc_socket_name` now
+  stands for a name made from the identity (`Local\<app_id>.SingleInstance`,
+  `<slug>.sock`; `AppIdentity::single_instance_mutex_name` and
+  `ipc_socket_filename`), where it used to be taken as it was: a mutex
+  with an empty name and a socket path with no file name.
 
 ### Changed
 

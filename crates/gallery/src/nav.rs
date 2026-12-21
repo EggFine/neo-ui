@@ -223,9 +223,9 @@ impl Page {
             }
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
             Page::Select => {
-                "use neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
+                "use neo_ui::{Select, SelectOption, SelectSize};\nuse neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
             }
-            Page::Combobox => "use neo_ui::{ComboBox, ComboFilter};",
+            Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",
             Page::Menu => {
                 "use neo_ui::{\n    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, PointMenu,\n    menu_picker, more_button,\n};"

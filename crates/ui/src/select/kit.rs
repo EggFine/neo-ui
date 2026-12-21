@@ -2,7 +2,9 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! One out of a list that drops down (`select.tsx`).
+//! The kit's own select, given neo-ui's sizes (`select.tsx`), for an owner
+//! that keeps the kit's `SelectState`; [`Select`](super::Select) is neo-ui's
+//! own, for one that keeps only the value.
 //!
 //! The list, the search in it and the keyboard are the kit's own select: it
 //! already takes its outline, its corners and its focus ring from the theme.

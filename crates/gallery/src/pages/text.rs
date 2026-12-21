@@ -6,10 +6,11 @@
 //! tabs.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::{
-    Input, PageTab, PageTabs, PageTabsVariant, SearchField, Switch, Textarea, select, select_small,
+    ComboBox, ComboFilter, Input, PageTab, PageTabs, PageTabsVariant, SearchField, Select,
+    SelectSize, Switch, Textarea, select, select_small,
 };
 
 use crate::gallery::Gallery;
@@ -61,11 +62,32 @@ impl Gallery {
                 include_str!("samples/select_small.rs"),
                 include!("samples/select_small.rs"),
             ),
+            Sample::new(
+                "select_typeahead",
+                include_str!("samples/select_typeahead.rs"),
+                include!("samples/select_typeahead.rs"),
+            ),
+            Sample::new(
+                "select_fonts",
+                include_str!("samples/select_fonts.rs"),
+                include!("samples/select_fonts.rs"),
+            ),
         ]
     }
 
-    pub(super) fn combobox_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
-        Vec::new()
+    pub(super) fn combobox_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "combobox_font_size",
+                include_str!("samples/combobox_font_size.rs"),
+                include!("samples/combobox_font_size.rs"),
+            ),
+            Sample::new(
+                "combobox_name_box",
+                include_str!("samples/combobox_name_box.rs"),
+                include!("samples/combobox_name_box.rs"),
+            ),
+        ]
     }
 
     pub(super) fn tab_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

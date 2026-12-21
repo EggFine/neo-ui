@@ -230,8 +230,20 @@ select:
   search:
     en: Search
     zh-CN: 搜索
+  placeholder:
+    en: Select…
+    zh-CN: 请选择
+  options:
+    en: Options
+    zh-CN: 选项
+  nothing:
+    en: No matches
+    zh-CN: 没有匹配的选项
 
 combobox:
   suggestions:
     en: Suggestions
     zh-CN: 建议
+  show:
+    en: Show Suggestions
+    zh-CN: 显示建议

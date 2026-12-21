@@ -1132,7 +1132,10 @@ pub fn render_neo_appearance(
                     .child(neo_i18n::text("common.appearance.backdrop.strength"))
                     .child(div().text_color(strong).child(strength_readout)),
             )
-            .child(slider(strength_slider));
+            .child(
+                slider(strength_slider)
+                    .accessibility_label(neo_i18n::text("common.appearance.backdrop.strength")),
+            );
 
         let blur_col = (state.backdrop_kind == BackdropKind::Image)
             .then_some(state.backdrop_blur_slider)
@@ -1159,7 +1162,10 @@ pub fn render_neo_appearance(
                             .child(neo_i18n::text("common.appearance.backdrop.blur"))
                             .child(div().text_color(strong).child(blur_readout)),
                     )
-                    .child(slider(blur_slider))
+                    .child(
+                        slider(blur_slider)
+                            .accessibility_label(neo_i18n::text("common.appearance.backdrop.blur")),
+                    )
             });
 
         let grid = if wide {

@@ -9,6 +9,7 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::input::InputState;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -191,6 +192,9 @@ pub fn render_settings_sidebar(
 
     let on_back = props.on_back;
     let back_row = neo_chrome_row("neo-settings-back", false, window, cx)
+        .role(Role::Button)
+        .aria_label(props.back_label.clone())
+        .test_support()
         .mt(rems(0.125))
         .h(rems(2.125))
         .gap(rems(0.625))
@@ -220,6 +224,18 @@ pub fn render_settings_sidebar(
                 let select_cb = on_select.clone();
                 let elem_id = ElementId::Name(format!("neo-settings-nav-{}", item.id).into());
                 let row = neo_chrome_row(elem_id, item.active, window, cx)
+                    // The sections are tabs of one list: the chosen one is
+                    // the section shown.
+                    .role(Role::Tab)
+                    .aria_label(item.label.clone())
+                    .aria_selected(item.active)
+                    // The dot says so by colour alone.
+                    .when(item.dirty, |d| {
+                        d.aria_description(SharedString::from(
+                            rust_i18n::t!("save_bar.unsaved").into_owned(),
+                        ))
+                    })
+                    .test_support()
                     .h(rems(2.125))
                     .gap(rems(0.625))
                     .px(rems(0.5625))
@@ -248,7 +264,13 @@ pub fn render_settings_sidebar(
                     .on_click(move |_, window, cx| select_cb(item_id.as_ref(), window, cx));
                 rows.push(row);
             }
-            v_flex().gap(px(1.)).children(rows).into_any_element()
+            v_flex()
+                .id("neo-settings-nav")
+                .role(Role::TabList)
+                .aria_orientation(Orientation::Vertical)
+                .gap(px(1.))
+                .children(rows)
+                .into_any_element()
         }
     };
 
@@ -451,5 +473,91 @@ mod tests {
         assert_eq!(item.id, "appearance");
         assert!(item.active);
         assert!(item.dirty);
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::assets::IconName as Lucide;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoSettingsNavItem, NeoSettingsSidebar, render_settings_sidebar};
+    use crate::SmoothScroll;
+
+    struct Sidebar {
+        scroll: SmoothScroll,
+    }
+
+    impl Render for Sidebar {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let items = vec![
+                NeoSettingsNavItem::new("appearance", Lucide::Palette, "外观").active(true),
+                NeoSettingsNavItem::new("network", Lucide::Globe, "网络").dirty(true),
+            ];
+            let props =
+                NeoSettingsSidebar::new("返回", items, &self.scroll, |_, _| {}, |_, _, _| {});
+            div()
+                .h_full()
+                .child(render_settings_sidebar(props, window, cx))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn the_way_back_and_every_section_are_named(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| {
+                        cx.new(|_| Sidebar {
+                            scroll: SmoothScroll::new(),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        let _locale = crate::TEST_LOCALE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let back = window.find("neo-settings-back");
+            assert_eq!(back.role(), Some(Role::Button));
+            assert_eq!(back.label(), Some("返回"));
+
+            let shown = window.find("neo-settings-nav-appearance");
+            assert_eq!(shown.role(), Some(Role::Tab));
+            assert_eq!(shown.label(), Some("外观"));
+            assert_eq!(shown.selected(), Some(true));
+            assert_eq!(shown.description(), None);
+
+            // Its dot says by colour alone what the description says.
+            let unsaved = window.find("neo-settings-nav-network");
+            assert_eq!(unsaved.selected(), Some(false));
+            assert_eq!(
+                unsaved.description(),
+                Some(rust_i18n::t!("save_bar.unsaved").as_ref())
+            );
+        })
+        .expect("window is open");
     }
 }

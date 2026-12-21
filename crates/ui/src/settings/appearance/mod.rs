@@ -35,7 +35,7 @@ use neo_look::{
     backdrop_tone_conflict_hint,
 };
 
-use super::{neo_setting_named, neo_setting_row, neo_setting_stacked};
+use super::SettingRow;
 use crate::arrows::{Along, move_focus};
 use crate::{
     Button, Choice, CollapsibleSection, RevealOrigin, Segmented, Slider, Switch, fields,
@@ -53,6 +53,35 @@ pub const WIDE_REMS: f32 = 48.5;
 /// Minimum card width and grid gap in rems, matching NCL's `theme_cards.rs`.
 const THEME_CARD_MIN_REMS: f32 = 7.75;
 const THEME_CARD_GAP_REMS: f32 = 0.75;
+
+/// A setting's name and note, with `control` at its right when `wide`.
+fn setting_row(
+    label: SharedString,
+    note: Option<SharedString>,
+    control: impl IntoElement,
+    wide: bool,
+    cx: &App,
+) -> Div {
+    SettingRow::new(label)
+        .note_opt(note)
+        .control(control)
+        .wide(wide)
+        .into_div(cx)
+}
+
+/// A setting whose choices stack under its name.
+fn setting_stacked(
+    label: SharedString,
+    note: Option<SharedString>,
+    control: impl IntoElement,
+    cx: &App,
+) -> Div {
+    SettingRow::new(label)
+        .note_opt(note)
+        .control(control)
+        .stacked()
+        .into_div(cx)
+}
 
 /// What a theme card is called: the installed catalog's own name for it when
 /// it brought one, otherwise its `i18n_key` in the shared dictionary.
@@ -694,7 +723,7 @@ impl Appearance {
         let mode_and_follow = wrap(
             "mode",
             fields()
-                .child(neo_setting_row(
+                .child(setting_row(
                     neo_i18n::text("common.appearance.mode.title"),
                     None,
                     mode_seg,
@@ -706,11 +735,11 @@ impl Appearance {
                         .w_full()
                         .gap_3()
                         .child(
-                            neo_setting_named(
-                                neo_i18n::text("common.appearance.follow_system.title"),
-                                Some(neo_i18n::text("common.appearance.follow_system.note")),
-                                cx,
-                            )
+                            SettingRow::new(neo_i18n::text(
+                                "common.appearance.follow_system.title",
+                            ))
+                            .note(neo_i18n::text("common.appearance.follow_system.note"))
+                            .into_div(cx)
                             .flex_1(),
                         )
                         .child(follow_switch),
@@ -782,7 +811,7 @@ impl Appearance {
 
         let accent_section = wrap(
             "accent",
-            neo_setting_stacked(
+            setting_stacked(
                 neo_i18n::text("common.appearance.accent.title"),
                 None,
                 accent_seg.w_full(),
@@ -851,7 +880,7 @@ impl Appearance {
 
         let tone_section = wrap(
             "tone",
-            neo_setting_stacked(
+            setting_stacked(
                 neo_i18n::text("common.appearance.tone.title"),
                 is_black.then(|| neo_i18n::text("common.appearance.tone.black")),
                 tone_seg.w_full(),
@@ -1044,7 +1073,7 @@ impl Appearance {
             "backdrop",
             v_flex()
                 .w_full()
-                .child(neo_setting_row(
+                .child(setting_row(
                     neo_i18n::text("common.appearance.backdrop.title"),
                     backdrop_note,
                     backdrop_seg,
@@ -1099,7 +1128,7 @@ impl Appearance {
 
         let scale_section = wrap(
             "scale",
-            neo_setting_row(
+            setting_row(
                 neo_i18n::text("common.appearance.scale.title"),
                 None,
                 scale_seg,
@@ -1109,7 +1138,7 @@ impl Appearance {
         );
         let language_section = wrap(
             "language",
-            neo_setting_row(
+            setting_row(
                 neo_i18n::text("common.appearance.language.title"),
                 None,
                 language_seg,
@@ -1119,7 +1148,7 @@ impl Appearance {
         );
         let motion_section = wrap(
             "motion",
-            neo_setting_row(
+            setting_row(
                 neo_i18n::text("common.appearance.motion.title"),
                 motion_note,
                 motion_seg,

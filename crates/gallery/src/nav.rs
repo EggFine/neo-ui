@@ -250,7 +250,7 @@ impl Page {
             }
             Page::Saving => "use neo_ui::{Confirm, Question, SaveBar};",
             Page::Form => {
-                "use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};\nuse neo_ui::{field, field_set, fields};"
+                "use neo_ui::settings::SettingRow;\nuse neo_ui::{field, field_set, fields};"
             }
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
             Page::Headers => {

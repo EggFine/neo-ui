@@ -17,7 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::chrome::{Titlebar, TitlebarHistory};
-use neo_ui::neo_settings::neo_chrome_row;
+use neo_ui::settings::nav_row;
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
     RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
@@ -483,7 +483,7 @@ impl Gallery {
         let active = page == self.page;
         let theme = cx.theme();
         let (primary, muted) = (theme.primary, theme.muted_foreground);
-        neo_chrome_row(
+        nav_row(
             ElementId::Name(format!("gallery-nav-{}", page.id()).into()),
             active,
             window,
@@ -511,7 +511,7 @@ impl Gallery {
         let theme = cx.theme();
         let (primary, muted) = (theme.primary, theme.muted_foreground);
         let title = page.title();
-        neo_chrome_row(
+        nav_row(
             ElementId::Name(format!("gallery-rail-{}", page.id()).into()),
             active,
             window,

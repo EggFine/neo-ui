@@ -97,17 +97,9 @@ fn the_prelude_brings_neo_uis_own_controls() {
 /// not copies.
 #[::core::prelude::v1::test]
 fn each_module_names_the_roots_items() {
-    use neo_ui::{chrome, icon, input, menu, motion, neo_chrome, reveal, scroll};
+    use neo_ui::{icon, input, menu, motion, reveal, scroll};
 
     let same = [
-        (
-            type_name::<chrome::NeoTitlebarProps>(),
-            type_name::<neo_chrome::NeoTitlebarProps>(),
-        ),
-        (
-            type_name::<chrome::ChannelPill>(),
-            type_name::<neo_chrome::ChannelPill>(),
-        ),
         (type_name::<menu::Menu>(), type_name::<neo_ui::Menu>()),
         (
             type_name::<menu::MenuItem>(),
@@ -232,11 +224,38 @@ fn each_module_names_the_roots_items() {
     assert_eq!(reveal::BACKDROP_SETTLE, neo_ui::BACKDROP_SETTLE);
 }
 
+/// The 0.1 paths name what the new modules hold: the same items, under
+/// their old names where they had others.
+#[::core::prelude::v1::test]
+#[allow(deprecated)]
+fn the_0_1_paths_name_the_new_modules_items() {
+    use neo_ui::{chrome, neo_chrome};
+
+    let same = [
+        (
+            type_name::<chrome::ChannelPill>(),
+            type_name::<neo_chrome::ChannelPill>(),
+        ),
+        (
+            type_name::<chrome::TitlebarHistory>(),
+            type_name::<neo_chrome::NeoTitlebarHistory>(),
+        ),
+        (
+            type_name::<chrome::TitlebarHistory>(),
+            type_name::<neo_chrome::titlebar::NeoTitlebarHistory>(),
+        ),
+    ];
+    for (module, old) in same {
+        assert_eq!(module, old);
+    }
+    assert_eq!(neo_chrome::NEO_TITLEBAR_HEIGHT, chrome::TITLEBAR_HEIGHT);
+}
+
 /// The functions and traits the modules hold, by name.
 #[allow(dead_code, unused_imports)]
 mod named {
     use neo_ui::Selectable;
-    use neo_ui::chrome::{render_neo_titlebar, titlebar_options, window_options};
+    use neo_ui::chrome::{Titlebar, TitlebarHistory, titlebar_options, window_options};
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};
     use neo_ui::motion::{Interpolate, transition_color};

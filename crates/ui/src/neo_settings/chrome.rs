@@ -17,7 +17,7 @@ use gpui_kit::*;
 use neo_look::{HEADING, chrome_hover, mix, radius_lg};
 
 use crate::arrows::{Along, move_focus};
-use crate::neo_chrome::{hover_progress, track_hover};
+use crate::chrome::{hover_progress, track_hover};
 use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _, keyboard_focus, ring_inside};
 
 /// Default width of the expanded Settings navigation sidebar (`16rem`),

@@ -46,9 +46,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Dialog::close(window, cx)`, which closes the dialog on top: neither
   needs the kit's `WindowExt` (`push_notification`, `close_dialog`) any
   more. The gallery's samples use them.
-- `neo_ui::chrome`: what `neo_chrome` holds, under the same names, and
-  `chrome::window_options()` and `chrome::titlebar_options()` for a window
-  that draws its own title bar, in place of the kit's
+- `neo_ui::chrome`, the window's chrome under its 0.2 names (see Changed),
+  with `chrome::window_options()` and `chrome::titlebar_options()` for a
+  window that draws its own title bar, in place of the kit's
   `TitleBar::window_options()` and `TitleBar::title_bar_options()` (the
   same options).
 - `Button::caret()`, the arrow that says a button opens a menu or a
@@ -201,6 +201,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   - `Dialog::open` returns `DialogHandle`, not the kit's `DialogId`.
   - `Popover::content` is handed `&PopoverPanel` and `&mut App`, not the
     kit's `PopoverState` and its `Context`.
+- The shell's pieces are elements, built with a constructor and setters
+  and given to `child` as they are, under `neo_ui::chrome` without the
+  `Neo` prefix (see Migrating to 0.2; the 0.1 names are deprecated):
+  - `Titlebar::new(app_name, icon)`, with a setter for each field of
+    `NeoTitlebarProps` and each callback of `NeoTitlebarCallbacks`. The
+    light/dark button reads `cx.theme().is_dark()` and hands
+    `on_toggle_dark` a `&RevealOrigin`; `channel_badge` takes the badge,
+    and `channel` the element that stands in its place. `TitlebarHistory`,
+    `TITLEBAR_HEIGHT`, `CAPTION_WIDTH` and `CAPTIONS_WIDTH`.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -214,6 +223,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Deprecated
 
+- `neo_ui::neo_chrome`: use `neo_ui::chrome`. Its renamed items are
+  deprecated forwarders that build the new elements: `NeoTitlebarProps`,
+  `NeoTitlebarCallbacks` and `render_neo_titlebar` (`Titlebar`),
+  `NeoTitlebarHistory` and the `NEO_TITLEBAR_*` sizes. `keeps_the_press`,
+  `hover_progress` and `track_hover` are neo-ui's own and leave the API.
+  The names it shares with `chrome` (`ChannelPill`…) are re-exports there,
+  which warn nothing until they go in 0.3.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -268,8 +284,8 @@ Deprecated items go in 0.3.
 
 ### Migrating to 0.2
 
-What names a kit type in 0.1, and what takes its place. The deprecated
-rows still build, with a warning, until 0.3.
+What 0.1 code names (a kit type, or a shell piece's 0.1 name), and what
+takes its place. The deprecated rows still build, with a warning, until 0.3.
 
 | 0.1 | 0.2 |
 |---|---|
@@ -283,6 +299,11 @@ rows still build, with a warning, until 0.3.
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (deprecated) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`; `placeholder`, `searchable`, `menu_width`, `disabled` and `accessibility_label` as before |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (deprecated) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)`; a zoom slider with 100% in its middle is `ZoomControl` |
 | `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `NeoAppearanceCallbacks::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
+| `neo_chrome::render_neo_titlebar(NeoTitlebarProps::new(name, icon).is_dark(dark)…, NeoTitlebarCallbacks::new().on_back(f)…, window, cx)` (deprecated) | `chrome::Titlebar::new(name, icon)….on_back(f)…`, an element: `.child(Titlebar::new(..))`; drop `.is_dark(..)`, which the bar reads from the theme |
+| `NeoTitlebarCallbacks::on_toggle_dark(\|at: Option<Point<Pixels>>, window, cx\| ..)` (deprecated) | `Titlebar::on_toggle_dark(\|origin: &RevealOrigin, window, cx\| ..)`; `RevealOrigin::from_point(at)` was the usual first line |
+| `.channel_badge(Some(badge))`, `.channel_element(element)`, `.extra_right(vec![a, b])` | `.channel_badge(badge)`, `.channel(element)`, `.push_right(a).push_right(b)` |
+| `NeoTitlebarHistory`, `NEO_TITLEBAR_HEIGHT`, `NEO_TITLEBAR_CAPTION_WIDTH`, `NEO_TITLEBAR_CAPTIONS_WIDTH` (deprecated) | `chrome::TitlebarHistory`, `chrome::TITLEBAR_HEIGHT`, `CAPTION_WIDTH`, `CAPTIONS_WIDTH` |
+| the kit's `TitleBar::title_bar_options()`, `TitleBar::window_options()` | `neo_ui::chrome::titlebar_options()`, `neo_ui::chrome::window_options()` |
 
 ## [0.1.1] - 2026-12-21
 

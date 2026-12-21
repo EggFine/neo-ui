@@ -31,6 +31,7 @@ mod overlay_motion;
 mod overlays;
 mod page_tabs;
 mod progress;
+mod question;
 mod reveal;
 pub mod ribbon;
 mod save_bar;
@@ -67,11 +68,12 @@ pub use motion::{
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use overlays::{
-    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, Popover, Tooltip,
+    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu, Popover, Tooltip,
     menu_picker, more_button, tooltip, track_open_row,
 };
 pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
+pub use question::Question;
 pub use reveal::{
     BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha, reveal_centre,
     reveal_clip_bounds, reveal_should_run,

@@ -499,6 +499,75 @@ pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized {
 
 impl<E: InteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
 
+/// A [`Menu`] open at a point of the window that its owner chooses, rather
+/// than where the pointer was right-clicked or under an element's corner:
+/// at the text cursor on Shift+F10, as a document's menu opens in a word
+/// processor, or where a right click lands once the owner has moved the
+/// cursor there.
+///
+/// The owner keeps it while it is open and draws [`PointMenu::render`]
+/// anywhere in its tree. The menu takes the focus as it opens; `on_dismiss`
+/// runs as it closes, by Escape, a click outside or a command chosen, for
+/// the owner to let it go and put the focus back. A command runs after that.
+///
+/// ```ignore
+/// self.menu = Some(PointMenu::open(caret, window, cx, |menu, _, _| {
+///     menu.item("Cut").item("Copy")
+/// }, |this, window, cx| {
+///     this.menu = None;
+///     window.focus(&this.text, cx);
+/// }));
+/// ```
+pub struct PointMenu {
+    at: Point<Pixels>,
+    popup: Entity<PopupMenu>,
+    _dismissed: Subscription,
+}
+
+impl PointMenu {
+    /// Opens the menu `builder` fills with its top left corner at `at`, in
+    /// window coordinates, moved in as far as it must to stay in the window.
+    pub fn open<V: 'static>(
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<V>,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+        on_dismiss: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
+    ) -> Self {
+        let popup = PopupMenu::build(window, cx, move |popup, window, cx| {
+            let cx: &mut App = cx;
+            builder(Menu::default(), window, cx).into_popup(popup, window, cx)
+        });
+        let dismissed = cx.subscribe_in(
+            &popup,
+            window,
+            move |this, _, _: &DismissEvent, window, cx| on_dismiss(this, window, cx),
+        );
+        popup.focus_handle(cx).focus(window, cx);
+        Self {
+            at,
+            popup,
+            _dismissed: dismissed,
+        }
+    }
+
+    /// Where it opened, in window coordinates.
+    pub fn position(&self) -> Point<Pixels> {
+        self.at
+    }
+
+    /// The menu, over the rest of the window, where it opened.
+    pub fn render(&self) -> impl IntoElement + use<> {
+        deferred(
+            anchored()
+                .position(self.at)
+                .snap_to_window_with_margin(px(8.))
+                .child(div().occlude().child(self.popup.clone())),
+        )
+        .with_priority(2)
+    }
+}
+
 /// The quiet "…" button at the end of a row or a toolbar that drops the
 /// rest of what can be done there: drop its menu with
 /// `.dropdown_menu_with_anchor(Anchor::TopRight, ...)`.

@@ -9,8 +9,8 @@ use gpui_kit::component::{ActiveTheme as _, Side, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{CAPTION, radius_lg};
 use neo_ui::{
-    Button, ContextMenuExt as _, DropdownMenu as _, Input, Menu, MenuItem, Popover, Switch,
-    Tooltip, menu_picker, more_button, tooltip,
+    Button, ContextMenuExt as _, DropdownMenu as _, Input, Menu, MenuItem, PointMenu, Popover,
+    Switch, Tooltip, menu_picker, more_button, tooltip,
 };
 
 use crate::gallery::Gallery;
@@ -33,6 +33,11 @@ impl Gallery {
                 "menu_picker",
                 include_str!("samples/menu_picker.rs"),
                 include!("samples/menu_picker.rs"),
+            ),
+            Sample::new(
+                "menu_at_point",
+                include_str!("samples/menu_at_point.rs"),
+                include!("samples/menu_at_point.rs"),
             ),
         ]
     }

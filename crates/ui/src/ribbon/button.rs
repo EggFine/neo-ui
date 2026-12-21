@@ -10,16 +10,16 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenu};
+use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::{Icon, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_ICON, RIBBON_LARGE_MIN, RIBBON_ROW};
 
-use crate::Button;
+use crate::{Button, Menu};
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-type MenuBuilder = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+type MenuBuilder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 type ArrowWrapper = Box<dyn FnOnce(Button) -> AnyElement>;
 
 /// The little arrow that says a button opens something.
@@ -230,16 +230,16 @@ impl RibbonSplitButton {
         self
     }
 
-    /// The arrow opens this menu.
-    pub fn menu(
-        self,
-        builder: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
-    ) -> Self {
+    /// The arrow drops the [`Menu`] `builder` fills, as
+    /// [`crate::DropdownMenu::dropdown_menu`] does: said afresh each time it
+    /// opens, and a command runs once it has closed.
+    pub fn menu(self, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> Self {
         let builder: MenuBuilder = Rc::new(builder);
         self.with_arrow(move |arrow| {
-            arrow
-                .dropdown_menu(move |menu, window, cx| builder(menu, window, cx))
-                .into_any_element()
+            crate::DropdownMenu::dropdown_menu(arrow, move |menu, window, cx| {
+                builder(menu, window, cx)
+            })
+            .into_any_element()
         })
     }
 

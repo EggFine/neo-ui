@@ -19,8 +19,8 @@ use gpui_kit::{
 use neo_look::{BASE, Look, Motion};
 
 use super::{
-    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, Popover, menu_picker, more_button,
-    tooltip, track_open_row,
+    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, PointMenu, Popover, menu_picker,
+    more_button, tooltip, track_open_row,
 };
 use crate::{Button, ui_text};
 
@@ -513,4 +513,159 @@ fn a_row_closing_late_leaves_the_row_now_open() {
     assert_eq!(open, Some("b"));
     track_open_row(&mut open, "b", false);
     assert_eq!(open, None);
+}
+
+/// A window whose owner opens a menu at a point it chooses, and what came
+/// of it.
+struct PointOwner {
+    menu: Option<PointMenu>,
+    ran: Vec<&'static str>,
+    dismissed: usize,
+}
+
+impl Render for PointOwner {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .children(self.menu.as_ref().map(PointMenu::render))
+    }
+}
+
+async fn open_owner(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<PointOwner>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let owner = cx.new(|_| PointOwner {
+        menu: None,
+        ran: Vec::new(),
+        dismissed: 0,
+    });
+    let view = owner.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(720.), px(560.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| view,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, owner)
+}
+
+/// Opens the owner's menu at `at`: two commands and a submenu.
+fn open_at(
+    window: AnyWindowHandle,
+    owner: &Entity<PointOwner>,
+    at: gpui_kit::Point<Pixels>,
+    cx: &mut TestAppContext,
+) {
+    cx.update_window(window, |_, window, cx| {
+        owner.update(cx, |this, cx| {
+            let view = cx.weak_entity();
+            let did = move |id: &'static str| {
+                let view = view.clone();
+                move |_: &gpui_kit::ClickEvent, _: &mut Window, cx: &mut gpui_kit::App| {
+                    view.update(cx, |this, cx| {
+                        this.ran.push(id);
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            };
+            this.menu = Some(PointMenu::open(
+                at,
+                window,
+                cx,
+                move |menu, _, _| {
+                    menu.accessibility_label("文档")
+                        .item(MenuItem::new("剪切").on_click(did("cut")))
+                        .item(MenuItem::new("复制").on_click(did("copy")))
+                        .submenu("插入", |menu, _, _| menu.item("行").item("列"))
+                },
+                |this, _, cx| {
+                    this.menu = None;
+                    this.dismissed += 1;
+                    cx.notify();
+                },
+            ));
+            cx.notify();
+        })
+    })
+    .expect("window is open");
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn a_point_menu_opens_where_it_is_told_and_its_command_runs_once_it_closed(
+    cx: &mut TestAppContext,
+) {
+    let (window, owner) = open_owner(cx).await;
+    let at = gpui_kit::point(px(300.), px(200.));
+    open_at(window, &owner, at, cx);
+    cx.update_window(window, |_, window, _| {
+        let menu = window.find_all_by_role(Role::Menu);
+        assert_eq!(menu.len(), 1, "one menu is open");
+        assert_eq!(menu[0].label(), Some("文档"));
+        assert_eq!(menu[0].focused(), Some(true), "it took the focus");
+        let corner = window.find("popup-menu").bounds().origin;
+        assert!(
+            (corner.x - at.x).abs() <= px(1.) && (corner.y - at.y).abs() <= px(1.),
+            "it opened at {at:?}, not {corner:?}"
+        );
+        assert_eq!(item(window, "插入").role(), Some(Role::MenuItem));
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        let position = owner.read(cx).menu.as_ref().map(PointMenu::position);
+        assert_eq!(position, Some(at));
+    });
+    choose(window, 1, cx);
+    cx.update_window(window, |_, window, _| assert!(!menu_is_open(window)))
+        .expect("window is open");
+    cx.update(|cx| {
+        let owner = owner.read(cx);
+        assert_eq!(owner.ran, ["copy"]);
+        assert_eq!(owner.dismissed, 1, "its owner let it go");
+        assert!(owner.menu.is_none());
+    });
+}
+
+#[gpui_kit::test]
+async fn a_point_menu_near_the_edge_stays_in_the_window(cx: &mut TestAppContext) {
+    let (window, owner) = open_owner(cx).await;
+    open_at(window, &owner, gpui_kit::point(px(715.), px(555.)), cx);
+    cx.update_window(window, |_, window, _| {
+        let shown = window.find("popup-menu").bounds();
+        let edge = window.viewport_size();
+        assert!(shown.right() <= edge.width, "{shown:?} inside {edge:?}");
+        assert!(shown.bottom() <= edge.height, "{shown:?} inside {edge:?}");
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn escape_closes_a_point_menu_and_tells_its_owner(cx: &mut TestAppContext) {
+    let (window, owner) = open_owner(cx).await;
+    open_at(window, &owner, gpui_kit::point(px(100.), px(100.)), cx);
+    cx.update_window(window, |_, window, cx| window.press("escape", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| assert!(!menu_is_open(window)))
+        .expect("window is open");
+    cx.update(|cx| {
+        let owner = owner.read(cx);
+        assert!(owner.ran.is_empty());
+        assert_eq!(owner.dismissed, 1);
+        assert!(owner.menu.is_none());
+    });
 }

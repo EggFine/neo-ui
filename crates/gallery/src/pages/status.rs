@@ -13,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{
     Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE,
-    InlineErrorAlert, Progress, SaveBar, Switch, Tag, format_shortcut_chord, kbd,
+    InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd,
 };
 
 use crate::gallery::Gallery;
@@ -91,6 +91,11 @@ impl Gallery {
                 "confirm_ask",
                 include_str!("samples/confirm_ask.rs"),
                 include!("samples/confirm_ask.rs"),
+            ),
+            Sample::new(
+                "question_ask",
+                include_str!("samples/question_ask.rs"),
+                include!("samples/question_ask.rs"),
             ),
         ]
     }

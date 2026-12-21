@@ -6,7 +6,7 @@
 //! folding, groups folding on a narrow window, launchers and names.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::test::{TestEventExt, TestSupportExt, TestWindowExt};
+use gpui_kit::test::{TestEventExt, TestQueryExt, TestSupportExt, TestWindowExt};
 use gpui_kit::{
     AnyWindowHandle, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, SharedString, Styled, TestAppContext, Window,
@@ -18,7 +18,7 @@ use super::{
     Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,
     RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,
 };
-use crate::Button;
+use crate::{Button, MenuItem};
 
 /// A window with a ribbon over a document, and what its commands did.
 struct Harness {
@@ -98,7 +98,15 @@ impl Harness {
                                 RibbonSplitButton::new("color", IconName::Baseline, "字体颜色")
                                     .arrow_label("字体颜色选项")
                                     .on_click(command("color", cx))
-                                    .menu(|menu, _, _| menu.label("红色")),
+                                    .menu({
+                                        let blue = std::rc::Rc::new(command("blue", cx));
+                                        move |menu, _, _| {
+                                            let blue = blue.clone();
+                                            menu.label("红色").item(MenuItem::new("蓝色").on_click(
+                                                move |event, window, cx| blue(event, window, cx),
+                                            ))
+                                        }
+                                    }),
                             ),
                     ),
             ),
@@ -553,6 +561,31 @@ async fn the_split_buttons_parts_do_their_own_things(cx: &mut TestAppContext) {
             "the arrow only opens its menu"
         )
     });
+}
+
+#[gpui_kit::test]
+async fn the_split_buttons_arrow_drops_a_menu_whose_commands_run(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| window.click("color-arrow", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find_all_by_role(gpui_kit::Role::Menu).len(), 1);
+        let blue = window
+            .find_all_by_label("蓝色")
+            .into_iter()
+            .find(|found| found.role() == Some(gpui_kit::Role::MenuItem));
+        assert!(blue.is_some(), "the menu holds its item");
+        // Rows: the heading, then the item.
+        window.within("popup-menu").click(1usize, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.find_all_by_role(gpui_kit::Role::Menu).is_empty());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["blue"]));
 }
 
 #[gpui_kit::test]

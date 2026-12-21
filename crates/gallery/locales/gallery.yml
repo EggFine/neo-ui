@@ -509,6 +509,13 @@ sample:
     note:
       en: Shows what is picked out of a few; the menu checks it on the right.
       zh-CN: 显示几项里选中的那个，菜单在右边打勾。
+  menu_at_point:
+    title:
+      en: Menu at a point
+      zh-CN: 在某一点打开的菜单
+    note:
+      en: Opens where its owner says, such as at the text cursor on Shift+F10; here, where the right click landed. The owner keeps it while it is open.
+      zh-CN: 开在主人指定的地方，比如按 Shift+F10 时开在文字光标处；这里开在右键按下的地方。打开期间由主人保管。
   tooltip_basic:
     title:
       en: Tooltip
@@ -621,6 +628,13 @@ sample:
     note:
       en: Ask only before what cannot be undone, and name it in the button.
       zh-CN: 只在无法撤销的操作前询问，并把操作写在按钮上。
+  question_ask:
+    title:
+      en: Question
+      zh-CN: 多个答案的提问
+    note:
+      en: For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+      zh-CN: 答案不止“是”和“否”时用，比如保存、不保存、取消。每个按钮写清楚做什么，再说明按 Esc 算哪个答案。
   field_basic:
     title:
       en: Field

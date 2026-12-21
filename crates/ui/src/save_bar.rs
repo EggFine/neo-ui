@@ -8,6 +8,7 @@
 //! - Plays smooth slide+fade **enter (`180ms ease_out_quint`) AND exit (`120ms ease_in_quad`)**
 //!   animations, preserving outgoing visuals during exit before unmounting to `0` idle frames!
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,7 @@ use gpui_kit::*;
 use neo_look::{BASE, BODY, FAST, Motion, ease_in_quad, ease_out_quint};
 use rust_i18n::t;
 
-use crate::{Button, floating};
+use crate::{Button, floating, keyboard_focus};
 
 const SAVED_FLASH_DURATION: Duration = Duration::from_millis(1200);
 const SLIDE_OFFSET_PX: f32 = 12.0;
@@ -485,6 +486,31 @@ impl RenderOnce for SaveBar {
             window.request_animation_frame();
         }
 
+        // The bar's own focus, out of the Tab order, holds its buttons'. While
+        // the focus is elsewhere the bar notes where; when the bar leaves
+        // with the focus in it, taking its buttons, the focus goes back there,
+        // such as to the field that was being edited.
+        let card_focus = keyboard_focus(&ElementId::from((self.id.clone(), "focus")), window, cx)
+            .0
+            .tab_stop(false);
+        let came_from = window
+            .use_keyed_state((self.id.clone(), "came-from"), cx, |_, _| {
+                Rc::new(RefCell::new(None::<WeakFocusHandle>))
+            })
+            .read(cx)
+            .clone();
+        if card_focus.contains_focused(window, cx) {
+            let back = came_from
+                .borrow()
+                .as_ref()
+                .and_then(WeakFocusHandle::upgrade);
+            if let Some(back) = back.filter(|_| is_leaving) {
+                window.defer(cx, move |window, cx| back.focus(window, cx));
+            }
+        } else if !is_leaving {
+            *came_from.borrow_mut() = window.focused(cx).map(|focus| focus.downgrade());
+        }
+
         if progress <= 0.001 && is_leaving && !animating {
             // Keep an out-of-flow inert keyed anchor so hidden state never adds a flex gap.
             return div()
@@ -629,6 +655,9 @@ impl RenderOnce for SaveBar {
             .aria_label(message)
             .when_some(more, |card, more| card.aria_description(more))
             .test_support()
+            .track_focus(&card_focus)
+            // A press on the bar itself leaves the focus where it was.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .when(!is_leaving, |d| d.occlude())
             .flex()
             .items_center()
@@ -933,6 +962,121 @@ mod names {
             assert_eq!(failed.role(), Some(Role::Alert));
             assert_eq!(failed.label(), Some("保存失败"));
             assert_eq!(failed.description(), Some("磁盘已满"));
+        })
+        .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod focus {
+    use gpui_kit::test::{TestSupportExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div,
+        px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::SaveBar;
+
+    /// A field being edited, and the bar that saves it.
+    struct Form {
+        field: FocusHandle,
+        dirty: bool,
+    }
+
+    impl Render for Form {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .id("field")
+                        .track_focus(&self.field)
+                        .test_support()
+                        .size_8(),
+                )
+                .child(SaveBar::new("bar").dirty(self.dirty).on_save(cx.listener(
+                    |this, _, _, cx| {
+                        this.dirty = false;
+                        cx.notify();
+                    },
+                )))
+        }
+    }
+
+    fn frames(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..3 {
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn saving_from_the_bar_gives_the_focus_back_to_where_it_was(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, form) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(800.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| {
+                        cx.new(|cx| Form {
+                            field: cx.focus_handle(),
+                            dirty: true,
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        frames(window, cx);
+        let save = gpui_kit::ElementId::from((gpui_kit::ElementId::from("bar"), "save"));
+        cx.update_window(window, |_, window, cx| {
+            let field = form.read(cx).field.clone();
+            window.focus(&field, cx);
+        })
+        .expect("window is open");
+        frames(window, cx);
+        // The field is no tab stop: Tab goes on to the bar's buttons.
+        for _ in 0..4 {
+            let at_save = cx
+                .update_window(window, |_, window, _| {
+                    window.find(save.clone()).focused() == Some(true)
+                })
+                .expect("window is open");
+            if at_save {
+                break;
+            }
+            cx.update_window(window, |_, window, cx| window.press("tab", cx))
+                .expect("window is open");
+            frames(window, cx);
+        }
+        cx.update_window(window, |_, window, cx| {
+            assert_eq!(window.find(save.clone()).focused(), Some(true));
+            window.press("enter", cx);
+        })
+        .expect("window is open");
+        frames(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert!(!form.read(cx).dirty, "it saved");
+            assert!(window.try_find(save.clone()).is_none(), "and the bar left");
+            assert!(
+                form.read(cx).field.is_focused(window),
+                "the field has the focus back"
+            );
         })
         .expect("window is open");
     }

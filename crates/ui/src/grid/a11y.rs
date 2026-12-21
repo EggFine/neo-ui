@@ -131,6 +131,8 @@ impl<D: GridDelegate> DataGrid<D> {
 /// Adds `nodes` under the grid's own node, their bounds in device pixels
 /// at `scale`.
 pub(crate) fn push((scale, nodes): (f32, Vec<A11yNode>), builder: &mut A11ySubtreeBuilder) {
+    // Ctrl+click selects more than one range.
+    builder.parent_node().set_multiselectable();
     for made in nodes {
         let id = builder.synthetic_node_id(made.key);
         let mut node = Node::new(made.role);

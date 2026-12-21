@@ -16,6 +16,7 @@
 
 use std::rc::Rc;
 
+use gpui_kit::base::actions::Cancel;
 use gpui_kit::component::dialog::{Dialog as KitDialog, DialogId};
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -143,8 +144,9 @@ impl Dialog {
     }
 
     /// While work it started is running, it cannot be closed: not by
-    /// Escape, a click outside or its close button. Give the footer the same
-    /// ([`DialogFooter::busy`]) so that Cancel waits too.
+    /// Escape, a click outside or its close button, and `Enter` does not
+    /// answer it again. Give the footer the same ([`DialogFooter::busy`]) so
+    /// that Cancel looks unavailable too.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
@@ -180,7 +182,10 @@ impl Dialog {
         self
     }
 
-    /// Runs when it closes, however it closes: to let go of what it held.
+    /// Runs when it closes, to let go of what it held: by Escape, a click
+    /// outside, its close button, `Enter`, or the footer's Cancel or Close.
+    /// A button of the app's own that closes it with `window.close_dialog`
+    /// does not run it; that button already knows what it did.
     pub fn on_close(
         mut self,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -223,8 +228,13 @@ impl Dialog {
             .overlay_closable(open && self.overlay_closable)
             .keyboard(open && self.keyboard)
             .close_button(open && self.close_button)
-            .when_some(self.on_ok, |kit, on_ok| {
-                kit.on_ok(move |event, window, cx| on_ok(event, window, cx))
+            .map(|kit| match (open, self.on_ok) {
+                // `Enter` in a field of the form still reaches the kit as its
+                // Confirm while the work runs; it must not answer again, nor
+                // close what the work holds open.
+                (false, _) => kit.on_ok(|_, _, _| false).on_cancel(|_, _, _| false),
+                (true, Some(on_ok)) => kit.on_ok(move |event, window, cx| on_ok(event, window, cx)),
+                (true, None) => kit,
             })
             .when_some(self.on_close, |kit, on_close| {
                 kit.on_close(move |event, window, cx| on_close(event, window, cx))
@@ -333,7 +343,10 @@ impl RenderOnce for DialogFooter {
             } else {
                 button.outline()
             };
-            button.on_click(|_, window, cx| window.close_dialog(cx))
+            // The dialog's own Cancel, as Escape gives it, so that it closes
+            // the way every other way out does: `Dialog::on_close` runs, and
+            // a busy dialog stays.
+            button.on_click(|_, window, cx| window.dispatch_action(Box::new(Cancel), cx))
         });
         let apart = !self.start.is_empty();
         let mut row = h_flex()
@@ -381,6 +394,8 @@ mod tests {
         WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
+
+    use gpui_kit::base::actions::{Cancel, Confirm};
 
     use super::{Dialog, DialogFooter, FIT_SHARE};
     use crate::{Button, ui_text};
@@ -486,6 +501,95 @@ mod tests {
         settle(window, cx);
         assert_eq!(saves.get(), 1);
         assert!(!is_open(window, cx));
+    }
+
+    /// Opens a dialog that counts how often it closed and how often `Enter`
+    /// answered it, with Cancel (or Close) in its footer.
+    fn counted(
+        busy: bool,
+        close: bool,
+        closed: Rc<Cell<usize>>,
+        answered: Rc<Cell<usize>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        Dialog::open(window, cx, move |dialog, _, _| {
+            let (closed, answered) = (closed.clone(), answered.clone());
+            let footer = DialogFooter::new();
+            let footer = if close {
+                footer.close("counted-leave")
+            } else {
+                footer.cancel("counted-leave")
+            };
+            dialog
+                .title("导出")
+                .busy(busy)
+                .on_close(move |_, _, _| closed.set(closed.get() + 1))
+                .on_ok(move |_, _, _| {
+                    answered.set(answered.get() + 1);
+                    true
+                })
+                .child(div().h(px(20.)))
+                .footer(footer)
+        });
+    }
+
+    #[gpui_kit::test]
+    async fn the_footer_way_out_runs_on_close(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        for close in [false, true] {
+            let (closed, answered) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+            let (c, a) = (closed.clone(), answered.clone());
+            cx.update_window(window, |_, window, cx| {
+                counted(false, close, c, a, window, cx)
+            })
+            .expect("window is open");
+            settle(window, cx);
+            cx.update_window(window, |_, window, cx| window.click("counted-leave", cx))
+                .expect("window is open");
+            settle(window, cx);
+            assert!(!is_open(window, cx), "close: {close}");
+            assert_eq!(closed.get(), 1, "on_close ran once (close: {close})");
+            assert_eq!(answered.get(), 0, "and the dialog was not answered");
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn enter_does_not_answer_a_busy_dialog(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        for busy in [true, false] {
+            let (closed, answered) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+            let (c, a) = (closed.clone(), answered.clone());
+            cx.update_window(window, |_, window, cx| {
+                counted(busy, false, c, a, window, cx)
+            })
+            .expect("window is open");
+            settle(window, cx);
+            // What `Enter` in a field of the form becomes.
+            cx.update_window(window, |_, window, cx| {
+                window.dispatch_action(Box::new(Confirm { secondary: false }), cx)
+            })
+            .expect("window is open");
+            settle(window, cx);
+            if busy {
+                assert!(is_open(window, cx), "a busy dialog stays");
+                assert_eq!(answered.get(), 0, "and Enter does not answer it");
+                // Nor does the footer's Cancel close it.
+                cx.update_window(window, |_, window, cx| {
+                    window.dispatch_action(Box::new(Cancel), cx)
+                })
+                .expect("window is open");
+                settle(window, cx);
+                assert!(is_open(window, cx));
+                cx.update_window(window, |_, window, cx| window.close_dialog(cx))
+                    .expect("window is open");
+                settle(window, cx);
+            } else {
+                assert!(!is_open(window, cx));
+                assert_eq!(answered.get(), 1);
+                assert_eq!(closed.get(), 1);
+            }
+        }
     }
 
     #[gpui_kit::test]

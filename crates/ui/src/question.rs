@@ -177,7 +177,10 @@ impl Question {
                 Some(give) => {
                     let give = give.clone();
                     alert.on_cancel(move |_, window, cx| {
-                        give(window, cx);
+                        // After the kit has closed this one, as the buttons
+                        // do: an answer that opens a dialog keeps it open.
+                        let give = give.clone();
+                        window.defer(cx, move |window, cx| give(window, cx));
                         true
                     })
                 }
@@ -192,10 +195,12 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
+    use gpui_kit::base::TestSupportExt as _;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
-        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, Render, Styled, TestAppContext,
-        VisualTestContext, Window, WindowBounds, WindowOptions, div, px, size,
+        AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, WindowBounds,
+        WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
 
@@ -306,6 +311,40 @@ mod tests {
         })
         .expect("window is open");
         assert_eq!(*given.borrow(), [2]);
+    }
+
+    #[gpui_kit::test]
+    async fn an_answer_by_escape_may_open_another_dialog(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            Question::new("保存对“笔记”的更改吗？")
+                .primary("保存")
+                .answer("取消")
+                .escape(1)
+                .ask(window, cx, |_, window, cx| {
+                    crate::Dialog::open(window, cx, |dialog, _, _| {
+                        dialog
+                            .title("另存为")
+                            .child(div().id("next-dialog").test_support().h(px(20.)))
+                    });
+                });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| window.press("escape", cx))
+            .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert!(
+                window.try_find(answer_id(0)).is_none(),
+                "the question closed"
+            );
+            assert!(
+                window.try_find("next-dialog").is_some(),
+                "the dialog its answer opened stays open"
+            );
+        })
+        .expect("window is open");
     }
 
     #[gpui_kit::test]

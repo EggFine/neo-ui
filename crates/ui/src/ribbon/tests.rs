@@ -6,11 +6,11 @@
 //! folding, groups folding on a narrow window, launchers and names.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestSupportExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
-    Render, SharedString, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px,
-    size,
+    AnyWindowHandle, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement,
+    IntoElement, ParentElement, Pixels, Render, SharedString, Styled, TestAppContext, Window,
+    WindowBounds, WindowOptions, div, px, size,
 };
 use neo_look::{Look, Motion};
 
@@ -20,8 +20,9 @@ use super::{
 };
 use crate::Button;
 
-/// A window with a ribbon, and what its commands did.
+/// A window with a ribbon over a document, and what its commands did.
 struct Harness {
+    document: FocusHandle,
     tab: SharedString,
     collapsed: bool,
     in_table: bool,
@@ -32,8 +33,9 @@ struct Harness {
 }
 
 impl Harness {
-    fn new() -> Self {
+    fn new(cx: &mut Context<Self>) -> Self {
         Harness {
+            document: cx.focus_handle(),
             tab: "home".into(),
             collapsed: false,
             in_table: false,
@@ -49,8 +51,10 @@ fn command(
     id: &'static str,
     cx: &mut Context<Harness>,
 ) -> impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut gpui_kit::App) + 'static {
-    cx.listener(move |this, _, _, cx| {
+    // As an application does, a command gives the document the focus back.
+    cx.listener(move |this, _, window, cx| {
         this.ran.push(id);
+        window.focus(&this.document, cx);
         cx.notify();
     })
 }
@@ -58,7 +62,7 @@ fn command(
 fn small(id: &'static str, label: &'static str, cx: &mut Context<Harness>) -> Button {
     Button::new(id)
         .ghost()
-        .xsmall()
+        .compact()
         .icon(IconName::Square)
         .accessibility_label(label)
         .tooltip(label)
@@ -80,7 +84,8 @@ impl Harness {
                 .child(
                     ribbon_rows()
                         .child(ribbon_row().child(small("cut", "剪切", cx)))
-                        .child(ribbon_row().child(small("copy", "复制", cx))),
+                        .child(ribbon_row().child(small("copy", "复制", cx)))
+                        .child(ribbon_row().child(small("painter", "格式刷", cx))),
                 ),
             RibbonGroup::new("font", "字体").icon(IconName::Type).child(
                 ribbon_rows()
@@ -150,33 +155,46 @@ impl Render for Harness {
                 ),
             ],
         };
-        div().size_full().child(
-            Ribbon::new("ribbon")
-                .tab(RibbonTab::app("file", "文件"))
-                .tab(RibbonTab::new("home", "开始"))
-                .tab(RibbonTab::new("insert", "插入"))
-                .tab(
-                    RibbonTab::new("table", "表布局")
-                        .contextual()
-                        .hidden(!self.in_table),
-                )
-                .selected(self.tab.clone())
-                .collapsed(self.collapsed)
-                .collapse_shortcut("Ctrl+F1")
-                .groups(groups)
-                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
-                    this.tab = id.clone();
-                    cx.notify();
-                }))
-                .on_app(cx.listener(|this, _, _, cx| {
-                    this.app_clicks += 1;
-                    cx.notify();
-                }))
-                .on_collapse(cx.listener(|this, collapsed: &bool, _, cx| {
-                    this.collapsed = *collapsed;
-                    cx.notify();
-                })),
-        )
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                Ribbon::new("ribbon")
+                    .tab(RibbonTab::app("file", "文件"))
+                    .tab(RibbonTab::new("home", "开始"))
+                    .tab(RibbonTab::new("insert", "插入"))
+                    .tab(
+                        RibbonTab::new("table", "表布局")
+                            .contextual()
+                            .hidden(!self.in_table),
+                    )
+                    .selected(self.tab.clone())
+                    .collapsed(self.collapsed)
+                    .collapse_shortcut("Ctrl+F1")
+                    .content_focus(&self.document)
+                    .groups(groups)
+                    .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                        this.tab = id.clone();
+                        cx.notify();
+                    }))
+                    .on_app(cx.listener(|this, _, _, cx| {
+                        this.app_clicks += 1;
+                        cx.notify();
+                    }))
+                    .on_collapse(cx.listener(|this, collapsed: &bool, _, cx| {
+                        this.collapsed = *collapsed;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .id("document")
+                    .track_focus(&self.document)
+                    .flex_1()
+                    .w_full()
+                    .test_support(),
+            )
     }
 }
 
@@ -185,7 +203,7 @@ async fn open(width: f32, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<H
         gpui_kit::init(cx);
         neo_look::choose(Look::default().with_motion(Motion::Off), cx);
     });
-    let harness = cx.new(|_| Harness::new());
+    let harness = cx.new(Harness::new);
     let view = harness.clone();
     let (window, _) = cx
         .update(|cx| {
@@ -327,6 +345,13 @@ async fn folding_leaves_the_tabs_and_a_click_shows_the_panel_over_the_page(
         assert_eq!(harness.read(cx).ran, ["cut"]);
         assert!(harness.read(cx).collapsed, "a command does not unfold it");
     });
+    // The command gave the document the focus back, which closes the panel.
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-panel").is_none());
+        window.click("ribbon-tab-home", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
     // Its pin unfolds the ribbon for good.
     cx.update_window(window, |_, window, cx| {
         let pin = crate::ui_text!("ribbon.pin");
@@ -528,4 +553,77 @@ async fn the_split_buttons_parts_do_their_own_things(cx: &mut TestAppContext) {
             "the arrow only opens its menu"
         )
     });
+}
+
+#[gpui_kit::test]
+async fn the_panel_shown_for_the_moment_stays_while_its_menu_is_open(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.collapsed = true;
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        window.click("document", cx);
+        window.click("ribbon-tab-home", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    // Opening the colour's menu takes the focus to the menu: the panel stays.
+    cx.update_window(window, |_, window, cx| window.click("color-arrow", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-panel").is_some());
+        assert!(window.try_find("color").is_some());
+        // A click on the page closes it.
+        window.click("document", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("ribbon-panel").is_none());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert!(harness.read(cx).ran.is_empty()));
+}
+
+#[gpui_kit::test]
+async fn a_group_stacks_three_rows_beside_a_large_button(cx: &mut TestAppContext) {
+    let (window, _) = open(1100., cx).await;
+    cx.update_window(window, |_, window, _| {
+        let rem = window.rem_size();
+        let paste = window.find("paste").bounds();
+        let rows = ["cut", "copy", "painter"].map(|id| window.find(id).bounds());
+        // The large button fills the body, three rows high.
+        assert!((paste.size.height - rem * neo_look::RIBBON_BODY.0).abs() < px(0.5));
+        for row in &rows {
+            assert!((row.size.height - rem * neo_look::RIBBON_ROW.0).abs() < px(0.5));
+        }
+        // The three rows fill it from top to bottom, without overlapping.
+        assert!(
+            (rows[0].top() - paste.top()).abs() < px(0.5),
+            "{rows:?} {paste:?}"
+        );
+        assert!(rows[0].bottom() <= rows[1].top() + px(0.5));
+        assert!(rows[1].bottom() <= rows[2].top() + px(0.5));
+        assert!((rows[2].bottom() - paste.bottom()).abs() < px(0.5));
+        // Two rows sit evenly in the same height.
+        let bold = window.find("bold").bounds();
+        let font_row_gap = bold.top() - paste.top();
+        assert!(
+            font_row_gap > px(0.),
+            "the font group's second row is not at the top"
+        );
+        assert!(
+            (paste.bottom()
+                - bold.bottom()
+                - (rem * neo_look::RIBBON_BODY.0 - rem * neo_look::RIBBON_ROW.0 * 2.) / 3.)
+                .abs()
+                < px(1.)
+        );
+    })
+    .expect("window is open");
 }

@@ -10,11 +10,11 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
         .group(
             RibbonGroup::new("font", "字体").icon(IconName::Type).child(
                 ribbon_rows()
-                    .child(ribbon_row().child(div().w(rems(9.)).child(neo_ui::select_small(&self.fruit, cx))))
+                    .child(ribbon_row().child(div().w(rems(9.)).child(neo_ui::select_compact(&self.fruit, cx))))
                     .child(
                         ribbon_row()
-                            .child(Button::new("narrow-bold").ghost().xsmall().icon(IconName::Bold).tooltip("加粗"))
-                            .child(Button::new("narrow-italic").ghost().xsmall().icon(IconName::Italic).tooltip("倾斜")),
+                            .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip("加粗"))
+                            .child(Button::new("narrow-italic").ghost().compact().icon(IconName::Italic).tooltip("倾斜")),
                     ),
             ),
         )

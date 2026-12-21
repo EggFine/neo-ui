@@ -11,7 +11,7 @@
 
 use gpui_kit::component::select::{Select, SelectDelegate, SelectItem, SelectState};
 use gpui_kit::*;
-use neo_look::{BODY, CONTROL, CONTROL_SM, radius_control_sm};
+use neo_look::{BODY, CONTROL, CONTROL_2XS, CONTROL_SM, radius_control_sm, radius_control_xs};
 
 /// A select as tall as a field: for a form.
 pub fn select<D>(state: &Entity<SelectState<D>>) -> Select<D>
@@ -38,6 +38,22 @@ where
         .px(rems(0.625))
         .py_0()
         .rounded(radius_control_sm(cx))
+        .text_size(BODY)
+        .line_height(relative(1.45))
+}
+
+/// A select as tall as a ribbon's row of compact controls, such as Word's
+/// font and font size lists.
+pub fn select_compact<D>(state: &Entity<SelectState<D>>, cx: &App) -> Select<D>
+where
+    D: SelectDelegate + 'static,
+    <D::Item as SelectItem>::Value: PartialEq + Clone,
+{
+    Select::new(state)
+        .h(CONTROL_2XS)
+        .px(rems(0.5))
+        .py_0()
+        .rounded(radius_control_xs(cx))
         .text_size(BODY)
         .line_height(relative(1.45))
 }

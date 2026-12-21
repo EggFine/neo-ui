@@ -5,7 +5,7 @@
 //! A ribbon's own buttons: the large one, an icon over its label as tall as
 //! the group, and the split one, whose body runs a command and whose arrow
 //! opens choices for it. Small buttons are the ordinary [`crate::Button`],
-//! `xsmall` and `ghost`.
+//! `compact` and `ghost`, three to a column.
 
 use std::rc::Rc;
 
@@ -259,7 +259,7 @@ impl RenderOnce for RibbonSplitButton {
         let disabled = self.disabled;
         let body = Button::new(body_id)
             .ghost()
-            .xsmall()
+            .compact()
             .accessibility_label(self.label.clone())
             .disabled(disabled)
             .selected(self.selected)
@@ -269,7 +269,7 @@ impl RenderOnce for RibbonSplitButton {
             });
         let arrow = Button::new(arrow_id)
             .ghost()
-            .xsmall()
+            .compact()
             .accessibility_label(arrow_label.clone())
             .tooltip(arrow_label)
             .disabled(disabled);

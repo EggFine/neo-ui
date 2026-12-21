@@ -125,6 +125,7 @@ fn tile(
     let primary = cx.theme().primary;
     let id = item.id.clone();
     let preview = item.preview.as_ref().map(|preview| preview(window, cx));
+    let has_preview = preview.is_some();
     Button::new(ElementId::Name(format!("{scope}-{id}").into()))
         .ghost()
         .xsmall()
@@ -138,6 +139,9 @@ fn tile(
         .flex_col()
         .justify_center()
         .gap_0p5()
+        // A preview starts at the tile's leading edge, as Word's do, so that
+        // one too wide for it is cut at its end rather than at both.
+        .when(preview.is_some(), |tile| tile.items_start())
         .children(preview.map(|preview| {
             div()
                 .flex()
@@ -145,7 +149,7 @@ fn tile(
                 .min_h_0()
                 .w_full()
                 .items_center()
-                .justify_center()
+                .justify_start()
                 .overflow_hidden()
                 .child(preview)
         }))
@@ -154,7 +158,8 @@ fn tile(
                 .w_full()
                 .min_w_0()
                 .text_size(CAPTION)
-                .text_center()
+                .when(has_preview, |label| label.text_left())
+                .when(!has_preview, |label| label.text_center())
                 .truncate()
                 .child(item.label.clone()),
         )

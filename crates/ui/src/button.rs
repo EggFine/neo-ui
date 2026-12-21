@@ -15,8 +15,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Sizable as _, Them
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
-    BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, radius_control_sm,
-    radius_control_xs, radius_lg,
+    BODY, CAPTION, CONTROL, CONTROL_2XS, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST,
+    radius_control_sm, radius_control_xs, radius_lg,
 };
 
 use crate::motion::transition_color;
@@ -35,6 +35,8 @@ enum Look {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Size {
+    /// A ribbon row's height.
+    Compact,
     Xs,
     Sm,
     Default,
@@ -124,6 +126,13 @@ impl Button {
     /// For the last press before something is gone for good: white on red.
     pub fn danger_filled(mut self) -> Self {
         self.look = Look::Danger;
+        self
+    }
+
+    /// Shorter than `xsmall`, for rows stacked three high, such as a ribbon
+    /// group's ([`crate::ribbon::ribbon_rows`]).
+    pub fn compact(mut self) -> Self {
+        self.size = Size::Compact;
         self
     }
 
@@ -232,13 +241,14 @@ impl RenderOnce for Button {
         let theme = cx.theme();
         let dark = theme.is_dark();
         let (height, pad, gap, icon_size) = match self.size {
+            Size::Compact => (CONTROL_2XS, 0.5, 0.25, 0.875),
             Size::Xs => (CONTROL_XS, 0.625, 0.25, 0.875),
             Size::Sm => (CONTROL_SM, 0.75, 0.375, 1.),
             Size::Default => (CONTROL, 0.875, 0.5, 1.),
             Size::Lg => (CONTROL_LG, 1., 0.5, 1.),
         };
         let radius = match self.size {
-            Size::Xs => radius_control_xs(cx),
+            Size::Compact | Size::Xs => radius_control_xs(cx),
             Size::Sm => radius_control_sm(cx),
             Size::Default | Size::Lg => radius_lg(cx),
         };
@@ -364,7 +374,11 @@ impl RenderOnce for Button {
             .border_color(animated_border)
             .bg(animated_bg)
             .text_color(text)
-            .text_size(if self.size == Size::Xs { CAPTION } else { BODY })
+            .text_size(if matches!(self.size, Size::Compact | Size::Xs) {
+                CAPTION
+            } else {
+                BODY
+            })
             // Override `gpui-base`'s `line_height(relative(1.))`: with `overflow_hidden()`
             // (`.truncate()`) children, `1.0x` slices off DirectWrite Latin/CJK descenders
             // (`g`, `y`, `p`, `q`, `j`) whose `ascent + descent` reaches ~1.45× `font_size`.

@@ -37,10 +37,13 @@ v_flex()
                         .child(
                             ribbon_rows()
                                 .child(ribbon_row().child(
-                                    Button::new("demo-cut").ghost().xsmall().icon(IconName::Scissors).tooltip("剪切"),
+                                    Button::new("demo-cut").ghost().compact().icon(IconName::Scissors).label("剪切"),
                                 ))
                                 .child(ribbon_row().child(
-                                    Button::new("demo-copy").ghost().xsmall().icon(IconName::Copy).tooltip("复制"),
+                                    Button::new("demo-copy").ghost().compact().icon(IconName::Copy).label("复制"),
+                                ))
+                                .child(ribbon_row().child(
+                                    Button::new("demo-painter").ghost().compact().icon(IconName::Paintbrush).label("格式刷"),
                                 )),
                         ),
                     RibbonGroup::new("paragraph", "段落")
@@ -56,18 +59,27 @@ v_flex()
                             ribbon_rows()
                                 .child(
                                     ribbon_row()
-                                        .child(Button::new("demo-bullets").ghost().xsmall().icon(IconName::List).tooltip("项目符号"))
-                                        .child(Button::new("demo-numbers").ghost().xsmall().icon(IconName::ListOrdered).tooltip("编号")),
+                                        .child(Button::new("demo-bullets").ghost().compact().icon(IconName::List).tooltip("项目符号"))
+                                        .child(Button::new("demo-numbers").ghost().compact().icon(IconName::ListOrdered).tooltip("编号")),
                                 )
                                 .child(
                                     ribbon_row()
-                                        .child(Button::new("demo-left").ghost().xsmall().icon(IconName::TextAlignStart).tooltip("左对齐").selected(true))
-                                        .child(Button::new("demo-center").ghost().xsmall().icon(IconName::TextAlignCenter).tooltip("居中")),
+                                        .child(Button::new("demo-left").ghost().compact().icon(IconName::TextAlignStart).tooltip("左对齐").selected(true))
+                                        .child(Button::new("demo-center").ghost().compact().icon(IconName::TextAlignCenter).tooltip("居中")),
                                 ),
                         ),
-                    RibbonGroup::new("editing", "编辑")
-                        .icon(IconName::Search)
-                        .child(RibbonButton::new("demo-find", IconName::Search, "查找")),
+                    RibbonGroup::new("editing", "编辑").icon(IconName::Search).child(
+                        ribbon_rows()
+                            .child(ribbon_row().child(
+                                Button::new("demo-find").ghost().compact().icon(IconName::Search).label("查找"),
+                            ))
+                            .child(ribbon_row().child(
+                                Button::new("demo-replace").ghost().compact().icon(IconName::Replace).label("替换"),
+                            ))
+                            .child(ribbon_row().child(
+                                Button::new("demo-select").ghost().compact().icon(IconName::SquareDashedMousePointer).label("选择"),
+                            )),
+                    ),
                 ],
                 "insert" => vec![RibbonGroup::new("pages", "页面").child(
                     RibbonButton::new("demo-page-break", IconName::FilePlus, "分页"),

@@ -11,9 +11,11 @@
 //! - A contextual tab, in the accent colour, shows only while what it is for
 //!   is at hand, such as a table's tab while the cursor is in a table.
 //! - Folded (`collapsed`), only the tabs show; clicking one shows its panel
-//!   over the page until the next click elsewhere, and its pin unfolds the
-//!   ribbon again. Double-clicking a tab folds and unfolds it. The
-//!   application owns whether it is folded.
+//!   over the page, and its pin unfolds the ribbon again. The panel closes
+//!   when what the commands act on gets the focus back
+//!   ([`Ribbon::content_focus`]), as after a command or a click on the page,
+//!   but not while a list, palette or dialog it opened has it. Double-clicking
+//!   a tab folds and unfolds it. The application owns whether it is folded.
 //! - When the window is too narrow for every group, groups fold one by one
 //!   into a button that opens them, the last first unless given an order.
 //!   Nothing wraps, and nothing is cut off: past folding everything, the
@@ -112,6 +114,7 @@ pub struct Ribbon {
     on_app: Option<AppHandler>,
     app_menu: Option<MenuBuilder>,
     on_collapse: Option<CollapseHandler>,
+    content_focus: Option<FocusHandle>,
     style: StyleRefinement,
 }
 
@@ -128,6 +131,7 @@ impl Ribbon {
             on_app: None,
             app_menu: None,
             on_collapse: None,
+            content_focus: None,
             style: StyleRefinement::default(),
         }
     }
@@ -205,6 +209,16 @@ impl Ribbon {
         self.on_collapse = Some(Rc::new(handler));
         self
     }
+
+    /// The focus of what the commands act on, such as the document. A folded
+    /// ribbon's panel, shown for the moment, closes once it has the focus
+    /// again, as Word's does after a command: the application puts the focus
+    /// back there when a command is done. Without it the panel closes on the
+    /// next click outside it.
+    pub fn content_focus(mut self, focus: &FocusHandle) -> Self {
+        self.content_focus = Some(focus.clone());
+        self
+    }
 }
 
 impl Styled for Ribbon {
@@ -213,10 +227,13 @@ impl Styled for Ribbon {
     }
 }
 
-/// The ribbon's own passing state: whether a folded ribbon shows its panel.
+/// The ribbon's own passing state: whether a folded ribbon shows its panel,
+/// and whether the content has lost the focus since it opened, so that its
+/// getting it back closes the panel.
 #[derive(Default)]
 struct Peek {
     open: bool,
+    away: bool,
 }
 
 /// What a tab looks like: a quiet pill under the pointer, the selected one
@@ -262,6 +279,7 @@ impl Ribbon {
         id: SharedString,
         collapsed: bool,
         peek: Entity<Peek>,
+        content: Option<FocusHandle>,
         on_select: Option<TabHandler>,
         on_collapse: Option<CollapseHandler>,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -277,8 +295,12 @@ impl Ribbon {
                 return;
             }
             if collapsed {
+                let away = content
+                    .as_ref()
+                    .is_none_or(|content| !content.contains_focused(window, cx));
                 peek.update(cx, |peek, cx| {
                     peek.open = true;
+                    peek.away = away;
                     cx.notify();
                 });
             }
@@ -344,6 +366,7 @@ impl Ribbon {
                 tab.id.clone(),
                 self.collapsed,
                 peek.clone(),
+                self.content_focus.clone(),
                 self.on_select.clone(),
                 self.on_collapse.clone(),
             );
@@ -533,6 +556,21 @@ impl RenderOnce for Ribbon {
         if !self.collapsed && peek.read(cx).open {
             peek.update(cx, |peek, _| peek.open = false);
         }
+        // The panel shown for the moment closes once the content has the
+        // focus back, after losing it to the panel.
+        if self.collapsed
+            && peek.read(cx).open
+            && let Some(content) = &self.content_focus
+        {
+            let focused = content.contains_focused(window, cx);
+            peek.update(cx, |peek, _| {
+                if !focused {
+                    peek.away = true;
+                } else if peek.away {
+                    peek.open = false;
+                }
+            });
+        }
         let peeking = self.collapsed && peek.read(cx).open;
         let panel_shown = !self.collapsed || peeking;
 
@@ -619,6 +657,7 @@ impl RenderOnce for Ribbon {
         });
 
         let peek_for_close = peek.clone();
+        let closes_on_focus = self.content_focus.is_some();
         let mut ribbon = div()
             .id(self.id.clone())
             .relative()
@@ -631,7 +670,8 @@ impl RenderOnce for Ribbon {
             .child(strip)
             .map(|ribbon| match panel {
                 // Folded, the panel shows over the page below until the
-                // next click elsewhere.
+                // content has the focus back, or, not knowing the content,
+                // until the next click elsewhere.
                 Some(panel) if peeking => ribbon.child(deferred(
                     div()
                         .absolute()
@@ -640,10 +680,12 @@ impl RenderOnce for Ribbon {
                         .right_0()
                         .occlude()
                         .shadow_md()
-                        .on_mouse_down_out(move |_, _, cx| {
-                            peek_for_close.update(cx, |peek, cx| {
-                                peek.open = false;
-                                cx.notify();
+                        .when(!closes_on_focus, |panel| {
+                            panel.on_mouse_down_out(move |_, _, cx| {
+                                peek_for_close.update(cx, |peek, cx| {
+                                    peek.open = false;
+                                    cx.notify();
+                                })
                             })
                         })
                         .child(panel),

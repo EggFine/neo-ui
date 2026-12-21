@@ -13,26 +13,27 @@ use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, RIBBON_BODY, RIBBON_LABEL, RIBBON_LAUNCHER, RIBBON_ROW, RIBBON_ROW_GAP};
+use neo_look::{CAPTION, RIBBON_BODY, RIBBON_LABEL, RIBBON_LAUNCHER, RIBBON_ROW};
 
 use super::button::RibbonButton;
 use crate::Button;
 
 type Launch = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// Small controls stacked in the rows of a group's body, as Word stacks the
-/// font list over bold and italic: each child one row.
+/// Small controls stacked in the rows of a group's body, each child one row,
+/// as Word stacks cut, copy and the format painter. Three rows fill the
+/// body; two, such as the font list over bold and italic, sit evenly spaced
+/// in it.
 pub fn ribbon_rows() -> Div {
     div()
         .flex()
         .flex_col()
         .flex_shrink_0()
         .h(RIBBON_BODY)
-        .justify_center()
-        .gap(RIBBON_ROW_GAP)
+        .justify_evenly()
 }
 
-/// One row of small controls, the height of an `xsmall` button.
+/// One row of small controls, the height of a `compact` button.
 pub fn ribbon_row() -> Div {
     div()
         .flex()

@@ -69,6 +69,8 @@ pub struct Button {
     tooltip: Option<SharedString>,
     /// What assistive technology calls it, when not its label or tooltip.
     said: Option<SharedString>,
+    /// Whether what it shows and hides is shown, for a button that does.
+    expanded: Option<bool>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -89,6 +91,7 @@ impl Button {
             selected: false,
             tooltip: None,
             said: None,
+            expanded: None,
             on_click: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
@@ -191,6 +194,16 @@ impl Button {
     /// a name, such as its shortcut.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
+        self
+    }
+
+    /// Says to a screen reader that the button shows and hides something,
+    /// such as the section under it, and whether that is shown now. The
+    /// reader's own expand and collapse then press it as a click does: a
+    /// button said to open something is not pressed by the reader any other
+    /// way.
+    pub fn accessibility_expanded(mut self, expanded: bool) -> Self {
+        self.expanded = Some(expanded);
         self
     }
 
@@ -366,6 +379,7 @@ impl RenderOnce for Button {
             .base
             .track_focus(&focus)
             .when_some(said, |this, said| this.accessibility_label(said))
+            .when_some(self.expanded, |this, expanded| this.aria_expanded(expanded))
             .h(height)
             .flex_shrink_0()
             .gap(rems(gap))
@@ -438,6 +452,23 @@ impl RenderOnce for Button {
         if let Some(tooltip) = self.tooltip {
             button = button.tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx));
         }
+        if let (Some(on_click), Some(expanded), false) =
+            (&self.on_click, self.expanded, is_disabled)
+        {
+            let on_click = on_click.clone();
+            let action = if expanded {
+                AccessibleAction::Collapse
+            } else {
+                AccessibleAction::Expand
+            };
+            button = button.on_a11y_action(action, move |_, window, cx| {
+                on_click(
+                    &ClickEvent::Keyboard(KeyboardClickEvent::default()),
+                    window,
+                    cx,
+                )
+            });
+        }
         match self.on_click {
             Some(on_click) => button.on_click(move |event, window, cx| on_click(event, window, cx)),
             None => button,
@@ -484,6 +515,13 @@ mod tests {
                         .accessibility_label("关闭"),
                 )
                 .child(Button::new("bare").ghost().icon(IconName::X))
+                .child(
+                    Button::new("advanced")
+                        .ghost()
+                        .label("高级选项")
+                        .accessibility_expanded(true)
+                        .on_click(|_, _, _| {}),
+                )
         }
     }
 
@@ -524,6 +562,9 @@ mod tests {
             assert_eq!(window.find("close").label(), Some("关闭"));
             // With nothing to go by, it has no name: there is none to make up.
             assert_eq!(window.find("bare").label(), None);
+            // One that opens something says whether it is open; the rest say nothing of it.
+            assert_eq!(window.find("advanced").expanded(), Some(true));
+            assert_eq!(window.find("save").expanded(), None);
         })
         .expect("window is open");
     }

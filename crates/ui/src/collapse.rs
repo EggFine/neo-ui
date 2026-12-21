@@ -16,6 +16,7 @@
 
 use std::time::{Duration, Instant};
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BASE, Motion, ease_out_quint};
@@ -250,6 +251,8 @@ pub struct CollapsibleSection {
     open: bool,
     duration: Duration,
     header: Option<AnyElement>,
+    /// What assistive technology calls it.
+    said: Option<SharedString>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -261,9 +264,20 @@ impl CollapsibleSection {
             open,
             duration: BASE,
             header: None,
+            said: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The name a screen reader gives the section: what is folded away in
+    /// it, such as "Advanced options". The header is the caller's to draw, so
+    /// the section cannot take a name from it. Whether it is open is said by
+    /// the button that opens it, with
+    /// [`Button::accessibility_expanded`](crate::Button::accessibility_expanded).
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
     }
 
     pub fn duration(mut self, duration: Duration) -> Self {
@@ -338,6 +352,10 @@ impl RenderOnce for CollapsibleSection {
 
         let mut root = div()
             .id(self.id)
+            // What is in it, held together under its name.
+            .role(Role::Group)
+            .when_some(self.said, |root, said| root.aria_label(said))
+            .test_support()
             .flex()
             .flex_col()
             .children(self.header)
@@ -418,5 +436,77 @@ mod tests {
         assert!(opened.should_render);
         assert!(!opened.clips_overflow);
         assert_eq!(opened.progress, 1.0);
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::CollapsibleSection;
+    use crate::Button;
+
+    struct Sections;
+
+    impl Render for Sections {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    CollapsibleSection::new("advanced", false)
+                        .accessibility_label("高级选项")
+                        .header(
+                            Button::new("advanced-toggle")
+                                .label("高级选项")
+                                .accessibility_expanded(false)
+                                .on_click(|_, _, _| {}),
+                        )
+                        .child(div().child("记录详细日志")),
+                )
+                .child(CollapsibleSection::new("details", true).child(div().child("详情")))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_section_is_named_and_its_button_says_whether_it_is_open(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Sections),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let advanced = window.find("advanced");
+            assert_eq!(advanced.role(), Some(Role::Group));
+            assert_eq!(advanced.label(), Some("高级选项"));
+            assert_eq!(window.find("advanced-toggle").expanded(), Some(false));
+            let details = window.find("details");
+            assert_eq!(details.role(), Some(Role::Group));
+            assert_eq!(details.label(), None);
+        })
+        .expect("window is open");
     }
 }

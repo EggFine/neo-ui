@@ -12,7 +12,6 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -23,8 +22,8 @@ use neo_ui::neo_chrome::{
 use neo_ui::neo_settings::neo_chrome_row;
 use neo_ui::{
     ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu, RevealOrigin,
-    SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut,
-    reveal_should_run,
+    SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, Tooltip,
+    primary_shortcut, reveal_should_run,
 };
 
 use crate::nav::{GROUPS, Page, group_title};

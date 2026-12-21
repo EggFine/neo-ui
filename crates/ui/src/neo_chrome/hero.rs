@@ -11,14 +11,13 @@ use std::sync::Arc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, TypeScale as _, card, mix, radius_md, radius_sm, radius_xl};
 
 use super::NeoChromeCallback;
-use crate::{Tag, keyboard_focus};
+use crate::{Tag, Tooltip, keyboard_focus};
 
 /// Extracts crisp 1-2 character uppercase monogram initials from a cluster,
 /// node, or instance name (handling ASCII, CJK, and whitespace safely without

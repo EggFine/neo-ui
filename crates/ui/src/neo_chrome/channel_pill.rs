@@ -12,14 +12,13 @@ use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::TypeScale as _;
 
 use super::{NeoChromeCallback, hover_progress, track_hover};
-use crate::{Button, separator};
+use crate::{Button, Tooltip, separator};
 
 /// Callback invoked when a controlled channel popover opens or closes.
 pub type NeoChannelOpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;

@@ -48,6 +48,31 @@ pub struct NeoContact {
     pub copy_tip: SharedString,
 }
 
+impl NeoContact {
+    /// A way to reach the people behind the app, `label` saying what it is
+    /// (a chat group) and `value` what is copied (its number). The copy
+    /// button's tooltip says "Copy", in the language chosen when this is
+    /// made, until [`Self::copy_tip`] says more.
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        value: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            value: value.into(),
+            copy_tip: neo_i18n::text("common.actions.copy"),
+        }
+    }
+
+    /// The copy button's tooltip, such as "Copy the group number".
+    pub fn copy_tip(mut self, tip: impl Into<SharedString>) -> Self {
+        self.copy_tip = tip.into();
+        self
+    }
+}
+
 /// A link button in the legal section (a license, terms of use…).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeoAboutLink {
@@ -55,6 +80,21 @@ pub struct NeoAboutLink {
     pub id: &'static str,
     pub label: SharedString,
     pub url: SharedString,
+}
+
+impl NeoAboutLink {
+    /// A button called `label` that opens `url`.
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        url: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            url: url.into(),
+        }
+    }
 }
 
 /// Visual tone for the optional release channel pill (`Beta` / `Canary`).
@@ -721,5 +761,37 @@ mod tests {
             copy_tip: "Copy".into(),
         }]);
         assert_eq!(product.contacts.len(), 1);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_contact_and_a_link_are_made_from_what_they_show() {
+        let locale = crate::test_locale("zh-CN");
+        let chat = NeoContact::new("copy-chat", "交流群", "12345");
+        assert_eq!(
+            chat,
+            NeoContact {
+                id: "copy-chat",
+                label: "交流群".into(),
+                value: "12345".into(),
+                copy_tip: "复制".into(),
+            }
+        );
+        assert_eq!(chat.copy_tip("复制群号").copy_tip.as_ref(), "复制群号");
+        locale.set("en");
+        assert_eq!(
+            NeoContact::new("copy-chat", "Chat", "12345")
+                .copy_tip
+                .as_ref(),
+            "Copy"
+        );
+
+        assert_eq!(
+            NeoAboutLink::new("license", "License", "https://example.com/LICENSE"),
+            NeoAboutLink {
+                id: "license",
+                label: "License".into(),
+                url: "https://example.com/LICENSE".into(),
+            }
+        );
     }
 }

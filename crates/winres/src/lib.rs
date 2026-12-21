@@ -42,7 +42,10 @@ pub const LEGACY_CHANNEL_ENV_VAR: &str = "NEOCRAFT_RELEASE_CHANNEL";
 
 /// Configuration describing the Windows resources (`VERSIONINFO`, icon, SxS
 /// manifest, and target binary name) emitted by [`emit_windows_resources`].
+///
+/// Built with [`WinResConfig::new`] and its `with_*` setters.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct WinResConfig {
     /// Cargo binary target name receiving `cargo:rustc-link-arg-bin=<bin_name>=...`.
     pub bin_name: String,

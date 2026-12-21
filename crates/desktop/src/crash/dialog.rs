@@ -4,7 +4,7 @@
 
 //! Native OS fatal error dialog presentation (`MessageBoxW` via `windows = "0.62"`,
 //! `osascript` with `on run argv` on macOS, `zenity`/`kdialog` on Linux, `stderr`
-//! fallback) and bilingual dialog text formatting.
+//! fallback) and the dialog's text, in the app's language (`common.crash.*`).
 
 use std::path::Path;
 
@@ -41,31 +41,105 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {
     out
 }
 
-/// Formats the bilingual native error dialog body shown on fatal startup failure.
+/// When the app stopped: before its first window opened, or once it was running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CrashPhase {
+    /// Before [`super::mark_startup_window_opened`]: the app could not start.
+    Startup,
+    /// After its first window opened: the app stopped while in use.
+    Running,
+}
+
+impl CrashPhase {
+    /// The phase for whether the app's first window has opened.
+    pub fn of(window_opened: bool) -> Self {
+        if window_opened {
+            Self::Running
+        } else {
+            Self::Startup
+        }
+    }
+}
+
+/// Formats the native error dialog body shown on fatal startup failure, in the
+/// current language.
 pub fn format_crash_dialog_body(app_name: &str, summary: &str, log_path: &Path) -> String {
-    let clean_summary = sanitize_single_line_summary(summary);
-    let path_str = log_path.display();
-    #[cfg(windows)]
-    let gpu_hint = "1. 请更新显卡驱动，并确认系统支持 DirectX 11（避免纯软件渲染或过旧驱动）。\n\
-                    Update your GPU driver and ensure DirectX 11 is available.";
-    #[cfg(target_os = "macos")]
-    let gpu_hint = "1. 请确认系统为 macOS 13 或更高版本，并支持 Metal 图形加速。\n\
-                    Ensure your Mac is running macOS 13+ with Metal graphics support.";
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    let gpu_hint = "1. 请更新显卡驱动，并确认系统支持 Vulkan（Wayland 或 X11 图形环境正常）。\n\
-                    Update your GPU driver and ensure Vulkan is available under Wayland or X11.";
-    format!(
-        "{app_name} 在启动或窗口初始化过程中遇到异常，无法继续运行。\n\
-         {app_name} encountered a fatal error during startup or window initialization.\n\n\
-         常见排查建议 / Common causes:\n\
-         {gpu_hint}\n\
-         2. 若在版本更新后出现此问题，请检查安全软件拦截或重新下载最新版本。\n\
-            If this occurred after an update, check security exclusions or re-download {app_name}.\n\n\
-         错误摘要 / Error:\n\
-         {clean_summary}\n\n\
-         详细崩溃日志已保存至 / Crash log saved to:\n\
-         {path_str}"
+    crash_dialog_text(CrashPhase::Startup, app_name, summary, log_path).1
+}
+
+/// The crash dialog's `(title, body)` for `phase`, in the current language.
+pub fn crash_dialog_text(
+    phase: CrashPhase,
+    app_name: &str,
+    summary: &str,
+    log_path: &Path,
+) -> (String, String) {
+    crash_dialog_text_in(
+        &neo_i18n::current_locale(),
+        phase,
+        app_name,
+        summary,
+        log_path,
     )
+}
+
+/// [`crash_dialog_text`] in `locale`, which the process's own language is not changed to.
+pub fn crash_dialog_text_in(
+    locale: &str,
+    phase: CrashPhase,
+    app_name: &str,
+    summary: &str,
+    log_path: &Path,
+) -> (String, String) {
+    let app = [("app", app_name)];
+    let with_app = |template: String| neo_i18n::substitute(&template, &app);
+    let clean_summary = sanitize_single_line_summary(summary);
+    let error = neo_i18n::text_owned_for_locale("common.crash.error", locale);
+    let log_saved = neo_i18n::text_owned_for_locale("common.crash.log_saved", locale);
+    let path = log_path.display();
+    match phase {
+        CrashPhase::Startup => {
+            let title = with_app(neo_i18n::text_owned_for_locale(
+                "common.crash.startup_title",
+                locale,
+            ));
+            let intro = with_app(neo_i18n::text_owned_for_locale(
+                "common.crash.startup_intro",
+                locale,
+            ));
+            let causes = neo_i18n::text_owned_for_locale("common.crash.common_causes", locale);
+            #[cfg(windows)]
+            let gpu = neo_i18n::text_owned_for_locale("common.crash.gpu_windows", locale);
+            #[cfg(target_os = "macos")]
+            let gpu = neo_i18n::text_owned_for_locale("common.crash.gpu_macos", locale);
+            #[cfg(all(not(windows), not(target_os = "macos")))]
+            let gpu = neo_i18n::text_owned_for_locale("common.crash.gpu_linux", locale);
+            let after_update = with_app(neo_i18n::text_owned_for_locale(
+                "common.crash.after_update",
+                locale,
+            ));
+            let body = format!(
+                "{intro}\n\n{causes}\n1. {gpu}\n2. {after_update}\n\n\
+                 {error}\n{clean_summary}\n\n{log_saved}\n{path}"
+            );
+            (title, body)
+        }
+        CrashPhase::Running => {
+            let title = with_app(neo_i18n::text_owned_for_locale(
+                "common.crash.running_title",
+                locale,
+            ));
+            let intro = with_app(neo_i18n::text_owned_for_locale(
+                "common.crash.running_intro",
+                locale,
+            ));
+            let open_again = neo_i18n::text_owned_for_locale("common.crash.open_again", locale);
+            let body = format!(
+                "{intro}\n\n{open_again}\n\n{error}\n{clean_summary}\n\n{log_saved}\n{path}"
+            );
+            (title, body)
+        }
+    }
 }
 
 fn clean_dialog_text(raw: &str, max_chars: usize) -> String {
@@ -123,16 +197,37 @@ pub fn show_native_error_dialog(title: &str, body: &str) {
         };
         use windows::core::HSTRING;
 
-        let w_title = HSTRING::from(clean_dialog_text(title, 200));
-        let w_body = HSTRING::from(clean_dialog_text(body, 4000));
-        // SAFETY: Valid NUL-terminated UTF-16 `HSTRING`s outlive the modal `MessageBoxW` call.
-        unsafe {
-            let _ = MessageBoxW(
-                None,
-                &w_body,
-                &w_title,
-                MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
-            );
+        fn message_box(title: &str, body: &str) {
+            let w_title = HSTRING::from(title);
+            let w_body = HSTRING::from(body);
+            // SAFETY: Valid NUL-terminated UTF-16 `HSTRING`s outlive the modal `MessageBoxW` call.
+            unsafe {
+                let _ = MessageBoxW(
+                    None,
+                    &w_body,
+                    &w_title,
+                    MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+                );
+            }
+        }
+
+        let title = clean_dialog_text(title, 200);
+        let body = clean_dialog_text(body, 4000);
+        // `MessageBoxW` runs a message loop on the thread that calls it until it is
+        // closed. Called from a panic on the UI thread, that loop would hand messages
+        // to the app's windows while their state is half-changed, and a second panic
+        // there aborts before the box is read. So the box gets a thread of its own,
+        // and this thread waits for it to close; only if no thread can be started
+        // does it show here.
+        let (thread_title, thread_body) = (title.clone(), body.clone());
+        match std::thread::Builder::new()
+            .name("crash-dialog".to_string())
+            .spawn(move || message_box(&thread_title, &thread_body))
+        {
+            Ok(shown) => {
+                let _ = shown.join();
+            }
+            Err(_) => message_box(&title, &body),
         }
     }
 

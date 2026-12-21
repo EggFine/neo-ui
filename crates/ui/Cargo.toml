@@ -3,6 +3,7 @@ name = "neo-ui"
 description = "Components built on the kit's behaviour (gpui-base), with their own styling from neo-look"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 authors.workspace = true

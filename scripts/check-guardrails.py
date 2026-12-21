@@ -2,7 +2,9 @@
 """NeoCraft & NeoServer CI engineering guardrails.
 
 Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.yml`:
-  1. Workspace version parity (all crates share `[workspace.package].version`).
+  1. Workspace version parity (all crates share `[workspace.package].version`), and toolchain
+     parity: every crate's `rust-version` and CI's `RUST_TOOLCHAIN` name the channel
+     `rust-toolchain.toml` pins.
   2. i18n locale integrity (missing `text!()` keys, en/zh-CN symmetry, duplicate/empty keys,
      and `--strict-no-i18n-bypass` forbidding `tr_fallback(`, `tr_disc(`, `localized(`, and
      hand-written `macro_rules! text!/ui_text!/nsl_text!` definitions).
@@ -714,11 +716,37 @@ def check_workspace_versions(errors: list[str], warnings: list[str], *, offline_
             else:
                 note = f" (+ {len(standalone)} standalone: {', '.join(standalone)})" if standalone else ""
                 print(f"[ok] workspace version parity: {len(pkg_versions)} crates @ {unique[0]}{note}")
+            check_toolchain_parity(packages, errors)
             return
         except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
             last_exc = exc
 
     warnings.append(f"version: skipped cargo metadata check ({last_exc})")
+
+
+def check_toolchain_parity(packages: list[dict], errors: list[str]) -> None:
+    """Every crate's `rust-version`, and the toolchain CI installs, match `rust-toolchain.toml`."""
+    before = len(errors)
+    toolchain_file = REPO_ROOT / "rust-toolchain.toml"
+    text = toolchain_file.read_text(encoding="utf-8") if toolchain_file.is_file() else ""
+    m = re.search(r'^\s*channel\s*=\s*"([0-9][^"]*)"', text, re.MULTILINE)
+    if not m:
+        errors.append("rust-version: rust-toolchain.toml pins no numbered `channel`")
+        return
+    channel = m.group(1)
+    # `rust-version` may leave out the patch number ("1.100" for channel "1.100.0").
+    accepted = {channel, ".".join(channel.split(".")[:2])}
+    wrong = sorted(f"{p['name']}={p.get('rust_version')}" for p in packages if p.get("rust_version") not in accepted)
+    if wrong:
+        errors.append(f"rust-version: crates not stating rust-version {channel} (rust-toolchain.toml): {', '.join(wrong)}")
+    ci = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+    if ci.is_file():
+        ci_m = re.search(r"^\s*RUST_TOOLCHAIN:\s*['\"]?([^'\"\s]+)", ci.read_text(encoding="utf-8"), re.MULTILINE)
+        if not ci_m or ci_m.group(1) != channel:
+            found = ci_m.group(1) if ci_m else "nothing"
+            errors.append(f"rust-version: ci.yml RUST_TOOLCHAIN is {found}, rust-toolchain.toml pins {channel}")
+    if len(errors) == before:
+        print(f"[ok] toolchain parity: {len(packages)} crates and CI on Rust {channel}")
 
 
 def unquote_yaml_scalar(raw: str) -> str:

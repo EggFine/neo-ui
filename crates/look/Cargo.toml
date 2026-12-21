@@ -3,6 +3,7 @@ name = "neo-look"
 description = "The look: colours, type sizes, radii and a replaceable theme catalog on top of the kit's theme"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 authors.workspace = true

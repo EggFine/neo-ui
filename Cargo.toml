@@ -6,6 +6,8 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.1"
 edition = "2024"
+# The oldest Rust that builds the workspace; must match `rust-toolchain.toml`.
+rust-version = "1.100"
 publish = false
 # GPL-3.0-only.
 license = "GPL-3.0-only"

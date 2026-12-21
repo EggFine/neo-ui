@@ -48,7 +48,13 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      components and handles neo-ui wraps (`KIT_NEVER_REEXPORTED`), which may not be re-exported
      either. `KIT_API_ALLOWED` lists the deprecated shims that still name one until they go in
      0.3; each must be `#[deprecated]`.
- 14. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
+ 14. English UI text (`--strict-en-style`): the `en` strings of `crates/*/locales/*.yml` use
+     British spelling, as neo-ui's API does (`ColourPicker`, `colour`): no `color`, `behavior`,
+     `gray`, `center`, `favorite` or `-ize` forms (`EN_AMERICAN_SPELLINGS`); and a label (a
+     short string that is not a sentence) is in sentence case: no word after the first is
+     capitalised unless it is a name, a key or a product (`EN_LABEL_CAPITALS`), or the whole
+     string is a name (`EN_NAMES`, such as a theme's).
+ 15. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
 from __future__ import annotations
@@ -211,6 +217,28 @@ KIT_API_ALLOWED = {
         "backdrop_strength_slider", "backdrop_blur_slider", "NeoAppearanceState",
     ),
 }
+
+# American spellings the English UI text does not use (`--strict-en-style`): neo-ui writes British
+# English, as its API does (`ColourPicker`, `colour`).
+EN_AMERICAN_SPELLINGS = re.compile(
+    r"\b(?:color\w*|behavior\w*|gray(?:s|ed|ish)?|center(?:s|ed|ing)?|favorite\w*|cancel(?:ed|ing)"
+    r"|(?:minimiz|maximiz|customiz|organiz|initializ|recogniz|optimiz|normaliz|synchroniz|prioritiz"
+    r"|summariz|visualiz|analyz|realiz|apologiz)\w*)\b",
+    re.IGNORECASE,
+)
+# Words a label may capitalise after its first: names of keys, systems and products.
+EN_LABEL_CAPITALS = {
+    "Alt", "Ctrl", "Shift", "Cmd", "Esc", "Escape", "Enter", "Tab", "Space", "Home", "End", "Page",
+    "Up", "Down", "Left", "Right", "Delete", "F2", "F10", "S",
+    "Windows", "Explorer", "Finder", "Mac", "macOS", "Linux", "Excel", "PowerPoint", "Word", "Office",
+    "Mica", "Acrylic", "DirectX", "Metal", "Vulkan", "Wayland", "X11", "UTF-8", "SHA-256", "Black",
+}
+# Strings that are names, and so keep their capitals: built-in themes, the gallery's own name, the
+# Windows material, the bundled font.
+EN_NAMES = re.compile(
+    r"^(?:common\.appearance\.themes\.builtin\..*|app\.name|common\.appearance\.backdrop\.mica_alt"
+    r"|common\.appearance\.font\.default)$"
+)
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
 FORBIDDEN_I18N_BYPASSES = (
@@ -725,6 +753,11 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--strict-en-style",
+        action="store_true",
+        help="Fail if an English UI string uses American spelling or a label is in Title Case",
+    )
+    parser.add_argument(
         "--strict-svg",
         action="store_true",
         help="Treat unreferenced `.svg` files under `assets/` as errors rather than warnings",
@@ -736,7 +769,7 @@ def parse_args() -> argparse.Namespace:
             "Enable all permanent Phase 3 strict gates (--strict-no-nsl-backend --strict-no-nsl-sqlite "
             "--strict-no-ui-core --strict-no-dup-assets --strict-no-i18n-bypass --strict-file-size "
             "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer "
-            "--strict-product-names --strict-no-kit-in-api)"
+            "--strict-product-names --strict-no-kit-in-api --strict-en-style)"
         ),
     )
     parser.add_argument(
@@ -759,6 +792,7 @@ def parse_args() -> argparse.Namespace:
         args.strict_ui_layer = True
         args.strict_product_names = True
         args.strict_no_kit_in_api = True
+        args.strict_en_style = True
     return args
 
 
@@ -955,6 +989,43 @@ def shared_dictionary(package: str | None) -> dict[str, dict[str, str]]:
         found, _, _ = parse_locale_yaml(yml)
         entries.update(found)
     return entries
+
+
+def en_label_capitals(text: str) -> list[str]:
+    """The words after the first that a label capitalises and should not, if `text` is a label:
+    a short string with no sentence in it."""
+    if re.search(r"[.!:;\"“”]\s|[.!:;]$|\n", text) or len(text.split()) > 8:
+        return []
+    words = re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", re.sub(r"%\{[^}]*\}|\([^)]*\)", " ", text))
+    words = [re.sub(r"['’]s$", "", w) for w in words[1:]]
+    return [w for w in words if w[0].isupper() and w not in EN_LABEL_CAPITALS]
+
+
+def check_en_style(errors: list[str], warnings: list[str], *, strict: bool) -> None:
+    """English UI text: British spelling, and labels in sentence case."""
+    found: list[str] = []
+    scanned = 0
+    for yml in sorted((REPO_ROOT / "crates").glob("*/locales/*.yml")):
+        entries, _, _ = parse_locale_yaml(yml)
+        rel = yml.relative_to(REPO_ROOT)
+        for key_path, locs in sorted(entries.items()):
+            en = locs.get("en")
+            if en is None:
+                continue
+            scanned += 1
+            for m in EN_AMERICAN_SPELLINGS.finditer(en):
+                found.append(f"en-style: {rel}: {key_path}: \"{m.group(0)}\" is American; write it as British English")
+            if not EN_NAMES.match(key_path):
+                capitals = en_label_capitals(en)
+                if capitals:
+                    found.append(
+                        f"en-style: {rel}: {key_path}: \"{en}\" is in Title Case ({', '.join(capitals)}); "
+                        f"write a label in sentence case"
+                    )
+    if found:
+        (errors if strict else warnings).extend(found)
+    else:
+        print(f"[ok] en-style check: {scanned} English strings, British spelling, labels in sentence case")
 
 
 def check_i18n(
@@ -1835,6 +1906,7 @@ def main() -> int:
     check_ui_layer(errors, warnings, strict=args.strict_ui_layer)
     check_product_names(parsed_files, errors, warnings, strict=args.strict_product_names)
     check_no_kit_in_api(parsed_files, errors, warnings, strict=args.strict_no_kit_in_api)
+    check_en_style(errors, warnings, strict=args.strict_en_style)
 
     if args.strict_no_nsl_backend or args.strict_no_nsl_sqlite or args.strict_no_ui_core:
         for package, forbidden, reason in REPO_CONFIG["arch"]:

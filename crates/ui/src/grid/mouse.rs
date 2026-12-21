@@ -17,7 +17,7 @@ use neo_look::Motion;
 
 use super::delegate::GridDelegate;
 use super::hit::Divider;
-use super::types::{GridCell, GridHit, GridRange};
+use super::types::{CommitMove, GridCell, GridHit, GridRange};
 use super::{DataGrid, GridEvent, GridSelection};
 
 /// What a held mouse button is doing.
@@ -51,6 +51,15 @@ impl<D: GridDelegate> DataGrid<D> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A press elsewhere keeps what was being typed, as Enter does but
+        // without moving; what the delegate refuses stays in the field.
+        if self.edit.read(cx).is_editing()
+            && matches!(event.button, MouseButton::Left | MouseButton::Right)
+            && self.commit_edit(CommitMove::Stay, window, cx).is_err()
+        {
+            cx.stop_propagation();
+            return;
+        }
         window.focus(&self.focus, cx);
         self.tab_from = None;
         let at = event.position;
@@ -99,6 +108,15 @@ impl<D: GridDelegate> DataGrid<D> {
         let shift = event.modifiers.shift;
         let adding = event.modifiers.secondary(cx) && !shift;
         self.press(hit, shift, adding, cx);
+        // A double click edits the cell, the caret at the end of its text.
+        if event.click_count >= 2
+            && !shift
+            && !adding
+            && matches!(hit, GridHit::Cell(_))
+            && self.begin_edit(None, window, cx)
+        {
+            return;
+        }
         self.drag = Some(match hit {
             GridHit::Cell(_) => Drag::Cells,
             GridHit::ColumnHeader(_) => Drag::Columns,
@@ -369,6 +387,8 @@ impl<D: GridDelegate> DataGrid<D> {
         };
         self.pointer = None;
         self.auto_scroll = None;
+        // The name box shows the range again, not its size.
+        self.sync_edit(cx);
         if let Drag::Resize {
             divider,
             start,

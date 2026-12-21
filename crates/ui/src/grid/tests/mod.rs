@@ -5,6 +5,8 @@
 //! The grid's tests: its pure parts first, then in a window.
 
 mod axis;
+mod bar;
+mod edit;
 mod logic;
 mod parts;
 mod tsv;

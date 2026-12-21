@@ -103,7 +103,8 @@ impl ComboBox {
         }
     }
 
-    /// What the list under it offers, in order.
+    /// What the list under it offers, in order. With none, the field has
+    /// no arrow.
     pub fn suggestions(mut self, suggestions: Rc<[SharedString]>) -> Self {
         self.suggestions = suggestions;
         self
@@ -397,7 +398,11 @@ impl RenderOnce for ComboBox {
             })
             .on_a11y_action(AccessibleAction::Click, move |_, window, cx| toggle(window, cx));
 
-        let mut input = Input::new(&field).suffix(toggle);
+        // With nothing to suggest, no arrow.
+        let mut input = Input::new(&field);
+        if !self.suggestions.is_empty() {
+            input = input.suffix(toggle);
+        }
         if let Some(said) = self.said.clone() {
             input = input.accessibility_label(said);
         }

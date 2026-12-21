@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A formula bar over a grid: what it shows as the selection moves, typing
+//! there and moving between it and the cell, ✓ ✗ and the name box.
+
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::{
+    ElementId, InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Role, TestAppContext,
+};
+
+use super::super::{CommitMove, EditMode, EditSurface};
+use super::edit::{
+    active, book, caret, cell, edit, focus, grid, open, press, settle, state, type_text,
+    with_window,
+};
+
+fn part(part: &'static str) -> ElementId {
+    (ElementId::from("bar"), part).into()
+}
+
+/// A press and release of the left button at `at`, in the window.
+fn click_point(
+    window: gpui_kit::AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: gpui_kit::Point<gpui_kit::Pixels>,
+) {
+    with_window(window, cx, |window, cx| {
+        window.dispatch_event(
+            MouseMoveEvent {
+                position: at,
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseUpEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }
+            .to_platform_input(),
+            cx,
+        );
+    });
+    settle(window, cx);
+}
+
+fn name(harness: &gpui_kit::Entity<super::edit::Harness>, cx: &mut TestAppContext) -> String {
+    let edit = edit(harness, cx);
+    cx.update(|cx| edit.read(cx).name().to_string())
+}
+
+#[gpui_kit::test]
+async fn the_name_box_and_the_field_follow_the_selection(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx, true).await;
+    assert_eq!(name(&harness, cx), "A1");
+    assert_eq!(state(&harness, cx).2, "苹果");
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find_by_label("名称框").value(), Some("A1"));
+        assert_eq!(window.find_by_label("编辑栏").value(), Some("苹果"));
+    });
+    press("right", window, cx);
+    assert_eq!(name(&harness, cx), "B1");
+    // A formula shows with its =.
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find_by_label("编辑栏").value(), Some("=A1&\"派\""));
+    });
+    press("shift-down shift-left", window, cx);
+    assert_eq!(name(&harness, cx), "A1:B2");
+
+    // While a range is dragged out, its size.
+    let grid = grid(&harness, cx);
+    let (from, to) = cx.update(|cx| {
+        let grid = grid.read(cx);
+        (
+            grid.cell_bounds(cell(2, 0)).expect("A3").center(),
+            grid.cell_bounds(cell(4, 1)).expect("B5").center(),
+        )
+    });
+    with_window(window, cx, |window, cx| {
+        window.dispatch_event(
+            MouseMoveEvent {
+                position: from,
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseDownEvent {
+                button: MouseButton::Left,
+                position: from,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseMoveEvent {
+                position: to,
+                pressed_button: Some(MouseButton::Left),
+                modifiers: Modifiers::default(),
+            }
+            .to_platform_input(),
+            cx,
+        );
+    });
+    settle(window, cx);
+    assert_eq!(name(&harness, cx), "3 行 × 2 列");
+    with_window(window, cx, |window, cx| {
+        window.dispatch_event(
+            MouseUpEvent {
+                button: MouseButton::Left,
+                position: to,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }
+            .to_platform_input(),
+            cx,
+        );
+    });
+    settle(window, cx);
+    assert_eq!(name(&harness, cx), "A3:B5");
+}
+
+#[gpui_kit::test]
+async fn typing_in_the_cell_shows_in_the_bar_and_moving_there_keeps_text_and_caret(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx, true).await;
+    type_text("abc", window, cx);
+    with_window(window, cx, |window, _| {
+        let mirror = window.find(part("formula-mirror"));
+        assert!(mirror.visible());
+        assert!(
+            window.try_find(part("formula")).is_none(),
+            "one field at a time"
+        );
+    });
+    // F2, then the caret two to the left.
+    press("f2 left left", window, cx);
+    assert_eq!(caret(&harness, cx), 1);
+    with_window(window, cx, |window, cx| {
+        window.click(part("formula-mirror"), cx)
+    });
+    settle(window, cx);
+    assert_eq!(
+        state(&harness, cx),
+        (
+            Some(EditMode::Edit),
+            Some(EditSurface::Bar),
+            "abc".to_owned()
+        )
+    );
+    assert_eq!(caret(&harness, cx), 1, "the caret stays where it was");
+    assert_eq!(focus(&harness, window, cx), (true, false));
+    with_window(window, cx, |window, _| {
+        assert!(window.try_find("grid-editor").is_none());
+        assert!(window.find("grid-edit-mirror").visible());
+        assert!(window.find(part("formula")).visible());
+    });
+    type_text("X", window, cx);
+    assert_eq!(state(&harness, cx).2, "aXbc");
+    // In the bar the arrows move the caret.
+    press("right", window, cx);
+    assert_eq!(caret(&harness, cx), 3);
+    assert_eq!(active(&harness, cx), cell(0, 0));
+    // And back to the cell, still editing.
+    with_window(window, cx, |window, cx| {
+        window.click("grid-edit-mirror", cx)
+    });
+    settle(window, cx);
+    assert_eq!(state(&harness, cx).1, Some(EditSurface::Cell));
+    assert_eq!(caret(&harness, cx), 3);
+    with_window(window, cx, |window, _| {
+        assert!(window.find("grid-editor").visible());
+    });
+}
+
+#[gpui_kit::test]
+async fn a_click_in_the_bar_edits_there_and_enter_and_check_keep_it_the_same_way(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx, true).await;
+    with_window(window, cx, |window, cx| window.click(part("formula"), cx));
+    settle(window, cx);
+    assert_eq!(
+        state(&harness, cx),
+        (
+            Some(EditMode::Edit),
+            Some(EditSurface::Bar),
+            "苹果".to_owned()
+        )
+    );
+    type_text("1", window, cx);
+    press("enter", window, cx);
+    assert_eq!(state(&harness, cx).0, None);
+    assert_eq!(active(&harness, cx), cell(1, 0));
+    assert_eq!(
+        focus(&harness, window, cx),
+        (false, true),
+        "the grid has the focus"
+    );
+
+    type_text("2", window, cx);
+    with_window(window, cx, |window, cx| window.click(part("enter"), cx));
+    settle(window, cx);
+    assert_eq!(state(&harness, cx).0, None);
+    assert_eq!(active(&harness, cx), cell(1, 0), "✓ stays");
+    let commits = book(&harness, cx, |book| book.commits.clone());
+    assert_eq!(commits.len(), 2);
+    assert_eq!(
+        (commits[0].cell, commits[0].text.as_str(), commits[0].then),
+        (cell(0, 0), "苹果1", CommitMove::Down)
+    );
+    assert_eq!(
+        (commits[1].cell, commits[1].text.as_str(), commits[1].then),
+        (cell(1, 0), "2", CommitMove::Stay)
+    );
+    // Tab in the bar: right.
+    with_window(window, cx, |window, cx| window.click(part("formula"), cx));
+    settle(window, cx);
+    press("tab", window, cx);
+    assert_eq!(active(&harness, cx), cell(1, 1));
+}
+
+#[gpui_kit::test]
+async fn cancel_and_escape_let_the_text_go(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, true).await;
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find(part("cancel")).disabled(), Some(true));
+        assert_eq!(window.find(part("enter")).disabled(), Some(true));
+    });
+    type_text("丢", window, cx);
+    with_window(window, cx, |window, _| {
+        assert_ne!(window.find(part("cancel")).disabled(), Some(true));
+    });
+    with_window(window, cx, |window, cx| window.click(part("cancel"), cx));
+    settle(window, cx);
+    assert_eq!(state(&harness, cx), (None, None, "苹果".to_owned()));
+    assert_eq!(focus(&harness, window, cx), (false, true));
+
+    with_window(window, cx, |window, cx| window.click(part("formula"), cx));
+    settle(window, cx);
+    type_text("丢", window, cx);
+    press("escape", window, cx);
+    assert_eq!(state(&harness, cx), (None, None, "苹果".to_owned()));
+    assert_eq!(
+        focus(&harness, window, cx),
+        (false, true),
+        "back to the grid"
+    );
+    assert!(book(&harness, cx, |book| book.commits.is_empty()));
+}
+
+#[gpui_kit::test]
+async fn the_name_box_goes_to_a_name_or_says_why_not(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx, true).await;
+    let at = with_window(window, cx, |window, _| {
+        window.find_by_label("名称框").bounds().center()
+    });
+    click_point(window, cx, at);
+    press("secondary-a", window, cx);
+    type_text("zz", window, cx);
+    press("enter", window, cx);
+    let went = cx.update(|cx| harness.read(cx).went.borrow().clone());
+    assert_eq!(went, vec!["zz".to_owned()]);
+
+    with_window(window, cx, |window, _| {
+        let said = window.find((part("name-box"), "combobox-error"));
+        assert_eq!(said.label(), Some("找不到“zz”"));
+        assert_eq!(said.role(), Some(Role::Alert));
+        assert_eq!(window.find_by_label("名称框").value(), Some("zz"), "kept");
+    });
+    assert_eq!(active(&harness, cx), cell(0, 0));
+
+    press("secondary-a", window, cx);
+    type_text("C5", window, cx);
+    press("enter", window, cx);
+    assert_eq!(active(&harness, cx), cell(4, 2));
+    assert_eq!(name(&harness, cx), "C5");
+    assert_eq!(
+        focus(&harness, window, cx),
+        (false, true),
+        "the grid has the focus"
+    );
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find_by_label("名称框").value(), Some("C5"));
+    });
+}
+
+#[gpui_kit::test]
+async fn the_bar_expands_from_its_arrow_and_ctrl_shift_u(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx, true).await;
+    with_window(window, cx, |window, cx| {
+        let toggle = window.find(part("expand"));
+        assert_eq!(toggle.label(), Some("展开编辑栏"));
+        assert_eq!(toggle.expanded(), Some(false));
+        window.click(part("expand"), cx);
+    });
+    settle(window, cx);
+    assert!(cx.update(|cx| harness.read(cx).expanded));
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find(part("expand")).label(), Some("折叠编辑栏"));
+    });
+    with_window(window, cx, |window, cx| window.click(part("formula"), cx));
+    settle(window, cx);
+    press("ctrl-shift-u", window, cx);
+    assert!(!cx.update(|cx| harness.read(cx).expanded));
+    assert_eq!(
+        state(&harness, cx).1,
+        Some(EditSurface::Bar),
+        "still editing"
+    );
+}
+
+#[gpui_kit::test]
+async fn a_screen_reader_hears_the_bar_and_its_parts(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, _harness) = open(cx, true).await;
+    with_window(window, cx, |window, _| {
+        let bar = window.find("bar");
+        assert_eq!(bar.role(), Some(Role::Toolbar));
+        assert_eq!(bar.label(), Some("单元格内容"));
+        assert_eq!(
+            window.find_by_label("名称框").role(),
+            Some(Role::EditableComboBox)
+        );
+        assert_eq!(window.find_by_label("编辑栏").role(), Some(Role::TextInput));
+        assert_eq!(window.find(part("cancel")).label(), Some("取消"));
+        assert_eq!(window.find(part("enter")).label(), Some("输入"));
+        assert_eq!(window.find(part("function")).label(), Some("插入函数"));
+    });
+}

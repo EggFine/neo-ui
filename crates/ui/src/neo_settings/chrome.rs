@@ -16,6 +16,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{HEADING, chrome_hover, mix, radius_lg};
 
+use crate::arrows::{Along, move_focus};
 use crate::neo_chrome::{hover_progress, track_hover};
 use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _, keyboard_focus};
 
@@ -185,29 +186,6 @@ fn ring_inside(ring: Hsla) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
     }
 }
 
-/// Up and Down move the focus to the row before or after the one that has
-/// it, round from either end; Home and End to the first and the last. The
-/// section shown changes only when a row is pressed, as for tabs.
-fn move_along(rows: &[FocusHandle], event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
-    if event.keystroke.modifiers.modified() || rows.is_empty() {
-        return;
-    }
-    let Some(at) = rows.iter().position(|row| row.is_focused(window)) else {
-        return;
-    };
-    let last = rows.len() - 1;
-    let to = match event.keystroke.key.as_str() {
-        "up" => at.checked_sub(1).unwrap_or(last),
-        "down" if at == last => 0,
-        "down" => at + 1,
-        "home" => 0,
-        "end" => last,
-        _ => return,
-    };
-    window.focus(&rows[to], cx);
-    cx.stop_propagation();
-}
-
 /// Renders NCL's Settings left sidebar:
 /// - Top `← <back_label>` button with **NO horizontal divider line underneath**
 /// - Optional cleanable search `Input` (`common.settings.search_placeholder`)
@@ -329,7 +307,9 @@ pub fn render_settings_sidebar(
                 .id("neo-settings-nav")
                 .role(Role::TabList)
                 .aria_orientation(Orientation::Vertical)
-                .on_key_down(move |event, window, cx| move_along(&focuses, event, window, cx))
+                .on_key_down(move |event, window, cx| {
+                    move_focus(&focuses, Along::Column, event, window, cx);
+                })
                 .gap(px(1.))
                 .children(rows)
                 .into_any_element()

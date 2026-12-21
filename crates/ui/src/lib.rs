@@ -14,6 +14,7 @@
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
 
+mod arrows;
 mod button;
 mod checkbox;
 mod collapse;

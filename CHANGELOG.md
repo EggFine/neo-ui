@@ -55,6 +55,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   popover, and `CopyButton::new(id, value)`, which copies `value` and shows
   "Copied" for a moment, as the About page's copy buttons do (they share
   that code now). The gallery's button page shows both.
+- `Field::new()`, `FieldSet::new(legend)` and `Tag::new()` (a secondary
+  tag), beside `field()`, `field_set(legend)` and `Tag::secondary()`; and
+  `Input::plain()`, a field with no frame of its own that takes its text
+  style from what holds it, for text edited in place.
 
 ### Changed
 

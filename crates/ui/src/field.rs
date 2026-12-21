@@ -14,7 +14,7 @@ use neo_look::{BODY, CAPTION, HEADING};
 type Described = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// A control with its label and what is said about it.
-#[derive(IntoElement)]
+#[derive(IntoElement, Default)]
 pub struct Field {
     label: Option<SharedString>,
     description: Option<Described>,
@@ -35,6 +35,11 @@ pub fn field() -> Field {
 }
 
 impl Field {
+    /// A field, to be given a label and a control: [`field`].
+    pub fn new() -> Self {
+        field()
+    }
+
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -154,6 +159,14 @@ pub fn field_set(legend: impl Into<SharedString>) -> FieldSet {
     }
 }
 
+impl FieldSet {
+    /// A set of fields under `legend`, what they are together:
+    /// [`field_set`].
+    pub fn new(legend: impl Into<SharedString>) -> Self {
+        field_set(legend)
+    }
+}
+
 impl ParentElement for FieldSet {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
@@ -177,5 +190,20 @@ impl RenderOnce for FieldSet {
                     .child(self.legend),
             )
             .child(fields().children(self.children))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Field, FieldSet, field, field_set};
+
+    #[::core::prelude::v1::test]
+    fn new_makes_what_the_functions_make() {
+        for made in [Field::new(), Field::default(), field()] {
+            assert!(made.label.is_none() && made.description.is_none());
+            assert!(!made.beside && made.children.is_empty());
+        }
+        assert_eq!(FieldSet::new("账户").legend, field_set("账户").legend);
+        assert!(FieldSet::new("账户").children.is_empty());
     }
 }

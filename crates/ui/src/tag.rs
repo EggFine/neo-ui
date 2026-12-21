@@ -38,6 +38,11 @@ impl Tag {
         }
     }
 
+    /// A tag on the quiet ground, as most of them are: [`Self::secondary`].
+    pub fn new() -> Self {
+        Self::secondary()
+    }
+
     /// On the accent: the one that should be seen first.
     pub fn primary() -> Self {
         Self::of(Look::Primary)
@@ -73,6 +78,12 @@ impl Tag {
     pub fn small(mut self) -> Self {
         self.small = true;
         self
+    }
+}
+
+impl Default for Tag {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -137,5 +148,18 @@ impl RenderOnce for Tag {
         };
         tag.style().refine(&self.style);
         tag
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Look, Tag};
+
+    #[::core::prelude::v1::test]
+    fn a_new_tag_is_on_the_quiet_ground() {
+        for tag in [Tag::new(), Tag::default()] {
+            assert!(tag.look == Look::Secondary && !tag.small);
+        }
+        assert!(Tag::primary().look == Look::Primary);
     }
 }

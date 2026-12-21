@@ -102,6 +102,8 @@ fn frame(id: ElementId, focused: bool, window: &mut Window, cx: &mut App) -> Inp
 pub struct Input {
     state: Entity<InputState>,
     small: bool,
+    /// No frame: the text alone, in the style of what holds it.
+    plain: bool,
     prefix: Option<AnyElement>,
     suffix: Option<AnyElement>,
     cleanable: bool,
@@ -115,6 +117,7 @@ impl Input {
         Self {
             state: state.clone(),
             small: false,
+            plain: false,
             prefix: None,
             suffix: None,
             cleanable: false,
@@ -133,6 +136,15 @@ impl Input {
 
     pub fn small(mut self) -> Self {
         self.small = true;
+        self
+    }
+
+    /// No frame round it: no edge, ground, room at its sides or height of
+    /// its own, and no focus ring. The text takes its size, colour and font
+    /// from what holds it. For text edited in place inside something that
+    /// is its frame already, such as a cell or a header on a page.
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
         self
     }
 
@@ -199,42 +211,50 @@ impl RenderOnce for Input {
         });
         let small_radius = radius_control_sm(cx);
         let state_for_prefix = self.state.clone();
-        let mut field = frame(
-            ElementId::NamedInteger("field".into(), entity),
-            focused,
-            window,
-            cx,
-        )
-        // The text inside speaks for the field; the frame says nothing of its own.
-        .role(RoleOverride::Presentational)
-        .h(if self.small { CONTROL_SM } else { CONTROL })
-        .when(self.small, |this| this.rounded(small_radius).px(rems(0.625)))
-        .items_center()
-        .gap_2()
-        .children(self.prefix.map(move |prefix| {
-            div()
-                .flex()
-                .flex_shrink_0()
-                .cursor_text()
-                .text_color(quiet)
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    state_for_prefix.update(cx, |s, cx| s.focus(window, cx));
-                })
-                .child(prefix)
-        }))
-        .child(
-            div()
-                .flex_1()
+        let id = ElementId::NamedInteger("field".into(), entity);
+        let plain = self.plain;
+        let framed = if plain {
+            InputBase::new(id)
+                .focused(focused)
+                .w_full()
                 .min_w_0()
-                .h_full()
                 .flex()
-                .items_center()
-                .child(BaseInput::new(&self.state)),
-        )
-        .children(clear)
-        .children(self.suffix);
+        } else {
+            frame(id, focused, window, cx)
+                .h(if self.small { CONTROL_SM } else { CONTROL })
+                .when(self.small, |this| {
+                    this.rounded(small_radius).px(rems(0.625))
+                })
+        };
+        let mut field = framed
+            // The text inside speaks for the field; the frame says nothing of its own.
+            .role(RoleOverride::Presentational)
+            .items_center()
+            .gap_2()
+            .children(self.prefix.map(move |prefix| {
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .cursor_text()
+                    .text_color(quiet)
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        state_for_prefix.update(cx, |s, cx| s.focus(window, cx));
+                    })
+                    .child(prefix)
+            }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(BaseInput::new(&self.state)),
+            )
+            .children(clear)
+            .children(self.suffix);
         field.style().refine(&self.style);
-        field.when(focused, |this| this.focus_ring_style(window, cx))
+        field.when(focused && !plain, |this| this.focus_ring_style(window, cx))
     }
 }
 
@@ -413,6 +433,93 @@ mod names {
             assert_eq!(lines.placeholder(), Some("写点什么…"));
             let frame = ElementId::NamedInteger("lines".into(), notes.entity_id().as_u64());
             assert_eq!(window.find(frame).role(), None);
+        })
+        .expect("window is open");
+    }
+}
+
+#[cfg(test)]
+mod plain {
+    use gpui_kit::base::input::InputState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, Entity, IntoElement, ParentElement, Render, Role,
+        Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Input;
+
+    struct Both {
+        framed: Entity<InputState>,
+        plain: Entity<InputState>,
+    }
+
+    impl Render for Both {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Input::new(&self.framed))
+                // A header on a page, drawn by the page.
+                .child(
+                    div()
+                        .w(px(200.))
+                        .text_size(px(12.))
+                        .child(Input::new(&self.plain).plain()),
+                )
+        }
+    }
+
+    fn field(state: &Entity<InputState>) -> ElementId {
+        ElementId::NamedInteger("field".into(), state.entity_id().as_u64())
+    }
+
+    #[gpui_kit::test]
+    async fn a_plain_field_has_no_frame_but_says_the_same(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, both) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(400.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        cx.new(|cx| Both {
+                            framed: cx.new(|cx| InputState::new(window, cx).placeholder("名字")),
+                            plain: cx.new(|cx| InputState::new(window, cx).placeholder("页眉")),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let (framed, plain) = {
+                let both = both.read(cx);
+                (both.framed.clone(), both.plain.clone())
+            };
+            let framed = window.find(field(&framed)).bounds();
+            let plain = window.find(field(&plain)).bounds();
+            let control = window.rem_size() * neo_look::CONTROL.0;
+            assert!((framed.size.height - control).abs() < px(1.), "{framed:?}");
+            // As tall as its line of text, and as wide as what holds it.
+            assert!(plain.size.height < framed.size.height, "{plain:?}");
+            assert_eq!(plain.size.width, px(200.));
+            // Named the same way, by its placeholder.
+            let named = window.find_by_label("页眉");
+            assert_eq!(named.role(), Some(Role::TextInput));
+            assert_eq!(named.placeholder(), Some("页眉"));
         })
         .expect("window is open");
     }

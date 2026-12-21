@@ -130,6 +130,11 @@ pub struct Gallery {
     pub(crate) fill: Option<Hex>,
     pub(crate) fill_recent: Vec<Hex>,
     pub(crate) fill_open: bool,
+    pub(crate) sheets: Vec<(u64, SharedString, Option<Hex>)>,
+    pub(crate) sheet_active: u64,
+    pub(crate) sheet_renaming: Option<u64>,
+    pub(crate) sheets_made: u64,
+    pub(crate) many_active: u64,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -323,6 +328,16 @@ impl Gallery {
             fill: None,
             fill_recent: Vec::new(),
             fill_open: false,
+            sheets: vec![
+                (1, "一月".into(), Some(standard_colours()[5])),
+                (2, "二月".into(), None),
+                (3, "三月".into(), Some(standard_colours()[7])),
+                (4, "汇总".into(), None),
+            ],
+            sheet_active: 1,
+            sheet_renaming: None,
+            sheets_made: 4,
+            many_active: 18,
 
             undone: 0,
             album: "春游".into(),

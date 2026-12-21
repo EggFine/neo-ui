@@ -119,6 +119,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - neo-look: `SWATCH`, `SWATCH_GAP`, `CHECKER`, `checker_inks`,
   `standard_colours` and `theme_colours` (Office's standard colours and
   default theme).
+- `SheetTabs`, the row of a workbook's sheet tabs (`SheetTab`: the owner's
+  key, a name, a colour), known by keys rather than places: open, add,
+  rename in place (`renaming`, `on_rename`, whose `Err` stays in the field),
+  reorder by a drag or Ctrl+Shift+Left and Right (`on_reorder` with the key
+  to go before, `None` for the end), Delete, and a menu per tab
+  (`context_menu`, on a right click or Shift+F10). The active tab scrolls
+  into view; buttons scroll the row by a tab, the wheel scrolls it
+  sideways, and a menu lists every sheet. A tab list of tabs to a screen
+  reader, which hears where a moved tab went. neo-look: `SHEET_TAB`,
+  `SHEET_TAB_MIN`. On the gallery's new Sheet tabs page.
 
 ### Changed
 

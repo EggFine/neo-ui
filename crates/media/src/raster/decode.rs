@@ -20,7 +20,11 @@ pub const MAX_PIXEL_SCALE: u32 = 8;
 
 /// Resource bounds enforced by [`decode_image_bounded`] to prevent memory and
 /// decompression bombs from untrusted remote or local images.
+///
+/// Built from one of the presets ([`ImageDecodeLimits::favicon`], `icon`,
+/// `banner`, `screenshot`) and the `with_*` setters, all `const fn`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageDecodeLimits {
     /// Maximum encoded input byte length accepted prior to decoding.
     pub max_input_bytes: usize,
@@ -72,6 +76,30 @@ impl ImageDecodeLimits {
             max_alloc_bytes: 256 * 1024 * 1024,
         }
     }
+
+    /// The longest encoded input accepted, in bytes.
+    pub const fn with_max_input_bytes(mut self, max_input_bytes: usize) -> Self {
+        self.max_input_bytes = max_input_bytes;
+        self
+    }
+
+    /// The widest decoded image accepted, in pixels.
+    pub const fn with_max_width(mut self, max_width: u32) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    /// The tallest decoded image accepted, in pixels.
+    pub const fn with_max_height(mut self, max_height: u32) -> Self {
+        self.max_height = max_height;
+        self
+    }
+
+    /// What the decoder may allocate, in bytes (`image::Limits::max_alloc`).
+    pub const fn with_max_alloc_bytes(mut self, max_alloc_bytes: u64) -> Self {
+        self.max_alloc_bytes = max_alloc_bytes;
+        self
+    }
 }
 
 impl Default for ImageDecodeLimits {
@@ -82,6 +110,7 @@ impl Default for ImageDecodeLimits {
 
 /// Reason why [`decode_image_bounded`] rejected an input payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageDecodeError {
     EmptyInput,
     InputTooLarge { actual: usize, max: usize },

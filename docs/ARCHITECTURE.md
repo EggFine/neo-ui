@@ -29,7 +29,7 @@ neo-ui  ←  neo-mc-kit  ←  NeoCraft
 
 | crate | 职责 |
 | --- | --- |
-| `neo-ui` | 自研基础控件、数字格式化（`neo_ui::format`）、防抖常量、窗口外壳组件（`neo_chrome`、`neo_settings`），以及应用外壳共用的动效：`MotionStage`（换页、换页签的进场）、`SidebarFold`（侧栏收起成图标栏）、`OverlayPhase` 和 `OverlayMotion`（命令面板这类浮层的进出）、`ThemeReveal`（从点击处圆形扩散的主题切换，配合 Windows 原生背景材质的时序）。截屏用 `neo_desktop::still` |
+| `neo-ui` | 自研基础控件、数字格式化（`neo_ui::format`）、防抖常量、窗口外壳组件（`neo_chrome`、`neo_settings`），以及应用外壳共用的动效：`MotionStage`（换页、换页签的进场）、`SidebarFold`（侧栏收起成图标栏）、`OverlayPhase` 和 `OverlayMotion`（命令面板这类浮层的进出）、`ThemeReveal`（从点击处圆形扩散的主题切换，配合 Windows 原生背景材质的时序）。`neo_ui::prelude` 一次引入常用的 trait 和控件，`menu`、`icon`、`input`、`motion`、`reveal`、`scroll`、`shortcut`、`focus` 按用途分组（根上的名字照旧都在）。截屏用 `neo_desktop::still` |
 | `neo-look` | 视觉与主题唯一真源：5 套内置主题预设加“自定义”卡片（`DEFAULT_THEME_PRESETS`）、`.neotheme.json` 读写协议、统一 `BACKDROP_BLUR` 范围、OKLCH 配色、明暗/纯黑、强调色与底色、界面大小（rem）、四档圆角、列表密度、字体、动效档位、封面取色 |
 | `neo-desktop` | 参数化 `AppIdentity` 的跨平台桌面集成（类型安全 `windows = "0.62"` 单实例 IPC、托盘、DWM/`ITaskbarList3`、窗口截帧、快捷方式、崩溃弹窗） |
 | `neo-runtime` | `#![forbid(unsafe_code)]` 共享 `TokioBridge`、`settled` 异步解包、`TaskControlHandle`、有界批处理 `EventPump`、`SeqGuard`/`KeyedSeqGuard`、无毒锁与跨平台进程/文件名工具 |

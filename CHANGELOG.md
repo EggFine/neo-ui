@@ -31,6 +31,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Choice::on_click`.
 - `build_linux_protocol_desktop_entry_with_categories` and
   `ensure_url_protocol_registered_with_categories` in neo-desktop.
+- `neo_ui::prelude`, to import beside `gpui_kit::*`: the menu and
+  smooth-scroll traits, `Selectable`, `ActiveTheme`, `StyledExt`,
+  `TypeScale`, `FluentBuilder`, `h_flex`, `v_flex`, `Icon`, `IconName` and
+  the common controls (`Menu` and `MenuItem` stay out: GPUI's own app menus
+  have those names).
+- Modules that group the root's items by use: `neo_ui::menu` (with the
+  kit's `Side`), `icon` (`Icon`, `IconName`), `input` (with the kit's
+  `InputState`, `TextareaState`, `InputEvent`, `Position` and
+  `InputEditorStyle`), `motion` (with the kit's `TransitionId` and
+  `Interpolate`), `reveal`, `scroll`, `shortcut` and `focus`; and
+  `neo_ui::Selectable`. Every item stays at the root as well.
 
 ### Changed
 

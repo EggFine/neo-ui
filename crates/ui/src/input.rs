@@ -5,9 +5,20 @@
 //! The text field of one line (`input.tsx`, and `input-group.tsx` when it
 //! has something before or after the text) and of several (`textarea.tsx`),
 //! with smooth `FAST` (`120ms ease_out_quint`) hover & focus border transitions.
+//!
+//! The text itself is held by the kit's states, made before the field is
+//! drawn and kept by the view: [`InputState`] for one line ([`Input`],
+//! [`SearchField`]) and [`TextareaState`] for several ([`Textarea`]). A view
+//! subscribes to a state for its [`InputEvent`]s.
+
+pub use gpui_kit::base::input::{
+    InputEditorStyle, InputEvent, InputState, Position, TextareaState,
+};
+
+pub use crate::search_field::SearchField;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::input::{InputAccessibility, InputPresentation, InputState, TextareaState};
+use gpui_kit::base::input::{InputAccessibility, InputPresentation};
 use gpui_kit::base::{
     Button as BaseButton, Input as BaseInput, InputBase, RoleOverride, Textarea as BaseTextarea,
 };

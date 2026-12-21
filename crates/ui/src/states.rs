@@ -22,6 +22,7 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Layout variant matching `StateVariant` in `src/components/states.tsx`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StateVariant {
     /// Whole list, tab, or column; centered with `min-h-72` (`18rem`).
     #[default]

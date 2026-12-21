@@ -99,6 +99,7 @@ impl AboutLink {
 
 /// Visual tone for the optional release channel pill (`Beta` / `Canary`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChannelStyle {
     #[default]
     Primary,

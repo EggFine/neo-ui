@@ -30,6 +30,7 @@ const INDICATOR_DURATION: Duration = Duration::from_millis(240);
 
 /// Visual density tier of [`PageTabs`], matching `PageTabsVariant` in `src/components/page-tabs.tsx`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PageTabsVariant {
     /// `h-12` (`3.0rem`), used at the top of first-level pages.
     #[default]

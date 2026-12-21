@@ -1098,7 +1098,7 @@ async fn the_application_tab_drops_its_menu_whose_commands_run(cx: &mut TestAppC
     cx.update_window(window, |_, window, cx| {
         let menus = window.find_all_by_role(gpui_kit::Role::Menu);
         assert_eq!(menus.len(), 1, "the tab dropped its menu");
-        assert_eq!(menus[0].label().as_deref(), Some("文件"));
+        assert_eq!(menus[0].label(), Some("文件"));
         let close = window
             .find_all_by_label("关闭")
             .into_iter()

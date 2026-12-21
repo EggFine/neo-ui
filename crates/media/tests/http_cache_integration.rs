@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use neo_media::{
-    CardBannerStyle, HALO_CANVAS_SIZE, HttpImageCache, HttpImageCacheConfig, ReadBoundedError,
-    UrlPolicy, UrlValidationError, read_stream_bounded, ssrf_redirect_policy,
-    validate_resolved_host,
+    CardBannerStyle, HALO_CANVAS_SIZE, HttpImageCache, HttpImageCacheConfig, ImageDecodeLimits,
+    ReadBoundedError, UrlPolicy, UrlValidationError, read_stream_bounded, ssrf_redirect_policy,
+    validate_remote_image_url_with_policy, validate_resolved_host,
 };
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -76,11 +76,9 @@ fn disk_cache_serves_icon_halo_banner_and_prunes_oldest_entries() {
     let digest = hex::encode(Sha256::digest(url.as_bytes()));
     std::fs::write(cache_dir.join(format!("{digest}.img")), &png).expect("seed disk cache");
 
-    let cfg = HttpImageCacheConfig {
-        disk_cache_dir: Some(cache_dir.clone()),
-        max_disk_cache_bytes: 100,
-        ..HttpImageCacheConfig::default()
-    };
+    let mut cfg = HttpImageCacheConfig::default();
+    cfg.disk_cache_dir = Some(cache_dir.clone());
+    cfg.max_disk_cache_bytes = 100;
     let cache = HttpImageCache::with_default_client("NeoUiTest/1.0", cfg).expect("build cache");
 
     rt.block_on(async {
@@ -192,4 +190,40 @@ fn reconfigure_client_clears_negative_cache() {
     let fresh = reqwest::Client::builder().no_proxy().build().expect("fresh client");
     cache.reconfigure_client(fresh);
     assert!(!cache.is_failed(url));
+}
+
+#[test]
+fn an_app_outside_the_crate_sets_a_policy_and_limits_with_setters() {
+    const POLICY: UrlPolicy = UrlPolicy::strict_https()
+        .with_allow_non_standard_ports(true)
+        .with_max_url_len(40);
+    assert!(
+        validate_remote_image_url_with_policy("https://cdn.example.com:8443/a.png", POLICY).is_ok()
+    );
+    assert!(matches!(
+        validate_remote_image_url_with_policy("http://cdn.example.com/a.png", POLICY),
+        Err(UrlValidationError::UnsupportedScheme(_))
+    ));
+    assert!(matches!(
+        validate_remote_image_url_with_policy(
+            &format!("https://cdn.example.com/{}", "a".repeat(40)),
+            POLICY
+        ),
+        Err(UrlValidationError::TooLong { max: 40, .. })
+    ));
+
+    const LIMITS: ImageDecodeLimits = ImageDecodeLimits::icon()
+        .with_max_input_bytes(1024)
+        .with_max_width(16)
+        .with_max_height(8)
+        .with_max_alloc_bytes(4096);
+    assert_eq!(
+        (
+            LIMITS.max_input_bytes,
+            LIMITS.max_width,
+            LIMITS.max_height,
+            LIMITS.max_alloc_bytes
+        ),
+        (1024, 16, 8, 4096)
+    );
 }

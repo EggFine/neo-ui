@@ -158,7 +158,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   reader. neo-look: `THUMB_GAP`, `THUMB_NUMBER`. On the gallery's new
   Thumbnails page.
 - `neo_ui::grid::DataGrid<D: GridDelegate>`, a spreadsheet's grid of cells
-  as Excel draws one, read-only for now: up to 1,048,576 rows by 16,384
+  as Excel draws one: up to 1,048,576 rows by 16,384
   columns (`AxisSizes`: one size for all but the few set, positions in
   `f64`, exact past 2^24 px; 0 hides a line), frozen rows and columns,
   merges, zoom, gridlines, headers, `GridPaper` (white paper in a dark
@@ -179,10 +179,34 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `ContextMenu`, `ZoomBy`), `view_state` and `restore` per sheet,
   `hit_test`, `cell_bounds`, `a1_column`, `a1_cell`, `a1_range`. A grid to
   a screen reader, with its counts, the active cell, the cells and headers
-  in view and what is selected. The delegate already has editing's places
-  (`edit_text`, `commit` with `CellCommit`, `copy`, `paste`, `clear`,
-  `formula_references`); editing in the cells comes later. neo-look:
-  `GRID_HEADER`. On the gallery's new Grid page.
+  in view and what is selected. neo-look: `GRID_HEADER`. On the gallery's
+  new Grid page.
+- Editing in a `DataGrid`'s cells, as in Excel: typing replaces a cell
+  (Enter mode: the arrows keep the text and move), F2 or a double click
+  edits it (Edit mode: the arrows move the caret; F2 switches), Backspace
+  edits it from nothing. Enter, Shift+Enter, Tab and Shift+Tab keep the
+  text through `GridDelegate::commit` (`CellCommit`) and move, Enter after
+  a run of Tabs going back to where they began; Ctrl+Enter keeps it in
+  every selected cell (`to_selection`, `ranges`); a click elsewhere keeps
+  it; Escape lets it go; Alt+Enter breaks the line. A commit the delegate
+  refuses stays in the field, its message said as an alert. The first
+  character an input method composes starts editing and goes on in the
+  field. A grid only read, and a cell `is_editable` refuses, are not
+  edited. `CellEdit` (with `EditMode`, `EditSurface`, `CellEditEvent`),
+  `DataGrid::edit`, `begin_edit`, `cancel_edit`, `commit_edit`.
+- `neo_ui::grid::FormulaBar`, sharing a grid's `CellEdit`: the name box (a
+  `ComboBox` showing "B3", "B3:D7" or "3R × 2C" while a range is dragged;
+  `on_go_to`, `names`), ✗ and ✓, fx (`on_insert_function`) and the
+  formula field, one field at a time that moves between the bar and the
+  cell with its text and caret; `expanded` and `on_expand_change`
+  (Ctrl+Shift+U). A toolbar to a screen reader, its field 编辑栏 and its
+  box 名称框. neo-look: `NAME_BOX`, `FORMULA_BAR_LINES`.
+- Ctrl+C, Ctrl+X and Ctrl+V in a grid call the delegate's `copy` and
+  `paste` and outline what was copied until Escape; `grid::tsv::encode`
+  and `decode` write and read Excel's clipboard text (quotes, tabs, line
+  breaks, CRLF). The gallery's Grid page edits its sheet, with a formula
+  bar, and copies and pastes.
+- A `ComboBox` with no suggestions has no arrow.
 
 ### Changed
 

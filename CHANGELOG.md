@@ -102,6 +102,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   selects the text on focus and steps the suggestions with Up and Down, for
   a font size box. On the gallery's new Combo box page; the Select page
   shows `Select<V>` too.
+- `Slider::new(id, value)`, a slider of a value its owner keeps (`range`,
+  `step`, `disabled`, `accessibility_label`, `on_change(&f32)`), as
+  `Select<V>` keeps its choice: the kit's slider state is kept under its id.
+  The gallery's slider samples use it.
+- `neo_ui::select` and `neo_ui::slider`, modules for the select, the combo
+  box and the slider (the root keeps them all).
+- `DialogHandle`, what `Dialog::open` returns: `close(window, cx)` closes
+  that dialog, on top or under others.
+- `PopoverPanel`, handed to `Popover::content`: `dismiss(window, cx)` closes
+  the panel as Escape does.
+- `ContextMenuArea`, what `context_menu` returns (see Changed).
+- `NeoAppearanceCallbacks::on_backdrop_strength_change` and
+  `on_backdrop_blur_change` (`&u8`): the appearance page draws the backdrop
+  sliders itself, at the strength and blur its state holds.
 
 ### Changed
 
@@ -132,6 +146,43 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The CI workflow builds with `--locked` and pins its actions to commit
   SHAs; the workspace states `rust-version = "1.100"`, which the guardrails
   check against `rust-toolchain.toml`.
+- **Breaking:** no kit component type is left in neo-ui's public
+  signatures (see Migrating to 0.2):
+  - `Ribbon::app_menu` is filled with neo-ui's `Menu`, as
+    `RibbonSplitButton::menu` is, not the kit's `PopupMenu`.
+  - `DropdownMenu` no longer stands on the kit's `DropdownMenu` trait: it
+    is implemented for any `Styled + Selectable + InteractiveElement +
+    IntoElement` trigger, and `Button` and `RibbonButton` no longer have the
+    kit's trait, so importing both traits is no longer ambiguous.
+  - `ContextMenuExt::context_menu` returns `ContextMenuArea<Self>`, not the
+    kit's `ContextMenu<Self>`; it is still styled, given children and,
+    now, handlers like the element.
+  - `Dialog::open` returns `DialogHandle`, not the kit's `DialogId`.
+  - `Popover::content` is handed `&PopoverPanel` and `&mut App`, not the
+    kit's `PopoverState` and its `Context`.
+- `Button`, `SearchField`, the channel pill, the hero banner and the
+  metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
+  `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
+  reader hears as progress ("Loading"). A folded ribbon group, the ribbon
+  gallery's "more" and the channel pill open neo-ui's `Popover`, whose panel
+  takes the focus as it opens.
+- `--strict-no-kit-in-api` lets a signature name a kit type neo-ui
+  re-exports under a path of its own (such as `neo_ui::input::InputState`),
+  also checks for `PopupMenu`, `PopupMenuItem`, `ContextMenu`, `DialogId`
+  and `Notification`, and allows only deprecated shims on its list.
+
+### Deprecated
+
+- `select`, `select_small` and `select_compact`, over the kit's
+  `SelectState`: use `Select::new(id, options)`, with
+  `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
+- `slider`, over the kit's `SliderState`: use `Slider::new(id, value)`, or
+  `ZoomControl` for a zoom.
+- `NeoAppearanceState::backdrop_strength_slider` and `backdrop_blur_slider`,
+  and their fields: use `NeoAppearanceCallbacks::on_backdrop_strength_change`
+  and `on_backdrop_blur_change`.
+
+Deprecated items go in 0.3.
 
 ### Fixed
 
@@ -173,6 +224,24 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Behind a proxy, the image cache follows redirects itself and checks
   where each hop's name resolves before requesting it; the default client
   no longer refuses every image when the proxy runs on a local address.
+
+### Migrating to 0.2
+
+What names a kit type in 0.1, and what takes its place. The deprecated
+rows still build, with a warning, until 0.3.
+
+| 0.1 | 0.2 |
+|---|---|
+| `Ribbon::app_menu(\|popup: PopupMenu, window, cx: &mut Context<PopupMenu>\| popup.item(PopupMenuItem::new("Open")))` | `Ribbon::app_menu(\|menu: Menu, window, cx: &mut App\| menu.item(MenuItem::new("Open")))` |
+| the kit's `dropdown_menu(\|popup: PopupMenu, ..\|)` on a neo-ui `Button` or `RibbonButton` | `neo_ui::DropdownMenu::dropdown_menu(\|menu: Menu, ..\|)` (`use neo_ui::prelude::*`) |
+| `ContextMenu<E>`, the type `context_menu` returned | `neo_ui::menu::ContextMenuArea<E>`; chained calls are unchanged |
+| `let id: DialogId = Dialog::open(..)`, then `window.close_dialog_by_id(id, cx)` | `let dialog: DialogHandle = Dialog::open(..)`, then `dialog.close(window, cx)` |
+| `window.close_dialog(cx)` | `Dialog::close(window, cx)` |
+| `window.push_notification(toast, cx)` | `toast.show(window, cx)`; `Toast::dismiss(key, window, cx)` |
+| `Popover::content(\|state: &mut PopoverState, window, cx\| .. state.dismiss(window, cx) ..)` | `Popover::content(\|panel: &PopoverPanel, window, cx\| { let panel = panel.clone(); .. panel.dismiss(window, cx) .. })` |
+| `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (deprecated) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`; `placeholder`, `searchable`, `menu_width`, `disabled` and `accessibility_label` as before |
+| `slider(&state)` over `SliderState`, heard through `SliderEvent` (deprecated) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)`; a zoom slider with 100% in its middle is `ZoomControl` |
+| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `NeoAppearanceCallbacks::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
 
 ## [0.1.1] - 2026-12-21
 

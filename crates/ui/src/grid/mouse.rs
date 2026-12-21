@@ -17,7 +17,7 @@ use neo_look::Motion;
 
 use super::delegate::GridDelegate;
 use super::hit::Divider;
-use super::types::{GridCell, GridHit, GridRange};
+use super::types::{CommitMove, GridCell, GridHit, GridRange};
 use super::{DataGrid, GridEvent, GridSelection};
 
 /// What a held mouse button is doing.
@@ -28,6 +28,8 @@ pub(crate) enum Drag {
     /// Selecting whole columns or rows from their headers.
     Columns,
     Rows,
+    /// Pointing at the cells a formula being typed refers to.
+    Point,
     /// A header's edge: the line it follows, where the pointer took it,
     /// the line's size then and now (logical).
     Resize {
@@ -51,6 +53,26 @@ impl<D: GridDelegate> DataGrid<D> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // While a formula is typed, a press on a cell after an operator
+        // points at it, and a drag on from there stretches the range.
+        if event.button == MouseButton::Left
+            && let Some(GridHit::Cell(at)) =
+                self.geometry.hit(&self.rows, &self.cols, event.position)
+            && self.point_click(at, event.modifiers.shift, window, cx)
+        {
+            cx.stop_propagation();
+            self.drag = Some(Drag::Point);
+            return;
+        }
+        // A press elsewhere keeps what was being typed, as Enter does but
+        // without moving; what the delegate refuses stays in the field.
+        if self.edit.read(cx).is_editing()
+            && matches!(event.button, MouseButton::Left | MouseButton::Right)
+            && self.commit_edit(CommitMove::Stay, window, cx).is_err()
+        {
+            cx.stop_propagation();
+            return;
+        }
         window.focus(&self.focus, cx);
         self.tab_from = None;
         let at = event.position;
@@ -99,6 +121,15 @@ impl<D: GridDelegate> DataGrid<D> {
         let shift = event.modifiers.shift;
         let adding = event.modifiers.secondary(cx) && !shift;
         self.press(hit, shift, adding, cx);
+        // A double click edits the cell, the caret at the end of its text.
+        if event.click_count >= 2
+            && !shift
+            && !adding
+            && matches!(hit, GridHit::Cell(_))
+            && self.begin_edit(None, window, cx)
+        {
+            return;
+        }
         self.drag = Some(match hit {
             GridHit::Cell(_) => Drag::Cells,
             GridHit::ColumnHeader(_) => Drag::Columns,
@@ -219,7 +250,7 @@ impl<D: GridDelegate> DataGrid<D> {
     pub(crate) fn mouse_move(
         &mut self,
         event: &MouseMoveEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(drag) = self.drag else {
@@ -254,6 +285,10 @@ impl<D: GridDelegate> DataGrid<D> {
                 self.pointer = Some(at);
                 self.drag_to(at, cx);
                 self.near_edges(at, cx);
+            }
+            Drag::Point => {
+                let cell = self.geometry.nearest_cell(&self.rows, &self.cols, at);
+                self.point_drag(cell, window, cx);
             }
         }
     }
@@ -290,7 +325,7 @@ impl<D: GridDelegate> DataGrid<D> {
                     GridCell::new(cell.row, last.col),
                 )
             }
-            Drag::Resize { .. } => return,
+            Drag::Resize { .. } | Drag::Point => return,
         };
         self.select(next, cx);
     }
@@ -369,6 +404,8 @@ impl<D: GridDelegate> DataGrid<D> {
         };
         self.pointer = None;
         self.auto_scroll = None;
+        // The name box shows the range again, not its size.
+        self.sync_edit(cx);
         if let Drag::Resize {
             divider,
             start,

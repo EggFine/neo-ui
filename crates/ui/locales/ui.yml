@@ -342,6 +342,36 @@ grid:
   read_only:
     en: This sheet can't be changed
     zh-CN: 此工作表不能更改
+  size:
+    en: "%{rows}R × %{cols}C"
+    zh-CN: "%{rows} 行 × %{cols} 列"
+  formula_bar:
+    en: Cell Contents
+    zh-CN: 单元格内容
+  name_box:
+    en: Name Box
+    zh-CN: 名称框
+  formula:
+    en: Formula Bar
+    zh-CN: 编辑栏
+  cancel:
+    en: Cancel
+    zh-CN: 取消
+  enter:
+    en: Enter
+    zh-CN: 输入
+  insert_function:
+    en: Insert Function
+    zh-CN: 插入函数
+  expand:
+    en: Expand Formula Bar
+    zh-CN: 展开编辑栏
+  collapse:
+    en: Collapse Formula Bar
+    zh-CN: 折叠编辑栏
+  functions:
+    en: Functions
+    zh-CN: 函数
 
 thumbnails:
   list:

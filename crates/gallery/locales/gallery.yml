@@ -514,8 +514,26 @@ sample:
       en: A budget on a sheet of Excel's size
       zh-CN: Excel 大小的工作表上的一份预算
     note:
-      en: "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; Ctrl+wheel zooms; Shift+F10 asks for the menu."
-      zh-CN: 前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；Ctrl+滚轮缩放；Shift+F10 打开菜单。
+      en: "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text."
+      zh-CN: 前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；Ctrl+滚轮缩放；Shift+F10 打开菜单。直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。在公式里，运算符后面按方向键或点单元格即可引用它，输入函数名时会列出可选的函数（按 Tab 选用）。点编辑栏就在编辑栏里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。Ctrl+C、Ctrl+X、Ctrl+V 复制、剪切、粘贴，用的是 Excel 的文本格式。
+    ready:
+      en: Ready
+      zh-CN: 就绪
+    enter:
+      en: Enter
+      zh-CN: 输入
+    edit:
+      en: Edit
+      zh-CN: 编辑
+    point:
+      en: Point
+      zh-CN: 点
+    amount_only:
+      en: This month's amounts take numbers only.
+      zh-CN: 月份这几列只能填数字。
+    no_name:
+      en: "There's no cell or name “%{name}”."
+      zh-CN: "没有叫“%{name}”的单元格或名称。"
   sheet_tabs_workbook:
     title:
       en: A workbook

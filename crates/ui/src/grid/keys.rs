@@ -49,6 +49,10 @@ pub(crate) enum Command {
     Clear,
     /// Escape.
     Escape,
+    /// F2: edit the active cell, the caret at the end of its text.
+    Edit,
+    /// Backspace: edit the active cell from nothing.
+    ClearEdit,
 }
 
 /// The command `key` with `modifiers` gives, if it is one the grid takes;
@@ -110,6 +114,8 @@ pub(crate) fn command(key: &str, modifiers: Modifiers, secondary: bool) -> Optio
         "menu" if plain && !shift => Command::Menu,
         "delete" if plain && !shift => Command::Clear,
         "escape" if plain && !shift => Command::Escape,
+        "f2" if plain && !shift => Command::Edit,
+        "backspace" if plain && !shift => Command::ClearEdit,
         _ => return None,
     })
 }
@@ -313,7 +319,9 @@ pub(crate) fn apply(
             let all = GridRange::new(GridCell::default(), nav.last_cell());
             GridSelection::range(all.start, all.end).with_active(active)
         }
-        Command::Menu | Command::Clear | Command::Escape => return None,
+        Command::Menu | Command::Clear | Command::Escape | Command::Edit | Command::ClearEdit => {
+            return None;
+        }
     })
 }
 

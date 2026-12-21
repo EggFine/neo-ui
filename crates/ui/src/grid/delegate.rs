@@ -34,8 +34,11 @@ pub trait GridDelegate: Sized + 'static {
         self.cell(at, cx).map(|cell| cell.text).unwrap_or_default()
     }
 
-    /// Keeps what the user typed. An `Err` keeps the editor open, showing
-    /// the message. A grid that is only read never asks.
+    /// Keeps what the user typed into `commit.cell`, or, with
+    /// `to_selection` (Ctrl+Enter), into every cell of `commit.ranges`. An
+    /// `Err` keeps the field open, showing the message, and the active
+    /// cell where it is. A grid that is only read never asks. The default
+    /// refuses: a delegate that edits nothing need not answer.
     fn commit(
         &mut self,
         commit: CellCommit,
@@ -91,7 +94,11 @@ pub trait GridDelegate: Sized + 'static {
         true
     }
 
-    /// Copies the selection, or cuts it.
+    /// Copies the selection, or cuts it (Ctrl+C, Ctrl+X): put it on the
+    /// clipboard, as [`tsv::encode`](super::tsv::encode) writes it, with
+    /// `cx.write_to_clipboard(ClipboardItem::new_string(text))`; the grid
+    /// outlines it. A cut is emptied once it is pasted, by the delegate's
+    /// own `paste`. See [`tsv`](super::tsv) for an example.
     fn copy(
         &mut self,
         selection: &GridSelection,
@@ -102,7 +109,12 @@ pub trait GridDelegate: Sized + 'static {
         let _ = (selection, cut, window, cx);
     }
 
-    /// Pastes into the selection.
+    /// Pastes into the selection (Ctrl+V): read
+    /// `cx.read_from_clipboard()`'s text with
+    /// [`tsv::decode`](super::tsv::decode) and keep it from the top left
+    /// of `selection.last()`, then [`refresh`](DataGrid::refresh) the grid
+    /// if what changed is not pushed to it otherwise. Not asked while only
+    /// read.
     fn paste(
         &mut self,
         selection: &GridSelection,

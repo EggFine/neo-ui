@@ -27,12 +27,18 @@ pub use format::{
     build_manifest_xml, build_rc_script, escape_rc_path, escape_rc_string, escape_xml_text,
     format_product_version, format_product_version_from_env, parse_numeric_version,
 };
+use format::{authors_display, runtime_channel};
 pub use res::{build_minimal_res_bytes, write_minimal_res};
 pub use sdk::find_rc_exe;
 
 /// Default environment variable read to resolve the release channel label
 /// embedded into Windows `VERSIONINFO` `ProductVersion`.
-pub const DEFAULT_CHANNEL_ENV_VAR: &str = "NEOCRAFT_RELEASE_CHANNEL";
+pub const DEFAULT_CHANNEL_ENV_VAR: &str = "NEO_RELEASE_CHANNEL";
+
+/// The earlier name of [`DEFAULT_CHANNEL_ENV_VAR`], deprecated. While a config
+/// reads the default variable and it is unset, this one is still read, and the
+/// build prints a warning saying to rename it.
+pub const LEGACY_CHANNEL_ENV_VAR: &str = "NEOCRAFT_RELEASE_CHANNEL";
 
 /// Configuration describing the Windows resources (`VERSIONINFO`, icon, SxS
 /// manifest, and target binary name) emitted by [`emit_windows_resources`].
@@ -40,19 +46,21 @@ pub const DEFAULT_CHANNEL_ENV_VAR: &str = "NEOCRAFT_RELEASE_CHANNEL";
 pub struct WinResConfig {
     /// Cargo binary target name receiving `cargo:rustc-link-arg-bin=<bin_name>=...`.
     pub bin_name: String,
-    /// SxS `<assemblyIdentity name="..."/>` (e.g. `"dev.neomc.neocraft"`).
+    /// SxS `<assemblyIdentity name="..."/>` (e.g. `"com.example.notes"`).
     pub assembly_name: String,
-    /// `VERSIONINFO` `CompanyName` (defaults to `"NeoMC"`).
+    /// `VERSIONINFO` `CompanyName` (defaults to the building package's
+    /// `authors`, see [`WinResConfig::new`]).
     pub company_name: String,
-    /// `VERSIONINFO` `ProductName` (e.g. `"NeoCraft Launcher"`).
+    /// `VERSIONINFO` `ProductName` (e.g. `"Example Notes"`).
     pub product_name: String,
     /// `VERSIONINFO` `FileDescription` and manifest `<description>`.
     pub file_description: String,
-    /// `VERSIONINFO` `InternalName` (e.g. `"neocraft"`).
+    /// `VERSIONINFO` `InternalName` (e.g. `"notes"`).
     pub internal_name: String,
-    /// `VERSIONINFO` `OriginalFilename` (e.g. `"neocraft.exe"`).
+    /// `VERSIONINFO` `OriginalFilename` (e.g. `"notes.exe"`).
     pub original_filename: String,
-    /// `VERSIONINFO` `LegalCopyright`.
+    /// `VERSIONINFO` `LegalCopyright` (defaults to `"Copyright (C) <authors>"`,
+    /// see [`WinResConfig::new`]).
     pub legal_copyright: String,
     /// Path to the `.ico` icon file (relative to `CARGO_MANIFEST_DIR` or absolute).
     pub icon_path: Option<PathBuf>,
@@ -67,8 +75,11 @@ pub struct WinResConfig {
 }
 
 impl WinResConfig {
-    /// Creates a baseline configuration with NeoMC defaults and standard
-    /// `internal_name` / `original_filename` derived from `bin_name`.
+    /// Creates a baseline configuration with `internal_name` and
+    /// `original_filename` derived from `bin_name`, and `company_name` and
+    /// `legal_copyright` from the `authors` of the package being built (the
+    /// `CARGO_PKG_AUTHORS` Cargo gives its `build.rs`); both are empty when it
+    /// names no authors.
     pub fn new(
         bin_name: impl Into<String>,
         assembly_name: impl Into<String>,
@@ -77,15 +88,21 @@ impl WinResConfig {
     ) -> Self {
         let bin = bin_name.into();
         let original_filename = format!("{bin}.exe");
+        let authors = authors_display(&env::var("CARGO_PKG_AUTHORS").unwrap_or_default());
+        let legal_copyright = if authors.is_empty() {
+            String::new()
+        } else {
+            format!("Copyright (C) {authors}")
+        };
         Self {
             internal_name: bin.clone(),
             original_filename,
             bin_name: bin,
             assembly_name: assembly_name.into(),
-            company_name: "NeoMC".to_string(),
+            company_name: authors,
             product_name: product_name.into(),
             file_description: file_description.into(),
-            legal_copyright: "Copyright (C) 2026 EggFine".to_string(),
+            legal_copyright,
             icon_path: None,
             manifest_xml: None,
             default_channel: None,
@@ -162,6 +179,14 @@ pub fn emit_windows_resources(config: &WinResConfig) {
     if !config.channel_env_var.trim().is_empty() {
         println!("cargo:rerun-if-env-changed={}", config.channel_env_var);
     }
+    if config.channel_env_var == DEFAULT_CHANNEL_ENV_VAR {
+        println!("cargo:rerun-if-env-changed={LEGACY_CHANNEL_ENV_VAR}");
+        if runtime_channel(DEFAULT_CHANNEL_ENV_VAR, |name| env::var(name).ok()).1 {
+            println!(
+                "cargo:warning={LEGACY_CHANNEL_ENV_VAR} is deprecated; set {DEFAULT_CHANNEL_ENV_VAR} instead"
+            );
+        }
+    }
     println!("cargo:rerun-if-env-changed=RC_EXE");
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
     println!("cargo:rerun-if-env-changed=WindowsSdkVerBinPath");
@@ -170,7 +195,7 @@ pub fn emit_windows_resources(config: &WinResConfig) {
         .package_version
         .clone()
         .or_else(|| env::var("CARGO_PKG_VERSION").ok())
-        .unwrap_or_else(|| "0.1.1".to_string());
+        .unwrap_or_else(|| "0.0.0".to_string());
     let version_quad = parse_numeric_version(&version);
 
     let manifest_xml = config.manifest_xml.clone().unwrap_or_else(|| {
@@ -317,27 +342,27 @@ mod tests {
             r"\\\\server\\share\\icon.ico"
         );
         assert_eq!(
-            escape_rc_string("NeoCraft \"Pro\" \\ v1\n"),
-            r#"NeoCraft ""Pro"" \\ v1"#
+            escape_rc_string("Notes \"Pro\" \\ v1\n"),
+            r#"Notes ""Pro"" \\ v1"#
         );
         assert_eq!(
-            escape_xml_text("NeoCraft <A&B> \"1\" '2'"),
-            "NeoCraft &lt;A&amp;B&gt; &quot;1&quot; &apos;2&apos;"
+            escape_xml_text("Notes <A&B> \"1\" '2'"),
+            "Notes &lt;A&amp;B&gt; &quot;1&quot; &apos;2&apos;"
         );
     }
 
     #[test]
     fn manifest_and_rc_script_render_expected_fields() {
         let cfg = WinResConfig::new(
-            "neoserver",
-            "dev.neomc.neoserver",
-            "NeoServer Launcher",
-            "NeoServer Launcher",
+            "notes",
+            "com.example.notes",
+            "Example Notes",
+            "Example Notes",
         );
         let xml = build_manifest_xml(&cfg.assembly_name, &cfg.file_description, (0, 1, 1, 0));
         assert!(xml.contains(r#"version="0.1.1.0""#));
-        assert!(xml.contains(r#"name="dev.neomc.neoserver""#));
-        assert!(xml.contains("<description>NeoServer Launcher</description>"));
+        assert!(xml.contains(r#"name="com.example.notes""#));
+        assert!(xml.contains("<description>Example Notes</description>"));
         assert!(xml.contains("PerMonitorV2"));
         assert!(xml.contains("SegmentHeap"));
 
@@ -345,22 +370,88 @@ mod tests {
             &cfg,
             (0, 1, 1, 0),
             "0.1.1 (Canary)",
-            Path::new(r"C:\out\neoserver.exe.manifest"),
-            Some(Path::new(r"C:\assets\neoserver.ico")),
+            Path::new(r"C:\out\notes.exe.manifest"),
+            Some(Path::new(r"C:\assets\notes.ico")),
         );
         assert!(rc.contains("LANGUAGE 0, 0"));
-        assert!(rc.contains(r#"1 24 "C:\\out\\neoserver.exe.manifest""#));
-        assert!(rc.contains(r#"1 ICON "C:\\assets\\neoserver.ico""#));
+        assert!(rc.contains(r#"1 24 "C:\\out\\notes.exe.manifest""#));
+        assert!(rc.contains(r#"1 ICON "C:\\assets\\notes.ico""#));
         assert!(rc.contains("FILEVERSION 0,1,1,0"));
-        assert!(rc.contains(r#"VALUE "OriginalFilename", "neoserver.exe""#));
+        assert!(rc.contains(r#"VALUE "OriginalFilename", "notes.exe""#));
         assert!(rc.contains(r#"VALUE "ProductVersion", "0.1.1 (Canary)""#));
+    }
+
+    #[test]
+    fn company_and_copyright_come_from_the_building_package() {
+        assert_eq!(
+            format::authors_display("Jane Doe <jane@example.com>:Bob: :<x@y>"),
+            "Jane Doe, Bob"
+        );
+        assert_eq!(format::authors_display(""), "");
+
+        let cfg = WinResConfig::new("notes", "com.example.notes", "Notes", "Notes");
+        let authors = format::authors_display(&env::var("CARGO_PKG_AUTHORS").unwrap_or_default());
+        assert_eq!(cfg.company_name, authors);
+        if authors.is_empty() {
+            assert_eq!(cfg.legal_copyright, "");
+        } else {
+            assert_eq!(cfg.legal_copyright, format!("Copyright (C) {authors}"));
+        }
+    }
+
+    #[test]
+    fn the_release_channel_is_read_from_the_neutral_name_then_the_legacy_one() {
+        assert_eq!(DEFAULT_CHANNEL_ENV_VAR, "NEO_RELEASE_CHANNEL");
+        assert_eq!(
+            WinResConfig::new("a", "b", "c", "d").channel_env_var,
+            DEFAULT_CHANNEL_ENV_VAR
+        );
+        let vars = |set: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                set.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        let both = vars(&[
+            (DEFAULT_CHANNEL_ENV_VAR, "beta"),
+            (LEGACY_CHANNEL_ENV_VAR, "canary"),
+        ]);
+        assert_eq!(
+            format::runtime_channel(DEFAULT_CHANNEL_ENV_VAR, both),
+            (Some("beta".to_string()), false)
+        );
+        let legacy = vars(&[(LEGACY_CHANNEL_ENV_VAR, "canary")]);
+        assert_eq!(
+            format::runtime_channel(DEFAULT_CHANNEL_ENV_VAR, legacy),
+            (Some("canary".to_string()), true)
+        );
+        let blank = vars(&[
+            (DEFAULT_CHANNEL_ENV_VAR, " "),
+            (LEGACY_CHANNEL_ENV_VAR, "canary"),
+        ]);
+        assert_eq!(
+            format::runtime_channel(DEFAULT_CHANNEL_ENV_VAR, blank),
+            (Some("canary".to_string()), true)
+        );
+        // An app that names its own variable gets only that one.
+        let legacy = vars(&[(LEGACY_CHANNEL_ENV_VAR, "canary")]);
+        assert_eq!(
+            format::runtime_channel("NOTES_CHANNEL", legacy),
+            (None, false)
+        );
+        assert_eq!(format::runtime_channel(" ", vars(&[])), (None, false));
+        assert_eq!(
+            format::runtime_channel(DEFAULT_CHANNEL_ENV_VAR, vars(&[])),
+            (None, false)
+        );
     }
 
     #[test]
     fn write_minimal_res_roundtrips_to_disk() {
         let dir = tempfile::tempdir().expect("tempdir");
         let res_path = dir.path().join("test.res");
-        let manifest = build_manifest_xml("dev.neomc.test", "Test App", (0, 1, 1, 0));
+        let manifest = build_manifest_xml("com.example.test", "Test App", (0, 1, 1, 0));
         write_minimal_res(None, manifest.as_bytes(), &res_path).expect("write res");
         let bytes = fs::read(&res_path).expect("read res");
         assert!(bytes.len() > 64);

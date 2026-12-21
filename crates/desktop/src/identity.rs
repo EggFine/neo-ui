@@ -3,40 +3,40 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! Application identity metadata and cross-platform standard directory helpers
-//! shared by both `neocraft-app` (NCL) and `neocraft-server-app` (NSL).
+//! for an app built on neo-ui.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::{Image, ImageFormat};
 
-/// Static desktop shell identity describing a NeoMC desktop application
-/// (NeoCraft Launcher or NeoServer Launcher).
+/// Static desktop shell identity describing the desktop application that uses
+/// this crate.
 ///
 /// Parameterizing IPC, tray, window icons, URL protocol registration, and crash
-/// reporting through `AppIdentity` allows NCL and NSL to share 100% of their
-/// desktop integration code without brand forks.
+/// reporting through `AppIdentity` lets every app share the same desktop
+/// integration code: every name the user or the system sees comes from here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppIdentity {
-    /// Reverse-DNS application identifier (e.g. `"dev.neomc.neocraft"`).
+    /// Reverse-DNS application identifier (e.g. `"com.example.notes"`).
     pub app_id: &'static str,
-    /// Lowercase ASCII slug (e.g. `"neocraft"`, `"neoserver"`).
+    /// Lowercase ASCII slug (e.g. `"notes"`).
     pub slug: &'static str,
-    /// Full display name (e.g. `"NeoCraft Launcher"`, `"NeoServer Launcher"`).
+    /// Full display name (e.g. `"Example Notes"`).
     pub display_name: &'static str,
-    /// Short display name (e.g. `"NeoCraft"`, `"NeoServer"`).
+    /// Short display name (e.g. `"Notes"`).
     pub short_name: &'static str,
-    /// Platform-conventional data folder name (e.g. `"NeoCraft"`, `"NeoServer"`).
+    /// Platform-conventional data folder name (e.g. `"Example Notes"`).
     pub data_dir_name: &'static str,
-    /// Win32 message-window class/title prefix (e.g. `"NeoCraft"` -> `"NeoCraftTrayHostClass"`).
+    /// Win32 message-window class/title prefix (e.g. `"Notes"` -> `"NotesTrayHostClass"`).
     pub window_class_prefix: &'static str,
-    /// Windows named mutex identifier (e.g. `"Local\\NeoCraftDesktopLauncherSingleInstance"`).
+    /// Windows named mutex identifier (e.g. `"Local\\ExampleNotesSingleInstance"`).
     pub single_instance_mutex: &'static str,
-    /// POSIX Unix domain socket filename inside runtime/temp dir (e.g. `"neocraft.sock"`).
+    /// POSIX Unix domain socket filename inside runtime/temp dir (e.g. `"notes.sock"`).
     pub ipc_socket_name: &'static str,
     /// Optional socket filename preferred inside `<data_dir>` on Unix when within `sun_path` bounds.
     pub data_dir_ipc_socket_name: Option<&'static str>,
-    /// Optional custom URL protocol scheme without `://` (e.g. `Some("neocraft")`).
+    /// Optional custom URL protocol scheme without `://` (e.g. `Some("notes")`).
     pub protocol_scheme: Option<&'static str>,
     /// Default system tray tooltip text.
     pub tray_tooltip: &'static str,
@@ -202,7 +202,7 @@ mod tests {
     use super::*;
 
     const TEST_IDENTITY: AppIdentity = AppIdentity {
-        app_id: "dev.neomc.test",
+        app_id: "com.example.test",
         slug: "neotest",
         display_name: "NeoTest Launcher",
         short_name: "NeoTest",

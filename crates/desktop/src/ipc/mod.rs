@@ -83,7 +83,7 @@ impl IpcPayload {
 
     /// Builds a payload with distinct Windows `WM_COPYDATA` bytes and Unix
     /// domain socket wire line (preserving app-specific wire protocols such as
-    /// NCL's `JOIN <uri>\n` vs NSL's JSON line).
+    /// a `JOIN <uri>\n` line or a JSON line).
     pub fn with_unix_line(
         copydata_tag: usize,
         copydata_bytes: Vec<u8>,
@@ -250,9 +250,9 @@ mod tests {
         assert_eq!(act.copydata_tag, 0);
         assert_eq!(act.unix_line, b"ACTIVATE\n");
 
-        let ok = IpcPayload::new(0x4E43_4A4E, b"neocraft://join/abc".to_vec()).expect("valid");
-        assert_eq!(ok.copydata_bytes, b"neocraft://join/abc");
-        assert_eq!(ok.unix_line, b"neocraft://join/abc\n");
+        let ok = IpcPayload::new(0x4E43_4A4E, b"notes://join/abc".to_vec()).expect("valid");
+        assert_eq!(ok.copydata_bytes, b"notes://join/abc");
+        assert_eq!(ok.unix_line, b"notes://join/abc\n");
 
         assert!(IpcPayload::new(1, Vec::new()).is_none());
         assert!(IpcPayload::new(1, b"bad\0nul".to_vec()).is_none());
@@ -281,13 +281,13 @@ mod tests {
     #[test]
     fn skip_single_instance_proceeds_without_guard() {
         const ID: AppIdentity = AppIdentity {
-            app_id: "dev.neomc.ipc.test",
+            app_id: "com.example.ipc.test",
             slug: "ipc-test",
             display_name: "IPC Test",
             short_name: "IPCTest",
             data_dir_name: "IPCTest",
             window_class_prefix: "IPCTest",
-            single_instance_mutex: "Local\\NeoCraftDesktopIpcSkipTest",
+            single_instance_mutex: "Local\\NeoDesktopIpcSkipTest",
             ipc_socket_name: "ipc-test.sock",
             data_dir_ipc_socket_name: None,
             protocol_scheme: None,

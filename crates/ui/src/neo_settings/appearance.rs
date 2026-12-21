@@ -2,9 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared Neo Settings Appearance UI (`render_neo_appearance`), extracting
-//! NCL's exact visual polish so both `NeoCraft Launcher` and `NeoServer Launcher`
-//! render 100% identical Appearance controls:
+//! Shared Neo Settings Appearance UI (`render_neo_appearance`), so every app
+//! built on neo-ui renders identical Appearance controls:
 //! 1. **主题**: A preview card per theme of the installed catalog
 //!    (`neo_look::theme_presets`), drawn via `neo_look::Sketch`
 //! 2. **明暗**: 3-way segmented control (`浅色` / `深色` / `纯黑`)

@@ -69,12 +69,12 @@ impl<T> Settled<T> {
         }
     }
 
-    /// Convert into `Result<T, String>`, matching `neocraft_backend::Loaded<T>`.
+    /// Convert into `Result<T, String>`, for backends that report errors as text.
     pub fn into_string_result(self) -> Result<T, String> {
         self.into_result(|msg| msg)
     }
 
-    /// Convert into `anyhow::Result<T>`, matching `neocraft_server_backend` idioms.
+    /// Convert into `anyhow::Result<T>`, for backends built on `anyhow`.
     pub fn into_anyhow(self) -> anyhow::Result<T> {
         self.into_result(|msg| anyhow!(msg))
     }
@@ -159,20 +159,17 @@ impl TokioBridge {
     /// Construct a multi-threaded Tokio runtime with `thread_name` and optional `worker_threads`.
     ///
     /// If `worker_threads` is `Some(0)`, it is safely clamped to `1` rather than panicking.
-    /// If `thread_name` is empty/whitespace, `"neocraft-tokio"` is used.
+    /// If `thread_name` is empty/whitespace, the threads keep Tokio's own default name.
     pub fn new_multi_thread(
         thread_name: impl Into<String>,
         worker_threads: Option<usize>,
     ) -> std::io::Result<Self> {
-        let raw_name = thread_name.into();
-        let name = if raw_name.trim().is_empty() {
-            "neocraft-tokio".to_string()
-        } else {
-            raw_name
-        };
-
+        let name = thread_name.into();
         let mut builder = Builder::new_multi_thread();
-        builder.enable_all().thread_name(name);
+        builder.enable_all();
+        if !name.trim().is_empty() {
+            builder.thread_name(name);
+        }
         if let Some(count) = worker_threads {
             builder.worker_threads(count.max(1));
         }
@@ -340,6 +337,28 @@ mod tests {
     use tokio::sync::oneshot;
 
     use super::*;
+
+    #[test]
+    fn workers_without_a_name_keep_tokio_s_own() {
+        let worker_name = |runtime: &Runtime| {
+            runtime.block_on(async {
+                let handle =
+                    tokio::spawn(async { std::thread::current().name().map(str::to_string) });
+                handle.await.expect("worker ran")
+            })
+        };
+        let plain = Builder::new_multi_thread()
+            .worker_threads(1)
+            .build()
+            .expect("build runtime");
+        let tokio_default = worker_name(&plain);
+        assert!(tokio_default.is_some());
+
+        let unnamed = TokioBridge::new_multi_thread("  ", Some(1)).expect("build bridge");
+        assert_eq!(worker_name(unnamed.runtime()), tokio_default);
+        let named = TokioBridge::new_multi_thread("notes-io", Some(1)).expect("build bridge");
+        assert_eq!(worker_name(named.runtime()).as_deref(), Some("notes-io"));
+    }
 
     #[test]
     fn abort_on_drop_cancels_in_flight_tokio_future() {

@@ -47,7 +47,7 @@ python scripts/check-guardrails.py --all-strict
 
 ## 代码约定
 
-- **和具体产品无关。** neo-ui 只能依赖自己的 crate，代码、文案、测试里都不能出现 Minecraft 相关的词；产品相关的内容（品牌、联系方式、主题目录）由应用传进来。护栏脚本的 `ui-layer` 检查会拦住越界的改动。
+- **和具体产品无关。** neo-ui 只能依赖自己的 crate，代码、文案、测试里都不能出现 Minecraft 相关的词，正式代码和文案里也不写 NeoCraft、NeoMC 这些产品名；产品相关的内容（品牌、联系方式、主题目录）由应用传进来。护栏脚本的 `ui-layer` 和 `product-name` 检查会拦住越界的改动。
 - **控件的数值取自 `neo-look`**：高度、圆角、字号、动效时长都是变量，不写字面量。
 - **`neo-runtime`、`neo-media` 禁止 `unsafe`。** 确实需要 `unsafe` 的平台代码放在 `neo-desktop` 里，每处都写清楚为什么安全。
 - **正式代码不用 `unwrap()` 和 `panic!`**（测试里可以）。

@@ -409,9 +409,6 @@ common:
     beta:
       en: Beta
       zh-CN: 内测
-    website:
-      en: neomc.dev
-      zh-CN: neomc.dev
     feedback_title:
       en: Feedback
       zh-CN: 反馈
@@ -572,8 +569,8 @@ common:
 
   update:
     downloading_stage:
-      en: "Downloading NeoCraft update..."
-      zh-CN: 正在下载 NeoCraft 更新…
+      en: "Downloading update..."
+      zh-CN: 正在下载更新…
     verified_stage:
       en: Verified SHA-256 checksum
       zh-CN: 已完成 SHA-256 校验

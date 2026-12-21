@@ -35,14 +35,19 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      neo-ui was taken from (NeoCraft, NeoMC); an app's own names come from the app.
      `PRODUCT_NAME_COMPAT` lists the old wire names kept so that older files and builds
      keep working.
- 13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no `pub fn`, `pub struct`,
-     `pub enum` or `pub trait` signature in `crates/ui` names one of the kit's component state,
-     event or component types (`KIT_API_TYPES`, such as `SelectState`, `SliderValue`, `PopupMenu`,
-     `DialogId`); apps reach neo-ui's controls through its own types. A kit type that neo-ui
-     re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`, such as
-     `neo_ui::input::InputState`) is part of neo-ui's API and may be named. `KIT_API_ALLOWED`
-     lists the deprecated shims that still name one until they go in 0.3; each must be
-     `#[deprecated]`.
+ 13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no public item in `crates/ui`
+     names one of the kit's component state, event or component types (`KIT_API_TYPES`, such as
+     `SelectState`, `SliderValue`, `PopupMenu`, `DialogId`), nor a type the file imports from the
+     kit's component layers (`gpui_kit::base`, `gpui_kit::component`; a kit `Button` brought in
+     as `BaseButton`, the kit's `Slider` as `KitSlider`) or names by such a path. It reads the
+     signatures of `pub fn`, `pub struct`, `pub enum` and `pub trait`, the `pub` fields of a
+     public struct, the variants of a public enum, the items of a public trait, and `pub type`,
+     `pub const` and `pub static`; apps reach neo-ui's controls through its own types. A kit
+     type that neo-ui re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`,
+     such as `neo_ui::input::InputState`) is part of neo-ui's API and may be named, except the
+     components and handles neo-ui wraps (`KIT_NEVER_REEXPORTED`), which may not be re-exported
+     either. `KIT_API_ALLOWED` lists the deprecated shims that still name one until they go in
+     0.3; each must be `#[deprecated]`.
  14. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
@@ -173,16 +178,38 @@ KIT_API_TYPES_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(KIT_API_TYPES) + 
 PUB_API_ITEM_RE = re.compile(
     r"(?<![A-Za-z0-9_])pub\s+(?:(?:const|async|unsafe)\s+)*(fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)"
 )
+# `pub type`, `pub const` and `pub static` items (not `pub const fn`) and their names.
+PUB_API_VALUE_RE = re.compile(
+    r"(?<![A-Za-z0-9_])pub\s+(type|const|static)\s+(?:mut\s+)?(?!(?:fn|unsafe|async|extern)\b)"
+    r"([A-Za-z_][A-Za-z0-9_]*)"
+)
 # Kit types neo-ui re-exports under paths of its own (`pub use gpui_kit::...` in `crates/ui`), with
 # what they are re-exported as: the kit's foundation that neo-ui's API is built on, which a
 # signature may name.
 PUB_USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])pub\s+use\s+gpui_kit::([^;]*);")
-# Deprecated shims that still name a kit type, by file and item: they go in 0.3, with the kit types
-# their signatures name. Each one must be `#[deprecated]`; add none that is not.
+# Every `use gpui_kit::...;`, public or not: what a file calls the kit's types by.
+USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])use\s+gpui_kit::([^;]*);")
+# The kit's component layers: a type from one of them is the kit's, not GPUI's (tier A).
+KIT_LAYERS = ("base", "component")
+# A kit type named by its path through a component layer (`gpui_kit::component::select::Select`).
+KIT_LAYER_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_])gpui_kit\s*::\s*(?:base|component)\s*::(?:\s*[a-z_][a-z0-9_]*\s*::)*"
+    r"\s*([A-Z][A-Za-z0-9_]*)"
+)
+# The kit's components and handles neo-ui wraps: not in its API even re-exported (tier C).
+KIT_NEVER_REEXPORTED = (
+    "PopupMenu", "PopupMenuItem", "ContextMenu", "DialogId", "PopoverState", "Notification",
+)
+RUST_IDENT_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*")
+# Deprecated shims that still name a kit type, by file and item (a struct or trait for what its
+# fields or items name): they go in 0.3, with the kit types they name. Each one must be
+# `#[deprecated]`; add none that is not.
 KIT_API_ALLOWED = {
     "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
     "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/settings/appearance/compat.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
+    "crates/ui/src/settings/appearance/compat.rs": (
+        "backdrop_strength_slider", "backdrop_blur_slider", "NeoAppearanceState",
+    ),
 }
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
@@ -692,7 +719,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--strict-no-kit-in-api",
         action="store_true",
-        help="Fail if a public item's signature in `crates/ui` names a kit component state or event type",
+        help=(
+            "Fail if a public item's signature, pub field, enum variant or trait item in `crates/ui` names "
+            "a kit component, state or event type neo-ui does not re-export"
+        ),
     )
     parser.add_argument(
         "--strict-svg",
@@ -1501,23 +1531,76 @@ def private_tuple_fields_dropped(signature: str) -> str:
     return signature
 
 
-def kit_reexports(parsed_files: list[ParsedRustFile]) -> set[str]:
-    """The names under which neo-ui re-exports kit types: `pub use gpui_kit::a::B;`, `::{B, C as D}`."""
+def use_tree_leaves(tree: str) -> list[tuple[tuple[str, ...], str]]:
+    """The leaves of a `use` tree after `gpui_kit::`, as (path, local name): `a::{b::C, D as E}`."""
+    leaves: list[tuple[tuple[str, ...], str]] = []
+
+    def walk(prefix: tuple[str, ...], text: str) -> None:
+        text = text.strip()
+        if not text:
+            return
+        brace = text.find("{")
+        if brace != -1:
+            head = tuple(seg.strip() for seg in text[:brace].split("::") if seg.strip())
+            inner = text[brace + 1 : text.rindex("}")]
+            depth, begin = 0, 0
+            for k, ch in enumerate(inner):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                elif ch == "," and depth == 0:
+                    walk(prefix + head, inner[begin:k])
+                    begin = k + 1
+            walk(prefix + head, inner[begin:])
+            return
+        parts = text.split()
+        path, local = (parts[0], parts[2]) if len(parts) == 3 and parts[1] == "as" else (text, "")
+        segs = tuple(seg.strip() for seg in path.split("::") if seg.strip())
+        if segs and segs[-1] not in ("*", "self"):
+            leaves.append((prefix + segs, local or segs[-1]))
+
+    walk((), tree)
+    return leaves
+
+
+def kit_reexports(parsed_files: list[ParsedRustFile]) -> tuple[set[str], set[str], list[str]]:
+    """What neo-ui re-exports kit types as (`pub use gpui_kit::a::B;`, `::{B, C as D}`), the kit's
+    names of those types, and the re-exports of a type `KIT_NEVER_REEXPORTED` lists."""
     names: set[str] = set()
+    kit_names: set[str] = set()
+    refused: list[str] = []
     for pf in parsed_files:
         if pf.is_test_only or pf.crate_name != "ui":
             continue
-        for m in PUB_USE_KIT_RE.finditer(pf.prod_code_only):
-            tree = m.group(1)
-            leaves = tree[tree.index("{") + 1 : tree.rindex("}")].split(",") if "{" in tree else [tree]
-            for leaf in leaves:
-                leaf = leaf.strip()
-                if not leaf:
+        code = pf.prod_code_only
+        for m in PUB_USE_KIT_RE.finditer(code):
+            for path, local in use_tree_leaves(m.group(1)):
+                if path[-1] in KIT_NEVER_REEXPORTED:
+                    lineno = code.count("\n", 0, m.start()) + 1
+                    refused.append(
+                        f"kit-in-api: {pf.rel}:{lineno}: re-exports the kit's `{path[-1]}`, which neo-ui "
+                        f"wraps; give apps neo-ui's own type instead"
+                    )
                     continue
-                parts = leaf.split()
-                name = parts[-1] if len(parts) == 3 and parts[1] == "as" else leaf.split("::")[-1]
-                names.add(name.strip())
-    return names
+                names.add(local)
+                kit_names.add(path[-1])
+    return names, kit_names, refused
+
+
+def kit_types_imported(code: str, reexported_kit: set[str]) -> dict[str, str]:
+    """The names a file gives the kit's component-layer types it imports (`BaseButton` for the
+    kit's `Button`), by local name, leaving out those neo-ui re-exports and `as _` imports."""
+    local_names: dict[str, str] = {}
+    for m in USE_KIT_RE.finditer(code):
+        for path, local in use_tree_leaves(m.group(1)):
+            name = path[-1]
+            if path[0] not in KIT_LAYERS or local == "_" or not name[:1].isupper():
+                continue
+            if name in reexported_kit:
+                continue
+            local_names[local] = name
+    return local_names
 
 
 def is_deprecated_item(code: str, start: int) -> bool:
@@ -1526,41 +1609,143 @@ def is_deprecated_item(code: str, start: int) -> bool:
     return re.search(r"#\s*\[\s*deprecated\b", code[before + 1 : start]) is not None
 
 
+def item_body(code: str, start: int) -> tuple[int, int] | None:
+    """The span between the braces of the item at `start`'s body, when it has one."""
+    open_at = start + len(pub_item_signature(code, start))
+    if open_at >= len(code) or code[open_at] != "{":
+        return None
+    depth = 0
+    for k in range(open_at, len(code)):
+        if code[k] == "{":
+            depth += 1
+        elif code[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return open_at + 1, k
+    return open_at + 1, len(code)
+
+
+def split_top_level(text: str, base: int) -> list[tuple[int, str]]:
+    """`text` split at the commas outside any bracket, each part with its offset (`base` + start)."""
+    parts: list[tuple[int, str]] = []
+    depth, begin = 0, 0
+    for k, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "<":
+            depth += 1
+        elif ch == ">" and (k == 0 or text[k - 1] not in "-="):
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append((base + begin, text[begin:k]))
+            begin = k + 1
+    parts.append((base + begin, text[begin:]))
+    return parts
+
+
+VARIANT_NAME_RE = re.compile(r"^\s*(?:#\s*\[[^\]]*\]\s*)*([A-Za-z_][A-Za-z0-9_]*)", re.S)
+PUB_FIELD_RE = re.compile(r"^\s*(?:#\s*\[[^\]]*\]\s*)*pub\s+([A-Za-z_][A-Za-z0-9_]*)\s*:", re.S)
+TRAIT_ITEM_RE = re.compile(r"(?<![A-Za-z0-9_])(fn|type|const)\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def public_api_texts(code: str) -> list[tuple[int, str, str, str]]:
+    """What a file shows of its API, as (offset, what it is, the item it belongs to, its text): the
+    signatures of its public items, the `pub` fields of its public structs, the variants of its
+    public enums, the items of its public traits, and its `pub type`, `const` and `static`."""
+    texts: list[tuple[int, str, str, str]] = []
+    for m in PUB_API_ITEM_RE.finditer(code):
+        kind, name = m.group(1), m.group(2)
+        signature = pub_item_signature(code, m.start())
+        if kind == "struct":
+            signature = private_tuple_fields_dropped(signature)
+        texts.append((m.start(), f"pub {kind} {name}", name, signature))
+        body = item_body(code, m.start()) if kind in ("struct", "enum", "trait") else None
+        if body is None:
+            continue
+        inside = code[body[0] : body[1]]
+        if kind == "struct":
+            for at, field in split_top_level(inside, body[0]):
+                fm = PUB_FIELD_RE.match(field)
+                if fm:
+                    texts.append((at, f"field `{name}::{fm.group(1)}`", name, field[fm.end() :]))
+        elif kind == "enum":
+            for at, variant in split_top_level(inside, body[0]):
+                vm = VARIANT_NAME_RE.match(variant)
+                if vm:
+                    # What the variant carries, not its name (a `ContextMenu` event is no kit menu).
+                    texts.append((at, f"variant `{name}::{vm.group(1)}`", name, variant[vm.end() :]))
+        else:
+            depth = 0
+            last = 0
+            for im in TRAIT_ITEM_RE.finditer(inside):
+                for ch in inside[last : im.start()]:
+                    if ch in "{([":
+                        depth += 1
+                    elif ch in "})]":
+                        depth -= 1
+                last = im.start()
+                if depth == 0:
+                    item = pub_item_signature(code, body[0] + im.start())
+                    texts.append((body[0] + im.start(), f"`{name}::{im.group(2)}`", name, item))
+    for m in PUB_API_VALUE_RE.finditer(code):
+        kind, name = m.group(1), m.group(2)
+        text = pub_item_signature(code, m.start())
+        if kind != "type":
+            # Its type, not the expression that gives its value.
+            text = text.split("=", 1)[0]
+        texts.append((m.start(), f"pub {kind} {name}", name, text))
+    return texts
+
+
+def kit_types_named(text: str, imported: dict[str, str], reexported: set[str], reexported_kit: set[str]) -> list[str]:
+    """The kit types `text` names that neo-ui does not re-export, as the kit calls them."""
+    found = set(KIT_API_TYPES_RE.findall(text)) - reexported
+    for m in RUST_IDENT_RE.finditer(text):
+        kit_name = imported.get(m.group(0))
+        if kit_name:
+            found.add(kit_name if kit_name == m.group(0) else f"{kit_name} (as {m.group(0)})")
+    for m in KIT_LAYER_PATH_RE.finditer(text):
+        if m.group(1) not in reexported_kit:
+            found.add(m.group(1))
+    return sorted(found)
+
+
 def check_no_kit_in_api(
     parsed_files: list[ParsedRustFile], errors: list[str], warnings: list[str], *, strict: bool
 ) -> None:
     """neo-ui's public items name none of the kit's component types it does not re-export."""
-    found: list[str] = []
+    reexported, reexported_kit, found = kit_reexports(parsed_files)
     allowed_hits: set[tuple[str, str]] = set()
-    reexported = kit_reexports(parsed_files)
-    scanned = 0
+    scanned = members = 0
     for pf in parsed_files:
         if pf.is_test_only or pf.crate_name != "ui":
             continue
         scanned += 1
         code = pf.prod_code_only
         allowed = KIT_API_ALLOWED.get(pf.rel, ())
-        for m in PUB_API_ITEM_RE.finditer(code):
-            signature = pub_item_signature(code, m.start())
-            if m.group(1) == "struct":
-                signature = private_tuple_fields_dropped(signature)
-            kit_types = sorted(set(KIT_API_TYPES_RE.findall(signature)) - reexported)
+        imported = kit_types_imported(code, reexported_kit)
+        texts = public_api_texts(code)
+        owners = {name: at for at, what, name, _ in texts if what.startswith("pub ")}
+        for at, what, owner, text in texts:
+            if not what.startswith("pub "):
+                members += 1
+            kit_types = kit_types_named(text, imported, reexported, reexported_kit)
             if not kit_types:
                 continue
-            lineno = code.count("\n", 0, m.start()) + 1
-            if m.group(2) in allowed:
-                allowed_hits.add((pf.rel, m.group(2)))
-                if not is_deprecated_item(code, m.start()):
+            lineno = code.count("\n", 0, at) + 1
+            if owner in allowed:
+                allowed_hits.add((pf.rel, owner))
+                if not is_deprecated_item(code, owners.get(owner, at)):
                     found.append(
-                        f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` is listed in "
-                        f"KIT_API_ALLOWED but not `#[deprecated]`; only deprecated shims may name "
-                        f"{', '.join(kit_types)}"
+                        f"kit-in-api: {pf.rel}:{lineno}: `{owner}` is listed in KIT_API_ALLOWED but not "
+                        f"`#[deprecated]`; only deprecated shims may name {', '.join(kit_types)}"
                     )
                 continue
             found.append(
-                f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` names "
-                f"{', '.join(kit_types)}; take neo-ui's own types instead, or re-export the kit's "
-                f"under a neo-ui path"
+                f"kit-in-api: {pf.rel}:{lineno}: {what} names {', '.join(kit_types)}; take neo-ui's own "
+                f"types instead, or re-export the kit's under a neo-ui path"
             )
     # An entry whose item no longer names a kit type (or is gone) comes off the list.
     for rel, names in KIT_API_ALLOWED.items():
@@ -1571,9 +1756,9 @@ def check_no_kit_in_api(
         (errors if strict else warnings).extend(found)
     else:
         print(
-            f"[ok] kit-in-api check: {scanned} neo-ui files, no public item names a kit type neo-ui does "
-            f"not re-export ({len(reexported)} re-exported; {len(allowed_hits)} deprecated shims listed "
-            f"in KIT_API_ALLOWED)"
+            f"[ok] kit-in-api check: {scanned} neo-ui files, no public item, field, variant or trait item "
+            f"({members} members read) names a kit type neo-ui does not re-export ({len(reexported)} "
+            f"re-exported; {len(allowed_hits)} deprecated shims listed in KIT_API_ALLOWED)"
         )
 
 

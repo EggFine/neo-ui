@@ -364,10 +364,10 @@ grid:
     en: Insert function
     zh-CN: 插入函数
   expand:
-    en: Expand Formula Bar
+    en: Expand the formula bar
     zh-CN: 展开编辑栏
   collapse:
-    en: Collapse Formula Bar
+    en: Collapse the formula bar
     zh-CN: 折叠编辑栏
   functions:
     en: Functions

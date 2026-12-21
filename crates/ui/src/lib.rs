@@ -10,6 +10,13 @@
 //! the chosen `Look`. The shell pieces (`neo_chrome`, `neo_settings`) and the
 //! shell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)
 //! are built from the same parts.
+//!
+//! `use neo_ui::prelude::*;` brings in the traits and the common controls.
+//! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
+//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`] and
+//! [`chrome`] (the window chrome of [`neo_chrome`], with the options a
+//! window drawing its own title bar opens with). Everything that was at the
+//! root before these modules came stays there too.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
@@ -20,12 +27,13 @@ mod checkbox;
 mod collapse;
 mod colour;
 mod confirm;
+mod copy;
 mod error_localize;
 mod field;
 pub mod format;
-mod input;
+pub mod input;
 mod kbd;
-mod motion;
+pub mod motion;
 pub mod neo_chrome;
 pub mod neo_settings;
 mod overlay_motion;
@@ -33,10 +41,10 @@ mod overlays;
 mod page_tabs;
 mod progress;
 mod question;
-mod reveal;
+pub mod reveal;
 pub mod ribbon;
 mod save_bar;
-mod scroll;
+pub mod scroll;
 mod search_field;
 mod segmented;
 mod select;
@@ -52,6 +60,13 @@ mod skeleton;
 mod spinner;
 mod toast;
 
+pub mod chrome;
+pub mod focus;
+pub mod icon;
+pub mod menu;
+pub mod prelude;
+pub mod shortcut;
+
 neo_i18n::define_crate_text_macro!(ui_text);
 
 pub use button::Button;
@@ -59,6 +74,7 @@ pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
 pub use colour::{ColourPicked, ColourPicker};
 pub use confirm::Confirm;
+pub use copy::CopyButton;
 pub use error_localize::localize_backend_error;
 pub use field::{Field, FieldSet, field, field_grid, field_set, fields};
 pub use input::{Input, Textarea};
@@ -102,6 +118,11 @@ pub use dialog::{Dialog, DialogFooter};
 pub use skeleton::{Skeleton, SkeletonGroup};
 pub use spinner::Spinner;
 pub use toast::{Toast, ToastKind};
+
+/// What a popover or a menu needs of the thing that opens it: to show that
+/// it is open. [`Button`], [`ribbon::RibbonButton`], [`Choice`] and
+/// [`neo_chrome::ChannelPill`] have it.
+pub use gpui_kit::component::Selectable;
 
 use std::time::Duration;
 

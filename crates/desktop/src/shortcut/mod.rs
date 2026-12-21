@@ -82,6 +82,98 @@ pub struct DesktopShortcutSpec {
     pub macos_kind: MacOsShortcutKind,
 }
 
+impl DesktopShortcutSpec {
+    /// A shortcut called `display_name` that starts `exe_path`, with `id` naming
+    /// its cached icon. It has no description, arguments, categories or icon,
+    /// starts in the executable's folder, falls back to the name `"Shortcut"`
+    /// when `display_name` leaves nothing for a file name, and is a `.command`
+    /// script on macOS; a `with_*` setter changes each.
+    pub fn new(
+        id: impl Into<String>,
+        display_name: impl Into<String>,
+        exe_path: impl Into<PathBuf>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            display_name: display_name.into(),
+            description: String::new(),
+            exe_path: exe_path.into(),
+            args: Vec::new(),
+            working_dir: None,
+            categories: String::new(),
+            icon_rgba: None,
+            icon_path_override: None,
+            icon_cache_dir: None,
+            fallback_stem: "Shortcut".to_string(),
+            macos_bundle_id_prefix: String::new(),
+            macos_kind: MacOsShortcutKind::CommandScript,
+        }
+    }
+
+    /// The shortcut's description: its tooltip, and `Comment=` on Linux.
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
+    }
+
+    /// The arguments the executable is started with.
+    pub fn with_args(mut self, args: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.args = args.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The folder it starts in, in place of the executable's.
+    pub fn with_working_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.working_dir = Some(dir.into());
+        self
+    }
+
+    /// FreeDesktop `Categories=`, such as `"Office;"`.
+    pub fn with_categories(mut self, categories: impl Into<String>) -> Self {
+        self.categories = categories.into();
+        self
+    }
+
+    /// Its icon, as raw RGBA8 pixels `width` by `height`, written into the
+    /// [cache folder](Self::with_icon_cache_dir), which it then needs.
+    pub fn with_icon_rgba(mut self, width: u32, height: u32, rgba: Vec<u8>) -> Self {
+        self.icon_rgba = Some((width, height, rgba));
+        self
+    }
+
+    /// An icon file that is there already (`.ico` on Windows, `.png` on
+    /// Linux), for when it has no [pixels](Self::with_icon_rgba).
+    pub fn with_icon_path_override(mut self, path: impl Into<PathBuf>) -> Self {
+        self.icon_path_override = Some(path.into());
+        self
+    }
+
+    /// The folder its icon is cached in, under `shortcut-icons`.
+    pub fn with_icon_cache_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.icon_cache_dir = Some(dir.into());
+        self
+    }
+
+    /// The file name it takes when `display_name` leaves nothing for one.
+    pub fn with_fallback_stem(mut self, stem: impl Into<String>) -> Self {
+        self.fallback_stem = stem.into();
+        self
+    }
+
+    /// What its bundle id starts with when it is an
+    /// [app bundle](MacOsShortcutKind::AppBundle) on macOS.
+    pub fn with_macos_bundle_id_prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.macos_bundle_id_prefix = prefix.into();
+        self
+    }
+
+    /// What it is on macOS: a `.command` script or a `.app` bundle.
+    pub fn with_macos_kind(mut self, kind: MacOsShortcutKind) -> Self {
+        self.macos_kind = kind;
+        self
+    }
+}
+
 /// Result returned after creating a desktop shortcut.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DesktopShortcutReport {
@@ -450,6 +542,49 @@ mod tests {
             office.ends_with("Terminal=false\nCategories=Office;\n"),
             "{office}"
         );
+    }
+
+    #[test]
+    fn new_and_the_setters_make_the_spec_a_literal_does() {
+        let literal = DesktopShortcutSpec {
+            id: "doc-1".to_string(),
+            display_name: "Report".to_string(),
+            description: "Open Report".to_string(),
+            exe_path: PathBuf::from("/usr/bin/notes"),
+            args: vec!["--open=doc-1".to_string()],
+            working_dir: Some(PathBuf::from("/srv/docs")),
+            categories: "Office;".to_string(),
+            icon_rgba: Some((1, 1, vec![0, 0, 0, 255])),
+            icon_path_override: Some(PathBuf::from("/srv/docs/report.png")),
+            icon_cache_dir: Some(PathBuf::from("/srv/cache")),
+            fallback_stem: "Document".to_string(),
+            macos_bundle_id_prefix: "com.example.shortcut".to_string(),
+            macos_kind: MacOsShortcutKind::AppBundle,
+        };
+        let built = DesktopShortcutSpec::new("doc-1", "Report", "/usr/bin/notes")
+            .with_description("Open Report")
+            .with_args(["--open=doc-1"])
+            .with_working_dir("/srv/docs")
+            .with_categories("Office;")
+            .with_icon_rgba(1, 1, vec![0, 0, 0, 255])
+            .with_icon_path_override("/srv/docs/report.png")
+            .with_icon_cache_dir("/srv/cache")
+            .with_fallback_stem("Document")
+            .with_macos_bundle_id_prefix("com.example.shortcut")
+            .with_macos_kind(MacOsShortcutKind::AppBundle);
+        assert_eq!(format!("{built:?}"), format!("{literal:?}"));
+
+        let plain = DesktopShortcutSpec::new("doc-1", "", "/usr/bin/notes");
+        assert!(plain.args.is_empty() && plain.working_dir.is_none());
+        assert!(plain.icon_rgba.is_none() && plain.icon_cache_dir.is_none());
+        assert_eq!(plain.macos_kind, MacOsShortcutKind::CommandScript);
+        // An empty name still makes a file name.
+        assert_eq!(
+            sanitize_shortcut_filename(&plain.display_name, &plain.fallback_stem),
+            "Shortcut"
+        );
+        let entry = format_linux_desktop_entry(&plain, None).expect("entry");
+        assert!(entry.contains("Name=Shortcut\n") && entry.contains("Exec=/usr/bin/notes\n"));
     }
 
     #[cfg(windows)]

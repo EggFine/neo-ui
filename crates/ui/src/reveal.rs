@@ -48,6 +48,48 @@ impl RevealOrigin {
     pub fn from_point(at: Option<Point<Pixels>>) -> Self {
         at.map_or(Self::FromCorner, Self::From)
     }
+
+    /// From where `click` landed: the theme card or the toggle that was
+    /// clicked. A press from the keyboard has nowhere it landed, so it
+    /// opens from the corner.
+    pub fn from_click(click: &ClickEvent) -> Self {
+        if click.is_keyboard() {
+            Self::FromCorner
+        } else {
+            Self::From(click.position())
+        }
+    }
+
+    /// From where the pointer is, for a change that was not a click on the
+    /// thing itself, such as a pick from a menu. From the corner when the
+    /// keyboard made the change (the pointer is wherever it was last left)
+    /// or the pointer is not over the window.
+    pub fn from_pointer(window: &Window) -> Self {
+        if window.last_input_was_keyboard() {
+            return Self::FromCorner;
+        }
+        let at = window.mouse_position();
+        let viewport = window.viewport_size();
+        // A window the pointer has not yet been over says (0, 0).
+        let over = at.x >= px(0.)
+            && at.y >= px(0.)
+            && at.x <= viewport.width
+            && at.y <= viewport.height
+            && (at.x > px(0.) || at.y > px(0.));
+        if over {
+            Self::From(at)
+        } else {
+            Self::FromCorner
+        }
+    }
+
+    /// The point it opens from, when it is one.
+    pub(crate) fn point(self) -> Option<Point<Pixels>> {
+        match self {
+            Self::From(at) => Some(at),
+            Self::FromCorner | Self::None => None,
+        }
+    }
 }
 
 /// Whether changing from `was` to `next` plays the reveal: only under full
@@ -445,5 +487,82 @@ mod tests {
             ThemeReveal::new().lasting(Duration::from_secs(3)).lasts(),
             Duration::from_secs(3)
         );
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_click_opens_it_where_it_landed_and_a_key_from_the_corner() {
+        let at = point(px(320.), px(48.));
+        let mouse = ClickEvent::Mouse(MouseClickEvent {
+            down: MouseDownEvent {
+                position: at,
+                ..Default::default()
+            },
+            up: MouseUpEvent {
+                position: at,
+                ..Default::default()
+            },
+        });
+        assert_eq!(RevealOrigin::from_click(&mouse), RevealOrigin::From(at));
+        let key = ClickEvent::Keyboard(KeyboardClickEvent {
+            bounds: Bounds::new(at, size(px(40.), px(20.))),
+            ..Default::default()
+        });
+        assert_eq!(RevealOrigin::from_click(&key), RevealOrigin::FromCorner);
+        // What `click_reveal_origin` gives is its point.
+        assert_eq!(RevealOrigin::from_click(&mouse).point(), Some(at));
+        assert_eq!(RevealOrigin::from_click(&key).point(), None);
+    }
+}
+
+// Kept apart from `tests`, whose glob import brings GPUI's `test` attribute.
+#[cfg(test)]
+mod pointer {
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, Modifiers, Render, Styled, TestAppContext,
+        VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px, size,
+    };
+
+    use super::RevealOrigin;
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full()
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn the_pointer_is_where_it_opens_until_the_keyboard_moves(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(400.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page),
+                )
+            })
+            .await
+            .expect("open test window");
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let origin = |visual: &mut VisualTestContext| {
+            visual.update(|window, _| RevealOrigin::from_pointer(window))
+        };
+        // Not yet over the window.
+        assert_eq!(origin(&mut visual), RevealOrigin::FromCorner);
+
+        let at = point(px(120.), px(80.));
+        visual.simulate_mouse_move(at, None, Modifiers::default());
+        assert_eq!(origin(&mut visual), RevealOrigin::From(at));
+
+        visual.simulate_keystrokes("a");
+        assert_eq!(origin(&mut visual), RevealOrigin::FromCorner);
     }
 }

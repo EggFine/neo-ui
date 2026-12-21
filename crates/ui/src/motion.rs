@@ -10,10 +10,20 @@
 //!   horizontal or vertical travel over `BASE = 180ms ease_out_quint`, rapid key-change
 //!   guard `< 250ms`, fade-only on `Motion::Reduced`, instant on `Motion::Off`, and
 //!   strictly `0` idle frames once settled).
+//!
+//! The shell's other motion is here too: [`OverlayPhase`] and
+//! [`OverlayMotion`] for an overlay that eases in and out, [`SidebarFold`]
+//! for a sidebar that folds to a rail of icons, and the kit's
+//! [`TransitionId`] and [`Interpolate`] that a transition of one's own is
+//! keyed by and eases.
+
+pub use crate::overlay_motion::{OverlayMotion, OverlayPhase};
+pub use crate::sidebar_fold::{SidebarFold, SidebarFoldSample};
+pub use gpui_kit::base::{Interpolate, TransitionId};
 
 use std::time::{Duration, Instant};
 
-use gpui_kit::base::{Interpolate, ReducedMotion, Transition, TransitionId, transition};
+use gpui_kit::base::{ReducedMotion, Transition, transition};
 use gpui_kit::*;
 use neo_look::{BASE, Motion, ease_out_quint};
 

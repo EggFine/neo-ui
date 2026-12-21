@@ -23,7 +23,7 @@ h_flex()
                                 this.album = next.into();
                                 cx.notify();
                             });
-                            window.close_dialog(cx);
+                            Dialog::close(window, cx);
                         });
                     dialog
                         .title("重命名相册")

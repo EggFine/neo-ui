@@ -362,6 +362,13 @@ sample:
     note:
       en: cx.listener hands the view to the handler, to change its state and redraw.
       zh-CN: cx.listener 把视图交给回调，在里面改状态再重绘。
+  button_caret_copy:
+    title:
+      en: Opens a menu, copies
+      zh-CN: 打开菜单、复制
+    note:
+      en: .caret() adds the arrow that says a button opens a menu or a popover. CopyButton copies what it is given and shows Copied for a moment.
+      zh-CN: .caret() 加上一个小箭头，说明按钮会打开菜单或浮层。CopyButton 复制给它的内容，然后短暂显示“已复制”。
   switch_basic:
     title:
       en: Switch

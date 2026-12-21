@@ -99,6 +99,15 @@ impl Dialog {
         })
     }
 
+    /// Closes the dialog on top, the one opened last: for a button of the
+    /// app's own that has done what the dialog was for, such as Save. It
+    /// does not run [`Self::on_close`], and it closes a [busy](Self::busy)
+    /// dialog too. The focus goes back to where it was before the dialog
+    /// opened; nothing happens when no dialog is open.
+    pub fn close(window: &mut Window, cx: &mut App) {
+        window.close_dialog(cx);
+    }
+
     /// The question or the task, such as `Rename "Survival"`. It names the
     /// dialog for a screen reader too.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
@@ -184,8 +193,8 @@ impl Dialog {
 
     /// Runs when it closes, to let go of what it held: by Escape, a click
     /// outside, its close button, `Enter`, or the footer's Cancel or Close.
-    /// A button of the app's own that closes it with `window.close_dialog`
-    /// does not run it; that button already knows what it did.
+    /// A button of the app's own that closes it with [`Dialog::close`] does
+    /// not run it; that button already knows what it did.
     pub fn on_close(
         mut self,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -617,6 +626,54 @@ mod tests {
         .expect("window is open");
         settle(window, cx);
         cx.update_window(window, |_, window, cx| window.press("escape", cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!is_open(window, cx));
+    }
+
+    #[gpui_kit::test]
+    async fn close_shuts_the_top_dialog_without_its_on_close(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        let closed = Rc::new(Cell::new(0));
+        // A busy one under a plain one, each with a body to find it by.
+        for (busy, body) in [(true, "under"), (false, "over")] {
+            let closed = closed.clone();
+            cx.update_window(window, |_, window, cx| {
+                Dialog::open(window, cx, move |dialog, _, _| {
+                    let closed = closed.clone();
+                    dialog
+                        .title("导出")
+                        .busy(busy)
+                        .on_close(move |_, _, _| closed.set(closed.get() + 1))
+                        .child(div().id(body).test_support().h(px(20.)))
+                });
+            })
+            .expect("window is open");
+            settle(window, cx);
+        }
+        let shown = |body: &'static str, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, _| window.try_find(body).is_some())
+                .expect("window is open")
+        };
+        assert!(shown("under", cx) && shown("over", cx));
+
+        cx.update_window(window, |_, window, cx| Dialog::close(window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!shown("over", cx), "the one on top closed");
+        assert!(
+            shown("under", cx) && is_open(window, cx),
+            "and only that one"
+        );
+        // Nothing the user does closes a busy dialog, but the app can.
+        cx.update_window(window, |_, window, cx| Dialog::close(window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!is_open(window, cx));
+        assert!(!shown("under", cx));
+        assert_eq!(closed.get(), 0, "on_close is for the dialog's own ways out");
+        // With none open, nothing happens.
+        cx.update_window(window, |_, window, cx| Dialog::close(window, cx))
             .expect("window is open");
         settle(window, cx);
         assert!(!is_open(window, cx));

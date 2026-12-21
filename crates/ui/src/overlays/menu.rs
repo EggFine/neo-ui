@@ -23,8 +23,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{
-    ContextMenu, ContextMenuExt as KitContextMenuExt, DropdownMenu as KitDropdownMenu, PopupMenu,
-    PopupMenuItem,
+    ContextMenuExt as KitContextMenuExt, DropdownMenu as KitDropdownMenu, PopupMenu, PopupMenuItem,
 };
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Side, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -540,19 +539,154 @@ impl<T: DropdownMenu> KitDropdownMenu for Trigger<T> {}
 /// corner on Shift+F10 while the focus is in it.
 pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized {
     /// Opens the menu `builder` fills on a right click.
+    ///
+    /// What comes back is still the element ([`ContextMenuArea`]): it can be
+    /// styled further and given children and handlers. One with no id keeps
+    /// its menu by where this is called, so the rows one call draws share
+    /// it, as they share their look.
     #[track_caller]
     fn context_menu(
         self,
         builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
-    ) -> ContextMenu<Self> {
-        KitContextMenuExt::context_menu(self, move |popup, window, cx| {
-            let cx: &mut App = cx;
-            builder(Menu::default(), window, cx).into_popup(popup, window, cx)
-        })
+    ) -> ContextMenuArea<Self> {
+        ContextMenuArea {
+            element: Some(self),
+            builder: Rc::new(builder),
+            caller: std::panic::Location::caller(),
+            namespace: None,
+            spare: None,
+        }
     }
 }
 
 impl<E: InteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
+
+/// An element with the menu it opens on a right click, made by
+/// [`ContextMenuExt::context_menu`]. The styles, children and handlers given
+/// to it are the element's own.
+pub struct ContextMenuArea<E> {
+    /// Until it is laid out, when the kit's menu takes it.
+    element: Option<E>,
+    builder: Builder,
+    /// Where [`ContextMenuExt::context_menu`] was called.
+    caller: &'static std::panic::Location<'static>,
+    /// For an element with no id, where it was made: the kit's menu names
+    /// itself by where it is made, which is here for every area, so each is
+    /// drawn inside a namespace of its caller's instead.
+    namespace: Option<ElementId>,
+    /// What `Styled` and `InteractiveElement` would hand out once the
+    /// element has gone to the kit's menu: nothing asks for them then.
+    spare: Option<Box<Spare>>,
+}
+
+#[derive(Default)]
+struct Spare {
+    style: StyleRefinement,
+    interactivity: Interactivity,
+}
+
+impl<E> ContextMenuArea<E> {
+    /// Runs `f` in the area's namespace, if it has one.
+    fn within<R>(&self, window: &mut Window, f: impl FnOnce(&mut Window) -> R) -> R {
+        match self.namespace.clone() {
+            Some(namespace) => window.with_element_namespace(namespace, f),
+            None => f(window),
+        }
+    }
+}
+
+impl<E: Styled> Styled for ContextMenuArea<E> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        match &mut self.element {
+            Some(element) => element.style(),
+            None => &mut self.spare.get_or_insert_with(Box::default).style,
+        }
+    }
+}
+
+impl<E: ParentElement> ParentElement for ContextMenuArea<E> {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        if let Some(element) = &mut self.element {
+            element.extend(elements);
+        }
+    }
+}
+
+impl<E: InteractiveElement> InteractiveElement for ContextMenuArea<E> {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        match &mut self.element {
+            Some(element) => element.interactivity(),
+            None => &mut self.spare.get_or_insert_with(Box::default).interactivity,
+        }
+    }
+}
+
+impl<E: StatefulInteractiveElement> StatefulInteractiveElement for ContextMenuArea<E> {}
+
+impl<E> Element for ContextMenuArea<E>
+where
+    E: InteractiveElement + ParentElement + Styled + IntoElement + 'static,
+{
+    type RequestLayoutState = AnyElement;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        Some(self.caller)
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, AnyElement) {
+        let Some(mut element) = self.element.take() else {
+            let mut empty = Empty.into_any_element();
+            return (empty.request_layout(window, cx), empty);
+        };
+        if element.interactivity().element_id.is_none() {
+            self.namespace = Some(ElementId::CodeLocation(*self.caller));
+        }
+        let builder = self.builder.clone();
+        let mut drawn = KitContextMenuExt::context_menu(element, move |popup, window, cx| {
+            let cx: &mut App = cx;
+            builder(Menu::default(), window, cx).into_popup(popup, window, cx)
+        })
+        .into_any_element();
+        let layout = self.within(window, |window| drawn.request_layout(window, cx));
+        (layout, drawn)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        drawn: &mut AnyElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.within(window, |window| drawn.prepaint(window, cx));
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        drawn: &mut AnyElement,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.within(window, |window| drawn.paint(window, cx));
+    }
+}
 
 /// A [`Menu`] open at a point of the window that its owner chooses, rather
 /// than where the pointer was right-clicked or under an element's corner:

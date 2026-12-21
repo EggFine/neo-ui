@@ -12,8 +12,8 @@
 //! those in.
 
 pub use crate::overlays::{
-    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu, menu_picker,
-    more_button, track_open_row,
+    ContextMenuArea, ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu,
+    menu_picker, more_button, track_open_row,
 };
 
 /// Which side of a row its check mark stands on: [`Menu::check_side`].

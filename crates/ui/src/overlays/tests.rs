@@ -827,3 +827,170 @@ fn the_kits_menu_trait_in_scope_leaves_dropdown_menu_neo_uis() {
         crate::ribbon::RibbonButton::new("both-ribbon", IconName::Square, "两个")
             .dropdown_menu(|menu: Menu, _, _| menu.item("一"));
 }
+
+/// Right-click areas: two with no id side by side, one given its handler
+/// and size after its menu, and one holding a button.
+struct Areas {
+    clicks: usize,
+}
+
+impl Render for Areas {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .id("pair")
+                    .test_support()
+                    .flex()
+                    .w(px(200.))
+                    .h(px(40.))
+                    .child(div().w(px(100.)).h(px(40.)).context_menu(|menu, _, _| {
+                        menu.accessibility_label("左边").item("左边的命令")
+                    }))
+                    .child(div().w(px(100.)).h(px(40.)).context_menu(|menu, _, _| {
+                        menu.accessibility_label("右边").item("右边的命令")
+                    })),
+            )
+            .child(
+                div()
+                    .id("clickable")
+                    .test_support()
+                    .context_menu(|menu, _, _| menu.item("属性"))
+                    .w(px(120.))
+                    .h(px(30.))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.clicks += 1;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .id("keyed")
+                    .w(px(160.))
+                    .context_menu(|menu, _, _| menu.accessibility_label("按键").item("打开"))
+                    .child(Button::new("inside").label("里面")),
+            )
+    }
+}
+
+async fn open_areas(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Areas>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Areas { clicks: 0 });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(360.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// The label of the one menu open.
+fn open_menu(window: &Window) -> Option<String> {
+    let menus = window.find_all_by_role(Role::Menu);
+    assert!(menus.len() <= 1, "one menu at most is open");
+    menus
+        .first()
+        .and_then(|menu| menu.label().map(str::to_owned))
+}
+
+fn right_click_at(window: AnyWindowHandle, x: f32, cx: &mut TestAppContext) {
+    cx.update_window(window, |_, window, cx| {
+        let options = gpui_kit::test::ClickOptions::new()
+            .with_offset(gpui_kit::point(px(x), px(20.)))
+            .with_button(gpui_kit::MouseButton::Right);
+        window.click_with_options("pair", options, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn areas_with_no_id_keep_menus_of_their_own(cx: &mut TestAppContext) {
+    let (window, _) = open_areas(cx).await;
+    right_click_at(window, 50., cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(open_menu(window).as_deref(), Some("左边"));
+        window.press("escape", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    right_click_at(window, 150., cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(open_menu(window).as_deref(), Some("右边"));
+        assert!(window.try_find_by_label("右边的命令").is_some());
+        assert!(window.try_find_by_label("左边的命令").is_none());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn an_area_takes_handlers_and_styles_after_its_menu(cx: &mut TestAppContext) {
+    let (window, view) = open_areas(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        let bounds = window.find("clickable").bounds();
+        assert_eq!(bounds.size.width, px(120.));
+        window.click("clickable", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).clicks, 1));
+    cx.update_window(window, |_, window, cx| window.right_click("clickable", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find_by_label("属性").is_some());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(view.read(cx).clicks, 1, "a right click is no click"));
+}
+
+#[gpui_kit::test]
+async fn shift_f10_opens_the_menu_of_the_area_with_the_focus(cx: &mut TestAppContext) {
+    let (window, _) = open_areas(cx).await;
+    cx.update_window(window, |_, window, cx| window.click("inside", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(open_menu(window), None);
+        window.press("shift-f10", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(open_menu(window).as_deref(), Some("按键"));
+    })
+    .expect("window is open");
+}
+
+/// An area is known by where `context_menu` was called, through the trait
+/// as well: what names the menu of an element with no id.
+#[::core::prelude::v1::test]
+fn an_area_is_known_by_where_its_menu_was_given() {
+    use gpui_kit::Element as _;
+
+    let line = line!() + 1;
+    let area = div().context_menu(|menu, _, _| menu.item("一"));
+    let caller = area.source_location().expect("an area knows its caller");
+    assert_eq!((caller.file(), caller.line()), (file!(), line));
+}

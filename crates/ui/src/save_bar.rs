@@ -558,7 +558,7 @@ impl RenderOnce for SaveBar {
             .unwrap_or_else(|| SharedString::from(t!("save_bar.save").into_owned()));
         let save_hint = self
             .save_hint
-            .unwrap_or_else(|| SharedString::from(t!("save_bar.save_hint").into_owned()));
+            .unwrap_or_else(|| crate::with_shortcut(&save_label, "Ctrl+S"));
 
         let disable_actions = !self.dirty || self.saving || show_saved || is_leaving;
         let disable_save = disable_actions || self.blocked_reason.is_some();

@@ -2,11 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared GPUI–Tokio runtime bridge and concurrency primitives for NeoCraft (`NCL`) and
-//! NeoServer (`NSL`).
-//!
-//! This crate consolidates the runtime plumbing that both `neocraft-backend` and
-//! `neocraft-server-backend` rely on:
+//! The GPUI–Tokio runtime bridge and the concurrency primitives an app built on
+//! neo-ui needs between its interface and its async back end:
 //! - [`bridge`]: [`TokioBridge`] (`Arc<Runtime>` management + GPUI foreground dispatch) and
 //!   [`Settled`] / [`settle`] / [`settle_result`] / [`settle_string`] / [`settle_anyhow`].
 //! - [`task_control`]: Cooperative hierarchical [`TaskCancellation`] and pause/resume/progress

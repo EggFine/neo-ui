@@ -1,6 +1,6 @@
 # 贡献指南
 
-谢谢你愿意帮忙。neo-ui 是 NeoCraft 和 NeoServer 共用的界面层，这份指南说明开发时要守的规矩。
+谢谢你愿意帮忙。neo-ui 是建在 GPUI Kit 上的桌面界面层，这份指南说明怎么搭开发环境、开发时要守哪些规矩。
 
 English speakers are welcome too: write issues and pull requests in English if that is easier for you.
 
@@ -11,7 +11,26 @@ English speakers are welcome too: write issues and pull requests in English if t
 
 ## 开发环境
 
-按 [NeoCraft 的“从源码构建”](https://github.com/EggFine/NeoCraft#从源码构建)装好工具链和系统依赖。neo-ui 本身是库，改动一般要在 NeoCraft 或 NeoServer 里看效果：把它们克隆到旁边，在那边运行 `python scripts/neo-deps.py link`。
+- **Rust 1.100**：装好 [rustup](https://rustup.rs/) 就行，仓库里的 `rust-toolchain.toml` 会自动选中这个版本，连同 rustfmt 和 clippy。
+- **Windows**：MSVC 生成工具（Visual Studio 里的“使用 C++ 的桌面开发”）和 Windows SDK。SDK 没有登记在注册表里时（比如便携版），把环境变量 `GPUI_FXC_PATH` 设成 SDK 里 `fxc.exe` 的完整路径。
+- **macOS**：Xcode，构建时要用它的 Metal 编译器。
+- **Linux**：窗口、字体和图形相关的开发库。Debian 和 Ubuntu 上是下面这些，和 [CI 配置](.github/workflows/ci.yml)里装的一样：
+
+  ```bash
+  sudo apt-get install pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev \
+    libxcb-shape0-dev libxcb-xfixes0-dev libxcb-render0-dev libxkbcommon-dev \
+    libxkbcommon-x11-dev libfontconfig1-dev libvulkan-dev libasound2-dev libssl-dev
+  ```
+- **Python 3**：跑护栏脚本 `scripts/check-guardrails.py` 用。
+
+neo-ui 本身是库，改动在组件展示程序里看效果：
+
+```bash
+cargo run -p neo-gallery
+cargo run -p neo-gallery -- --lang=en --dark --page=button
+```
+
+`--page=<id>` 直接打开某一页，`--dark` 或 `--light` 固定明暗，`--lang=zh-CN` 或 `--lang=en` 选语言。改了控件或外壳，就到对应的页面明暗各看一遍；新加的控件也在展示程序里加一页，示例的写法见[架构说明](docs/ARCHITECTURE.md)里 `neo-gallery` 那一行。
 
 ## 提交前要跑的检查
 
@@ -32,11 +51,11 @@ python scripts/check-guardrails.py --all-strict
 - **控件的数值取自 `neo-look`**：高度、圆角、字号、动效时长都是变量，不写字面量。
 - **`neo-runtime`、`neo-media` 禁止 `unsafe`。** 确实需要 `unsafe` 的平台代码放在 `neo-desktop` 里，每处都写清楚为什么安全。
 - **正式代码不用 `unwrap()` 和 `panic!`**（测试里可以）。
-- 改了公开接口，记得同时更新 NeoCraft 和 NeoServer 里的用法。
+- **改了公开接口**，同时改好展示程序里的示例，并在 pull request 里写清楚用到它的代码要怎么改。neo-ui 还在 0.1，接口可以变，但要让用的人知道怎么跟上。
 
 ## 界面文字
 
-- 所有界面文字写在各 crate 的 `locales/ui.yml` 里，`zh-CN` 和 `en` 两种都要写。
+- 所有界面文字写在各 crate 的 `locales/` 目录里（比如 `crates/ui/locales/ui.yml`），`zh-CN` 和 `en` 两种都要写。
 - 各产品都会用到的通用文字放 `crates/i18n/locales/common.yml`，键以 `common.` 开头。
 - 文案说人话：直接说这个按钮做什么、出了什么问题、怎么解决，不写“一站式”“极致体验”这类空话。
 - 中文用全角标点。

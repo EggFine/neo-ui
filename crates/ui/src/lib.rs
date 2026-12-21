@@ -2,12 +2,14 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! The launcher's own components.
+//! neo-ui's controls, window chrome and shell motion.
 //!
-//! Each is one of the kit's unstyled controls (`gpui_kit::base`), which owns
-//! how it behaves, dressed here the way the web interface styles its own
-//! (`src/components/ui/*.tsx` and `src/components/*.tsx`): the same heights,
-//! paddings, radii, states, and motion tokens from `neo_look`.
+//! Each control is one of the kit's unstyled controls (`gpui_kit::base`),
+//! which owns how it behaves, dressed here in neo-ui's own styling: heights,
+//! paddings, radii, states and motion all come from `neo_look`, so they follow
+//! the chosen `Look`. The shell pieces (`neo_chrome`, `neo_settings`) and the
+//! shell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)
+//! are built from the same parts.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");

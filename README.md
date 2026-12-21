@@ -136,7 +136,7 @@ neo_look::choose(look, cx);
 
 ## 开发
 
-需要 Rust 1.100（`rust-toolchain.toml` 会自动选中）。Windows 上还需要 MSVC 和 Windows SDK；如果 SDK 没有登记在注册表里，把 `GPUI_FXC_PATH` 设成 SDK 里 `fxc.exe` 的完整路径。Linux 需要的系统库见 [CI 配置](.github/workflows/ci.yml)。
+需要 Rust 1.100（`rust-toolchain.toml` 会自动选中）。Windows 上还需要 MSVC 和 Windows SDK；如果 SDK 没有登记在注册表里，把 `GPUI_FXC_PATH` 设成 SDK 里 `fxc.exe` 的完整路径。macOS 上需要 Xcode，构建时要用它的 Metal 编译器。Linux 需要的系统库列在[贡献指南](CONTRIBUTING.md#开发环境)里。
 
 ```bash
 cargo clippy --no-deps --workspace --all-targets -- -D warnings

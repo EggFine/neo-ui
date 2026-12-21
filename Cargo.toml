@@ -34,19 +34,19 @@ anyhow = "1"
 futures = "0.3"
 parking_lot = "0.12"
 hex = "0.4"
-# The same image the renderer builds; here it makes thumbnails and decodes WebP/GIF hub banners & icons.
+# The same image GPUI builds; here it makes thumbnails and decodes WebP and GIF banners and icons.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "ico"] }
-# The same reqwest the backend builds, so it is compiled once.
+# rustls, not OpenSSL (deny.toml bans openssl-sys); neo-media's image cache downloads with it.
 reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
 url = { version = "2.5", features = ["serde"] }
 urlencoding = "2.1"
 raw-window-handle = "0.6"
-# The same sysinfo the backend builds: only OS version, RAM, and process inspection.
+# Only OS version, RAM, and process inspection.
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
-# The same serde and serde_json the backend builds: theme files are the web interface's JSON.
+# Theme files (`.neotheme.json`) and desktop shortcut records.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# The same uuid the backend builds.
+# Unique temporary file names (v4); v3, v5 and serde match what apps on top enable, so it builds once.
 uuid = { version = "1", features = ["v3", "v4", "v5", "serde"] }
 sha2 = "0.10"
 dirs = "6"

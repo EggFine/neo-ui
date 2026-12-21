@@ -2,9 +2,8 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared Windows `.rc` / `.res` / SxS manifest / application icon resource
-//! generator for `neocraft-app` (NCL) and `neocraft-server-app` (NSL) `build.rs`
-//! scripts.
+//! Windows `.rc` / `.res` / SxS manifest / application icon resource
+//! generator for an app's `build.rs`.
 //!
 //! - No-op when `CARGO_CFG_TARGET_OS != "windows"`.
 //! - Dynamic Windows SDK discovery (`RC_EXE`, `PATH`, `WindowsSdkVerBinPath`,

@@ -136,7 +136,7 @@ The gallery shows every control in more ways, with code you can copy as it is.
 
 ## Development
 
-You need Rust 1.100, which `rust-toolchain.toml` selects. On Windows you also need MSVC and the Windows SDK; if the SDK is not registered, set `GPUI_FXC_PATH` to the full path of its `fxc.exe`. The system libraries Linux needs are in the [CI workflow](.github/workflows/ci.yml).
+You need Rust 1.100, which `rust-toolchain.toml` selects. On Windows you also need MSVC and the Windows SDK; if the SDK is not registered, set `GPUI_FXC_PATH` to the full path of its `fxc.exe`. On macOS you need Xcode, whose Metal compiler the build uses. The system libraries Linux needs are listed in the [contributing guide](CONTRIBUTING.md#开发环境) and installed the same way in the [CI workflow](.github/workflows/ci.yml).
 
 ```bash
 cargo clippy --no-deps --workspace --all-targets -- -D warnings

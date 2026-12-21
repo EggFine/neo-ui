@@ -2,14 +2,15 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared NeoCraft & NeoServer media pipeline.
+//! Images for an app built on neo-ui: decoding within limits, caches, and
+//! releasing GPU images once nothing draws them.
 //!
-//! Consolidates the four core media primitives shared across NCL and NSL:
+//! Four pieces:
 //! - [`lru::BoundedLru`]: `O(1)` entry- and byte-budgeted LRU cache backed by `lru::LruCache`.
 //! - [`stale::StaleImageQueue`]: Thread-safe GPU [`gpui_kit::RenderImage`] drop queue that
 //!   re-queues shared handles (`Arc::strong_count > 1`) with pointer dedupe and bounded cap.
 //! - [`raster`]: Bomb-safe bounded image decoding, `OnceLock`-cached `96x96` Gaussian halos,
-//!   Discover card banners, crisp pixel-icon scaling, and BGRA `RenderImage` conversion.
+//!   card banners, crisp pixel-icon scaling, and BGRA `RenderImage` conversion.
 //! - [`http_cache`]: SSRF-hardened, proxy-aware, runtime-reconfigurable [`http_cache::HttpImageCache`]
 //!   with memory LRU, optional disk cache, negative-failure TTL, and in-flight coalescing.
 

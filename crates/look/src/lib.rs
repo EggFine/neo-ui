@@ -2,11 +2,11 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! NeoCraft's look, on top of the kit's light and dark themes: the colours,
+//! neo-ui's look, on top of the kit's light and dark themes: the colours,
 //! the size of a rem, the radii, the typeface and how much moves.
 //!
-//! The values are the web interface's own theme tokens (`src/index.css`),
-//! written as the stylesheet writes them (see `palette`). Which of them
+//! The colours are design tokens written in oklch, by mode, then by accent,
+//! then by tone, the way a stylesheet writes them (see `palette`). Which of them
 //! apply is the user's choice (see `choices`): light, dark or black, an
 //! accent, a tone for the surfaces, how round, how large, in which typeface.
 //! This crate is the one place a raw colour may be written: everything else

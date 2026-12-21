@@ -2,8 +2,10 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared cross-platform desktop shell integration crate for NeoCraft Launcher
-//! (NCL) and NeoServer Launcher (NSL).
+//! Desktop integration for an app built on neo-ui: single instance and IPC,
+//! the tray icon, window effects, window stills, shortcuts and the crash
+//! dialog. What an app is called and where it keeps its files come from its
+//! [`identity::AppIdentity`].
 //!
 //! All Windows OS & COM integration uses type-safe `windows = "0.62"` bindings
 //! (zero hand-written `extern "system"` Win32 FFI blocks and zero hand-written

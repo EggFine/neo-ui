@@ -16,7 +16,7 @@ use gpui_kit::*;
 use neo_look::{Motion, SLOW, ease_out_quint};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ProgressTone {
+pub(crate) enum ProgressTone {
     #[default]
     Primary,
     Danger,

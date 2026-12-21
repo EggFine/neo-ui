@@ -16,10 +16,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
-use neo_ui::neo_chrome::{
-    NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
-};
-use neo_ui::neo_settings::neo_chrome_row;
+use neo_ui::chrome::{Titlebar, TitlebarHistory};
+use neo_ui::settings::nav_row;
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
     RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
@@ -427,8 +425,13 @@ impl Gallery {
         cx.refresh_windows();
     }
 
-    fn render_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let props = NeoTitlebarProps::new(
+    fn render_title_bar(&self, cx: &mut Context<Self>) -> Titlebar {
+        let fold = cx.weak_entity();
+        let back = cx.weak_entity();
+        let forward = cx.weak_entity();
+        let search = self.search.clone();
+        let flip = cx.weak_entity();
+        Titlebar::new(
             ui_text!("app.name"),
             img(app_icon()).size(rems(1.5)).flex_shrink_0(),
         )
@@ -439,11 +442,10 @@ impl Gallery {
             "Ctrl K"
         })
         .sidebar_folded(self.sidebar_folded)
-        .history(NeoTitlebarHistory::new(
+        .history(TitlebarHistory::new(
             !self.back.is_empty(),
             !self.forward.is_empty(),
         ))
-        .is_dark(cx.theme().is_dark())
         .push_right(
             neo_ui::Button::new("gallery-locale")
                 .ghost()
@@ -451,35 +453,25 @@ impl Gallery {
                 .icon(Lucide::Languages)
                 .tooltip(ui_text!("ui.switch_language"))
                 .on_click(cx.listener(|this, _, window, cx| this.switch_locale(window, cx))),
-        );
-
-        let fold = cx.weak_entity();
-        let back = cx.weak_entity();
-        let forward = cx.weak_entity();
-        let search = self.search.clone();
-        let flip = cx.weak_entity();
-        let callbacks = NeoTitlebarCallbacks::new()
-            .on_toggle_sidebar(move |_, cx| {
-                let _ = fold.update(cx, |this, cx| {
-                    this.sidebar_folded = !this.sidebar_folded;
-                    cx.notify();
-                });
-            })
-            .on_back(move |_, cx| {
-                let _ = back.update(cx, |this, cx| this.go_back(cx));
-            })
-            .on_forward(move |_, cx| {
-                let _ = forward.update(cx, |this, cx| this.go_forward(cx));
-            })
-            .on_open_search(move |window, cx| {
-                search.update(cx, |state, cx| state.focus(window, cx));
-            })
-            .on_toggle_dark(move |at, window, cx| {
-                let _ = flip.update(cx, |this, cx| {
-                    this.flip_mode(RevealOrigin::from_point(at), window, cx)
-                });
+        )
+        .on_toggle_sidebar(move |_, cx| {
+            let _ = fold.update(cx, |this, cx| {
+                this.sidebar_folded = !this.sidebar_folded;
+                cx.notify();
             });
-        render_neo_titlebar(props, callbacks, window, cx)
+        })
+        .on_back(move |_, cx| {
+            let _ = back.update(cx, |this, cx| this.go_back(cx));
+        })
+        .on_forward(move |_, cx| {
+            let _ = forward.update(cx, |this, cx| this.go_forward(cx));
+        })
+        .on_open_search(move |window, cx| {
+            search.update(cx, |state, cx| state.focus(window, cx));
+        })
+        .on_toggle_dark(move |origin: &RevealOrigin, window, cx| {
+            let _ = flip.update(cx, |this, cx| this.flip_mode(*origin, window, cx));
+        })
     }
 
     fn render_nav_row(
@@ -491,7 +483,7 @@ impl Gallery {
         let active = page == self.page;
         let theme = cx.theme();
         let (primary, muted) = (theme.primary, theme.muted_foreground);
-        neo_chrome_row(
+        nav_row(
             ElementId::Name(format!("gallery-nav-{}", page.id()).into()),
             active,
             window,
@@ -519,7 +511,7 @@ impl Gallery {
         let theme = cx.theme();
         let (primary, muted) = (theme.primary, theme.muted_foreground);
         let title = page.title();
-        neo_chrome_row(
+        nav_row(
             ElementId::Name(format!("gallery-rail-{}", page.id()).into()),
             active,
             window,
@@ -710,7 +702,7 @@ impl Render for Gallery {
             window.request_animation_frame();
         }
 
-        let title_bar = self.render_title_bar(window, cx);
+        let title_bar = self.render_title_bar(cx);
         let sidebar = if fold.renders_open() {
             self.render_sidebar(fold.text_opacity(), window, cx)
         } else {

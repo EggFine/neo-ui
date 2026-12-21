@@ -76,6 +76,17 @@ pub(crate) fn copy_and_flash<K: Clone + PartialEq + 'static>(
     window.refresh();
 }
 
+/// What a copy button of a page put on the clipboard: which button (its
+/// id, such as a contact's) and what it copied. The About page and the
+/// channel popover hand it to their `on_copied`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Copied {
+    /// The copy button's id.
+    pub id: SharedString,
+    /// What it put on the clipboard.
+    pub value: SharedString,
+}
+
 type CopiedHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// A button that copies `value` to the clipboard. For a moment after

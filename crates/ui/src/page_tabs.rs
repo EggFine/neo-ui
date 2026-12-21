@@ -166,7 +166,7 @@ struct TabHoverState {
     pressed: bool,
 }
 
-type SelectCallback = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type SelectCallback = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
 /// Unified horizontal page tab bar replicating `src/components/page-tabs.tsx`.
 #[derive(IntoElement)]
@@ -201,9 +201,16 @@ impl PageTabs {
         self
     }
 
-    pub fn with_variant(mut self, variant: PageTabsVariant) -> Self {
+    /// How tall it is and where it stands ([`PageTabsVariant`]).
+    pub fn variant(mut self, variant: PageTabsVariant) -> Self {
         self.variant = variant;
         self
+    }
+
+    /// The same as [`Self::variant`].
+    #[deprecated(since = "0.2.0", note = "use `PageTabs::variant`")]
+    pub fn with_variant(self, variant: PageTabsVariant) -> Self {
+        self.variant(variant)
     }
 
     /// When `true` (`icons="wide"` in `page-tabs.tsx`), shows tab icons only while
@@ -240,15 +247,20 @@ impl PageTabs {
         self
     }
 
-    /// Called with the selected tab's index when activated by pointer or keyboard (`Enter`/`Space`).
-    pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+    /// Called with the chosen tab's index when it is activated by the
+    /// pointer or the keyboard (`Enter`/`Space`).
+    pub fn on_click(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
         self
     }
 
-    /// Compatibility alias taking `&usize` to match `TabBar::on_click`.
-    pub fn on_click(self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
-        self.on_select(move |ix, window, cx| handler(&ix, window, cx))
+    /// [`Self::on_click`], handed the index by value.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `PageTabs::on_click(|ix: &usize, window, cx| ..)`"
+    )]
+    pub fn on_select(self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click(move |ix, window, cx| handler(*ix, window, cx))
     }
 }
 
@@ -533,7 +545,7 @@ impl RenderOnce for PageTabs {
                     })
                 })
                 .when_some(on_select, move |t, cb| {
-                    t.on_click(move |_, window, cx| cb(orig_ix, window, cx))
+                    t.on_click(move |_, window, cx| cb(&orig_ix, window, cx))
                 })
                 .child(pill)
                 .children(icon_el)
@@ -654,6 +666,19 @@ impl RenderOnce for PageTabs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    #[allow(deprecated)]
+    fn the_0_1_with_variant_sets_the_variant() {
+        let tabs = PageTabs::new("tabs").with_variant(PageTabsVariant::Compact);
+        assert_eq!(tabs.variant, PageTabsVariant::Compact);
+        assert_eq!(
+            PageTabs::new("tabs")
+                .variant(PageTabsVariant::Compact)
+                .variant,
+            PageTabsVariant::Compact
+        );
+    }
 
     #[::core::prelude::v1::test]
     fn indicator_duration_keeps_sliding_across_frames_and_snaps_on_mount_or_resize() {
@@ -871,5 +896,87 @@ mod keys {
             assert!(in_view("overview", window), "and the first came back");
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod clicks {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{PageTab, PageTabs};
+
+    /// Two bars of tabs, the second told through the 0.1 `on_select`.
+    struct Tabs {
+        chose: Rc<RefCell<Vec<String>>>,
+    }
+
+    impl Render for Tabs {
+        #[allow(deprecated)]
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (new, old) = (self.chose.clone(), self.chose.clone());
+            let bar = |id: &'static str| {
+                PageTabs::new(id)
+                    .tab(PageTab::new("overview", "概览"))
+                    .tab(PageTab::new("content", "内容"))
+            };
+            div()
+                .w_full()
+                .child(
+                    bar("new").on_click(move |ix: &usize, _, _| {
+                        new.borrow_mut().push(format!("new {ix}"))
+                    }),
+                )
+                .child(
+                    bar("old").on_select(move |ix: usize, _, _| {
+                        old.borrow_mut().push(format!("old {ix}"))
+                    }),
+                )
+        }
+    }
+
+    fn tab(bar: &'static str, id: &'static str) -> ElementId {
+        ElementId::from((ElementId::from(bar), gpui_kit::SharedString::from(id)))
+    }
+
+    #[gpui_kit::test]
+    async fn a_click_tells_its_index_to_on_click_and_to_the_0_1_on_select(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let chose = Rc::new(RefCell::new(Vec::new()));
+        let log = chose.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(800.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Tabs { chose: log }),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(tab("new", "content"), cx);
+            window.click(tab("old", "content"), cx);
+        })
+        .expect("window is open");
+        assert_eq!(*chose.borrow(), ["new 1", "old 1"]);
     }
 }

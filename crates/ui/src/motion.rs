@@ -389,6 +389,7 @@ impl IntoElement for MotionStage {
     }
 }
 
+#[doc(hidden)]
 pub struct MotionStageElement {
     id: ElementId,
     transition_key: SharedString,

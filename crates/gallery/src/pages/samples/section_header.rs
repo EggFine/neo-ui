@@ -1,12 +1,3 @@
-render_open_section_header(
-    "最近使用",
-    Some("按打开时间排列".into()),
-    vec![
-        Button::new("see-all")
-            .ghost()
-            .small()
-            .label("查看全部")
-            .into_any_element(),
-    ],
-    cx,
-)
+SectionHeader::new("最近使用")
+    .subtitle("按打开时间排列")
+    .action(Button::new("see-all").ghost().small().label("查看全部"))

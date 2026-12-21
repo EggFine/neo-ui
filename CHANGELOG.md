@@ -46,9 +46,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Dialog::close(window, cx)`, which closes the dialog on top: neither
   needs the kit's `WindowExt` (`push_notification`, `close_dialog`) any
   more. The gallery's samples use them.
-- `neo_ui::chrome`: what `neo_chrome` holds, under the same names, and
-  `chrome::window_options()` and `chrome::titlebar_options()` for a window
-  that draws its own title bar, in place of the kit's
+- `neo_ui::chrome`, the window's chrome under its 0.2 names (see Changed),
+  with `chrome::window_options()` and `chrome::titlebar_options()` for a
+  window that draws its own title bar, in place of the kit's
   `TitleBar::window_options()` and `TitleBar::title_bar_options()` (the
   same options).
 - `Button::caret()`, the arrow that says a button opens a menu or a
@@ -113,9 +113,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `PopoverPanel`, handed to `Popover::content`: `dismiss(window, cx)` closes
   the panel as Escape does.
 - `ContextMenuArea`, what `context_menu` returns (see Changed).
-- `NeoAppearanceCallbacks::on_backdrop_strength_change` and
-  `on_backdrop_blur_change` (`&u8`): the appearance page draws the backdrop
-  sliders itself, at the strength and blur its state holds.
+- `on_backdrop_strength_change` and `on_backdrop_blur_change` (`&u8`) on
+  the Appearance page: it draws the backdrop sliders itself, at the
+  strength and blur it is given.
 - `ColourPicker::with_alpha(alpha)`: a strip for how opaque the colour is,
   over a chequered ground, and a field for it in per cent; the hex field
   takes eight digits (`RRGGBBAA`). `alpha()`, `show_alpha` and the
@@ -201,6 +201,71 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   - `Dialog::open` returns `DialogHandle`, not the kit's `DialogId`.
   - `Popover::content` is handed `&PopoverPanel` and `&mut App`, not the
     kit's `PopoverState` and its `Context`.
+- The shell's pieces are elements, built with a constructor and setters
+  and given to `child` as they are, under `neo_ui::chrome` without the
+  `Neo` prefix (see Migrating to 0.2; the 0.1 names are deprecated):
+  - `Titlebar::new(app_name, icon)`, with a setter for each field of
+    `NeoTitlebarProps` and each callback of `NeoTitlebarCallbacks`. The
+    light/dark button reads `cx.theme().is_dark()` and hands
+    `on_toggle_dark` a `&RevealOrigin`; `channel_badge` takes the badge,
+    and `channel` the element that stands in its place. `TitlebarHistory`,
+    `TITLEBAR_HEIGHT`, `CAPTION_WIDTH` and `CAPTIONS_WIDTH`.
+  - `settings::About::new(icon, name, version)`, with a setter for each
+    field of `NeoAboutProduct` and each slot and callback of
+    `NeoAboutActions`; `channel_style` and `exporting_diagnostics` are
+    setters of their own. `on_copied` is handed `&Copied { id, value }`
+    (`neo_ui::Copied`, also `settings::Copied`), where `on_copy` had two
+    `&str`. `Contact::new(id, label, value)` and `AboutLink::new(id, label,
+    url)` take any `SharedString` id, not only a `&'static str`; the icon is
+    any `Into<AboutIcon>` (an `Arc<Image>` as it is). `AboutIcon`,
+    `ChannelStyle` and `os_summary()`.
+  - `settings::Appearance::new(look)`, with a setter for each field of
+    `NeoAppearanceState` and each callback of `NeoAppearanceCallbacks`.
+    The theme, mode, accent and tone are handed `&Picked<T> { value,
+    origin }`, the origin a `RevealOrigin` (the theme by its id as a
+    `SharedString`); the backdrop kind, scale and motion `&T`, the language
+    `&SharedString` and following the system `&bool`. `wrap_group` is
+    `wrap_section`, as on `About`. `ThemeSketch::new(&look)` draws a theme
+    card's miniature window; `WIDE_REMS`, `backdrop_kinds` and
+    `theme_label` take the `Neo` names' places.
+  - `settings::Sidebar::new(&scroll)` with `.back(label, on_back)`,
+    `.items(..)`, `.on_select(|id: &SharedString, ..|)` and
+    `.search_input(&input)`, where `NeoSettingsSidebar::new` took them all
+    in order; without `.back` it has no way back. `NavItem::new(id, icon,
+    label)`, `nav_row` (was `neo_chrome_row`), `SIDEBAR_WIDTH` and
+    `search_placeholder()`.
+  - `settings::Header::new(title)`, with a setter for each field of
+    `NeoSettingsHeader`.
+  - `settings::SettingRow::new(label)` with `.note(..)`, `.control(..)`,
+    `.wide(bool)` and `.stacked()`, in place of `neo_setting_named`,
+    `neo_setting_row` and `neo_setting_stacked`.
+  - `chrome::ChannelPopover::new(id, badge)` with `.accessibility_label`,
+    `.title`, `.body`, `.tooltip`, `.width`, `.open(bool)` and
+    `.on_open_change(&bool)` (together the 0.1 `controlled_open`),
+    `.show_copied_label`, `.footer`, `.contacts(Vec<Contact>)` and
+    `.on_copied(&Copied)`, where `ChannelPopoverProps::new` took five
+    strings in order and its id prefix only as a `&'static str`. Its copy
+    rows confirm a copy as the About page does (`copy_and_flash`), which
+    repaints the window by itself: `on_copied` is told once a copy, where
+    `on_copy_notify` was also called at the end of the confirmation.
+  - `chrome::HeroBanner` and `chrome::EntityHeader`, as `NeoHeroBanner`
+    and `NeoEntityHeader` were, with `EntityIcon`, `StatusIndicator` and
+    `Breadcrumb` (`Breadcrumb::new(label)`, and `.on_click(f)` for one that
+    leads back, in place of `label_only` and `clickable`). Their fields are
+    neo-ui's own now, set through their setters.
+  - `chrome::Sparkline::new(id, samples, color)` (`max_value`, `height`,
+    `fill_alpha`), an element in place of `SparklineProps` and
+    `render_sparkline`; `Kpi::new(id, label, value)` in a
+    `KpiStrip::new(items)`, whose sparkline is a `Sparkline` and whose cell
+    is called `neo-kpi-{id}`; `SectionHeader::new(title).subtitle(..)
+    .action(..)`, in place of `render_open_section_header(title, subtitle,
+    actions, cx)`.
+  - `chrome::TaskRow::new(id, status, title)`, with a setter for each field
+    of `NeoTaskRowProps` (its sparkline a `Sparkline`); `TaskStatus`
+    (`NeoTaskStatus`), `TaskStatus::progress(self, id, value)` (was
+    `build_neo_task_progress`) and `TaskStatusIcon::new(id, status)` (was
+    `render_neo_task_status_icon`), whose spinner is neo-ui's `Spinner`, so
+    a running task's icon is heard as progress.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -214,14 +279,70 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Deprecated
 
+- `neo_ui::neo_chrome`: use `neo_ui::chrome`. Its renamed items are
+  deprecated forwarders that build the new elements: `NeoTitlebarProps`,
+  `NeoTitlebarCallbacks` and `render_neo_titlebar` (`Titlebar`),
+  `NeoTitlebarHistory` and the `NEO_TITLEBAR_*` sizes. `keeps_the_press`,
+  `hover_progress` and `track_hover` are neo-ui's own and leave the API.
+  The names it shares with `chrome` (`ChannelPill`…) are re-exports there,
+  which warn nothing until they go in 0.3.
+- `neo_ui::neo_settings`: use `neo_ui::settings`, in the same way.
+  `NeoAboutProduct`, `NeoAboutActions` and `render_neo_about` (`About`),
+  `NeoContact` and `NeoAboutLink` (`Contact`, `AboutLink`), `NeoAboutIcon`,
+  `NeoAboutChannelStyle`, `fallback_os_summary` (`os_summary`), and the
+  callback aliases `NeoAboutActionCallback`, `NeoAboutCopyObserver` and
+  `NeoAboutSectionWrapper`; `website_host` is neo-ui's own.
+  `NeoAppearanceState`, `NeoAppearanceCallbacks` and `render_neo_appearance`
+  (`Appearance`), their callback aliases (`NeoThemeSelectCallback`…),
+  `render_theme_sketch_preview` (`ThemeSketch`), `NEO_SETTINGS_WIDE_REMS`,
+  `neo_available_backdrop_kinds` and `neo_theme_preset_label`. The theme
+  catalog's re-wraps give way to neo-look's own: `NeoThemePreset`,
+  `NEO_THEME_CUSTOM_ID`, `neo_theme_presets`, `neo_theme_presets_slice`,
+  `find_neo_theme_preset` and `active_neo_theme_preset_id` (`ThemePreset`,
+  `THEME_PRESET_CUSTOM`, `theme_presets`, `find_theme_preset`,
+  `active_theme_preset_id`). `click_reveal_origin` and
+  `pointer_reveal_origin` give way to `RevealOrigin::from_click` and
+  `from_pointer`; `neo_theme_grid_columns` is neo-ui's own.
+  `NeoSettingsSidebar` and `render_settings_sidebar` (`Sidebar`),
+  `NeoSettingsNavItem` (`NavItem`), `NeoSettingsHeader` and
+  `render_settings_header` (`Header`), `neo_setting_named`,
+  `neo_setting_row` and `neo_setting_stacked` (`SettingRow`),
+  `neo_chrome_row` (`nav_row`), `NEO_SETTINGS_SIDEBAR_WIDTH`,
+  `settings_search_placeholder` and the callback aliases `NeoClickCallback`
+  and `NeoNavSelectCallback`; `neo_chrome_row_state` is neo-ui's own.
+- In `neo_chrome`: `ChannelPopoverProps` and `render_channel_popover`
+  (`ChannelPopover`), and `NeoChannelOpenChangeCallback` and
+  `NeoChannelFooterBuilder`; `NeoHeroBanner`, `NeoEntityHeader`,
+  `NeoEntityIcon`, `NeoStatusIndicator` and `NeoBreadcrumbItem`, aliases of
+  the new names, and `render_neo_hero_banner` and
+  `render_neo_entity_header` (the elements go to `child` as they are);
+  `Breadcrumb::label_only` and `clickable`; `COMPACT_ENTITY_ICON_PX` is
+  neo-ui's own. `SparklineProps` and `render_sparkline` (`Sparkline`),
+  `NeoKpiItem` and `render_kpi_strip` (`Kpi`, `KpiStrip`),
+  `render_open_section_header` (`SectionHeader`), `NeoTaskRowProps` and
+  `render_neo_task_row` (`TaskRow`), `NeoTaskStatus` (`TaskStatus`),
+  `render_neo_task_status_icon` (`TaskStatusIcon`) and
+  `build_neo_task_progress` (`TaskStatus::progress`);
+  `normalize_sparkline_samples` and `sparkline_points` are neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
 - `slider`, over the kit's `SliderState`: use `Slider::new(id, value)`, or
   `ZoomControl` for a zoom.
 - `NeoAppearanceState::backdrop_strength_slider` and `backdrop_blur_slider`,
-  and their fields: use `NeoAppearanceCallbacks::on_backdrop_strength_change`
-  and `on_backdrop_blur_change`.
+  and their fields: use `Appearance::on_backdrop_strength_change` and
+  `on_backdrop_blur_change`.
+
+- `with_variant` on `PageTabs`, `EmptyState` and `ErrorState`: use
+  `variant`, the bare setter name the rest of neo-ui has.
+  `PageTabs::on_select(usize)`: use `on_click(&usize)`, as `Segmented` and
+  `Switch` hand their values. `LoadErrorState`: use `ErrorState`.
+  `Dialog::width`: use `w`. `neo_chrome::NeoChromeCallback`: the chrome's
+  setters take `impl Fn(&mut Window, &mut App)`. `reveal_centre` and
+  `reveal_clip_bounds` are neo-ui's own (`reveal_backdrop_alpha` stays, for
+  an app easing its surfaces after `ThemeReveal::settle`), and
+  `MotionStageElement`, the element a `MotionStage` becomes, is hidden from
+  the documentation.
 
 Deprecated items go in 0.3.
 
@@ -268,8 +389,8 @@ Deprecated items go in 0.3.
 
 ### Migrating to 0.2
 
-What names a kit type in 0.1, and what takes its place. The deprecated
-rows still build, with a warning, until 0.3.
+What 0.1 code names (a kit type, or a shell piece's 0.1 name), and what
+takes its place. The deprecated rows still build, with a warning, until 0.3.
 
 | 0.1 | 0.2 |
 |---|---|
@@ -282,7 +403,39 @@ rows still build, with a warning, until 0.3.
 | `Popover::content(\|state: &mut PopoverState, window, cx\| .. state.dismiss(window, cx) ..)` | `Popover::content(\|panel: &PopoverPanel, window, cx\| { let panel = panel.clone(); .. panel.dismiss(window, cx) .. })` |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (deprecated) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`; `placeholder`, `searchable`, `menu_width`, `disabled` and `accessibility_label` as before |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (deprecated) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)`; a zoom slider with 100% in its middle is `ZoomControl` |
-| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `NeoAppearanceCallbacks::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
+| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `Appearance::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
+| `neo_chrome::render_neo_titlebar(NeoTitlebarProps::new(name, icon).is_dark(dark)…, NeoTitlebarCallbacks::new().on_back(f)…, window, cx)` (deprecated) | `chrome::Titlebar::new(name, icon)….on_back(f)…`, an element: `.child(Titlebar::new(..))`; drop `.is_dark(..)`, which the bar reads from the theme |
+| `NeoTitlebarCallbacks::on_toggle_dark(\|at: Option<Point<Pixels>>, window, cx\| ..)` (deprecated) | `Titlebar::on_toggle_dark(\|origin: &RevealOrigin, window, cx\| ..)`; `RevealOrigin::from_point(at)` was the usual first line |
+| `.channel_badge(Some(badge))`, `.channel_element(element)`, `.extra_right(vec![a, b])` | `.channel_badge(badge)`, `.channel(element)`, `.push_right(a).push_right(b)` |
+| `NeoTitlebarHistory`, `NEO_TITLEBAR_HEIGHT`, `NEO_TITLEBAR_CAPTION_WIDTH`, `NEO_TITLEBAR_CAPTIONS_WIDTH` (deprecated) | `chrome::TitlebarHistory`, `chrome::TITLEBAR_HEIGHT`, `CAPTION_WIDTH`, `CAPTIONS_WIDTH` |
+| the kit's `TitleBar::title_bar_options()`, `TitleBar::window_options()` | `neo_ui::chrome::titlebar_options()`, `neo_ui::chrome::window_options()` |
+| `neo_settings::render_neo_about(NeoAboutProduct::new(NeoAboutIcon::from_image(icon), name, version)…, NeoAboutActions::new()…, window, cx)` (deprecated) | `settings::About::new(icon, name, version)…`, an element, with the actions' setters on it |
+| `NeoAboutProduct::channel_badge(badge, style)`, `NeoAboutActions::on_export_diagnostics(exporting, f)` | `About::channel_badge(badge).channel_style(style)`, `About::on_export_diagnostics(f).exporting_diagnostics(exporting)` |
+| `NeoAboutActions::on_copy(\|id: &str, value: &str, window, cx\| ..)` | `About::on_copied(\|copied: &Copied, window, cx\| ..)`, with `copied.id` and `copied.value` |
+| `NeoContact::new(id, label, value)`, `NeoAboutLink::new(id, label, url)`, `NeoContact { id: "copy-chat", .. }` | `settings::Contact::new(id, label, value)`, `settings::AboutLink::new(id, label, url)`; their fields are neo-ui's own now |
+| `NeoAboutIcon`, `NeoAboutChannelStyle`, `fallback_os_summary()` | `settings::AboutIcon`, `settings::ChannelStyle`, `settings::os_summary()` |
+| `neo_settings::render_neo_appearance(NeoAppearanceState::new(look)…, NeoAppearanceCallbacks::new()…, window, cx)` (deprecated) | `settings::Appearance::new(look)…`, an element, with the callbacks' setters on it |
+| `.on_select_theme(\|id: &str, at: Option<Point<Pixels>>, window, cx\| ..)`, and the same `(value, at)` for `on_select_mode`, `on_select_accent`, `on_select_tone` | `.on_select_theme(\|picked: &Picked<SharedString>, window, cx\| ..)` with `picked.value` and `picked.origin` (a `RevealOrigin`: `RevealOrigin::from_point(at)` was the usual first line); `Picked<Mode>`, `Picked<Accent>`, `Picked<Tone>` |
+| `.on_select_backdrop_kind(\|kind: BackdropKind, ..\|)`, `on_select_scale(Scale)`, `on_select_motion(Motion)`, `on_toggle_follow_system(bool)`, `on_select_locale(\|tag: &'static str, ..\|)` | the same names, handed `&BackdropKind`, `&Scale`, `&Motion`, `&bool` and `&SharedString` |
+| `NeoAppearanceCallbacks::wrap_group(f)` | `Appearance::wrap_section(f)` |
+| `render_theme_sketch_preview(&look)` | `settings::ThemeSketch::new(&look)`, an element |
+| `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`, `neo_theme_presets()`, `neo_theme_presets_slice()`, `find_neo_theme_preset(id)`, `active_neo_theme_preset_id(&look)`, `neo_theme_preset_label(&preset)` | `neo_look::ThemePreset`, `neo_look::THEME_PRESET_CUSTOM`, `neo_look::theme_presets().to_vec()`, `neo_look::theme_presets()`, `neo_look::find_theme_preset(id).copied()`, `neo_look::active_theme_preset_id(&look)`, `settings::theme_label(&preset)` |
+| `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds(..)`, `click_reveal_origin(click)`, `pointer_reveal_origin(window)` | `settings::WIDE_REMS`, `settings::backdrop_kinds(..)`, `RevealOrigin::from_click(click)`, `RevealOrigin::from_pointer(window)` (the origin, not its point) |
+| `neo_settings::render_settings_sidebar(NeoSettingsSidebar::new(back_label, items, &scroll, on_back, \|id: &str, ..\| ..).search_input(&input), window, cx)` (deprecated) | `settings::Sidebar::new(&scroll).back(back_label, on_back).items(items).on_select(\|id: &SharedString, ..\| ..).search_input(&input)`, an element |
+| `NeoSettingsNavItem::new(id, icon, label)`, `NEO_SETTINGS_SIDEBAR_WIDTH`, `settings_search_placeholder()`, `neo_chrome_row(id, active, window, cx)` | `settings::NavItem::new(id, icon, label)`, `settings::SIDEBAR_WIDTH`, `settings::search_placeholder()`, `settings::nav_row(id, active, window, cx)` |
+| `render_settings_header(NeoSettingsHeader::new(title)…, cx)` (deprecated) | `settings::Header::new(title)…`, an element |
+| `neo_setting_named(label, note, cx)`, `neo_setting_row(label, note, control, wide, cx)`, `neo_setting_stacked(label, note, control, cx)` (deprecated) | `settings::SettingRow::new(label).note(note)`, `….control(control).wide(wide)`, `….control(control).stacked()`, an element (`note` takes the line itself; leave it out for none) |
+| `render_channel_popover(ChannelPopoverProps::new("beta", badge, aria_label, title, body).controlled_open(open, \|open: bool, ..\| ..).on_copy_notify(f).contacts(vec![NeoContact::new(..)]))` (deprecated) | `chrome::ChannelPopover::new("beta", badge).accessibility_label(aria_label).title(title).body(body).open(open).on_open_change(\|open: &bool, ..\| ..).on_copied(\|copied: &Copied, ..\| ..).contacts(vec![Contact::new(..)])`, an element |
+| `render_neo_hero_banner(NeoHeroBanner::new(headline)…, cx)`, `render_neo_entity_header(NeoEntityHeader::new(title, NeoEntityIcon::monogram(..))…, cx)` (deprecated) | `chrome::HeroBanner::new(headline)…`, `chrome::EntityHeader::new(title, EntityIcon::monogram(..))…`, as elements; reading their fields (`banner.headline`) is no longer possible |
+| `NeoBreadcrumbItem::label_only(label)`, `NeoBreadcrumbItem::clickable(label, f)`, `NeoStatusIndicator::new(color)` | `chrome::Breadcrumb::new(label)`, `Breadcrumb::new(label).on_click(f)`, `chrome::StatusIndicator::new(color)` |
+| `render_sparkline(id, SparklineProps::new(samples, color).height(h))` (deprecated) | `chrome::Sparkline::new(id, samples, color).height(h)`, an element |
+| `render_kpi_strip(vec![NeoKpiItem::new(id, label, value).sparkline(SparklineProps::new(samples, color))], cx)` (deprecated) | `chrome::KpiStrip::new(vec![Kpi::new(id, label, value).sparkline(Sparkline::new(spark_id, samples, color))])`, an element |
+| `render_open_section_header(title, Some(subtitle), vec![action.into_any_element()], cx)` (deprecated) | `chrome::SectionHeader::new(title).subtitle(subtitle).action(action)`, an element |
+| `render_neo_task_row(NeoTaskRowProps::new(id, NeoTaskStatus::Running, title)….sparkline(SparklineProps::new(..)), cx)` (deprecated) | `chrome::TaskRow::new(id, TaskStatus::Running, title)….sparkline(Sparkline::new(spark_id, ..))`, an element |
+| `render_neo_task_status_icon(status, cx)`, `build_neo_task_progress(id, status, value)` (deprecated) | `chrome::TaskStatusIcon::new(id, status)`, `status.progress(id, value)` |
+| `.with_variant(PageTabsVariant::Compact)`, `EmptyState::with_variant(..)`, `ErrorState::with_variant(..)` (deprecated) | `.variant(PageTabsVariant::Compact)`, `.variant(..)` |
+| `PageTabs::on_select(\|ix: usize, window, cx\| ..)` (deprecated) | `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
+| `LoadErrorState::new(title)`, `Dialog::width(w)` (deprecated) | `ErrorState::new(title)`, `Dialog::w(w)` |
 
 ## [0.1.1] - 2026-12-21
 

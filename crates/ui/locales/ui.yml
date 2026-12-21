@@ -332,6 +332,14 @@ sheet_tabs:
     en: "%{name}: %{position} of %{count}"
     zh-CN: "%{name}：第 %{position} 个，共 %{count} 个"
 
+thumbnails:
+  list:
+    en: Thumbnails
+    zh-CN: 缩略图
+  dragged:
+    en: "%{count} items"
+    zh-CN: "%{count} 项"
+
 select:
   search:
     en: Search

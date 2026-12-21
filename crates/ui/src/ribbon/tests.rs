@@ -782,6 +782,7 @@ async fn the_backstage_shows_the_chosen_page_and_runs_commands_at_once(cx: &mut 
 
 #[gpui_kit::test]
 async fn escape_and_the_back_arrow_go_back_to_the_document(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
     let (window, view) = open_backstage(cx).await;
     cx.update_window(window, |_, window, cx| window.press("escape", cx))
         .expect("window is open");
@@ -802,10 +803,7 @@ async fn escape_and_the_back_arrow_go_back_to_the_document(cx: &mut TestAppConte
     settle(window, cx);
     cx.update_window(window, |_, window, cx| {
         let back = window.find("backstage-back");
-        assert!(
-            back.label()
-                .is_some_and(|label| label.contains("返回") || label.contains("Back"))
-        );
+        assert_eq!(back.label(), Some("返回"));
         window.click("backstage-back", cx);
     })
     .expect("window is open");

@@ -330,14 +330,23 @@ pub fn build_http_client(
     policy: UrlPolicy,
     max_redirect_hops: usize,
 ) -> Result<Client> {
+    http_client_builder(user_agent, timeout, policy, max_redirect_hops)
+        .build()
+        .context("failed to build SSRF-hardened HTTP image client")
+}
+
+fn http_client_builder(
+    user_agent: &str,
+    timeout: Duration,
+    policy: UrlPolicy,
+    max_redirect_hops: usize,
+) -> reqwest::ClientBuilder {
     Client::builder()
         .user_agent(user_agent)
         .connect_timeout(Duration::from_secs(10))
         .timeout(timeout)
         .redirect(ssrf_redirect_policy(policy, max_redirect_hops))
         .dns_resolver(std::sync::Arc::new(SsrfResolver))
-        .build()
-        .context("failed to build SSRF-hardened HTTP image client")
 }
 
 /// Error returned by [`read_stream_bounded`].
@@ -531,12 +540,16 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
         listener.set_nonblocking(true).expect("nonblocking");
         let port = listener.local_addr().expect("address").port();
-        let client = build_http_client(
+        // No proxy: with one, the proxy resolves the name and this would test
+        // the proxy, not the resolver.
+        let client = http_client_builder(
             "neo-media-test",
             Duration::from_secs(5),
             UrlPolicy::standard(),
             3,
         )
+        .no_proxy()
+        .build()
         .expect("client");
         let sent = runtime.block_on(async {
             client

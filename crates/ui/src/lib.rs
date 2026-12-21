@@ -120,7 +120,7 @@ pub use switch::Switch;
 pub use tag::Tag;
 pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
-pub use dialog::{Dialog, DialogFooter};
+pub use dialog::{Dialog, DialogFooter, DialogHandle};
 pub use skeleton::{Skeleton, SkeletonGroup};
 pub use spinner::Spinner;
 pub use toast::{Toast, ToastKind};

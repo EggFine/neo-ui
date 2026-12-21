@@ -23,8 +23,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, FAST, Motion, TypeScale as _, ease_out_quint, radius_md};
 
-use crate::mixed;
 use crate::motion::transition_color;
+use crate::{keyboard_focus, mixed};
 
 const INDICATOR_DURATION: Duration = Duration::from_millis(240);
 
@@ -145,6 +145,19 @@ fn resolve_indicator_duration(
     } else {
         (Duration::ZERO, false)
     }
+}
+
+/// Scrolls the bar sideways by as little as brings `tab`, as it was last
+/// drawn, wholly into view.
+fn scroll_into_view(scroll: &ScrollHandle, tab: Bounds<Pixels>) {
+    let (view, mut offset) = (scroll.bounds(), scroll.offset());
+    if tab.left() < view.left() {
+        offset.x += view.left() - tab.left();
+    } else if tab.right() > view.right() {
+        offset.x -= tab.right() - view.right();
+    }
+    offset.x = offset.x.clamp(-scroll.max_offset().x, px(0.));
+    scroll.set_offset(offset);
 }
 
 #[derive(Clone, Copy, Default)]
@@ -376,7 +389,32 @@ impl RenderOnce for PageTabs {
         let on_select = self.on_select;
         let mut rendered_tabs = Vec::with_capacity(vis_count);
 
-        for (vis_ix, (orig_ix, item)) in visible.into_iter().enumerate() {
+        // Each tab sits in a slot whose focus holds the tab's, so that a tab
+        // the keyboard moves to, past the edge of a bar too narrow for every
+        // tab, can be told and scrolled into view.
+        let slots: Vec<FocusHandle> = visible
+            .iter()
+            .map(|(_, item)| {
+                let tab =
+                    ElementId::from((self.id.clone(), SharedString::from(item.id.to_string())));
+                keyboard_focus(&ElementId::from((tab, "slot")), window, cx)
+                    .0
+                    .tab_stop(false)
+            })
+            .collect();
+        let reached = slots
+            .iter()
+            .position(|slot| slot.contains_focused(window, cx));
+        let shown = window.use_keyed_state((self.id.clone(), "reached"), cx, |_, _| None);
+        if *shown.read(cx) != reached {
+            shown.update(cx, |shown, _| *shown = reached);
+            let tab = reached.and_then(|ix| measured_rc.borrow().tabs.get(ix).copied());
+            if let Some(tab) = tab.filter(|_| window.last_input_was_keyboard()) {
+                scroll_into_view(&scroll_handle, tab);
+            }
+        }
+
+        for (vis_ix, ((orig_ix, item), slot)) in visible.into_iter().zip(slots).enumerate() {
             let is_selected = Some(vis_ix) == selected_vis_ix;
             let disabled = item.disabled;
             let tab_id = ElementId::from((self.id.clone(), SharedString::from(item.id.to_string())));
@@ -517,6 +555,7 @@ impl RenderOnce for PageTabs {
                 div()
                     .h_full()
                     .flex_shrink_0()
+                    .track_focus(&slot)
                     .on_prepaint(move |bounds, _, _| {
                         if let Some(slot) = measured_for_tab.borrow_mut().tabs.get_mut(vis_ix) {
                             *slot = bounds;
@@ -734,6 +773,102 @@ mod names {
                 ]
             );
             assert_eq!(tabs[2].disabled(), Some(true));
+        })
+        .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
+        Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{PageTab, PageTabs};
+
+    /// More tabs than a narrow window has room for.
+    struct Tabs;
+
+    impl Render for Tabs {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w_full().child(
+                PageTabs::new("tabs")
+                    .tab(PageTab::new("overview", "概览"))
+                    .tab(PageTab::new("content", "内容"))
+                    .tab(PageTab::new("players", "玩家"))
+                    .tab(PageTab::new("backups", "备份"))
+                    .tab(PageTab::new("logs", "日志")),
+            )
+        }
+    }
+
+    fn tab(id: &'static str) -> ElementId {
+        ElementId::from((ElementId::from("tabs"), gpui_kit::SharedString::from(id)))
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        for _ in 0..2 {
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn the_arrow_keys_move_between_tabs_and_bring_them_into_view(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(180.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Tabs),
+                )
+            })
+            .await
+            .expect("open test window");
+        let in_view = |id: &'static str, window: &Window| {
+            let bounds = window.find(tab(id)).bounds();
+            bounds.left() >= px(-0.5) && bounds.right() <= window.viewport_size().width + px(0.5)
+        };
+        press("tab", window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(window.find(tab("overview")).focused(), Some(true));
+            assert!(
+                !in_view("logs", window),
+                "the bar is too narrow for every tab"
+            );
+        })
+        .expect("window is open");
+        press("right", window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(window.find(tab("content")).focused(), Some(true));
+        })
+        .expect("window is open");
+        press("end", window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(window.find(tab("logs")).focused(), Some(true));
+            assert!(in_view("logs", window), "the last tab came into view");
+        })
+        .expect("window is open");
+        press("home", window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert!(in_view("overview", window), "and the first came back");
         })
         .expect("window is open");
     }

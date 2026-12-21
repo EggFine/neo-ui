@@ -14,11 +14,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, Hex, hue_stops, mark_on, picked, picker_inks, quick_picks, radius_lg};
+use rust_i18n::t;
 
 use crate::Input;
 
@@ -342,15 +344,29 @@ impl Render for ColourPicker {
             .child(self.follows(Part::Strip, cx));
 
         let colour = self.colour;
+        let picks = quick_picks();
+        let count = picks.len();
         let ready = div()
+            .id("quick-picks")
+            .role(Role::RadioGroup)
+            .aria_label(SharedString::from(t!("a11y.quick_colours").into_owned()))
             .grid()
             .grid_cols(10)
             .gap(rems(0.375))
             .pt(rems(0.125))
-            .children(quick_picks().into_iter().map(|pick| {
+            .children(picks.into_iter().enumerate().map(|(place, pick)| {
                 let chosen = pick == colour;
                 div()
                     .id(ElementId::Name(format!("pick-{}", pick.text()).into()))
+                    // One of a set, the chosen one said both ways, as the
+                    // kit's own swatches are: readers read one or the other.
+                    .role(Role::RadioButton)
+                    .aria_label(pick.text().to_uppercase())
+                    .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
+                    .aria_selected(chosen)
+                    .aria_position_in_set(place + 1)
+                    .aria_size_of_set(count)
+                    .test_support()
                     .aspect_square()
                     .w_full()
                     .flex()
@@ -381,6 +397,7 @@ impl Render for ColourPicker {
             .child(ready)
             .child(
                 Input::new(&self.written)
+                    .accessibility_label(SharedString::from(t!("a11y.colour_hex").into_owned()))
                     .prefix(div().font_family(mono.clone()).text_size(CAPTION).child("#"))
                     .font_family(mono)
                     .text_size(CAPTION),
@@ -422,5 +439,65 @@ mod tests {
         let (s_chroma, v_chroma) = hue_strip_sv(0.62, 0.88);
         assert!((s_chroma - 0.62).abs() < 1e-6);
         assert!((v_chroma - 0.88).abs() < 1e-6);
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, ElementId, Role, TestAppContext, WindowBounds, WindowOptions, px, size,
+    };
+    use neo_look::{Look, Motion, quick_picks};
+
+    use super::ColourPicker;
+
+    #[gpui_kit::test]
+    async fn the_ready_colours_are_one_choice_and_the_field_is_named(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let chosen = quick_picks()[3];
+        let (window, picker) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(360.), px(520.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |window, cx| cx.new(|cx| ColourPicker::new(chosen, window, cx)),
+                )
+            })
+            .await
+            .expect("open test window");
+        let _locale = crate::TEST_LOCALE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let swatches = window.find_all_by_role(Role::RadioButton);
+            assert_eq!(swatches.len(), quick_picks().len());
+            for pick in quick_picks() {
+                let swatch = window.find(ElementId::Name(format!("pick-{}", pick.text()).into()));
+                let said = pick.text().to_uppercase();
+                assert_eq!(swatch.label(), Some(said.as_str()));
+                assert_eq!(swatch.selected(), Some(pick == chosen), "{said}");
+            }
+            let field = window.find_by_label(rust_i18n::t!("a11y.colour_hex").as_ref());
+            let written = picker.read(cx).written.read(cx).value();
+            assert_eq!(field.value(), Some(written.as_ref()));
+            assert_eq!(
+                written.as_ref(),
+                chosen.text().trim_start_matches('#').to_uppercase()
+            );
+        })
+        .expect("window is open");
     }
 }

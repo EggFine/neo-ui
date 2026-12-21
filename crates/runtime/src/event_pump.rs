@@ -17,8 +17,10 @@ use gpui_kit::{Context, Task};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 
-/// Configuration for a bounded [`EventPump`].
+/// Configuration for a bounded [`EventPump`], built with
+/// [`EventPumpConfig::new`] or [`EventPumpConfig::default`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EventPumpConfig {
     /// Maximum buffered events before [`EventSender::try_send`] applies backpressure.
     pub capacity: usize,
@@ -47,6 +49,7 @@ impl EventPumpConfig {
 
 /// Failure returned by non-blocking [`EventSender::try_send`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PushError<E> {
     /// The bounded buffer is full; the event was not queued and the drop counter was incremented.
     Full(E),
@@ -85,7 +88,11 @@ impl<E> fmt::Display for PushError<E> {
 impl<E: fmt::Debug> std::error::Error for PushError<E> {}
 
 /// A bounded batch of events drained in one tick, together with backpressure lag metadata.
+///
+/// The pump makes these; [`EventBatch::new`] makes one to hand a batch
+/// handler in a test.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EventBatch<E> {
     /// Events collected in FIFO arrival order (at most `max_batch`).
     pub events: Vec<E>,
@@ -94,6 +101,20 @@ pub struct EventBatch<E> {
 }
 
 impl<E> EventBatch<E> {
+    /// A batch of `events`, none dropped before it.
+    pub fn new(events: Vec<E>) -> Self {
+        Self {
+            events,
+            dropped_since_last: 0,
+        }
+    }
+
+    /// How many events were dropped since the batch before it.
+    pub fn with_dropped_since_last(mut self, dropped: u64) -> Self {
+        self.dropped_since_last = dropped;
+        self
+    }
+
     /// Number of events in this batch.
     pub fn len(&self) -> usize {
         self.events.len()

@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(common::add(), "Add");
         assert_eq!(common::remove(), "Remove");
         assert_eq!(common::reset(), "Reset");
-        assert_eq!(common::open_folder(), "Open Folder");
+        assert_eq!(common::open_folder(), "Open folder");
         assert_eq!(common::list_separator(), ", ");
     }
 }

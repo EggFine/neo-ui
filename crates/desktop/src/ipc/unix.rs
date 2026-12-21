@@ -42,17 +42,18 @@ fn fits_sun_path(path: &Path) -> bool {
 
 /// Parameters controlling Unix domain socket path resolution.
 #[derive(Clone, Copy, Debug)]
-pub struct UnixSocketPathQuery<'a> {
+#[cfg_attr(not(unix), allow(dead_code))]
+pub(crate) struct UnixSocketPathQuery<'a> {
     /// Primary socket filename inside `$XDG_RUNTIME_DIR` or `$TMPDIR` (e.g. `"notes.sock"`).
-    pub socket_name: &'a str,
+    pub(crate) socket_name: &'a str,
     /// Stem used for per-UID fallback (`"<slug>-<uid>.sock"`).
-    pub slug: &'a str,
+    pub(crate) slug: &'a str,
     /// Optional `(data_dir, filename)` checked first when short enough for `sun_path`.
-    pub data_dir_override: Option<(&'a Path, &'a str)>,
-    pub xdg_runtime_dir: Option<&'a OsStr>,
-    pub tmpdir: Option<&'a OsStr>,
-    pub uid: Option<u32>,
-    pub fallback_temp: &'a Path,
+    pub(crate) data_dir_override: Option<(&'a Path, &'a str)>,
+    pub(crate) xdg_runtime_dir: Option<&'a OsStr>,
+    pub(crate) tmpdir: Option<&'a OsStr>,
+    pub(crate) uid: Option<u32>,
+    pub(crate) fallback_temp: &'a Path,
 }
 
 /// Resolves the single-instance Unix domain socket path while rejecting relative
@@ -61,7 +62,8 @@ pub struct UnixSocketPathQuery<'a> {
 /// 2. `$XDG_RUNTIME_DIR/<socket_name>`
 /// 3. `$TMPDIR/<socket_name>`
 /// 4. `<fallback_temp>/<slug>-<uid>.sock` (or `/tmp/<slug>-<uid>.sock`)
-pub fn resolve_socket_path_from(query: &UnixSocketPathQuery<'_>) -> PathBuf {
+#[cfg_attr(not(unix), allow(dead_code))]
+pub(crate) fn resolve_socket_path_from(query: &UnixSocketPathQuery<'_>) -> PathBuf {
     if let Some((data_dir, file_name)) = query.data_dir_override
         && let Some(dir) = is_safe_posix_dir(data_dir.as_os_str())
     {

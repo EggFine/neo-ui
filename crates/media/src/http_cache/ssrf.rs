@@ -18,7 +18,11 @@ use url::{Host, Url};
 pub const MAX_REMOTE_IMAGE_URL_LEN: usize = 2048;
 
 /// Validation rules applied to remote image URLs and redirect targets.
+///
+/// Built with [`UrlPolicy::standard`] or [`UrlPolicy::strict_https`] and the
+/// `with_*` setters, all `const fn`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct UrlPolicy {
     /// Whether plaintext `http://` URLs are accepted alongside `https://`.
     pub allow_http: bool,
@@ -51,6 +55,31 @@ impl UrlPolicy {
             max_url_len: MAX_REMOTE_IMAGE_URL_LEN,
         }
     }
+
+    /// Whether plaintext `http://` URLs are accepted alongside `https://`.
+    pub const fn with_allow_http(mut self, allow: bool) -> Self {
+        self.allow_http = allow;
+        self
+    }
+
+    /// Whether ports other than `443` and `80` are accepted.
+    pub const fn with_allow_non_standard_ports(mut self, allow: bool) -> Self {
+        self.allow_non_standard_ports = allow;
+        self
+    }
+
+    /// Whether public raw IP literals are accepted; private, loopback and
+    /// metadata addresses are refused all the same.
+    pub const fn with_allow_public_ip_literals(mut self, allow: bool) -> Self {
+        self.allow_public_ip_literals = allow;
+        self
+    }
+
+    /// The longest URL accepted, in characters.
+    pub const fn with_max_url_len(mut self, max_url_len: usize) -> Self {
+        self.max_url_len = max_url_len;
+        self
+    }
 }
 
 impl Default for UrlPolicy {
@@ -61,6 +90,7 @@ impl Default for UrlPolicy {
 
 /// Reason why a remote image URL or resolved target IP was rejected by SSRF validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum UrlValidationError {
     Empty,
     TooLong { actual: usize, max: usize },
@@ -386,6 +416,7 @@ pub(super) fn http_client_builder(
 
 /// Error returned by [`read_stream_bounded`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReadBoundedError {
     TooLarge { actual: usize, max: usize },
     Transport(String),

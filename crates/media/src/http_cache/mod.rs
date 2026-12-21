@@ -37,7 +37,18 @@ pub use ssrf::{
 };
 
 /// Configuration for [`HttpImageCache`].
+///
+/// Start from [`HttpImageCacheConfig::default`] and set the fields that
+/// differ:
+///
+/// ```
+/// # use neo_media::HttpImageCacheConfig;
+/// let mut config = HttpImageCacheConfig::default();
+/// config.disk_cache_dir = Some(std::env::temp_dir().join("images"));
+/// config.max_concurrent_fetches = 4;
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct HttpImageCacheConfig {
     pub url_policy: UrlPolicy,
     pub validate_dns_ips: bool,

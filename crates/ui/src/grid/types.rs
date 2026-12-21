@@ -296,6 +296,9 @@ pub struct CellCommit {
     pub text: String,
     /// Ctrl+Enter: into every selected cell.
     pub to_selection: bool,
+    /// With `to_selection`, the ranges selected: each of their cells takes
+    /// the text (a merge as one cell). Empty otherwise.
+    pub ranges: Vec<GridRange>,
     /// Where the active cell goes once it is kept.
     pub then: CommitMove,
 }

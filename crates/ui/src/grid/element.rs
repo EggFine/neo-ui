@@ -6,9 +6,9 @@
 //! wheel for it: one element for the whole grid, no element per cell.
 
 use gpui_kit::{
-    App, Bounds, CursorStyle, DispatchPhase, Element, ElementId, Entity, GlobalElementId, Hitbox,
-    HitboxBehavior, InspectorElementId, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, ScrollEvent, Style, Window, relative,
+    App, Bounds, CursorStyle, DispatchPhase, Element, ElementId, ElementInputHandler, Entity,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, ScrollEvent, Style, Window, relative,
 };
 
 use super::delegate::GridDelegate;
@@ -112,6 +112,20 @@ impl<D: GridDelegate> Element for GridElement<D> {
             window.request_animation_frame();
         }
         paint::paint(&state.frame, bounds, window, cx);
+
+        // Text typed, or composed, while the grid has the focus starts
+        // editing; while editing, the field takes it.
+        let (focus, editing) = {
+            let grid = self.grid.read(cx);
+            (grid.focus.clone(), grid.edit.read(cx).is_editing())
+        };
+        if !editing {
+            window.handle_input(
+                &focus,
+                ElementInputHandler::new(bounds, self.grid.clone()),
+                cx,
+            );
+        }
 
         let grid = self.grid.clone();
         let hitbox = state.hitbox.clone();

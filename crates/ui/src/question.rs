@@ -68,7 +68,9 @@ impl Question {
     }
 
     /// A line under the question: what the answer decides. Each call adds a
-    /// line under the last.
+    /// line under the last. One line is also the dialog's description to a
+    /// screen reader, read after the question; of several, each is read as
+    /// a label of its own, as the kit describes a dialog only by one text.
     pub fn detail(mut self, line: impl Into<SharedString>) -> Self {
         self.detail.push(line.into());
         self
@@ -167,23 +169,31 @@ impl Question {
                     })
                 },
             );
-            let muted = cx.theme().muted_foreground;
-            let detail =
-                v_flex()
-                    .gap_1()
-                    .text_color(muted)
-                    .children(self.detail.iter().enumerate().map(|(index, line)| {
-                        div()
-                        .id(ElementId::NamedInteger("question-detail".into(), index as u64))
-                        // Drawn as plain text, which a screen reader would not meet.
-                        .role(Role::Label)
-                        .aria_value(line.clone())
-                        .child(line.clone())
-                    }));
             let rem = window.rem_size();
+            let alert = alert.title(self.title.clone());
+            let alert = match self.detail.as_slice() {
+                // As plain text, which the kit also gives the dialog as its
+                // description; one line looks as it did in a column.
+                [line] => alert.description(line.clone()),
+                lines => {
+                    let muted = cx.theme().muted_foreground;
+                    alert.description(v_flex().gap_1().text_color(muted).children(
+                        lines.iter().enumerate().map(|(index, line)| {
+                            div()
+                                .id(ElementId::NamedInteger(
+                                    "question-detail".into(),
+                                    index as u64,
+                                ))
+                                // Drawn as plain text, which a screen reader
+                                // would not meet.
+                                .role(Role::Label)
+                                .aria_value(line.clone())
+                                .child(line.clone())
+                        }),
+                    ))
+                }
+            };
             let alert = alert
-                .title(self.title.clone())
-                .description(detail)
                 .when_some(self.width, |alert, width| alert.width(width.to_pixels(rem)))
                 .footer(DialogFooter::new().children(answers));
             match &escape {
@@ -420,6 +430,35 @@ mod tests {
         })
         .expect("window is open");
         assert!(given.borrow().is_empty());
+    }
+
+    #[gpui_kit::test]
+    async fn the_line_under_the_question_describes_the_dialog(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        let mut visual = VisualTestContext::from_window(window, cx);
+        visual.simulate_accessibility_activation();
+        visual.update(|window, cx| {
+            Question::new("保存对“笔记”的更改吗？")
+                .detail("不保存，更改就会丢失。")
+                .primary("保存")
+                .answer("取消")
+                .ask(window, cx, |_, _, _| {});
+        });
+        for _ in 0..4 {
+            visual.update(|window, cx| window.draw(cx).clear(cx));
+            visual.run_until_parked();
+        }
+        let tree = visual
+            .update(|window, _| window.debug_a11y_tree_json())
+            .expect("accessibility tree");
+        let dialog = tree
+            .split("\"aria\"")
+            .find(|node| node.contains("\"role\": \"AlertDialog\""))
+            .expect("the dialog is in the tree");
+        assert!(
+            dialog.contains("\"description\": \"不保存，更改就会丢失。\""),
+            "{tree}"
+        );
     }
 
     #[gpui_kit::test]

@@ -10,8 +10,8 @@
 //!   (never `set_value("")`, so `InputEvent::Change` subscribers always fire!).
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::input::InputState;
-use gpui_kit::base::{Button as BaseButton, Input as BaseInput, InputBase};
+use gpui_kit::base::input::{InputAccessibility, InputState};
+use gpui_kit::base::{Button as BaseButton, Input as BaseInput, InputBase, RoleOverride};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, ThemeStyled as _, h_flex};
@@ -22,6 +22,7 @@ use neo_look::{
 };
 use rust_i18n::t;
 
+use crate::input::field_accessibility;
 use crate::kbd;
 use crate::motion::transition_color;
 
@@ -35,6 +36,8 @@ pub struct SearchField {
     shown: Option<usize>,
     shortcut: Option<SharedString>,
     disabled: bool,
+    /// What assistive technology calls it, when not its placeholder.
+    said: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -49,8 +52,17 @@ impl SearchField {
             shown: None,
             shortcut: None,
             disabled: false,
+            said: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The name a screen reader gives the field. Without it the field is
+    /// named by its placeholder, or, with none, "Search": give one that says
+    /// what is searched, such as "Search documents".
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
     }
 
     /// Toolbar size (`h-8`, the default).
@@ -117,6 +129,26 @@ impl RenderOnce for SearchField {
                 st.value().to_string(),
             )
         };
+        let said = self.said.clone();
+        let turned_off = self.disabled;
+        let name = self.state.update(cx, |state, _| {
+            let presentation = state.presentation();
+            let fallback = presentation
+                .placeholder()
+                .is_empty()
+                .then(|| SharedString::from(t!("search_field.placeholder").into_owned()));
+            let accessibility =
+                field_accessibility(&presentation, Role::SearchInput, said.or(fallback));
+            let name = accessibility.label().cloned();
+            // Turned off, the text in it is out of reach: the frame alone is
+            // reported, and reported as turned off.
+            state.set_accessibility(if turned_off {
+                InputAccessibility::new(None)
+            } else {
+                accessibility
+            });
+            name
+        });
         let has_value = !value.is_empty();
         let show_clear = has_value && !self.disabled;
         let show_shortcut = self.shortcut.is_some() && !has_value && !focused && !self.disabled;
@@ -177,6 +209,8 @@ impl RenderOnce for SearchField {
             let clear_id = ElementId::NamedInteger("search-field-clear".into(), entity_key);
             let clear_tip = SharedString::from(t!("search_field.clear").into_owned());
             BaseButton::new(clear_id)
+                .accessibility_label(SharedString::from(t!("a11y.clear_search").into_owned()))
+                .aria_keyshortcuts("Escape")
                 .focusable(false)
                 .size(rems(1.25))
                 .flex_shrink_0()
@@ -231,6 +265,17 @@ impl RenderOnce for SearchField {
         let disabled = self.disabled;
 
         let mut root = InputBase::new(field_id)
+            .map(|frame| {
+                if disabled {
+                    frame
+                        .role(Role::SearchInput)
+                        .when_some(name, |frame, name| frame.accessibility_label(name))
+                } else {
+                    // The text inside speaks for the field; the frame says
+                    // nothing of its own.
+                    frame.role(RoleOverride::Presentational)
+                }
+            })
             .focused(focused)
             .disabled(disabled)
             .when(disabled, |d| {
@@ -302,5 +347,123 @@ impl RenderOnce for SearchField {
 
         root.style().refine(&self.style);
         root.when(focused && !disabled, |d| d.focus_ring_style(window, cx))
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::base::input::InputState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, Entity, IntoElement, ParentElement, Render, Role,
+        Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::SearchField;
+
+    struct Searches {
+        hinted: Entity<InputState>,
+        bare: Entity<InputState>,
+        named: Entity<InputState>,
+        off: Entity<InputState>,
+    }
+
+    impl Searches {
+        fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+            Self {
+                hinted: cx.new(|cx| InputState::new(window, cx).placeholder("搜索组件")),
+                bare: cx.new(|cx| InputState::new(window, cx).default_value("按钮")),
+                named: cx.new(|cx| InputState::new(window, cx)),
+                off: cx.new(|cx| InputState::new(window, cx).placeholder("搜索日志")),
+            }
+        }
+    }
+
+    impl Render for Searches {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(SearchField::new(&self.hinted).counts(8, 24))
+                .child(SearchField::new(&self.bare))
+                .child(SearchField::new(&self.named).accessibility_label("搜索文档"))
+                .child(SearchField::new(&self.off).disabled(true))
+        }
+    }
+
+    fn frame(state: &Entity<InputState>) -> ElementId {
+        ElementId::NamedInteger("search-field".into(), state.entity_id().as_u64())
+    }
+
+    #[gpui_kit::test]
+    async fn a_search_field_says_what_it_searches(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, searches) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(320.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| cx.new(|cx| Searches::new(window, cx)),
+                )
+            })
+            .await
+            .expect("open test window");
+        let _locale = crate::TEST_LOCALE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let (hinted, bare, off) = {
+                let searches = searches.read(cx);
+                (
+                    searches.hinted.clone(),
+                    searches.bare.clone(),
+                    searches.off.clone(),
+                )
+            };
+
+            let hinted_field = window.find_by_label("搜索组件");
+            assert_eq!(hinted_field.role(), Some(Role::SearchInput));
+            assert_eq!(window.find(frame(&hinted)).role(), None);
+
+            // With nothing to go by it is still a search, and says so.
+            let bare_field =
+                window.find_by_label(rust_i18n::t!("search_field.placeholder").as_ref());
+            assert_eq!(bare_field.role(), Some(Role::SearchInput));
+            assert_eq!(bare_field.value(), Some("按钮"));
+            let clear = window.find(ElementId::NamedInteger(
+                "search-field-clear".into(),
+                bare.entity_id().as_u64(),
+            ));
+            assert_eq!(
+                clear.label(),
+                Some(rust_i18n::t!("a11y.clear_search").as_ref())
+            );
+
+            assert_eq!(
+                window.find_by_label("搜索文档").role(),
+                Some(Role::SearchInput)
+            );
+
+            // Turned off, the frame is the field: still named, and said to be
+            // turned off.
+            let off_field = window.find(frame(&off));
+            assert_eq!(off_field.role(), Some(Role::SearchInput));
+            assert_eq!(off_field.label(), Some("搜索日志"));
+            assert_eq!(off_field.disabled(), Some(true));
+            assert_eq!(window.find_all_by_label("搜索日志").len(), 1);
+        })
+        .expect("window is open");
     }
 }

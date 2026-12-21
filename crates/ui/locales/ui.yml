@@ -48,6 +48,21 @@ search_field:
     en: "%{total} items"
     zh-CN: "%{total} 项"
 
+# Names said only to screen readers, for controls that show no words of their own.
+a11y:
+  clear_text:
+    en: Clear
+    zh-CN: 清除内容
+  clear_search:
+    en: Clear Search
+    zh-CN: 清空搜索
+  colour_hex:
+    en: Colour (hex)
+    zh-CN: 颜色值（十六进制）
+  quick_colours:
+    en: Quick colours
+    zh-CN: 常用颜色
+
 errors:
   timeout:
     en: Request timed out. Check your network connection and try again.

@@ -7,14 +7,42 @@
 //! with smooth `FAST` (`120ms ease_out_quint`) hover & focus border transitions.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::input::{InputState, TextareaState};
-use gpui_kit::base::{Button as BaseButton, Input as BaseInput, InputBase, Textarea as BaseTextarea};
+use gpui_kit::base::input::{InputAccessibility, InputPresentation, InputState, TextareaState};
+use gpui_kit::base::{
+    Button as BaseButton, Input as BaseInput, InputBase, RoleOverride, Textarea as BaseTextarea,
+};
 use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CONTROL, CONTROL_SM, FAST, radius_control_sm, radius_lg, radius_sm};
+use rust_i18n::t;
 
 use crate::motion::transition_color;
+
+/// What a field tells assistive technology: a text field of `role` (a
+/// password field when its text is hidden), named by `said`, else by its
+/// placeholder, which it also gives as the hint it is. The field that has the
+/// focus says this, not the frame drawn round it, so that what a reader
+/// announces is what the typing goes into.
+pub(crate) fn field_accessibility(
+    presentation: &InputPresentation,
+    role: Role,
+    said: Option<SharedString>,
+) -> InputAccessibility {
+    let placeholder = Some(presentation.placeholder().clone()).filter(|hint| !hint.is_empty());
+    // A placeholder drawn from a mask, such as "(___) ___-____", names nothing.
+    let from_mask =
+        placeholder.is_some() && presentation.mask_placeholder() == placeholder.as_deref();
+    let said = said.or_else(|| placeholder.clone().filter(|_| !from_mask));
+    let role = if presentation.is_masked() {
+        Role::PasswordInput
+    } else {
+        role
+    };
+    InputAccessibility::new(Some(role))
+        .with_label(said)
+        .with_placeholder(placeholder)
+}
 
 /// The frame both fields share: a rounded outline that smoothly transitions
 /// its border between rest, hover, and focus.
@@ -66,6 +94,8 @@ pub struct Input {
     prefix: Option<AnyElement>,
     suffix: Option<AnyElement>,
     cleanable: bool,
+    /// What assistive technology calls it, when not its placeholder.
+    said: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -77,8 +107,17 @@ impl Input {
             prefix: None,
             suffix: None,
             cleanable: false,
+            said: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The name a screen reader gives the field. Without it the field is
+    /// named by its placeholder: give one when it has none, or when the label
+    /// over it says what the placeholder does not, as in a form.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
     }
 
     pub fn small(mut self) -> Self {
@@ -120,12 +159,18 @@ impl RenderOnce for Input {
                 !state.value().is_empty(),
             )
         };
+        let said = self.said;
+        self.state.update(cx, |state, _| {
+            let accessibility = field_accessibility(&state.presentation(), Role::TextInput, said);
+            state.set_accessibility(accessibility);
+        });
         let theme = cx.theme();
         let (quiet, foreground, wash) = (theme.muted_foreground, theme.foreground, theme.muted);
         let entity = self.state.entity_id().as_u64();
         let clear = (self.cleanable && filled).then(|| {
             let state = self.state.clone();
             BaseButton::new(ElementId::NamedInteger("clear-field".into(), entity))
+                .accessibility_label(SharedString::from(t!("a11y.clear_text").into_owned()))
                 .focusable(false)
                 .size(rems(1.25))
                 .flex_shrink_0()
@@ -149,6 +194,8 @@ impl RenderOnce for Input {
             window,
             cx,
         )
+        // The text inside speaks for the field; the frame says nothing of its own.
+        .role(RoleOverride::Presentational)
         .h(if self.small { CONTROL_SM } else { CONTROL })
         .when(self.small, |this| this.rounded(small_radius).px(rems(0.625)))
         .items_center()
@@ -184,6 +231,8 @@ impl RenderOnce for Input {
 #[derive(IntoElement)]
 pub struct Textarea {
     state: Entity<TextareaState>,
+    /// What assistive technology calls it, when not its placeholder.
+    said: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -191,8 +240,17 @@ impl Textarea {
     pub fn new(state: &Entity<TextareaState>) -> Self {
         Self {
             state: state.clone(),
+            said: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The name a screen reader gives the field. Without it the field is
+    /// named by its placeholder: give one when it has none, or when the label
+    /// over it says what the placeholder does not, as in a form.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
     }
 }
 
@@ -205,12 +263,148 @@ impl Styled for Textarea {
 impl RenderOnce for Textarea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
+        let said = self.said;
+        self.state.update(cx, |state, _| {
+            let accessibility =
+                field_accessibility(&state.presentation(), Role::MultilineTextInput, said);
+            state.set_accessibility(accessibility);
+        });
         let id = ElementId::NamedInteger("lines".into(), self.state.entity_id().as_u64());
         let mut field = frame(id, focused, window, cx)
+            .role(RoleOverride::Presentational)
             .min_h(rems(5.))
             .py_2()
             .child(BaseTextarea::new(&self.state));
         field.style().refine(&self.style);
         field.when(focused, |this| this.focus_ring_style(window, cx))
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::base::input::{InputState, TextareaState};
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, Entity, IntoElement, ParentElement, Render, Role,
+        Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Input, Textarea};
+
+    struct Fields {
+        name: Entity<InputState>,
+        secret: Entity<InputState>,
+        site: Entity<InputState>,
+        notes: Entity<TextareaState>,
+    }
+
+    impl Fields {
+        fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+            Self {
+                name: cx.new(|cx| InputState::new(window, cx).placeholder("你的名字")),
+                secret: cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .masked(true)
+                        .default_value("hunter2")
+                }),
+                site: cx.new(|cx| InputState::new(window, cx).default_value("neo-ui.dev")),
+                notes: cx.new(|cx| TextareaState::new(window, cx).placeholder("写点什么…")),
+            }
+        }
+    }
+
+    impl Render for Fields {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Input::new(&self.name))
+                .child(Input::new(&self.secret))
+                .child(
+                    Input::new(&self.site)
+                        .accessibility_label("网址")
+                        .cleanable(true),
+                )
+                .child(Textarea::new(&self.notes).accessibility_label("备注"))
+        }
+    }
+
+    fn field(state: &Entity<InputState>) -> ElementId {
+        ElementId::NamedInteger("field".into(), state.entity_id().as_u64())
+    }
+
+    #[gpui_kit::test]
+    async fn a_field_says_what_it_is_for_and_what_it_holds(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, fields) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(480.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| cx.new(|cx| Fields::new(window, cx)),
+                )
+            })
+            .await
+            .expect("open test window");
+        let _locale = crate::TEST_LOCALE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let (name, secret, site, notes) = {
+                let fields = fields.read(cx);
+                (
+                    fields.name.clone(),
+                    fields.secret.clone(),
+                    fields.site.clone(),
+                    fields.notes.clone(),
+                )
+            };
+
+            // Named by its placeholder, which it also gives as the hint it is.
+            let named = window.find_by_label("你的名字");
+            assert_eq!(named.role(), Some(Role::TextInput));
+            assert_eq!(named.placeholder(), Some("你的名字"));
+            // The frame round it says nothing: one field, said once.
+            assert_eq!(window.find(field(&name)).role(), None);
+
+            // Hidden text is a password, and what is in it is not read out.
+            let hidden = window.find_all_by_role(Role::PasswordInput);
+            assert_eq!(hidden.len(), 1);
+            assert_eq!(hidden[0].label(), None);
+            assert_eq!(hidden[0].value(), None);
+            assert_eq!(window.find(field(&secret)).role(), None);
+
+            // A name given outright, and the text there is.
+            let site_field = window.find_by_label("网址");
+            assert_eq!(site_field.role(), Some(Role::TextInput));
+            assert_eq!(site_field.value(), Some("neo-ui.dev"));
+            let clear = window.find(ElementId::NamedInteger(
+                "clear-field".into(),
+                site.entity_id().as_u64(),
+            ));
+            assert_eq!(
+                clear.label(),
+                Some(rust_i18n::t!("a11y.clear_text").as_ref())
+            );
+
+            let lines = window.find_by_label("备注");
+            assert_eq!(lines.role(), Some(Role::MultilineTextInput));
+            assert_eq!(lines.placeholder(), Some("写点什么…"));
+            let frame = ElementId::NamedInteger("lines".into(), notes.entity_id().as_u64());
+            assert_eq!(window.find(frame).role(), None);
+        })
+        .expect("window is open");
     }
 }

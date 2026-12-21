@@ -46,7 +46,10 @@ pub struct PhysicalRect {
 }
 
 /// Target window placement parameters in logical client pixels.
+///
+/// Start from [`WindowPlacement::default`] and set the fields that differ.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct WindowPlacement {
     pub x: Option<f32>,
     pub y: Option<f32>,

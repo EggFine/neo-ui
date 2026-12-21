@@ -8,7 +8,7 @@ save_bar:
     en: Saved
     zh-CN: 已保存
   blocked:
-    en: Can't Save Yet
+    en: Can't save yet
     zh-CN: 还不能保存
   discard:
     en: Discard
@@ -25,13 +25,13 @@ states:
     en: Dismiss
     zh-CN: 关闭
   clear_filters:
-    en: Clear Filters
+    en: Clear filters
     zh-CN: 清除筛选
   clear_search:
-    en: Clear Search
+    en: Clear search
     zh-CN: 清除搜索
   refresh_failed:
-    en: Couldn't Refresh, Showing Earlier Results
+    en: Couldn't refresh, showing earlier results
     zh-CN: 刷新失败，下面是上次读到的内容
 
 menu:
@@ -49,8 +49,8 @@ search_field:
     en: Search
     zh-CN: 搜索
   clear:
-    en: Clear Search
-    zh-CN: 清空搜索
+    en: Clear search
+    zh-CN: 清除搜索
   items_one:
     en: "1 item"
     zh-CN: "1 项"
@@ -64,8 +64,8 @@ a11y:
     en: Clear
     zh-CN: 清除内容
   clear_search:
-    en: Clear Search
-    zh-CN: 清空搜索
+    en: Clear search
+    zh-CN: 清除搜索
   colour_hex:
     en: Colour (hex)
     zh-CN: 颜色值（十六进制）
@@ -118,7 +118,7 @@ errors:
     zh-CN: 磁盘剩余空间不足，无法完成此操作。
   permission_denied:
     en: Permission denied. Check folder access permissions or run with sufficient rights.
-    zh-CN: 权限不足，无法读写目标目录或文件，请检查文件夹权限。
+    zh-CN: 权限不足，无法读写目标文件夹或文件，请检查文件夹权限。
   file_not_found:
     en: The target file or folder could not be found.
     zh-CN: 未找到目标文件或文件夹。
@@ -150,10 +150,10 @@ neo_chrome:
       en: Switch to dark mode
       zh-CN: 切换到深色模式
     minimize:
-      en: Minimize
+      en: Minimise
       zh-CN: 最小化
     maximize:
-      en: Maximize
+      en: Maximise
       zh-CN: 最大化
     restore:
       en: Restore
@@ -172,7 +172,7 @@ ribbon:
     zh-CN: 固定功能区
   more:
     en: More
-    zh-CN: 其他
+    zh-CN: 更多
   back:
     en: Back
     zh-CN: 返回
@@ -211,13 +211,13 @@ zoom:
     en: Zoom
     zh-CN: 缩放
   zoom_out:
-    en: Zoom Out
+    en: Zoom out
     zh-CN: 缩小
   zoom_in:
-    en: Zoom In
+    en: Zoom in
     zh-CN: 放大
   level:
-    en: Zoom Level
+    en: Zoom level
     zh-CN: 缩放级别
   percent:
     en: "%{percent}%"
@@ -258,19 +258,19 @@ colour:
     en: Automatic
     zh-CN: 自动
   none:
-    en: No Colour
+    en: No colour
     zh-CN: 无颜色
   more:
-    en: More Colours…
-    zh-CN: 其他颜色…
+    en: More colours…
+    zh-CN: 更多颜色…
   theme:
-    en: Theme Colours
+    en: Theme colours
     zh-CN: 主题颜色
   standard:
-    en: Standard Colours
+    en: Standard colours
     zh-CN: 标准色
   recent:
-    en: Recent Colours
+    en: Recent colours
     zh-CN: 最近使用的颜色
   apply:
     en: OK
@@ -279,7 +279,7 @@ colour:
     en: Cancel
     zh-CN: 取消
   dark_red:
-    en: Dark Red
+    en: Dark red
     zh-CN: 深红
   red:
     en: Red
@@ -291,19 +291,19 @@ colour:
     en: Yellow
     zh-CN: 黄色
   light_green:
-    en: Light Green
+    en: Light green
     zh-CN: 浅绿
   green:
     en: Green
     zh-CN: 绿色
   light_blue:
-    en: Light Blue
+    en: Light blue
     zh-CN: 浅蓝
   blue:
     en: Blue
     zh-CN: 蓝色
   dark_blue:
-    en: Dark Blue
+    en: Dark blue
     zh-CN: 深蓝
   purple:
     en: Purple
@@ -314,19 +314,19 @@ sheet_tabs:
     en: Sheets
     zh-CN: 工作表
   add:
-    en: New Sheet
+    en: New sheet
     zh-CN: 新工作表
   previous:
-    en: Scroll Tabs Left
+    en: Scroll tabs left
     zh-CN: 向左滚动工作表标签
   next:
-    en: Scroll Tabs Right
+    en: Scroll tabs right
     zh-CN: 向右滚动工作表标签
   all:
-    en: All Sheets
+    en: All sheets
     zh-CN: 所有工作表
   name:
-    en: Sheet Name
+    en: Sheet name
     zh-CN: 工作表名称
   moved:
     en: "%{name}: %{position} of %{count}"
@@ -370,5 +370,5 @@ combobox:
     en: Suggestions
     zh-CN: 建议
   show:
-    en: Show Suggestions
+    en: Show suggestions
     zh-CN: 显示建议

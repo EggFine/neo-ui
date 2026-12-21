@@ -3,7 +3,8 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! A sidebar that folds to a rail of icons and back, its width and its labels
-//! easing over `BASE` (`180ms ease_out_quint`).
+//! easing over `BASE` (`180ms ease_out_quint`); with motion reduced or off it
+//! is at once where it goes.
 //!
 //! The view keeps one [`SidebarFold`] and asks it every frame for the width
 //! to draw ([`SidebarFold::sync`]); while [`SidebarFoldSample::is_animating`]
@@ -99,8 +100,9 @@ impl SidebarFold {
 
     /// The sidebar for this frame, `folded` or not. The first call takes the
     /// state as it is, with no slide; a change after that eases to it under
-    /// [`Motion::Full`], only fades the labels under [`Motion::Reduced`] and
-    /// jumps under [`Motion::Off`].
+    /// [`Motion::Full`] and jumps to it under [`Motion::Reduced`] and
+    /// [`Motion::Off`], which also end a fold under way: no frame is drawn
+    /// in between.
     pub fn sync(&mut self, folded: bool, now: Instant, motion: Motion) -> SidebarFoldSample {
         let target_rems = if folded { self.folded } else { self.open };
         let target_opacity = if folded { 0.0 } else { 1.0 };
@@ -134,15 +136,7 @@ impl SidebarFold {
                     self.duration = BASE.mul_f32(part);
                     self.started_at = Some(now);
                 }
-                Motion::Reduced => {
-                    self.from_rems = target_rems;
-                    self.to_rems = target_rems;
-                    self.from_opacity = current_opacity;
-                    self.to_opacity = target_opacity;
-                    self.duration = BASE;
-                    self.started_at = Some(now);
-                }
-                Motion::Off => {
+                Motion::Reduced | Motion::Off => {
                     self.from_rems = target_rems;
                     self.to_rems = target_rems;
                     self.from_opacity = target_opacity;
@@ -150,7 +144,7 @@ impl SidebarFold {
                     self.started_at = None;
                 }
             }
-        } else if motion == Motion::Off && self.started_at.is_some() {
+        } else if motion != Motion::Full && self.started_at.is_some() {
             self.from_rems = target_rems;
             self.to_rems = target_rems;
             self.from_opacity = target_opacity;
@@ -223,13 +217,22 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn reduced_motion_only_fades_the_labels() {
+    fn reduced_motion_jumps_to_the_end_and_draws_no_frame_between() {
         let t0 = Instant::now();
         let mut fold = SidebarFold::new(OPEN, RAIL);
         fold.sync(false, t0, Motion::Reduced);
-        let folding = fold.sync(true, t0 + Duration::from_millis(1), Motion::Reduced);
-        assert_eq!(folding.width_rems(), RAIL.0);
-        assert!(folding.is_animating());
-        assert!(folding.text_opacity() > 0.0);
+        let folded = fold.sync(true, t0 + Duration::from_millis(1), Motion::Reduced);
+        assert!(!folded.is_animating());
+        assert_eq!(folded.width_rems(), RAIL.0);
+        assert_eq!(folded.text_opacity(), 0.0);
+        assert!(!folded.renders_open());
+
+        // A fold under way when motion is reduced ends where it was going.
+        let opening = fold.sync(false, t0 + Duration::from_millis(2), Motion::Full);
+        assert!(opening.is_animating());
+        let reduced = fold.sync(false, t0 + Duration::from_millis(3), Motion::Reduced);
+        assert!(!reduced.is_animating());
+        assert_eq!(reduced.width_rems(), OPEN.0);
+        assert_eq!(reduced.text_opacity(), 1.0);
     }
 }

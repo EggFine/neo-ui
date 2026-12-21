@@ -55,6 +55,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   popover, and `CopyButton::new(id, value)`, which copies `value` and shows
   "Copied" for a moment, as the About page's copy buttons do (they share
   that code now). The gallery's button page shows both.
+- `Field::control(control)`: the control the field's label is for, which a
+  screen reader then calls by the label unless it has a name of its own
+  (the first of two, as on the web); it looks as `child` does. Neo-ui's
+  `Input`, `Textarea`, `SearchField`, `Select`, `ComboBox`, `Slider`,
+  `Switch` and `Checkbox` take it (`FieldControl`). The gallery's field
+  samples use it in place of a second `accessibility_label`.
 - `Field::new()`, `FieldSet::new(legend)` and `Tag::new()` (a secondary
   tag), beside `field()`, `field_set(legend)` and `Tag::secondary()`; and
   `Input::plain()`, a field with no frame of its own that takes its text
@@ -75,9 +81,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` and
   `ThemePreset::custom(id, i18n_key)`, both `const fn`, for an app's own
   theme catalog; `DEFAULT_THEME_PRESETS` is built with them.
+- Setters for the configuration that had none: `UrlPolicy::with_allow_http`,
+  `with_allow_non_standard_ports`, `with_allow_public_ip_literals` and
+  `with_max_url_len`; `ImageDecodeLimits::with_max_input_bytes`,
+  `with_max_width`, `with_max_height` and `with_max_alloc_bytes` (all
+  `const fn`); `EventBatch::new(events)` and `with_dropped_since_last(n)`,
+  to hand a batch handler a batch in a test; `NeoThemeDocument::new(name,
+  spec)`; and `IpcPayload::copydata_tag()`, `copydata_bytes()` and
+  `unix_line()`.
 - `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
   and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
   the second.
+- `scripts/check-guardrails.py --strict-en-style` (part of `--all-strict`):
+  the English of every locale file is in British spelling, and a label in
+  sentence case, but for names, keys and products.
 - `scripts/check-guardrails.py --strict-no-kit-in-api` (part of
   `--all-strict`): a new public item of neo-ui names none of the kit's
   component state or event types (`SelectState`, `SliderValue`,
@@ -128,7 +145,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `ColourMenu`, what an Office colour button drops: automatic, the theme's
   colours and their shades (`theme_shades`, Office's rule), the standard
   colours, those used lately (`ColourMenu::remember`), none, and "More
-  Colours…", a picker in a popover with OK and Cancel. The arrow keys go on
+  colours…", a picker in a popover with OK and Cancel. The arrow keys go on
   from one part to the next in the same column.
 - neo-look: `SWATCH`, `SWATCH_GAP`, `CHECKER`, `checker_inks`,
   `standard_colours` and `theme_colours` (Office's standard colours and
@@ -206,7 +223,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Linux `.desktop` files carry the categories the app gives, and none by
   default, instead of `Game`.
 - An unnamed `TokioBridge` keeps Tokio's own thread names.
-- `common.about.website` is gone from neo-i18n.
+- `common.about.website` is gone from neo-i18n, and so are the strings of
+  an updater and of text-file commands neo-ui never had:
+  `common.update.downloading_stage` and `verified_stage`, and
+  `common.errors.path_must_be_absolute`, `not_a_file`,
+  `file_too_large_to_read`, `not_utf8_text`, `text_too_large_to_write`,
+  `path_is_folder`, `target_path_empty` and `path_does_not_exist`.
 - Closing a collapse section or the save bar with the focus inside leaves
   the focus with the section or gives it back to where it was; a press on
   the ribbon's or the save bar's background no longer moves the focus.
@@ -301,7 +323,33 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `--strict-no-kit-in-api` lets a signature name a kit type neo-ui
   re-exports under a path of its own (such as `neo_ui::input::InputState`),
   also checks for `PopupMenu`, `PopupMenuItem`, `ContextMenu`, `DialogId`
-  and `Notification`, and allows only deprecated shims on its list.
+  and `Notification`, and allows only deprecated shims on its list. It
+  reads the `pub` fields of public structs, the variants of public enums,
+  the items of public traits and `pub type`, `const` and `static` too, and
+  knows a kit type by the name a file imports it as (the kit's `Button` as
+  `BaseButton`) or by its path; neo-ui may not re-export the kit's menus,
+  dialog ids, popover state or notifications.
+- **Breaking:** the configuration, error and event types of the other
+  crates are `#[non_exhaustive]`, so a field or variant added later breaks
+  nothing (see Migrating to 0.2). Outside their crate they are built with
+  their constructors and setters, no longer with a struct literal or
+  `..Default::default()`; their fields are still read and set, and a
+  `match` over one of the enums needs a `_` arm:
+  - neo-desktop: `AppIdentity`, `CrashConfig`, `DesktopShortcutSpec`,
+    `DesktopShortcutReport`, `TrayMenuSpec` and `WindowPlacement`;
+    `IpcEvent`, `TrayEvent` and `MacOsShortcutKind`. `IpcPayload`'s fields
+    are private, read with `copydata_tag()`, `copydata_bytes()` and
+    `unix_line()`, so that no payload skips the checks of `new` and
+    `with_unix_line`. `ipc::unix::UnixSocketPathQuery` and
+    `resolve_socket_path_from` are no longer public.
+  - neo-winres: `WinResConfig`.
+  - neo-media: `HttpImageCacheConfig`, `UrlPolicy` and `ImageDecodeLimits`;
+    `UrlValidationError`, `ImageDecodeError` and `ReadBoundedError`.
+  - neo-runtime: `EventPumpConfig` and `EventBatch`; `PushError`.
+  - neo-look: `ThemePreset`, `ThemeSpec` and `NeoThemeDocument`;
+    `ThemeFileError`. The choice enums (`Mode`, `Accent`, `Tone`…) stay
+    exhaustive.
+  - neo-ui: `StateVariant`, `PageTabsVariant` and `ChannelStyle`.
 
 ### Deprecated
 
@@ -403,6 +451,22 @@ Deprecated items go in 0.3.
 - Theme file errors and network error hints name no particular product.
 - Locale tests no longer fail at random when run in parallel; several tests
   and guardrails that could not fail now can.
+- A screen reader hears `ErrorState` as an alert, its title and then its
+  detail, as it does `InlineErrorAlert`; `ErrorState::id` names it where
+  two with the same title stand side by side.
+- A `Question` with one line of detail gives that line to the dialog as
+  its description, which a screen reader reads after the question; it
+  looks as before.
+- neo-ui's English is written one way: in sentence case ("Clear search",
+  "Zoom in", "Accent colour", "Open data folder") where some labels were
+  in Title Case, with British spelling, as its API (`ColourPicker`,
+  `colour`) and most of its text already were ("Behaviour", "Neutral
+  grey", "Minimise", "Maximise"), and "folder" for a folder ("Data
+  folder", not "Data Directory").
+- `SidebarFold` jumps to where it goes when motion is reduced, as it does
+  with motion off, where it faded the labels for 180 ms; a fold under way
+  when motion is reduced or turned off ends at once. No frame is drawn in
+  between.
 
 ### Security
 
@@ -462,6 +526,18 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `.with_variant(PageTabsVariant::Compact)`, `EmptyState::with_variant(..)`, `ErrorState::with_variant(..)` (deprecated) | `.variant(PageTabsVariant::Compact)`, `.variant(..)` |
 | `PageTabs::on_select(\|ix: usize, window, cx\| ..)` (deprecated) | `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
 | `LoadErrorState::new(title)`, `Dialog::width(w)` (deprecated) | `ErrorState::new(title)`, `Dialog::w(w)` |
+| `AppIdentity { app_id: "com.example.notes", slug: "notes", display_name: "Example Notes", short_name: "Notes", .. }` | `AppIdentity::new("com.example.notes", "notes", "Example Notes").with_short_name("Notes")…`, all `const fn`; an empty mutex or socket name is made from the identity |
+| `CrashConfig { short_name, full_name, version, dialog_title, log_path }` | `CrashConfig::for_identity(&identity, version).with_dialog_title(title).with_log_path(path)`; set another field on what it returns |
+| `DesktopShortcutSpec { id, display_name, exe_path, args, .. }` | `DesktopShortcutSpec::new(id, display_name, exe_path).with_args(args)…`, a `with_*` setter for each field |
+| `TrayMenuSpec { tooltip, entries }` | `TrayMenuSpec::new(tooltip, entries)` |
+| `WindowPlacement { width: 900.0, ..Default::default() }`, `HttpImageCacheConfig { disk_cache_dir: Some(dir), ..Default::default() }` | `let mut placement = WindowPlacement::default(); placement.width = 900.0;`, and the same for `HttpImageCacheConfig` |
+| `payload.copydata_tag`, `payload.copydata_bytes`, `payload.unix_line` (`IpcPayload`) | `payload.copydata_tag()`, `payload.copydata_bytes()`, `payload.unix_line()` (a slice) |
+| `neo_desktop::ipc::unix::UnixSocketPathQuery`, `resolve_socket_path_from(&query)` | none: `claim_single_instance` finds the socket from the `AppIdentity` |
+| `WinResConfig { bin_name, assembly_name, .. }` | `WinResConfig::new(bin_name, assembly_name, product_name, file_description).with_icon_path(path)…`; set `internal_name` or `original_filename` on what it returns |
+| `UrlPolicy { allow_http: false, ..UrlPolicy::standard() }`, `ImageDecodeLimits { max_width: 512, ..ImageDecodeLimits::icon() }` | `UrlPolicy::standard().with_allow_http(false)`, `ImageDecodeLimits::icon().with_max_width(512)`, `const fn` both |
+| `EventPumpConfig { capacity, max_batch }`, `EventBatch { events, dropped_since_last }` | `EventPumpConfig::new(capacity, max_batch)`, `EventBatch::new(events).with_dropped_since_last(dropped)` |
+| `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
+| a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
 
 ## [0.1.1] - 2026-12-21
 

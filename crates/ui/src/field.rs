@@ -13,13 +13,30 @@ use neo_look::{BODY, CAPTION, HEADING};
 
 type Described = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
+/// A control a field's label can name to a screen reader, as a label names
+/// the control in it on the web: neo-ui's [`crate::Input`],
+/// [`crate::Textarea`], [`crate::SearchField`], [`crate::Select`],
+/// [`crate::ComboBox`], [`crate::Slider`], [`crate::Switch`] and
+/// [`crate::Checkbox`]. Given to [`Field::control`].
+pub trait FieldControl: IntoElement {
+    /// The control, named `label` unless it was given a name of its own
+    /// (its `accessibility_label`).
+    fn label_from_field(self, label: SharedString) -> Self;
+}
+
+/// What a field holds: anything, or a control its label names.
+enum FieldChild {
+    Element(AnyElement),
+    Control(Box<dyn FnOnce(Option<SharedString>) -> AnyElement>),
+}
+
 /// A control with its label and what is said about it.
 #[derive(IntoElement, Default)]
 pub struct Field {
     label: Option<SharedString>,
     description: Option<Described>,
     beside: bool,
-    children: Vec<AnyElement>,
+    children: Vec<FieldChild>,
     style: StyleRefinement,
 }
 
@@ -42,6 +59,19 @@ impl Field {
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The control the label is for, which a screen reader then calls by
+    /// the label, unless it has a name of its own. It stands where
+    /// [`child`](ParentElement::child) would put it; of two, the label names
+    /// the first, as on the web.
+    pub fn control(mut self, control: impl FieldControl + 'static) -> Self {
+        self.children
+            .push(FieldChild::Control(Box::new(move |label| match label {
+                Some(label) => control.label_from_field(label).into_any_element(),
+                None => control.into_any_element(),
+            })));
         self
     }
 
@@ -80,12 +110,23 @@ impl Styled for Field {
 
 impl ParentElement for Field {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.children.extend(elements);
+        self.children
+            .extend(elements.into_iter().map(FieldChild::Element));
     }
 }
 
 impl RenderOnce for Field {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The label names the first control, once.
+        let mut naming = self.label.clone();
+        let children: Vec<AnyElement> = self
+            .children
+            .into_iter()
+            .map(|child| match child {
+                FieldChild::Element(element) => element,
+                FieldChild::Control(control) => control(naming.take()),
+            })
+            .collect();
         let label = self.label.map(|label| {
             div()
                 .text_size(BODY)
@@ -112,12 +153,12 @@ impl RenderOnce for Field {
                         .children(label)
                         .children(description),
                 )
-                .children(self.children)
+                .children(children)
         } else {
             field
                 .flex_col()
                 .children(label)
-                .children(self.children)
+                .children(children)
                 .children(description)
         };
         field.style().refine(&self.style);
@@ -205,5 +246,96 @@ mod tests {
         }
         assert_eq!(FieldSet::new("账户").legend, field_set("账户").legend);
         assert!(FieldSet::new("账户").children.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::base::input::InputState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::field;
+    use crate::{Input, Switch};
+
+    struct Form {
+        site: Entity<InputState>,
+        note: Entity<InputState>,
+        first: Entity<InputState>,
+        second: Entity<InputState>,
+    }
+
+    impl Render for Form {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(480.))
+                .child(field().label("地址").control(Input::new(&self.site)))
+                .child(
+                    field()
+                        .control(Input::new(&self.note).accessibility_label("你的备注"))
+                        .label("备注"),
+                )
+                .child(
+                    field()
+                        .label("页边距")
+                        .control(Input::new(&self.first))
+                        .control(Input::new(&self.second)),
+                )
+                .child(
+                    field()
+                        .horizontal()
+                        .label("无线网络")
+                        .control(Switch::new("wifi")),
+                )
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_label_names_the_control_it_is_for(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(640.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        cx.new(|cx| Form {
+                            site: cx.new(|cx| InputState::new(window, cx)),
+                            note: cx.new(|cx| InputState::new(window, cx)),
+                            first: cx.new(|cx| InputState::new(window, cx)),
+                            second: cx.new(|cx| InputState::new(window, cx)),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find_by_label("地址").role(), Some(Role::TextInput));
+            // A name of its own stays, whichever came first.
+            assert_eq!(
+                window.find_by_label("你的备注").role(),
+                Some(Role::TextInput)
+            );
+            assert!(window.try_find_by_label("备注").is_none());
+            // The first control only, as a label on the web.
+            assert_eq!(window.find_all_by_label("页边距").len(), 1);
+            assert_eq!(window.find_by_label("无线网络").role(), Some(Role::Switch));
+        })
+        .expect("window is open");
     }
 }

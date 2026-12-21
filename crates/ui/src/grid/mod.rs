@@ -33,7 +33,9 @@
 //! a [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;
 //! Enter, Tab and the arrows (in Enter mode) keep it through
 //! [`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every
-//! selected cell, Escape lets it go.
+//! selected cell, Escape lets it go. Ctrl+C, Ctrl+X and Ctrl+V ask the
+//! delegate to copy, cut and paste ([`tsv`] writes and reads the text Excel
+//! puts on the clipboard); a copied range is outlined until Escape.
 //!
 //! The fill handle comes later; [`GridDelegate`] has its place.
 
@@ -95,7 +97,10 @@ const MOST_ZOOM: f32 = 4.;
 /// The key context a grid's keys are bound in.
 const KEY_CONTEXT: &str = "DataGrid";
 
-actions!(data_grid, [NextCell, PreviousCell]);
+actions!(
+    data_grid,
+    [NextCell, PreviousCell, CopyCells, CutCells, PasteCells]
+);
 
 /// Marks the grid's keys as bound, once for the app.
 struct GridKeys;
@@ -103,16 +108,26 @@ struct GridKeys;
 impl Global for GridKeys {}
 
 /// Binds Tab and Shift+Tab inside a grid, where they move the active cell
-/// instead of the focus, as in Excel, and the keys of the field a cell is
-/// edited in. Once for the app.
+/// instead of the focus, as in Excel; Ctrl+C, Ctrl+X and Ctrl+V (Cmd on
+/// macOS), over whatever the app binds them to; and the keys of the field
+/// a cell is edited in. Once for the app.
 fn bind_keys(cx: &mut App) {
     if cx.has_global::<GridKeys>() {
         return;
     }
     cx.set_global(GridKeys);
+    let mac = cx.platform_info().is_mac();
+    let (copy, cut, paste) = if mac {
+        ("cmd-c", "cmd-x", "cmd-v")
+    } else {
+        ("ctrl-c", "ctrl-x", "ctrl-v")
+    };
     cx.bind_keys([
         KeyBinding::new("tab", NextCell, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", PreviousCell, Some(KEY_CONTEXT)),
+        KeyBinding::new(copy, CopyCells, Some(KEY_CONTEXT)),
+        KeyBinding::new(cut, CutCells, Some(KEY_CONTEXT)),
+        KeyBinding::new(paste, PasteCells, Some(KEY_CONTEXT)),
     ]);
     edit::bind_editor_keys(cx);
     formula_bar::bind_bar_keys(cx);
@@ -169,6 +184,8 @@ pub struct DataGrid<D: GridDelegate> {
     headers: bool,
     paper: GridPaper,
     marquee: Option<GridRange>,
+    /// Whether what was last copied was cut.
+    cut: bool,
     read_only: bool,
     said: Option<SharedString>,
     selection: GridSelection,
@@ -207,8 +224,9 @@ impl<D: GridDelegate> DataGrid<D> {
     /// A grid of Excel's size (1,048,576 rows of 20 px, 16,384 columns of
     /// 64 px) showing what `delegate` says, with A1 selected. The first grid
     /// binds Tab and Shift+Tab in the grid's key context (`DataGrid`), where
-    /// they move the active cell rather than the focus, as in Excel, and the
-    /// keys of the field a cell is edited in (key context `CellEditor`).
+    /// they move the active cell rather than the focus, as in Excel, the
+    /// platform's Ctrl+C, X and V there, and the keys of the field a cell is
+    /// edited in (key context `CellEditor`).
     pub fn new(delegate: D, window: &mut Window, cx: &mut Context<Self>) -> Self {
         bind_keys(cx);
         let focus = cx.focus_handle().tab_stop(true);
@@ -231,6 +249,7 @@ impl<D: GridDelegate> DataGrid<D> {
             headers: true,
             paper: GridPaper::Document,
             marquee: None,
+            cut: false,
             read_only: false,
             said: None,
             selection: GridSelection::default(),
@@ -347,8 +366,9 @@ impl<D: GridDelegate> DataGrid<D> {
         cx.notify();
     }
 
-    /// The range that was copied, outlined with dashes until it is let go of
-    /// (Escape and editing a cell let go of it too).
+    /// The range that was copied, outlined with dashes until it is let go of.
+    /// Ctrl+C and Ctrl+X outline the range they copy themselves; Escape,
+    /// editing a cell and pasting what was cut let go of it.
     pub fn set_copy_marquee(&mut self, copied: Option<GridRange>, cx: &mut Context<Self>) {
         self.marquee = copied;
         cx.notify();
@@ -359,8 +379,8 @@ impl<D: GridDelegate> DataGrid<D> {
     }
 
     /// Whether the grid is only read: then nothing in it is changed from the
-    /// keys (no cell is edited, Delete does nothing) and no header can be
-    /// resized. What was being typed is let go of.
+    /// keys (no cell is edited, Delete, Ctrl+X and Ctrl+V do nothing) and no
+    /// header can be resized. What was being typed is let go of.
     pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
         self.read_only = read_only;
         if read_only {
@@ -594,6 +614,36 @@ impl<D: GridDelegate> DataGrid<D> {
         }
     }
 
+    /// Ctrl+C, or Ctrl+X (`cut`): the delegate copies the selection, which
+    /// is outlined until it is let go of.
+    fn copy_cells(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.edit.read(cx).is_editing() || (cut && self.read_only) {
+            return;
+        }
+        let selection = self.selection.clone();
+        self.delegate.copy(&selection, cut, window, cx);
+        self.marquee = (selection.ranges().len() == 1).then(|| selection.last());
+        self.cut = cut;
+        cx.notify();
+    }
+
+    /// Ctrl+V: the delegate pastes into the selection. What was cut is let
+    /// go of once it is pasted; what was copied stays outlined.
+    fn paste_cells(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.edit.read(cx).is_editing() || self.read_only {
+            return;
+        }
+        let selection = self.selection.clone();
+        self.delegate.paste(&selection, window, cx);
+        if self.cut {
+            self.marquee = None;
+            self.cut = false;
+        }
+        self.spill_found.borrow_mut().clear();
+        self.sync_edit(cx);
+        cx.notify();
+    }
+
     /// Page Up and Page Down move the view a screen with the cell.
     fn scroll_page(
         &mut self,
@@ -669,6 +719,13 @@ impl<D: GridDelegate> Render for DataGrid<D> {
             .on_action(cx.listener(|this, _: &PreviousCell, window, cx| {
                 this.run(Command::Tab { back: true }, window, cx)
             }))
+            .on_action(
+                cx.listener(|this, _: &CopyCells, window, cx| this.copy_cells(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &CutCells, window, cx| this.copy_cells(true, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &PasteCells, window, cx| this.paste_cells(window, cx)))
             .relative()
             .size_full()
             .min_w_0()

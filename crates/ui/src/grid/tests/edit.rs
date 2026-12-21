@@ -722,6 +722,61 @@ async fn the_first_composition_of_an_input_method_starts_editing_and_goes_on_in_
 }
 
 #[gpui_kit::test]
+async fn the_copy_keys_ask_the_delegate_and_outline_what_was_copied(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, false).await;
+    let grid = grid(&harness, cx);
+    press("shift-down", window, cx);
+    press("secondary-c", window, cx);
+    let copied = GridRange::new(cell(0, 0), cell(1, 0));
+    let (copies, marquee) = cx.update(|cx| {
+        let grid = grid.read(cx);
+        (grid.delegate().copies.clone(), grid.copy_marquee())
+    });
+    assert_eq!(copies.len(), 1);
+    assert!(!copies[0].1, "copied, not cut");
+    assert_eq!(copies[0].0.last(), copied);
+    assert_eq!(marquee, Some(copied));
+    press("escape", window, cx);
+    assert_eq!(cx.update(|cx| grid.read(cx).copy_marquee()), None);
+
+    press("secondary-x", window, cx);
+    assert!(book(&harness, cx, |book| book.copies[1].1), "cut");
+    press("right", window, cx);
+    press("secondary-v", window, cx);
+    let (pastes, marquee) = cx.update(|cx| {
+        let grid = grid.read(cx);
+        (grid.delegate().pastes.clone(), grid.copy_marquee())
+    });
+    assert_eq!(pastes.len(), 1);
+    assert_eq!(pastes[0].active(), cell(0, 1));
+    assert_eq!(marquee, None, "what was cut is let go of once pasted");
+
+    // While editing, the keys are the field's.
+    press("secondary-c", window, cx);
+    type_text("q", window, cx);
+    assert_eq!(
+        cx.update(|cx| grid.read(cx).copy_marquee()),
+        None,
+        "editing lets it go"
+    );
+    press("secondary-a secondary-c secondary-v", window, cx);
+    assert_eq!(
+        book(&harness, cx, |book| (book.copies.len(), book.pastes.len())),
+        (3, 1)
+    );
+    press("escape", window, cx);
+
+    // Only read: copying still works, cutting and pasting do not.
+    cx.update(|cx| grid.update(cx, |grid, cx| grid.set_read_only(true, cx)));
+    settle(window, cx);
+    press("secondary-x secondary-v secondary-c", window, cx);
+    assert_eq!(
+        book(&harness, cx, |book| (book.copies.len(), book.pastes.len())),
+        (4, 1)
+    );
+}
+
+#[gpui_kit::test]
 async fn a_screen_reader_hears_the_field_named_by_its_cell(cx: &mut TestAppContext) {
     let (window, harness) = open(cx, false).await;
     press("right", window, cx);

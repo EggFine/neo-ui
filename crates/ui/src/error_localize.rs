@@ -245,12 +245,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn strips_nested_prefixes_and_maps_common_network_and_os_errors() {
-        let _guard = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let prev = rust_i18n::locale().to_string();
-
-        rust_i18n::set_locale("zh-CN");
+        let locale = crate::test_locale("zh-CN");
         assert_eq!(
             localize_backend_error("[IO_ERROR] Connection refused (os error 10061)").as_ref(),
             "连接被目标服务器拒绝，请检查服务是否在线或代理设置。"
@@ -286,7 +281,7 @@ mod tests {
             t!("errors.corrupt_archive").as_ref()
         );
 
-        rust_i18n::set_locale("en");
+        locale.set("en");
         assert_eq!(
             localize_backend_error("[HTTP_429] Too Many Requests").as_ref(),
             "Too many requests. Please wait a moment and try again."
@@ -318,7 +313,7 @@ mod tests {
             "errors.corrupt_archive",
         ];
         for loc in ["en", "zh-CN"] {
-            rust_i18n::set_locale(loc);
+            locale.set(loc);
             for key in all_keys {
                 let first = t!(key).into_owned();
                 let second = localize_backend_error(&first);
@@ -329,8 +324,6 @@ mod tests {
                 );
             }
         }
-
-        rust_i18n::set_locale(&prev);
     }
 
     #[::core::prelude::v1::test]

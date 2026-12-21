@@ -724,11 +724,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn titlebar_i18n_keys_resolve_cleanly_in_zh_and_en() {
-        let _guard = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-
-        rust_i18n::set_locale("zh-CN");
+        let locale = crate::test_locale("zh-CN");
         let zh_props = NeoTitlebarProps::new("NeoCraft", div()).controls_disabled(true);
         assert_eq!(zh_props.search_placeholder.as_ref(), "搜索…");
         assert!(zh_props.controls_disabled);
@@ -739,7 +735,7 @@ mod tests {
         assert_eq!(rust_i18n::t!("neo_chrome.titlebar.to_light"), "切换到浅色模式");
         assert_eq!(rust_i18n::t!("neo_chrome.titlebar.to_dark"), "切换到深色模式");
 
-        rust_i18n::set_locale("en");
+        locale.set("en");
         let en_props = NeoTitlebarProps::new("NeoCraft", div());
         assert_eq!(en_props.search_placeholder.as_ref(), "Search...");
         assert!(!en_props.controls_disabled);
@@ -908,6 +904,7 @@ mod shape {
 
     #[gpui_kit::test]
     async fn the_search_opener_is_a_named_button(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         let window = open(false, cx).await;
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
@@ -927,6 +924,7 @@ mod shape {
             // The system's traffic lights stand in for them there.
             return;
         }
+        let _locale = crate::test_locale("en");
         let window = open(true, cx).await;
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);

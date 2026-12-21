@@ -457,6 +457,7 @@ mod tests {
 
     #[gpui_kit::test]
     async fn cancel_closes_it_and_the_answer_runs(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         let window = open(800., cx).await;
         let saves = Rc::new(Cell::new(0));
         let opened = saves.clone();

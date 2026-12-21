@@ -20,7 +20,7 @@ use neo_look::{Look, Motion};
 
 use super::super::{
     CellCommit, CellEdit, CellEditEvent, CellView, CommitMove, DataGrid, EditMode, EditSurface,
-    FormulaBar, GridCell, GridDelegate, GridRange, GridSelection,
+    FormulaBar, FormulaReference, GridCell, GridDelegate, GridRange, GridSelection,
 };
 
 pub(super) fn cell(row: u32, col: u32) -> GridCell {
@@ -37,6 +37,7 @@ pub(super) struct Book {
     pub(super) refused: Option<String>,
     /// A cell that may not be edited.
     pub(super) locked: Option<GridCell>,
+    names: Vec<SharedString>,
 }
 
 impl Book {
@@ -52,6 +53,10 @@ impl Book {
             pastes: Vec::new(),
             refused: None,
             locked: None,
+            names: ["AVERAGE", "COUNT", "SUM", "SUMIF"]
+                .into_iter()
+                .map(SharedString::from)
+                .collect(),
         }
     }
 }
@@ -100,6 +105,54 @@ impl GridDelegate for Book {
         _: &mut Context<DataGrid<Self>>,
     ) {
         self.pastes.push(selection.clone());
+    }
+
+    fn function_names(&self) -> &[SharedString] {
+        &self.names
+    }
+
+    /// Each run of capitals then digits, as "B2", or two with a colon.
+    fn formula_references(&self, text: &str, _: &App) -> Vec<FormulaReference> {
+        let bytes = text.as_bytes();
+        let cell_at = |from: usize| -> Option<(usize, GridCell)> {
+            let mut at = from;
+            let mut col = 0u32;
+            while at < bytes.len() && bytes[at].is_ascii_uppercase() {
+                col = col * 26 + u32::from(bytes[at] - b'A') + 1;
+                at += 1;
+            }
+            let letters = at;
+            let mut row = 0u32;
+            while at < bytes.len() && bytes[at].is_ascii_digit() {
+                row = row * 10 + u32::from(bytes[at] - b'0');
+                at += 1;
+            }
+            (letters > from && at > letters && row > 0).then(|| (at, cell(row - 1, col - 1)))
+        };
+        let mut found = Vec::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            let after_word = at > 0 && bytes[at - 1].is_ascii_alphanumeric();
+            match cell_at(at).filter(|_| !after_word) {
+                Some((end, start)) => {
+                    let (end, range) = match bytes.get(end) {
+                        Some(b':') => match cell_at(end + 1) {
+                            Some((far, last)) => (far, GridRange::new(start, last)),
+                            None => (end, GridRange::cell(start)),
+                        },
+                        _ => (end, GridRange::cell(start)),
+                    };
+                    found.push(FormulaReference {
+                        span: at..end,
+                        range,
+                        this_sheet: true,
+                    });
+                    at = end;
+                }
+                None => at += 1,
+            }
+        }
+        found
     }
 }
 

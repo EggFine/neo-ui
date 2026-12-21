@@ -369,6 +369,9 @@ grid:
   collapse:
     en: Collapse Formula Bar
     zh-CN: 折叠编辑栏
+  functions:
+    en: Functions
+    zh-CN: 函数
 
 thumbnails:
   list:

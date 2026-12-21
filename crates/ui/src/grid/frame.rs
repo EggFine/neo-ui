@@ -118,6 +118,8 @@ pub(crate) struct PaneFrame {
     pub(crate) borders: Vec<(Bounds<Pixels>, Hsla)>,
     pub(crate) marquee: Vec<Bounds<Pixels>>,
     pub(crate) outlines: Vec<Bounds<Pixels>>,
+    /// The references of a formula being typed, in their colours.
+    pub(crate) references: Vec<(Bounds<Pixels>, Hsla)>,
 }
 
 /// A heading of a row or a column.
@@ -222,6 +224,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 .clone()
                 .unwrap_or_else(|| window.text_style().font_family.clone()),
             asked: Cell::new(0),
+            references: self.reference_boxes(cx),
         };
         for pane in &panes {
             let pane_frame = self.prepare_pane(pane, &lay, window, cx);

@@ -12,8 +12,15 @@
 //! text and move down or up, Tab and Shift+Tab right or left, Ctrl+Enter
 //! keeps it in every selected cell, Escape lets it go, Alt+Enter breaks the
 //! line, F2 switches between Enter mode (the arrows keep the text and move)
-//! and Edit mode (they move the caret).
+//! and Edit mode (they move the caret). In Enter mode, an arrow after an
+//! operator of a formula (`= + - * / ^ & ( , : < >`) points at a cell
+//! instead (Point mode): its reference goes into the text, and the arrows
+//! move it, with Shift stretch it to a range, until something is typed.
+//! A function's name being typed in a formula offers the names that start
+//! so: Up and Down choose, Tab puts the name in with its `(`, Escape lets
+//! the list go.
 
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::base::input::{InputEvent, TextareaState};
@@ -39,8 +46,57 @@ actions!(
         ArrowDown,
         ArrowLeft,
         ArrowRight,
+        ExtendUp,
+        ExtendDown,
+        ExtendLeft,
+        ExtendRight,
     ]
 );
+
+/// What a reference may follow in a formula, for an arrow or a click to
+/// point at a cell, as in Excel.
+const POINT_AFTER: [char; 12] = ['=', '+', '-', '*', '/', '^', '&', '(', ',', ':', '<', '>'];
+
+/// Whether an arrow or a click at `caret` in `text` points at a cell: a
+/// formula, right after an operator.
+pub(crate) fn pointable(text: &str, caret: usize) -> bool {
+    text.starts_with('=')
+        && text
+            .get(..caret)
+            .and_then(|before| before.chars().next_back())
+            .is_some_and(|ch| POINT_AFTER.contains(&ch))
+}
+
+/// The function names offered for the word before the caret: where the
+/// word starts (bytes), the names, and the one the keys are on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Completion {
+    pub(crate) start: usize,
+    pub(crate) names: Vec<SharedString>,
+    pub(crate) at: usize,
+}
+
+/// What the keys ask of the names offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Complete {
+    Next,
+    Previous,
+    /// Tab: the name the keys are on.
+    Accept,
+    /// A click on a name.
+    Pick(usize),
+    /// Escape.
+    Close,
+}
+
+/// The reference being pointed at: where it is in the text (bytes), and
+/// the range, from its anchor to its lead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Pointing {
+    pub(crate) span: Range<usize>,
+    pub(crate) anchor: GridCell,
+    pub(crate) lead: GridCell,
+}
 
 /// Binds the field's keys, over the kit's own for a text field. Once, from
 /// the grid's [`bind_keys`](super::bind_keys).
@@ -64,6 +120,10 @@ pub(crate) fn bind_editor_keys(cx: &mut App) {
         KeyBinding::new("down", ArrowDown, context),
         KeyBinding::new("left", ArrowLeft, context),
         KeyBinding::new("right", ArrowRight, context),
+        KeyBinding::new("shift-up", ExtendUp, context),
+        KeyBinding::new("shift-down", ExtendDown, context),
+        KeyBinding::new("shift-left", ExtendLeft, context),
+        KeyBinding::new("shift-right", ExtendRight, context),
     ]);
 }
 
@@ -115,10 +175,15 @@ pub(crate) enum EditAsk {
         then: CommitMove,
         to_selection: bool,
     },
-    /// An arrow in Enter or Point mode.
+    /// An arrow in Enter mode where it does not point.
     Arrow(Direction),
+    /// An arrow that points at a cell, or with Shift stretches what is
+    /// pointed at.
+    Point { dir: Direction, extend: bool },
     /// Escape or ✗.
     Cancel,
+    /// The function names offered.
+    Complete(Complete),
     /// F2.
     ToggleMode,
     /// Edit there: start, or move the field there with its text and caret.
@@ -156,6 +221,11 @@ pub struct CellEdit {
     rows: (usize, usize),
     /// Whether the field was made read only, while nothing is edited.
     field_read_only: bool,
+    pointing: Option<Pointing>,
+    completion: Option<Completion>,
+    /// Changes to the text the grid makes itself, pointing, which end no
+    /// Point mode.
+    expected: usize,
     hook: Option<AskHook>,
     /// The grid's focus, given back when editing ends.
     home: Option<FocusHandle>,
@@ -181,6 +251,9 @@ impl CellEdit {
             references: Vec::new(),
             rows: (1, 1),
             field_read_only: false,
+            pointing: None,
+            completion: None,
+            expected: 0,
             hook: None,
             home: None,
             _events: events,
@@ -248,6 +321,60 @@ impl CellEdit {
 
     pub(crate) fn editing_cell(&self) -> Option<GridCell> {
         self.editing.map(|editing| editing.cell)
+    }
+
+    /// What is being pointed at, while it is.
+    pub(crate) fn pointing(&self) -> Option<&Pointing> {
+        self.pointing
+            .as_ref()
+            .filter(|_| self.mode() == Some(EditMode::Point))
+    }
+
+    /// Whether an arrow or a click now points at a cell: over the cell, in
+    /// Point mode with the caret after what is pointed at, or in Enter
+    /// mode after an operator of a formula.
+    pub(crate) fn can_point(&self, cx: &App) -> bool {
+        if self.surface() != Some(EditSurface::Cell) {
+            return false;
+        }
+        let input = self.input.read(cx);
+        let caret = input.cursor();
+        match self.mode() {
+            Some(EditMode::Point) => self
+                .pointing
+                .as_ref()
+                .is_some_and(|pointing| pointing.span.end == caret),
+            Some(EditMode::Enter) => pointable(&input.value(), caret),
+            _ => false,
+        }
+    }
+
+    /// The grid put `pointing`'s reference into the text: Point mode.
+    pub(crate) fn pointed(&mut self, pointing: Pointing, cx: &mut Context<Self>) {
+        self.pointing = Some(pointing);
+        self.set_mode(EditMode::Point, cx);
+        cx.notify();
+    }
+
+    /// The function names offered, while they are.
+    pub(crate) fn completion(&self) -> Option<&Completion> {
+        self.completion.as_ref()
+    }
+
+    pub(crate) fn set_completion(
+        &mut self,
+        completion: Option<Completion>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.completion != completion {
+            self.completion = completion;
+            cx.notify();
+        }
+    }
+
+    /// The grid is about to change the text itself.
+    pub(crate) fn expect_change(&mut self) {
+        self.expected += 1;
     }
 
     pub(crate) fn set_hook(&mut self, hook: AskHook, home: FocusHandle) {
@@ -341,6 +468,9 @@ impl CellEdit {
         if self.editing.take().is_some() {
             self.error = None;
             self.references.clear();
+            self.pointing = None;
+            self.completion = None;
+            self.expected = 0;
             cx.emit(event);
             cx.notify();
         }
@@ -357,6 +487,9 @@ impl CellEdit {
             && editing.mode != mode
         {
             editing.mode = mode;
+            if mode != EditMode::Point {
+                self.pointing = None;
+            }
             cx.emit(CellEditEvent::ModeChanged);
             cx.notify();
         }
@@ -369,8 +502,9 @@ impl CellEdit {
             && editing.surface != surface
         {
             editing.surface = surface;
-            if surface == EditSurface::Bar && editing.mode == EditMode::Enter {
+            if surface == EditSurface::Bar && editing.mode != EditMode::Edit {
                 editing.mode = EditMode::Edit;
+                self.pointing = None;
             }
             cx.emit(CellEditEvent::ModeChanged);
             cx.notify();
@@ -409,7 +543,10 @@ impl CellEdit {
         match event {
             InputEvent::Change if self.editing.is_some() => {
                 self.error = None;
-                if self.mode() == Some(EditMode::Point) {
+                // Typing ends pointing; what the grid put in does not.
+                if self.expected > 0 {
+                    self.expected -= 1;
+                } else if self.mode() == Some(EditMode::Point) {
                     self.set_mode(EditMode::Enter, cx);
                 }
                 cx.emit(CellEditEvent::Changed);
@@ -436,34 +573,66 @@ pub(crate) fn with_editor_keys<E: InteractiveElement>(element: E, edit: &Entity<
             CellEdit::ask(&edit, EditAsk::Commit { then, to_selection }, window, cx)
         }
     };
-    let (down, up, right, left, all) = (
+    let (down, up, left, all) = (
         commit(CommitMove::Down, false),
         commit(CommitMove::Up, false),
-        commit(CommitMove::Right, false),
         commit(CommitMove::Left, false),
         commit(CommitMove::Stay, true),
     );
-    let arrow = |dir: Direction| {
+    // Tab puts in the name offered, if one is; else it keeps and moves.
+    let right = {
+        let commit = commit(CommitMove::Right, false);
         let edit = edit.clone();
         move |window: &mut Window, cx: &mut App| {
-            let (mode, surface) = {
-                let edit = edit.read(cx);
-                (edit.mode(), edit.surface())
-            };
-            // In Edit mode, and in the bar, the caret moves: the kit's
-            // binding for the key comes next.
-            if mode == Some(EditMode::Edit) || surface == Some(EditSurface::Bar) {
-                cx.propagate();
-                return;
+            if edit.read(cx).completion().is_some() {
+                CellEdit::ask(&edit, EditAsk::Complete(Complete::Accept), window, cx);
+            } else {
+                commit(window, cx);
             }
-            CellEdit::ask(&edit, EditAsk::Arrow(dir), window, cx);
+        }
+    };
+    let arrow = |dir: Direction, extend: bool| {
+        let edit = edit.clone();
+        move |window: &mut Window, cx: &mut App| {
+            let (mode, surface, point, offered) = {
+                let edit = edit.read(cx);
+                (
+                    edit.mode(),
+                    edit.surface(),
+                    edit.can_point(cx),
+                    edit.completion().is_some(),
+                )
+            };
+            if offered && !extend && dir.is_vertical() {
+                let step = if dir == Direction::Up {
+                    Complete::Previous
+                } else {
+                    Complete::Next
+                };
+                CellEdit::ask(&edit, EditAsk::Complete(step), window, cx);
+            } else if point {
+                CellEdit::ask(&edit, EditAsk::Point { dir, extend }, window, cx);
+            } else if extend || mode == Some(EditMode::Edit) || surface == Some(EditSurface::Bar) {
+                // In Edit mode, and in the bar, the caret moves (with
+                // Shift, the text is selected): the kit's binding for the
+                // key comes next.
+                cx.propagate();
+            } else {
+                CellEdit::ask(&edit, EditAsk::Arrow(dir), window, cx);
+            }
         }
     };
     let (go_up, go_down, go_left, go_right) = (
-        arrow(Direction::Up),
-        arrow(Direction::Down),
-        arrow(Direction::Left),
-        arrow(Direction::Right),
+        arrow(Direction::Up, false),
+        arrow(Direction::Down, false),
+        arrow(Direction::Left, false),
+        arrow(Direction::Right, false),
+    );
+    let (to_up, to_down, to_left, to_right) = (
+        arrow(Direction::Up, true),
+        arrow(Direction::Down, true),
+        arrow(Direction::Left, true),
+        arrow(Direction::Right, true),
     );
     let (cancel, toggle, line) = (edit.clone(), edit.clone(), edit.clone());
     element
@@ -473,7 +642,13 @@ pub(crate) fn with_editor_keys<E: InteractiveElement>(element: E, edit: &Entity<
         .on_action(move |_: &CommitLeft, window, cx| left(window, cx))
         .on_action(move |_: &CommitSelection, window, cx| all(window, cx))
         .on_action(move |_: &CancelEdit, window, cx| {
-            CellEdit::ask(&cancel, EditAsk::Cancel, window, cx)
+            // Escape lets the names offered go first.
+            let ask = if cancel.read(cx).completion().is_some() {
+                EditAsk::Complete(Complete::Close)
+            } else {
+                EditAsk::Cancel
+            };
+            CellEdit::ask(&cancel, ask, window, cx)
         })
         .on_action(move |_: &ToggleMode, window, cx| {
             CellEdit::ask(&toggle, EditAsk::ToggleMode, window, cx)
@@ -488,4 +663,8 @@ pub(crate) fn with_editor_keys<E: InteractiveElement>(element: E, edit: &Entity<
         .on_action(move |_: &ArrowDown, window, cx| go_down(window, cx))
         .on_action(move |_: &ArrowLeft, window, cx| go_left(window, cx))
         .on_action(move |_: &ArrowRight, window, cx| go_right(window, cx))
+        .on_action(move |_: &ExtendUp, window, cx| to_up(window, cx))
+        .on_action(move |_: &ExtendDown, window, cx| to_down(window, cx))
+        .on_action(move |_: &ExtendLeft, window, cx| to_left(window, cx))
+        .on_action(move |_: &ExtendRight, window, cx| to_right(window, cx))
 }

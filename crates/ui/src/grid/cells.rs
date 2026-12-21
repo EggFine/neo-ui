@@ -21,6 +21,7 @@ use super::frame::{
     CELL_PAD, Inks, LINE_HEIGHT, Line, PaneFrame, Shaped, TextItem, measure, shown, single_line,
 };
 use super::hit::{Geometry, Pane};
+use super::point::ReferenceBox;
 use super::text::{self, Across, Fit, LEAST_TEXT, SPILL_COLUMNS, SPILL_REACH};
 use super::types::{
     BorderStroke, BorderStyle, CellAlign, CellLook, CellVAlign, CellView, GridCell, GridRange,
@@ -40,6 +41,8 @@ pub(crate) struct Lay<'a> {
     /// The font of cells whose look names none.
     pub(crate) family: SharedString,
     pub(crate) asked: Cell<usize>,
+    /// The references of a formula being typed, to outline.
+    pub(crate) references: Vec<ReferenceBox>,
 }
 
 impl Lay<'_> {
@@ -387,6 +390,23 @@ impl<D: GridDelegate> DataGrid<D> {
         if let Some(copied) = self.marquee.filter(|copied| copied.intersects(&lines)) {
             let bounds = clipped_bounds(geometry, &self.rows, &self.cols, copied, pane);
             frame.marquee.extend(dashed_outline(bounds));
+        }
+        for reference in lay
+            .references
+            .iter()
+            .filter(|it| it.range.intersects(&lines))
+        {
+            let bounds = clipped_bounds(geometry, &self.rows, &self.cols, reference.range, pane);
+            let ink = reference.ink;
+            if reference.dashed {
+                frame
+                    .references
+                    .extend(dashed_outline(bounds).into_iter().map(|dash| (dash, ink)));
+            } else {
+                frame
+                    .references
+                    .extend(outline(bounds, px(2.)).into_iter().map(|side| (side, ink)));
+            }
         }
         frame.rows = rows;
         frame.cols = cols;

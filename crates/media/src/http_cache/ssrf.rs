@@ -125,6 +125,26 @@ fn is_forbidden_ipv6(ip: Ipv6Addr) -> bool {
         return is_forbidden_ipv4(mapped);
     }
     let seg = ip.segments();
+    // 6to4 (2002::/16) carries an IPv4 address in its next 32 bits.
+    if seg[0] == 0x2002 {
+        let v4 = Ipv4Addr::new(
+            (seg[1] >> 8) as u8,
+            (seg[1] & 0xff) as u8,
+            (seg[2] >> 8) as u8,
+            (seg[2] & 0xff) as u8,
+        );
+        return is_forbidden_ipv4(v4);
+    }
+    // NAT64 for local use (64:ff9b:1::/48), Teredo (2001::/32, whose
+    // client address is hidden), discard-only (100::/64) and IPv4-translated
+    // addresses (::ffff:0:0:0/96): none is an image host's.
+    if (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] == 0x0001)
+        || (seg[0] == 0x2001 && seg[1] == 0)
+        || (seg[0] == 0x0100 && seg[1..4] == [0; 3])
+        || (seg[0..4] == [0; 4] && seg[4] == 0xffff && seg[5] == 0)
+    {
+        return true;
+    }
     let embedded_v4 = (seg[0..6] == [0; 6] && !(seg[6] == 0 && seg[7] <= 1))
         || (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2..6] == [0; 4]);
     if embedded_v4 {
@@ -245,6 +265,51 @@ pub async fn validate_resolved_host(url: &Url) -> Result<Vec<SocketAddr>, UrlVal
     Ok(addrs)
 }
 
+/// A DNS resolver for `reqwest` that never hands back an address
+/// [`is_forbidden_ip`] rejects. `reqwest` asks it for every connection it
+/// makes, so it covers each redirect hop, and a name whose DNS answer
+/// changes between [`validate_resolved_host`] and the connection (DNS
+/// rebinding): the connection goes only to an address checked here.
+///
+/// [`build_http_client`] installs it. Install it on a client of your own
+/// with `ClientBuilder::dns_resolver(Arc::new(SsrfResolver))`, unless the
+/// client goes through a proxy: the proxy resolves names itself, and a proxy
+/// named `localhost` would be refused.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SsrfResolver;
+
+impl reqwest::dns::Resolve for SsrfResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            // The port is a placeholder: `reqwest` puts the URL's own in.
+            let found = tokio::net::lookup_host((host.as_str(), 0))
+                .await
+                .map_err(|err| UrlValidationError::DnsLookupFailed(err.to_string()))?;
+            let allowed = allowed_addrs(found)?;
+            Ok(Box::new(allowed.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+/// The addresses a lookup found, if none of them is forbidden. A name that
+/// resolves to a public address and a private one at once is refused whole:
+/// that is how a rebinding name looks.
+fn allowed_addrs(
+    found: impl IntoIterator<Item = SocketAddr>,
+) -> Result<Vec<SocketAddr>, UrlValidationError> {
+    let addrs: Vec<SocketAddr> = found.into_iter().collect();
+    if addrs.is_empty() {
+        return Err(UrlValidationError::DnsLookupFailed(
+            "no addresses returned".to_string(),
+        ));
+    }
+    if let Some(forbidden) = addrs.iter().find(|addr| is_forbidden_ip(addr.ip())) {
+        return Err(UrlValidationError::ForbiddenIp(forbidden.ip()));
+    }
+    Ok(addrs)
+}
+
 /// Builds a `reqwest` redirect policy that validates every hop against `policy`.
 pub fn ssrf_redirect_policy(policy: UrlPolicy, max_hops: usize) -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(move |attempt| {
@@ -270,6 +335,7 @@ pub fn build_http_client(
         .connect_timeout(Duration::from_secs(10))
         .timeout(timeout)
         .redirect(ssrf_redirect_policy(policy, max_redirect_hops))
+        .dns_resolver(std::sync::Arc::new(SsrfResolver))
         .build()
         .context("failed to build SSRF-hardened HTTP image client")
 }
@@ -407,5 +473,81 @@ mod tests {
                 "expected rejection for {blocked}"
             );
         }
+    }
+
+    #[test]
+    fn ipv6_forms_that_carry_or_reach_an_internal_address_are_forbidden() {
+        for blocked in [
+            // 6to4 around 127.0.0.1, 10.0.0.1 and 169.254.169.254.
+            "2002:7f00:1::1",
+            "2002:a00:1::",
+            "2002:a9fe:a9fe::1",
+            // NAT64 for local use (RFC 8215), whatever follows.
+            "64:ff9b:1::808:808",
+            // The well-known NAT64 prefix around a private address.
+            "64:ff9b::a00:1",
+            // Teredo, whose client address is hidden in the last bits.
+            "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+            // Discard-only (RFC 6666).
+            "100::1",
+            // IPv4-translated (SIIT) loopback.
+            "::ffff:0:7f00:1",
+        ] {
+            let ip: IpAddr = blocked.parse().expect("an IPv6 address");
+            assert!(is_forbidden_ip(ip), "{blocked} should be forbidden");
+        }
+        for allowed in [
+            // 6to4 and NAT64 around a public address stay usable.
+            "2002:808:808::1",
+            "64:ff9b::808:808",
+            "2606:4700:4700::1111",
+        ] {
+            let ip: IpAddr = allowed.parse().expect("an IPv6 address");
+            assert!(!is_forbidden_ip(ip), "{allowed} should be allowed");
+        }
+    }
+
+    #[test]
+    fn a_lookup_with_any_forbidden_address_is_refused_whole() {
+        let public: SocketAddr = "93.184.215.14:0".parse().expect("address");
+        let private: SocketAddr = "10.0.0.7:0".parse().expect("address");
+        assert_eq!(allowed_addrs([public]), Ok(vec![public]));
+        assert_eq!(
+            allowed_addrs([public, private]),
+            Err(UrlValidationError::ForbiddenIp(private.ip()))
+        );
+        assert!(matches!(
+            allowed_addrs([]),
+            Err(UrlValidationError::DnsLookupFailed(_))
+        ));
+    }
+
+    #[test]
+    fn the_default_client_never_connects_to_a_name_that_resolves_inside() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
+        listener.set_nonblocking(true).expect("nonblocking");
+        let port = listener.local_addr().expect("address").port();
+        let client = build_http_client(
+            "neo-media-test",
+            Duration::from_secs(5),
+            UrlPolicy::standard(),
+            3,
+        )
+        .expect("client");
+        let sent = runtime.block_on(async {
+            client
+                .get(format!("http://localhost:{port}/icon.png"))
+                .send()
+                .await
+        });
+        assert!(sent.is_err(), "the request was refused before connecting");
+        assert!(
+            matches!(listener.accept(), Err(err) if err.kind() == std::io::ErrorKind::WouldBlock),
+            "nothing connected to the local server"
+        );
     }
 }

@@ -37,6 +37,11 @@ states:
     en: Couldn't Refresh, Showing Earlier Results
     zh-CN: 刷新失败，下面是上次读到的内容
 
+menu:
+  more:
+    en: More
+    zh-CN: 更多
+
 search_field:
   placeholder:
     en: Search

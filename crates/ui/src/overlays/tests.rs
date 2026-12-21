@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! Menus, tooltips and popovers driven as a person drives them: pressed,
+//! right-clicked, pointed at, left with Escape; and what a screen reader
+//! hears of each.
+
+use std::time::Duration;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::test::{TestQueryExt, TestSupportExt, TestWindowExt};
+use gpui_kit::{
+    Anchor, AnyWindowHandle, AppContext, Bounds, Context, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role,
+    StatefulInteractiveElement, Styled, TestAppContext, WeakEntity, Window, WindowBounds,
+    WindowOptions, div, px, size,
+};
+use neo_look::{BASE, Look, Motion};
+
+use super::{
+    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, Popover, menu_picker, more_button,
+    tooltip, track_open_row,
+};
+use crate::{Button, ui_text};
+
+/// A window with what opens menus, a popover and a tooltip, and what their
+/// commands did.
+struct Harness {
+    document: FocusHandle,
+    ran: Vec<&'static str>,
+    row_presses: usize,
+    open_row: Option<&'static str>,
+    sort: &'static str,
+}
+
+impl Harness {
+    fn new(cx: &mut Context<Self>) -> Self {
+        Harness {
+            document: cx.focus_handle(),
+            ran: Vec::new(),
+            row_presses: 0,
+            open_row: None,
+            sort: "name",
+        }
+    }
+}
+
+/// A command noting that it ran.
+fn command(
+    view: &WeakEntity<Harness>,
+    id: &'static str,
+) -> impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut gpui_kit::App) + 'static {
+    let view = view.clone();
+    move |_, _, cx| {
+        view.update(cx, |this, cx| {
+            this.ran.push(id);
+            cx.notify();
+        })
+        .ok();
+    }
+}
+
+fn row_menu(view: &WeakEntity<Harness>, menu: Menu) -> Menu {
+    menu.accessibility_label("这一行")
+        .item(
+            MenuItem::new("重命名")
+                .icon(IconName::Pencil)
+                .on_click(command(view, "rename")),
+        )
+        .item(
+            MenuItem::new("使用")
+                .hint("双击")
+                .on_click(command(view, "use")),
+        )
+        .item(
+            MenuItem::new("导出")
+                .description("存成一个文件")
+                .on_click(command(view, "export")),
+        )
+        .item(
+            MenuItem::new("复制")
+                .disabled(true)
+                .on_click(command(view, "copy")),
+        )
+        .separator()
+        .item(
+            MenuItem::new("删除")
+                .danger()
+                .on_click(command(view, "delete")),
+        )
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.weak_entity();
+        let sort = self.sort;
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .p_4()
+            .child(
+                div()
+                    .id("row")
+                    .test_support()
+                    .flex()
+                    .gap_2()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.row_presses += 1;
+                        cx.notify();
+                    }))
+                    .child("一行")
+                    .child(
+                        more_button("more")
+                            .xsmall()
+                            .dropdown_menu_with_anchor(Anchor::TopRight, {
+                                let view = view.clone();
+                                move |menu, _, _| row_menu(&view, menu)
+                            })
+                            .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                                track_open_row(&mut this.open_row, "row", *open);
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(div().id("area-holder").test_support().w(px(240.)).child(
+                div().id("area").w(px(240.)).h(px(60.)).context_menu({
+                    let view = view.clone();
+                    move |menu, _, _| {
+                        let pick = |id: &'static str, label: &'static str| {
+                            let view = view.clone();
+                            MenuItem::new(label)
+                                .checked(sort == id)
+                                .on_click(move |_, _, cx| {
+                                    view.update(cx, |this, cx| {
+                                        this.sort = id;
+                                        cx.notify();
+                                    })
+                                    .ok();
+                                })
+                        };
+                        menu.label("排序")
+                            .item(pick("name", "名称"))
+                            .item(pick("date", "日期"))
+                            .separator()
+                            .submenu("视图", |menu, _, _| menu.item("详细信息").item("大图标"))
+                    }
+                }),
+            ))
+            .child(menu_picker("picker", "列表", cx).w(px(160.)).dropdown_menu(
+                move |menu, _, _| {
+                    menu.check_side(gpui_kit::component::Side::Right)
+                        .item(MenuItem::new("列表").checked(true))
+                        .item(MenuItem::new("网格"))
+                },
+            ))
+            .child(
+                Popover::new("display")
+                    .title("显示")
+                    .trigger(Button::new("display-trigger").label("显示选项"))
+                    .child(Button::new("display-inside").label("紧凑")),
+            )
+            .child(
+                div()
+                    .id("tipped")
+                    .test_support()
+                    .w(px(60.))
+                    .h(px(20.))
+                    .tooltip(tooltip("完整的名字")),
+            )
+            .child(
+                div()
+                    .id("document")
+                    .test_support()
+                    .track_focus(&self.document)
+                    .flex_1()
+                    .w_full(),
+            )
+    }
+}
+
+async fn open(motion: Motion, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(motion), cx);
+    });
+    let harness = cx.new(Harness::new);
+    let view = harness.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(720.), px(560.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| view,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, harness)
+}
+
+/// Draws a few frames, running what they set off.
+fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for _ in 0..4 {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+}
+
+/// Lets `time` pass on the test clock, then draws.
+fn wait(window: AnyWindowHandle, time: Duration, cx: &mut TestAppContext) {
+    cx.executor().advance_clock(time);
+    settle(window, cx);
+}
+
+/// The menu item saying `label`, wherever a button says the same.
+fn item(window: &Window, label: &str) -> gpui_kit::test::ElementSnapshot {
+    let mut items: Vec<_> = window
+        .find_all_by_label(label)
+        .into_iter()
+        .filter(|found| found.role() == Some(Role::MenuItem))
+        .collect();
+    assert_eq!(items.len(), 1, "one menu item says {label}");
+    items.remove(0)
+}
+
+fn menu_is_open(window: &Window) -> bool {
+    !window.find_all_by_role(Role::Menu).is_empty()
+}
+
+/// Chooses the item of the open menu at `place`, counting its separators.
+fn choose(window: AnyWindowHandle, place: usize, cx: &mut TestAppContext) {
+    cx.update_window(window, |_, window, cx| {
+        window.within("popup-menu").click(place, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn the_more_button_drops_its_menu_and_keeps_the_press_from_its_row(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(
+            window.find("more").label(),
+            Some(ui_text!("menu.more").as_ref())
+        );
+        assert!(!menu_is_open(window));
+        window.click("more", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        let menu = window.find_all_by_role(Role::Menu);
+        assert_eq!(menu.len(), 1, "one menu is open");
+        assert_eq!(menu[0].label(), Some("这一行"));
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        let harness = harness.read(cx);
+        assert_eq!(harness.row_presses, 0, "the press stopped at the button");
+        assert_eq!(harness.open_row, Some("row"));
+    });
+}
+
+#[gpui_kit::test]
+async fn a_command_runs_once_the_menu_has_closed(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| window.click("more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    choose(window, 0, cx);
+    cx.update_window(window, |_, window, _| assert!(!menu_is_open(window)))
+        .expect("window is open");
+    cx.update(|cx| {
+        let harness = harness.read(cx);
+        assert_eq!(harness.ran, ["rename"]);
+        assert_eq!(harness.open_row, None, "closing it forgot the row");
+    });
+}
+
+#[gpui_kit::test]
+async fn a_disabled_item_does_nothing(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| window.click("more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(item(window, "复制").disabled(), Some(true));
+    })
+    .expect("window is open");
+    choose(window, 3, cx);
+    cx.update_window(window, |_, window, _| assert!(menu_is_open(window)))
+        .expect("window is open");
+    cx.update(|cx| assert!(harness.read(cx).ran.is_empty()));
+}
+
+#[gpui_kit::test]
+async fn every_item_is_named_with_its_hint_or_description(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| window.click("more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        for said in ["重命名", "使用, 双击", "导出, 存成一个文件", "复制", "删除"]
+        {
+            assert_eq!(
+                item(window, said).role(),
+                Some(Role::MenuItem),
+                "{said} is a menu item"
+            );
+        }
+    })
+    .expect("window is open");
+    // A row drawn with its hint is still chosen like any other.
+    choose(window, 1, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["use"]));
+}
+
+#[gpui_kit::test]
+async fn escape_closes_the_menu(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| window.click("more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.press("escape", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| assert!(!menu_is_open(window)))
+        .expect("window is open");
+    cx.update(|cx| {
+        let harness = harness.read(cx);
+        assert!(harness.ran.is_empty());
+        assert_eq!(harness.open_row, None);
+    });
+}
+
+#[gpui_kit::test]
+async fn a_right_click_opens_the_context_menu_with_its_checks_and_submenu(cx: &mut TestAppContext) {
+    let (window, harness) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| {
+        window.right_click("area-holder", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(menu_is_open(window));
+        assert_eq!(item(window, "名称").checked(), Some(true));
+        assert_eq!(
+            item(window, "视图").role(),
+            Some(Role::MenuItem),
+            "the submenu's item"
+        );
+    })
+    .expect("window is open");
+    // Rows: the heading, two choices, the line, the submenu.
+    choose(window, 2, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).sort, "date"));
+    cx.update_window(window, |_, window, cx| {
+        window.right_click("area-holder", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(item(window, "日期").checked(), Some(true));
+        window.within("popup-menu").hover(4usize, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(
+            window.find_all_by_role(Role::Menu).len(),
+            2,
+            "the submenu is open"
+        );
+        assert!(window.try_find_by_label("大图标").is_some());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn a_picker_is_named_by_what_is_picked(cx: &mut TestAppContext) {
+    let (window, _) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("picker").label(), Some("列表"));
+        window.click("picker", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(item(window, "列表").checked(), Some(true));
+    })
+    .expect("window is open");
+}
+
+fn panel_id() -> ElementId {
+    ElementId::from((ElementId::from("display"), "neo-popover-panel"))
+}
+
+#[gpui_kit::test]
+async fn a_popover_opens_named_by_its_title_and_takes_the_focus(cx: &mut TestAppContext) {
+    let (window, _) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find(panel_id()).is_none());
+        window.click("display-trigger", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        let panel = window.find(panel_id());
+        assert_eq!(panel.role(), Some(Role::Group));
+        assert_eq!(panel.label(), Some("显示"));
+        assert_eq!(panel.focused(), Some(true));
+        assert!(window.try_find("display-inside").is_some());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn escape_or_a_click_outside_closes_the_popover(cx: &mut TestAppContext) {
+    let (window, _) = open(Motion::Off, cx).await;
+    for close in ["escape", "click outside"] {
+        cx.update_window(window, |_, window, cx| window.click("display-trigger", cx))
+            .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert!(
+                window.try_find(panel_id()).is_some(),
+                "opened before {close}"
+            );
+            if close == "escape" {
+                window.press("escape", cx);
+            } else {
+                window.click("document", cx);
+            }
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert!(window.try_find(panel_id()).is_none(), "{close} closed it");
+        })
+        .expect("window is open");
+    }
+}
+
+/// Where the open panel's top is, the frame it opens and once it has had
+/// time to settle.
+async fn panel_tops(motion: Motion, cx: &mut TestAppContext) -> (Pixels, Pixels) {
+    let (window, _) = open(motion, cx).await;
+    cx.update_window(window, |_, window, cx| window.click("display-trigger", cx))
+        .expect("window is open");
+    cx.update_window(window, |_, window, cx| window.render_frame(cx))
+        .expect("window is open");
+    let first = cx
+        .update_window(window, |_, window, _| {
+            window.find(panel_id()).bounds().top()
+        })
+        .expect("window is open");
+    wait(window, BASE * 3, cx);
+    let settled = cx
+        .update_window(window, |_, window, _| {
+            window.find(panel_id()).bounds().top()
+        })
+        .expect("window is open");
+    (first, settled)
+}
+
+#[gpui_kit::test]
+async fn a_popover_rises_into_place_as_it_opens(cx: &mut TestAppContext) {
+    let (first, settled) = panel_tops(Motion::Full, cx).await;
+    assert!(first > settled, "from {first:?} up to {settled:?}");
+    assert!(first - settled <= px(4.5), "a quarter of a rem at most");
+}
+
+#[gpui_kit::test]
+async fn a_popover_does_not_move_with_motion_reduced(cx: &mut TestAppContext) {
+    let (first, settled) = panel_tops(Motion::Reduced, cx).await;
+    assert_eq!(first, settled, "it only fades");
+}
+
+#[gpui_kit::test]
+async fn a_tooltip_shows_after_a_rest_and_is_known_as_one(cx: &mut TestAppContext) {
+    let (window, _) = open(Motion::Off, cx).await;
+    cx.update_window(window, |_, window, cx| window.hover("tipped", cx))
+        .expect("window is open");
+    wait(window, Duration::from_millis(600), cx);
+    cx.update_window(window, |_, window, _| {
+        let note = window.find("neo-tooltip");
+        assert_eq!(note.role(), Some(Role::Tooltip));
+        assert_eq!(note.label(), Some("完整的名字"));
+    })
+    .expect("window is open");
+}
+
+#[::core::prelude::v1::test]
+fn a_row_closing_late_leaves_the_row_now_open() {
+    let mut open = None;
+    track_open_row(&mut open, "a", true);
+    assert_eq!(open, Some("a"));
+    // "b" opens, and only then does "a" hear that it closed.
+    track_open_row(&mut open, "b", true);
+    track_open_row(&mut open, "a", false);
+    assert_eq!(open, Some("b"));
+    track_open_row(&mut open, "b", false);
+    assert_eq!(open, None);
+}

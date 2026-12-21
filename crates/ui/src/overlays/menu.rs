@@ -1,0 +1,559 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A menu of commands (`dropdown-menu.tsx`, `context-menu.tsx`): dropped
+//! from a button with [`DropdownMenu::dropdown_menu`], or opened where the
+//! pointer is with a right click, or Shift+F10, with
+//! [`ContextMenuExt::context_menu`].
+//!
+//! The kit's popup menu draws it and gives it its keys (the arrows, Enter,
+//! Escape, into and out of a submenu), its check marks and what a screen
+//! reader hears: a menu, and items named by their labels, counted, checked
+//! or not. What it holds is said here, in [`Menu`] and [`MenuItem`], so that
+//! an application names nothing of the kit's. A command runs once the menu
+//! has closed and given the focus back, so that one which opens a dialog
+//! keeps it.
+//!
+//! [`more_button`] and [`menu_picker`] are the two buttons that open most of
+//! the launcher's menus, and [`track_open_row`] keeps note of which row of a
+//! list has its menu open.
+
+use std::rc::Rc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::{
+    ContextMenu, ContextMenuExt as KitContextMenuExt, DropdownMenu as KitDropdownMenu, PopupMenu,
+    PopupMenuItem,
+};
+use gpui_kit::component::{ActiveTheme as _, Icon, Side, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::CAPTION;
+
+use crate::{Button, ui_text};
+
+type Builder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// What a menu holds, from the top down, and how wide it is.
+///
+/// A menu is said afresh each time it opens, in the closure given to
+/// [`DropdownMenu::dropdown_menu`] or [`ContextMenuExt::context_menu`]: it
+/// starts out empty and is handed back filled.
+#[derive(Default)]
+pub struct Menu {
+    rows: Vec<Row>,
+    min_width: Option<AbsoluteLength>,
+    max_width: Option<AbsoluteLength>,
+    max_height: Option<AbsoluteLength>,
+    scrollable: bool,
+    checks_right: bool,
+    said: Option<SharedString>,
+}
+
+enum Row {
+    Item(Box<MenuItem>),
+    Separator,
+    Label(SharedString),
+}
+
+impl Menu {
+    pub fn item(mut self, item: impl Into<MenuItem>) -> Self {
+        self.rows.push(Row::Item(Box::new(item.into())));
+        self
+    }
+
+    /// A line between one group of items and the next. One at the top, at
+    /// the bottom or next to another is left out.
+    pub fn separator(mut self) -> Self {
+        self.rows.push(Row::Separator);
+        self
+    }
+
+    /// A quiet heading over the items under it, which cannot be chosen.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.rows.push(Row::Label(label.into()));
+        self
+    }
+
+    /// An item that opens a menu of its own beside this one.
+    pub fn submenu(
+        self,
+        label: impl Into<SharedString>,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+    ) -> Self {
+        self.item(MenuItem::submenu(label, builder))
+    }
+
+    /// How narrow it may get: `rems(13.)`, or a width in pixels. Eight rems
+    /// until told otherwise.
+    pub fn min_w(mut self, width: impl Into<AbsoluteLength>) -> Self {
+        self.min_width = Some(width.into());
+        self
+    }
+
+    /// How wide it may get, past which a label is cut short.
+    pub fn max_w(mut self, width: impl Into<AbsoluteLength>) -> Self {
+        self.max_width = Some(width.into());
+        self
+    }
+
+    /// How tall it may get once it [scrolls](Menu::scrollable); half the
+    /// window until told otherwise.
+    pub fn max_h(mut self, height: impl Into<AbsoluteLength>) -> Self {
+        self.max_height = Some(height.into());
+        self
+    }
+
+    /// Whether it scrolls, with a scroll bar, rather than growing past
+    /// [`Menu::max_h`]. One of more than twenty items scrolls anyway.
+    pub fn scrollable(mut self, scrollable: bool) -> Self {
+        self.scrollable = scrollable;
+        self
+    }
+
+    /// Which side of its items a check mark is on: `Left`, the default, in
+    /// place of an icon; `Right`, after the label, for a menu that picks one
+    /// of several.
+    pub fn check_side(mut self, side: Side) -> Self {
+        self.checks_right = side.is_right();
+        self
+    }
+
+    /// What a screen reader calls the menu as it opens: what the button
+    /// that opens it says. A submenu is called by its item.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
+    }
+
+    /// Fills the kit's popup menu with what this one holds.
+    pub(crate) fn into_popup(
+        self,
+        popup: PopupMenu,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> PopupMenu {
+        let rem = window.rem_size();
+        let mut popup = popup
+            .scrollable(self.scrollable)
+            .check_side(if self.checks_right {
+                Side::Right
+            } else {
+                Side::Left
+            })
+            .when_some(self.min_width, |menu, width| {
+                menu.min_w(width.to_pixels(rem))
+            })
+            .when_some(self.max_width, |menu, width| {
+                menu.max_w(width.to_pixels(rem))
+            })
+            .when_some(self.max_height, |menu, height| {
+                menu.max_h(height.to_pixels(rem))
+            })
+            .when_some(self.said, |menu, said| menu.accessibility_label(said));
+        for row in self.rows {
+            popup = match row {
+                Row::Item(item) => popup.item(item.into_popup_item(window, cx)),
+                Row::Separator => popup.separator(),
+                Row::Label(label) => popup.label(label),
+            };
+        }
+        popup
+    }
+}
+
+enum Kind {
+    Command {
+        label: SharedString,
+        hint: Option<SharedString>,
+        description: Option<SharedString>,
+    },
+    Element(Draw),
+    Submenu {
+        label: SharedString,
+        builder: Builder,
+    },
+}
+
+/// One item of a [`Menu`]: a command with its label, something drawn of its
+/// own, or a submenu.
+pub struct MenuItem {
+    kind: Kind,
+    icon: Option<Icon>,
+    disabled: bool,
+    checked: bool,
+    danger: bool,
+    on_click: Option<ClickHandler>,
+    said: Option<SharedString>,
+}
+
+impl MenuItem {
+    /// A command saying `label`.
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self::of(Kind::Command {
+            label: label.into(),
+            hint: None,
+            description: None,
+        })
+    }
+
+    /// An item showing what `builder` draws in place of a label. Give it
+    /// [`MenuItem::accessibility_label`]: there is no label for a screen
+    /// reader to read.
+    pub fn element<E, F>(builder: F) -> Self
+    where
+        E: IntoElement,
+        F: Fn(&mut Window, &mut App) -> E + 'static,
+    {
+        Self::of(Kind::Element(Rc::new(move |window, cx| {
+            builder(window, cx).into_any_element()
+        })))
+    }
+
+    /// An item saying `label` that opens the menu `builder` fills beside
+    /// this one, from the pointer or the right arrow key.
+    pub fn submenu(
+        label: impl Into<SharedString>,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+    ) -> Self {
+        Self::of(Kind::Submenu {
+            label: label.into(),
+            builder: Rc::new(builder),
+        })
+    }
+
+    fn of(kind: Kind) -> Self {
+        Self {
+            kind,
+            icon: None,
+            disabled: false,
+            checked: false,
+            danger: false,
+            on_click: None,
+            said: None,
+        }
+    }
+
+    /// An icon before it. The items of a menu line up whether they have one
+    /// or not.
+    pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
+    }
+
+    /// Greyed out, and passed over by the pointer and the keys.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Marked with a check, on the side the menu puts its checks.
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
+    }
+
+    /// In the red of what cannot be taken back, on a command saying its
+    /// label alone: delete, stop, end.
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+
+    /// A short, quieter note after a command's label, at the far end: how
+    /// else to do it ("Double-click").
+    pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
+        if let Kind::Command { hint: slot, .. } = &mut self.kind {
+            *slot = Some(hint.into());
+        }
+        self
+    }
+
+    /// A line under a command's label, smaller and quieter, saying more of
+    /// what it does.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        if let Kind::Command {
+            description: slot, ..
+        } = &mut self.kind
+        {
+            *slot = Some(description.into());
+        }
+        self
+    }
+
+    /// What it does when chosen, once the menu has closed.
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+
+    /// What a screen reader calls an item drawn by [`MenuItem::element`].
+    /// The others are called by their label, and its hint or description.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
+    }
+
+    fn into_popup_item(self, window: &mut Window, cx: &mut App) -> PopupMenuItem {
+        let item = match self.kind {
+            Kind::Command {
+                label,
+                hint: None,
+                description: None,
+            } => PopupMenuItem::new(label).when(self.danger, PopupMenuItem::danger),
+            Kind::Command {
+                label,
+                hint,
+                description,
+            } => {
+                let said = [Some(&label), hint.as_ref(), description.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(SharedString::as_ref)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let danger = self.danger;
+                PopupMenuItem::element(move |_, cx| {
+                    command_row(&label, hint.as_ref(), description.as_ref(), danger, cx)
+                })
+                .accessibility_label(said)
+            }
+            Kind::Element(draw) => PopupMenuItem::element(move |window, cx| draw(window, cx))
+                .when_some(self.said, PopupMenuItem::accessibility_label),
+            Kind::Submenu { label, builder } => {
+                let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
+                    let cx: &mut App = cx;
+                    builder(Menu::default(), window, cx).into_popup(menu, window, cx)
+                });
+                PopupMenuItem::submenu(label, menu)
+            }
+        };
+        item.when_some(self.icon, PopupMenuItem::icon)
+            .disabled(self.disabled)
+            .checked(self.checked)
+            .when_some(self.on_click, |item, handler| {
+                item.on_click(move |event, window, cx| {
+                    let (handler, event) = (handler.clone(), event.clone());
+                    // After the menu has closed and put the focus back.
+                    window.defer(cx, move |window, cx| handler(&event, window, cx));
+                })
+            })
+    }
+}
+
+impl From<&'static str> for MenuItem {
+    fn from(label: &'static str) -> Self {
+        MenuItem::new(label)
+    }
+}
+
+impl From<SharedString> for MenuItem {
+    fn from(label: SharedString) -> Self {
+        MenuItem::new(label)
+    }
+}
+
+/// A command's label with its hint after it, or its description under it,
+/// drawn as the kit draws a label.
+fn command_row(
+    label: &SharedString,
+    hint: Option<&SharedString>,
+    description: Option<&SharedString>,
+    danger: bool,
+    cx: &App,
+) -> Div {
+    let theme = cx.theme();
+    let line = |text: &SharedString| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(text.clone())
+    };
+    let quiet = |text: &SharedString| {
+        div()
+            .text_size(CAPTION)
+            .text_color(theme.muted_foreground)
+            .child(text.clone())
+    };
+    let title = h_flex()
+        .min_w_0()
+        .items_center()
+        .justify_between()
+        .gap_3()
+        .child(line(label))
+        .when_some(hint, |row, hint| row.child(quiet(hint).flex_shrink_0()));
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .when(danger, |this| this.text_color(theme.danger))
+        .when(description.is_some(), |this| this.py_0p5().gap(px(2.)))
+        .child(title)
+        .when_some(description, |this, description| {
+            this.child(quiet(description).min_w_0().truncate())
+        })
+}
+
+/// An element that drops a [`Menu`] when pressed: a [`Button`], or anything
+/// else that shows when it is open.
+pub trait DropdownMenu: KitDropdownMenu {
+    /// Drops the menu `builder` fills, under the trigger and lined up on its
+    /// left.
+    fn dropdown_menu(
+        self,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+    ) -> DropdownMenuPopover<Self> {
+        <Self as DropdownMenu>::dropdown_menu_with_anchor(self, Anchor::TopLeft, builder)
+    }
+
+    /// Drops the menu `builder` fills with its `anchor` corner on the
+    /// trigger: `TopRight` lines it up on the trigger's right, for a button
+    /// at the end of a row.
+    fn dropdown_menu_with_anchor(
+        self,
+        anchor: impl Into<Anchor>,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+    ) -> DropdownMenuPopover<Self> {
+        DropdownMenuPopover {
+            trigger: self,
+            anchor: anchor.into(),
+            builder: Rc::new(builder),
+            on_open_change: None,
+        }
+    }
+}
+
+impl<T: KitDropdownMenu> DropdownMenu for T {}
+
+/// A trigger with the menu it drops; see [`DropdownMenu`].
+#[derive(IntoElement)]
+pub struct DropdownMenuPopover<T: KitDropdownMenu> {
+    trigger: T,
+    anchor: Anchor,
+    builder: Builder,
+    on_open_change: Option<OpenChange>,
+}
+
+impl<T: KitDropdownMenu> DropdownMenuPopover<T> {
+    /// Which corner of the menu meets the trigger.
+    pub fn anchor(mut self, anchor: impl Into<Anchor>) -> Self {
+        self.anchor = anchor.into();
+        self
+    }
+
+    /// Called with whether the menu is now open, each time it opens or
+    /// closes: see [`track_open_row`].
+    pub fn on_open_change(
+        mut self,
+        callback: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(callback));
+        self
+    }
+}
+
+impl<T: KitDropdownMenu> RenderOnce for DropdownMenuPopover<T> {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let builder = self.builder;
+        let dropdown = KitDropdownMenu::dropdown_menu_with_anchor(
+            self.trigger,
+            self.anchor,
+            move |popup, window, cx| {
+                let cx: &mut App = cx;
+                builder(Menu::default(), window, cx).into_popup(popup, window, cx)
+            },
+        );
+        match self.on_open_change {
+            Some(callback) => dropdown
+                .on_open_change(move |open, window, cx| callback(open, window, cx))
+                .into_any_element(),
+            None => dropdown.into_any_element(),
+        }
+    }
+}
+
+/// An element that opens a [`Menu`] where it is right-clicked, or under its
+/// corner on Shift+F10 while the focus is in it.
+pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized {
+    /// Opens the menu `builder` fills on a right click.
+    #[track_caller]
+    fn context_menu(
+        self,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
+    ) -> ContextMenu<Self> {
+        KitContextMenuExt::context_menu(self, move |popup, window, cx| {
+            let cx: &mut App = cx;
+            builder(Menu::default(), window, cx).into_popup(popup, window, cx)
+        })
+    }
+}
+
+impl<E: InteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
+
+/// The quiet "…" button at the end of a row or a toolbar that drops the
+/// rest of what can be done there: drop its menu with
+/// `.dropdown_menu_with_anchor(Anchor::TopRight, ...)`.
+///
+/// It says "More" as its tooltip and its name, until given a tooltip of its
+/// own, and a press on it goes no further: not to the row it is in.
+pub fn more_button(id: impl Into<ElementId>) -> Button {
+    Button::new(id)
+        .ghost()
+        .icon(IconName::Ellipsis)
+        .tooltip(ui_text!("menu.more"))
+        .on_click(|_, _, cx| cx.stop_propagation())
+}
+
+/// A button saying what is `picked` out of a few, with the arrow that says
+/// there are others: the trigger of a menu that picks one, whose items are
+/// [checked](MenuItem::checked) on the [right](Menu::check_side).
+///
+/// It is as wide as it is told (`.w(...)`, `.w_full()`); a screen reader
+/// calls it by what is picked, until given a name of its own.
+pub fn menu_picker(id: impl Into<ElementId>, picked: impl Into<SharedString>, cx: &App) -> Button {
+    let picked = picked.into();
+    Button::new(id)
+        .outline()
+        .justify_between()
+        .pl(rems(0.75))
+        .pr(rems(0.625))
+        .font_weight(FontWeight::NORMAL)
+        .accessibility_label(picked.clone())
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_left()
+                .truncate()
+                .child(picked),
+        )
+        .child(
+            Icon::new(IconName::ChevronDown)
+                .size(rems(1.))
+                .flex_shrink_0()
+                .text_color(cx.theme().muted_foreground),
+        )
+}
+
+/// Keeps `open` naming the row whose menu, or popover, is open, as the one
+/// of the row `key` opens or closes.
+///
+/// A close takes the name away only while it is still this row's: when one
+/// row's menu opens as another's closes, the close can come second, and
+/// must not take away the row that is now open.
+pub fn track_open_row<K: PartialEq>(open: &mut Option<K>, key: K, is_open: bool) {
+    if is_open {
+        *open = Some(key);
+    } else if open.as_ref() == Some(&key) {
+        *open = None;
+    }
+}

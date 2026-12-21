@@ -28,6 +28,7 @@ mod motion;
 pub mod neo_chrome;
 pub mod neo_settings;
 mod overlay_motion;
+mod overlays;
 mod page_tabs;
 mod progress;
 mod reveal;
@@ -65,6 +66,10 @@ pub use motion::{
     TAB_STAGE_DISTANCE, transition_color,
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
+pub use overlays::{
+    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, Popover, Tooltip,
+    menu_picker, more_button, tooltip, track_open_row,
+};
 pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
 pub use reveal::{

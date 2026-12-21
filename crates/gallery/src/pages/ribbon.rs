@@ -12,7 +12,7 @@ use neo_ui::ribbon::{
     Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,
     RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,
 };
-use neo_ui::{Button, Checkbox, DropdownMenu as _};
+use neo_ui::{Button, Checkbox, DropdownMenu as _, with_shortcut};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;

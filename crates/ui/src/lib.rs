@@ -61,7 +61,9 @@ pub use confirm::Confirm;
 pub use error_localize::localize_backend_error;
 pub use field::{Field, FieldSet, field, field_grid, field_set, fields};
 pub use input::{Input, Textarea};
-pub use kbd::{format_shortcut_chord, format_shortcut_chord_for, kbd};
+pub use kbd::{
+    format_shortcut_chord, format_shortcut_chord_for, kbd, with_shortcut, with_shortcut_for,
+};
 pub use motion::{
     MotionDirection, MotionStage, MotionStageElement, RAPID_KEY_CHANGE_WINDOW, SmoothColor,
     TAB_STAGE_DISTANCE, transition_color,

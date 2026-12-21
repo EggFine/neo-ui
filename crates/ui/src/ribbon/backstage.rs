@@ -186,7 +186,7 @@ impl RenderOnce for Backstage {
             .ghost()
             .icon(IconName::ArrowLeft)
             .accessibility_label(back_label.clone())
-            .tooltip(format!("{back_label} (Esc)"))
+            .tooltip(crate::with_shortcut(&back_label, "Esc"))
             .size(CONTROL_LG)
             .when_some(on_back.clone(), |button, on_back| {
                 button.on_click(move |_, window, cx| on_back(window, cx))

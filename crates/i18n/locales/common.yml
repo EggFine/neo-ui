@@ -616,3 +616,42 @@ common:
       en: "Failed to locate current executable: %{error}"
       zh-CN: "无法定位当前可执行文件：%{error}"
 
+
+  # The startup crash dialog of neo-desktop (`neo_desktop::crash`).
+  crash:
+    startup_title:
+      en: "%{app} could not start"
+      zh-CN: "%{app} 启动失败"
+    running_title:
+      en: "%{app} stopped unexpectedly"
+      zh-CN: "%{app} 意外退出"
+    startup_intro:
+      en: "%{app} hit an error while starting or opening its window, and cannot go on."
+      zh-CN: "%{app} 在启动或打开窗口时出错，无法继续运行。"
+    running_intro:
+      en: "%{app} hit an error it cannot recover from, and has to close."
+      zh-CN: "%{app} 遇到了无法恢复的错误，需要关闭。"
+    common_causes:
+      en: "Common causes:"
+      zh-CN: 常见原因：
+    gpu_windows:
+      en: Update the graphics driver, and make sure DirectX 11 is available.
+      zh-CN: 请更新显卡驱动，并确认系统支持 DirectX 11。
+    gpu_macos:
+      en: Make sure the Mac runs macOS 13 or later, with Metal graphics.
+      zh-CN: 请确认系统为 macOS 13 或更高版本，并支持 Metal 图形加速。
+    gpu_linux:
+      en: Update the graphics driver, and make sure Vulkan works under Wayland or X11.
+      zh-CN: 请更新显卡驱动，并确认 Vulkan 在 Wayland 或 X11 下可用。
+    after_update:
+      en: "If this began after an update, check that security software is not blocking %{app}, or download it again."
+      zh-CN: "如果是更新后出现的，请检查安全软件是否拦截了 %{app}，或重新下载。"
+    open_again:
+      en: Open it again. If this keeps happening, send the crash log to its developers.
+      zh-CN: 请重新打开。如果反复出现，请把崩溃日志发给开发者。
+    error:
+      en: "Error:"
+      zh-CN: 错误摘要：
+    log_saved:
+      en: "The crash log was saved to:"
+      zh-CN: 详细崩溃日志已保存至：

@@ -21,8 +21,8 @@ use std::thread::ThreadId;
 use parking_lot::Mutex;
 
 pub use dialog::{
-    build_kdialog_error_args, build_osascript_alert_args, build_zenity_error_args,
-    format_crash_dialog_body, show_native_error_dialog,
+    CrashPhase, build_kdialog_error_args, build_osascript_alert_args, build_zenity_error_args,
+    crash_dialog_text, crash_dialog_text_in, format_crash_dialog_body, show_native_error_dialog,
 };
 use dialog::sanitize_single_line_summary;
 use crate::identity::{AppIdentity, desktop_dir_or_fallback};
@@ -43,6 +43,10 @@ pub struct CrashConfig {
     pub short_name: String,
     pub full_name: String,
     pub version: String,
+    /// Title of the dialog for a failure before the first window opened. Empty
+    /// (as [`CrashConfig::for_identity`] leaves it) uses the localized
+    /// `common.crash.startup_title`. A crash after startup always gets the
+    /// localized `common.crash.running_title`.
     pub dialog_title: String,
     pub log_path: PathBuf,
 }
@@ -54,8 +58,19 @@ impl CrashConfig {
             short_name: identity.short_name.to_string(),
             full_name: identity.display_name.to_string(),
             version: version.into(),
-            dialog_title: format!("{} 启动失败 / Startup Failed", identity.short_name),
+            dialog_title: String::new(),
             log_path: default_crash_log_path(identity),
+        }
+    }
+
+    /// The dialog's `(title, body)` for a crash in `phase`, in `locale`.
+    fn dialog_text(&self, phase: CrashPhase, summary: &str, locale: &str) -> (String, String) {
+        let (title, body) =
+            crash_dialog_text_in(locale, phase, &self.short_name, summary, &self.log_path);
+        if phase == CrashPhase::Startup && !self.dialog_title.trim().is_empty() {
+            (self.dialog_title.clone(), body)
+        } else {
+            (title, body)
         }
     }
 }
@@ -111,11 +126,15 @@ pub fn install_startup_panic_hook(config: CrashConfig) {
 
         let cfg = ACTIVE_CONFIG.get().map(|lock| lock.lock().clone());
         if let Some(cfg) = cfg {
+            let phase = CrashPhase::of(WINDOW_OPENED.load(Ordering::Acquire));
             let entry = format_crash_log_entry(&CrashLogEntry {
                 timestamp_utc: &timestamp,
                 brand_full_name: &cfg.full_name,
                 version: &cfg.version,
-                kind: "STARTUP_PANIC",
+                kind: match phase {
+                    CrashPhase::Startup => "STARTUP_PANIC",
+                    CrashPhase::Running => "PANIC",
+                },
                 message: &message,
                 location: location.as_deref(),
                 backtrace: &backtrace,
@@ -131,7 +150,7 @@ pub fn install_startup_panic_hook(config: CrashConfig) {
             let is_main_thread = MAIN_THREAD_ID
                 .get()
                 .is_some_and(|id| *id == std::thread::current().id());
-            let during_startup = !WINDOW_OPENED.load(Ordering::Acquire);
+            let during_startup = phase == CrashPhase::Startup;
             if (during_startup || is_main_thread)
                 && !DIALOG_SUPPRESSED.load(Ordering::Acquire)
                 && !DIALOG_SHOWN.swap(true, Ordering::AcqRel)
@@ -140,8 +159,11 @@ pub fn install_startup_panic_hook(config: CrashConfig) {
                     Some(loc) => format!("{message} ({loc})"),
                     None => message,
                 };
-                let body = format_crash_dialog_body(&cfg.short_name, &summary, &cfg.log_path);
-                show_native_error_dialog(&cfg.dialog_title, &body);
+                // The text is read from the dictionary here, not when the hook is
+                // installed, so it is in the language the app shows by now.
+                let locale = neo_i18n::current_locale();
+                let (title, body) = cfg.dialog_text(phase, &summary, &locale);
+                show_native_error_dialog(&title, &body);
             }
         }
 
@@ -178,8 +200,9 @@ pub fn report_startup_error(config: &CrashConfig, err: &str) {
     );
 
     if !DIALOG_SUPPRESSED.load(Ordering::Acquire) && !DIALOG_SHOWN.swap(true, Ordering::AcqRel) {
-        let body = format_crash_dialog_body(&config.short_name, &clean_err, &config.log_path);
-        show_native_error_dialog(&config.dialog_title, &body);
+        let locale = neo_i18n::current_locale();
+        let (title, body) = config.dialog_text(CrashPhase::Startup, &clean_err, &locale);
+        show_native_error_dialog(&title, &body);
     }
 }
 
@@ -430,5 +453,77 @@ mod tests {
         let osascript = build_osascript_alert_args("Fail \"1\"", "$(id)");
         assert!(osascript.iter().any(|a| a == "on run argv"));
         assert!(osascript.iter().any(|a| a == "--"));
+    }
+
+    #[test]
+    fn the_dialog_says_whether_the_app_could_not_start_or_stopped_later() {
+        assert_eq!(CrashPhase::of(false), CrashPhase::Startup);
+        assert_eq!(CrashPhase::of(true), CrashPhase::Running);
+
+        let cfg = CrashConfig {
+            short_name: "Notes".to_string(),
+            full_name: "Example Notes".to_string(),
+            version: "1.0.0".to_string(),
+            dialog_title: String::new(),
+            log_path: PathBuf::from("/data/notes/logs").join(CRASH_LOG_FILENAME),
+        };
+        let (title, body) = cfg.dialog_text(CrashPhase::Startup, "GPU lost", "en");
+        assert_eq!(title, "Notes could not start");
+        assert!(
+            body.starts_with("Notes hit an error while starting"),
+            "{body}"
+        );
+        assert!(
+            body.contains("\n1. ") && body.contains("GPU lost"),
+            "{body}"
+        );
+        assert!(
+            body.ends_with(&cfg.log_path.display().to_string()),
+            "{body}"
+        );
+
+        let (title, body) = cfg.dialog_text(CrashPhase::Running, "GPU lost", "en");
+        assert_eq!(title, "Notes stopped unexpectedly");
+        assert!(
+            body.starts_with("Notes hit an error it cannot recover from"),
+            "{body}"
+        );
+        assert!(
+            !body.contains("\n1. ") && body.contains("GPU lost"),
+            "{body}"
+        );
+
+        let (title, body) = cfg.dialog_text(CrashPhase::Startup, "GPU lost", "zh-CN");
+        assert_eq!(title, "Notes 启动失败");
+        assert!(body.starts_with("Notes 在启动或打开窗口时出错"), "{body}");
+        let (title, body) = cfg.dialog_text(CrashPhase::Running, "GPU lost", "zh-CN");
+        assert_eq!(title, "Notes 意外退出");
+        assert!(
+            !title.contains("启动") && !body.contains("启动失败"),
+            "{body}"
+        );
+    }
+
+    #[test]
+    fn an_app_s_own_title_names_only_a_failed_start() {
+        let default = CrashConfig::for_identity(&ID, "1.0.0");
+        assert_eq!(default.dialog_title, "");
+        assert_eq!(
+            default.dialog_text(CrashPhase::Startup, "boom", "en").0,
+            format!("{} could not start", ID.short_name)
+        );
+
+        let own = CrashConfig {
+            dialog_title: "Did not open".to_string(),
+            ..default
+        };
+        assert_eq!(
+            own.dialog_text(CrashPhase::Startup, "boom", "en").0,
+            "Did not open"
+        );
+        assert_eq!(
+            own.dialog_text(CrashPhase::Running, "boom", "en").0,
+            format!("{} stopped unexpectedly", ID.short_name)
+        );
     }
 }

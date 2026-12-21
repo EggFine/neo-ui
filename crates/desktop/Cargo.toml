@@ -11,6 +11,7 @@ repository.workspace = true
 
 [dependencies]
 gpui-kit.workspace = true
+neo-i18n.workspace = true
 neo-runtime.workspace = true
 raw-window-handle.workspace = true
 dirs.workspace = true

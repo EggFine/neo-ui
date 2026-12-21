@@ -76,8 +76,10 @@ impl TrayMenuEntry {
     }
 }
 
-/// Complete declarative snapshot of the tray tooltip and context menu entries.
+/// Complete declarative snapshot of the tray tooltip and context menu entries,
+/// built with [`TrayMenuSpec::new`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TrayMenuSpec {
     pub tooltip: String,
     pub entries: Vec<TrayMenuEntry>,
@@ -95,6 +97,7 @@ impl TrayMenuSpec {
 /// Events emitted from the system tray icon, menu actions, single-instance IPC,
 /// and Explorer taskbar lifecycle broadcasts.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TrayEvent {
     /// Tray icon was left-clicked / double-clicked, or a secondary instance activated.
     Activated,

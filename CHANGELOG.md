@@ -72,6 +72,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `<slug>.sock`; `AppIdentity::single_instance_mutex_name` and
   `ipc_socket_filename`), where it used to be taken as it was: a mutex
   with an empty name and a socket path with no file name.
+- `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` and
+  `ThemePreset::custom(id, i18n_key)`, both `const fn`, for an app's own
+  theme catalog; `DEFAULT_THEME_PRESETS` is built with them.
 
 ### Changed
 

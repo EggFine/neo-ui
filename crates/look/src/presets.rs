@@ -53,6 +53,43 @@ pub struct ThemePreset {
 }
 
 impl ThemePreset {
+    /// A built-in preset: its `id`, the dictionary key of its name, and the
+    /// theme it chooses.
+    pub const fn new(
+        id: &'static str,
+        i18n_key: &'static str,
+        mode: Mode,
+        accent: Accent,
+        tone: Tone,
+        roundness: Roundness,
+    ) -> Self {
+        Self {
+            id,
+            i18n_key,
+            mode,
+            accent,
+            tone,
+            roundness,
+            is_custom: false,
+        }
+    }
+
+    /// The `"custom"` card a catalog ends with: it applies nothing, and keeps
+    /// the look the user put together. Its sketch is the default look's.
+    pub const fn custom(id: &'static str, i18n_key: &'static str) -> Self {
+        Self {
+            is_custom: true,
+            ..Self::new(
+                id,
+                i18n_key,
+                Mode::Light,
+                Accent::Neo,
+                Tone::Auto,
+                Roundness::Standard,
+            )
+        }
+    }
+
     /// Standalone [`Look`] representing this preset for `neo_look::sketch`.
     pub fn preview_look(&self) -> Look {
         Look::default()
@@ -88,60 +125,50 @@ impl ThemePreset {
 /// The framework's default catalog in display order: `Neo Dawn`, `Neo Night`,
 /// `Graphite`, `Parchment`, `Night Flight`, then the `"custom"` card (always last).
 pub const DEFAULT_THEME_PRESETS: [ThemePreset; 6] = [
-    ThemePreset {
-        id: THEME_PRESET_NEO_DAWN,
-        i18n_key: "common.appearance.themes.builtin.neo_dawn",
-        mode: Mode::Light,
-        accent: Accent::Neo,
-        tone: Tone::Auto,
-        roundness: Roundness::Standard,
-        is_custom: false,
-    },
-    ThemePreset {
-        id: THEME_PRESET_NEO_NIGHT,
-        i18n_key: "common.appearance.themes.builtin.neo_night",
-        mode: Mode::Dark,
-        accent: Accent::Neo,
-        tone: Tone::Auto,
-        roundness: Roundness::Standard,
-        is_custom: false,
-    },
-    ThemePreset {
-        id: THEME_PRESET_GRAPHITE,
-        i18n_key: "common.appearance.themes.builtin.graphite",
-        mode: Mode::Dark,
-        accent: Accent::Mono,
-        tone: Tone::Neutral,
-        roundness: Roundness::Sharp,
-        is_custom: false,
-    },
-    ThemePreset {
-        id: THEME_PRESET_PARCHMENT,
-        i18n_key: "common.appearance.themes.builtin.parchment",
-        mode: Mode::Light,
-        accent: Accent::Amber,
-        tone: Tone::Warm,
-        roundness: Roundness::Round,
-        is_custom: false,
-    },
-    ThemePreset {
-        id: THEME_PRESET_NIGHT_FLIGHT,
-        i18n_key: "common.appearance.themes.builtin.night_flight",
-        mode: Mode::Dark,
-        accent: Accent::Sky,
-        tone: Tone::Navy,
-        roundness: Roundness::Standard,
-        is_custom: false,
-    },
-    ThemePreset {
-        id: THEME_PRESET_CUSTOM,
-        i18n_key: "common.appearance.themes.builtin.custom",
-        mode: Mode::Light,
-        accent: Accent::Neo,
-        tone: Tone::Auto,
-        roundness: Roundness::Standard,
-        is_custom: true,
-    },
+    ThemePreset::new(
+        THEME_PRESET_NEO_DAWN,
+        "common.appearance.themes.builtin.neo_dawn",
+        Mode::Light,
+        Accent::Neo,
+        Tone::Auto,
+        Roundness::Standard,
+    ),
+    ThemePreset::new(
+        THEME_PRESET_NEO_NIGHT,
+        "common.appearance.themes.builtin.neo_night",
+        Mode::Dark,
+        Accent::Neo,
+        Tone::Auto,
+        Roundness::Standard,
+    ),
+    ThemePreset::new(
+        THEME_PRESET_GRAPHITE,
+        "common.appearance.themes.builtin.graphite",
+        Mode::Dark,
+        Accent::Mono,
+        Tone::Neutral,
+        Roundness::Sharp,
+    ),
+    ThemePreset::new(
+        THEME_PRESET_PARCHMENT,
+        "common.appearance.themes.builtin.parchment",
+        Mode::Light,
+        Accent::Amber,
+        Tone::Warm,
+        Roundness::Round,
+    ),
+    ThemePreset::new(
+        THEME_PRESET_NIGHT_FLIGHT,
+        "common.appearance.themes.builtin.night_flight",
+        Mode::Dark,
+        Accent::Sky,
+        Tone::Navy,
+        Roundness::Standard,
+    ),
+    ThemePreset::custom(
+        THEME_PRESET_CUSTOM,
+        "common.appearance.themes.builtin.custom",
+    ),
 ];
 
 /// Resolves a preset's display name for an installed catalog whose names do not
@@ -523,6 +550,67 @@ pub fn parse_neotheme_json(raw: &str) -> Result<NeoThemeDocument, ThemeFileError
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_and_custom_make_the_cards_a_literal_does() {
+        // An app's own catalog, built in a `const`.
+        const OWN: [ThemePreset; 2] = [
+            ThemePreset::new(
+                "harbour",
+                "app.themes.harbour",
+                Mode::Dark,
+                Accent::Sky,
+                Tone::Navy,
+                Roundness::Round,
+            ),
+            ThemePreset::custom("custom", "app.themes.custom"),
+        ];
+        assert_eq!(
+            OWN[0],
+            ThemePreset {
+                id: "harbour",
+                i18n_key: "app.themes.harbour",
+                mode: Mode::Dark,
+                accent: Accent::Sky,
+                tone: Tone::Navy,
+                roundness: Roundness::Round,
+                is_custom: false,
+            }
+        );
+        assert_eq!(
+            OWN[1],
+            ThemePreset {
+                id: "custom",
+                i18n_key: "app.themes.custom",
+                mode: Mode::Light,
+                accent: Accent::Neo,
+                tone: Tone::Auto,
+                roundness: Roundness::Standard,
+                is_custom: true,
+            }
+        );
+        // The default catalog is the one it was as literals.
+        assert_eq!(
+            DEFAULT_THEME_PRESETS[2],
+            ThemePreset {
+                id: THEME_PRESET_GRAPHITE,
+                i18n_key: "common.appearance.themes.builtin.graphite",
+                mode: Mode::Dark,
+                accent: Accent::Mono,
+                tone: Tone::Neutral,
+                roundness: Roundness::Sharp,
+                is_custom: false,
+            }
+        );
+        assert_eq!(
+            DEFAULT_THEME_PRESETS[5],
+            ThemePreset::custom(
+                THEME_PRESET_CUSTOM,
+                "common.appearance.themes.builtin.custom"
+            )
+        );
+        assert!(DEFAULT_THEME_PRESETS[5].is_custom);
+    }
 
     #[test]
     fn seven_builtin_presets_and_custom_card_are_consistent() {

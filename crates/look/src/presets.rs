@@ -446,9 +446,10 @@ pub fn sanitize_theme_name(raw: &str) -> String {
 }
 
 /// Names Windows keeps for devices, with any extension after them.
-const WINDOWS_RESERVED_NAMES: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+const WINDOWS_RESERVED_NAMES: [&str; 24] = [
+    "CON", "CONIN$", "CONOUT$", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
+    "LPT9",
 ];
 
 /// Builds a cross-platform safe `*.neotheme.json` filename from a theme name:
@@ -460,13 +461,17 @@ pub fn suggested_neotheme_filename(name: &str) -> String {
         .filter(|ch| !"\\/:*?\"<>|".contains(*ch) && !ch.is_control())
         .collect();
     let trimmed = safe.trim().trim_start_matches('.').trim();
+    // Windows reads a device name in the part before the first dot, so
+    // "aux.v2" is as much the AUX device as "aux" is.
+    let first_dot = trimmed.find('.').unwrap_or(trimmed.len());
+    let device = trimmed[..first_dot].trim_end();
     let stem = if trimmed.is_empty() {
         "theme".to_string()
     } else if WINDOWS_RESERVED_NAMES
         .iter()
-        .any(|reserved| trimmed.eq_ignore_ascii_case(reserved))
+        .any(|reserved| device.eq_ignore_ascii_case(reserved))
     {
-        format!("{trimmed} theme")
+        format!("{device} theme{}", &trimmed[first_dot..])
     } else {
         trimmed.to_string()
     };
@@ -620,6 +625,22 @@ mod tests {
         assert_eq!(
             suggested_neotheme_filename("Console"),
             "Console.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("aux.v2"),
+            "aux theme.v2.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("nul .old"),
+            "nul theme.old.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("conout$"),
+            "conout$ theme.neotheme.json"
+        );
+        assert_eq!(
+            suggested_neotheme_filename("Auxiliary.v2"),
+            "Auxiliary.v2.neotheme.json"
         );
     }
 }

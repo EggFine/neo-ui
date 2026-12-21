@@ -11,6 +11,7 @@ mod feedback;
 mod input;
 mod layout;
 mod motion;
+mod overlay;
 mod ribbon;
 mod shell;
 mod start;
@@ -44,6 +45,9 @@ pub fn render(
         Page::Search => gallery.search_samples(cx),
         Page::Select => gallery.select_samples(cx),
         Page::Tabs => gallery.tab_samples(cx),
+        Page::Menu => gallery.menu_samples(cx),
+        Page::Tooltip => gallery.tooltip_samples(cx),
+        Page::Popover => gallery.popover_samples(cx),
         Page::Progress => gallery.progress_samples(cx),
         Page::Tags => gallery.tag_samples(cx),
         Page::States => gallery.state_samples(cx),

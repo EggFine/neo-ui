@@ -25,6 +25,9 @@ pub enum Page {
     Search,
     Select,
     Tabs,
+    Menu,
+    Tooltip,
+    Popover,
     Progress,
     Tags,
     States,
@@ -73,6 +76,10 @@ pub const GROUPS: &[Group] = &[
         pages: &[Page::Select, Page::Tabs],
     },
     Group {
+        id: "overlay",
+        pages: &[Page::Menu, Page::Tooltip, Page::Popover],
+    },
+    Group {
         id: "status",
         pages: &[Page::Progress, Page::Tags, Page::States, Page::Saving],
     },
@@ -112,6 +119,9 @@ impl Page {
             Page::Search => "search",
             Page::Select => "select",
             Page::Tabs => "tabs",
+            Page::Menu => "menu",
+            Page::Tooltip => "tooltip",
+            Page::Popover => "popover",
             Page::Progress => "progress",
             Page::Tags => "tags",
             Page::States => "states",
@@ -149,6 +159,9 @@ impl Page {
             Page::Search => Lucide::Search,
             Page::Select => Lucide::ChevronsUpDown,
             Page::Tabs => Lucide::LayoutDashboard,
+            Page::Menu => Lucide::SquareMenu,
+            Page::Tooltip => Lucide::MessageSquare,
+            Page::Popover => Lucide::PanelTopOpen,
             Page::Progress => Lucide::Loader,
             Page::Tags => Lucide::Tag,
             Page::States => Lucide::CircleAlert,
@@ -205,6 +218,11 @@ impl Page {
                 "use neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
             }
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",
+            Page::Menu => {
+                "use neo_ui::{\n    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem,\n    menu_picker, more_button,\n};"
+            }
+            Page::Tooltip => "use neo_ui::{Tooltip, tooltip};",
+            Page::Popover => "use neo_ui::Popover;",
             Page::Progress => "use neo_ui::Progress;",
             Page::Tags => "use neo_ui::{Tag, kbd};",
             Page::States => {

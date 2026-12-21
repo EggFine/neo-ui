@@ -33,6 +33,9 @@ nav:
     choose:
       en: Choosing
       zh-CN: 选择与切换
+    overlay:
+      en: Menus and popovers
+      zh-CN: 菜单与浮层
     status:
       en: Status and feedback
       zh-CN: 状态与反馈
@@ -168,6 +171,27 @@ page:
     summary:
       en: Switches between views of the same thing, with counts and icons.
       zh-CN: 在同一内容的几个视图之间切换，可以带数量和图标。
+  menu:
+    title:
+      en: Menu
+      zh-CN: 菜单
+    summary:
+      en: Commands dropped from a button or opened with a right click, with icons, checks, headings and submenus.
+      zh-CN: 从按钮弹出或右键打开的一列命令，可以带图标、勾选、小标题和子菜单。
+  tooltip:
+    title:
+      en: Tooltip
+      zh-CN: 提示
+    summary:
+      en: A short note while the pointer rests on something whose meaning or keys are not plain to see.
+      zh-CN: 指针停在某个东西上时显示的简短说明，用来补上看不出来的含义或快捷键。
+  popover:
+    title:
+      en: Popover
+      zh-CN: 浮层
+    summary:
+      en: A panel of controls that opens from its button and closes on a click outside or on Escape.
+      zh-CN: 从按钮旁弹出的一小块控件面板，点外面或按 Esc 就关上。
   progress:
     title:
       en: Progress
@@ -465,6 +489,62 @@ sample:
     note:
       en: For tabs inside a page or a side panel.
       zh-CN: 用在页面内部或侧边面板里。
+  menu_dropdown:
+    title:
+      en: More
+      zh-CN: 更多操作
+    note:
+      en: The quiet "…" button at the end of a row. A command runs once the menu has closed; a hint goes after its label, a description under it.
+      zh-CN: 行尾那个不显眼的“…”按钮。命令在菜单关上之后才执行；提示写在名称后面，说明写在名称下面。
+  menu_context:
+    title:
+      en: Right-click menu
+      zh-CN: 右键菜单
+    note:
+      en: Opens where the pointer is, or with Shift+F10. Headings and checks for choosing one, a submenu for the rest.
+      zh-CN: 在指针所在的地方打开，也可以按 Shift+F10。小标题和勾选用来选一个，其余的放进子菜单。
+  menu_picker:
+    title:
+      en: Picker
+      zh-CN: 选择按钮
+    note:
+      en: Shows what is picked out of a few; the menu checks it on the right.
+      zh-CN: 显示几项里选中的那个，菜单在右边打勾。
+  tooltip_basic:
+    title:
+      en: Tooltip
+      zh-CN: 提示
+    note:
+      en: For an icon alone, or for text cut short. It fades in after a short rest.
+      zh-CN: 给只有图标的按钮，或者被截断的文字。指针停一会儿后淡入。
+  tooltip_shortcut:
+    title:
+      en: With keys
+      zh-CN: 带快捷键
+    note:
+      en: The keys after the text, shown the Mac's way on a Mac. Also says why a control is off.
+      zh-CN: 快捷键写在文字后面，在 Mac 上换成 Mac 的符号。也可以说明一个控件为什么不能用。
+  tooltip_rich:
+    title:
+      en: Richer
+      zh-CN: 多行
+    note:
+      en: A few lines drawn of its own; give it the words a screen reader should read.
+      zh-CN: 自己画几行内容；记得给它一句读屏要念的话。
+  popover_basic:
+    title:
+      en: Popover
+      zh-CN: 浮层
+    note:
+      en: Settings that apply at once, under a title that also names the panel for a screen reader.
+      zh-CN: 改了立即生效的设置。标题同时也是读屏念的名字。
+  popover_controlled:
+    title:
+      en: Kept open by its owner
+      zh-CN: 由外部控制开关
+    note:
+      en: The view keeps whether it is open, so its own buttons can close it.
+      zh-CN: 开没开由视图自己记着，所以面板里的按钮可以把它关上。
   progress_value:
     title:
       en: How far

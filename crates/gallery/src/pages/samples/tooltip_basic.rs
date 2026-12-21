@@ -1,0 +1,17 @@
+h_flex()
+    .items_center()
+    .gap_6()
+    .child(
+        Button::new("tip-bold")
+            .ghost()
+            .icon(IconName::Bold)
+            .tooltip("加粗"),
+    )
+    .child(
+        div()
+            .id("tip-long-name")
+            .w(rems(10.))
+            .truncate()
+            .child("二〇二六年第四季度工作总结（定稿）.docx")
+            .tooltip(tooltip("二〇二六年第四季度工作总结（定稿）.docx")),
+    )

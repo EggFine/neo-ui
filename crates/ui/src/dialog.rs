@@ -1,0 +1,593 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A modal dialog: a short form or a choice the user has to answer before
+//! going on (rename, sign in, keep or discard changes). It is not a place to
+//! show things in: details, logs and lists open in place, in the page.
+//! A plain yes or no is [`crate::Confirm`].
+//!
+//! The kit's dialog still owns where it stands, the dimmed page behind it,
+//! the focus kept inside, Escape, a click outside, the close button and how
+//! it slides in and out (none at all when motion is reduced). This dresses it:
+//! a title that also names it for a screen reader, a line under the title
+//! that says what follows, one switch that holds it open while work runs, and
+//! [`DialogFooter`], the row of buttons at the bottom.
+
+use std::rc::Rc;
+
+use gpui_kit::component::dialog::{Dialog as KitDialog, DialogId};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::BODY;
+
+use crate::{Button, ui_text};
+
+/// How much of a narrow window a dialog given [`Dialog::width_fit`] takes
+/// at most.
+const FIT_SHARE: f32 = 0.88;
+
+type OkHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;
+type CloseHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+#[derive(Clone, Copy)]
+enum Width {
+    Fixed(AbsoluteLength),
+    /// This wide, or [`FIT_SHARE`] of the window when that is narrower.
+    Fit(AbsoluteLength),
+}
+
+/// A dialog as [`Dialog::open`] hands it to be filled in.
+pub struct Dialog {
+    title: Option<SharedString>,
+    description: Option<SharedString>,
+    width: Option<Width>,
+    max_width: Option<AbsoluteLength>,
+    centered: bool,
+    busy: bool,
+    overlay_closable: bool,
+    keyboard: bool,
+    close_button: bool,
+    on_ok: Option<OkHandler>,
+    on_close: Option<CloseHandler>,
+    children: Vec<AnyElement>,
+    footer: Option<AnyElement>,
+}
+
+impl Dialog {
+    fn new() -> Self {
+        Self {
+            title: None,
+            description: None,
+            width: None,
+            max_width: None,
+            centered: false,
+            busy: false,
+            overlay_closable: true,
+            keyboard: true,
+            close_button: true,
+            on_ok: None,
+            on_close: None,
+            children: Vec::new(),
+            footer: None,
+        }
+    }
+
+    /// Opens a dialog over the window. `build` fills it in, and runs again
+    /// whenever the dialog is drawn: read state there, but make it (an
+    /// input's state, an entity) before opening.
+    ///
+    /// ```ignore
+    /// let name = cx.new(|cx| InputState::new(window, cx).default_value(old));
+    /// Dialog::open(window, cx, move |dialog, _, _| {
+    ///     dialog
+    ///         .title(text!("rename.title"))
+    ///         .w(px(420.))
+    ///         .child(Input::new(&name))
+    ///         .footer(DialogFooter::new().cancel("rename-cancel").child(save_button))
+    /// });
+    /// ```
+    pub fn open(
+        window: &mut Window,
+        cx: &mut App,
+        build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+    ) -> DialogId {
+        window.open_dialog(cx, move |kit, window, cx| {
+            build(Dialog::new(), window, cx).dress(kit, window, cx)
+        })
+    }
+
+    /// The question or the task, such as `Rename "Survival"`. It names the
+    /// dialog for a screen reader too.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// A line under the title: what follows from going on, or what to fill
+    /// in. Leave it out when the title says it all.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// How wide it is, in rems or pixels. Without it, the kit's own width;
+    /// never wider than the window either way.
+    pub fn w(mut self, width: impl Into<AbsoluteLength>) -> Self {
+        self.width = Some(Width::Fixed(width.into()));
+        self
+    }
+
+    /// The same as [`Self::w`].
+    pub fn width(self, width: impl Into<AbsoluteLength>) -> Self {
+        self.w(width)
+    }
+
+    /// As wide as `width`, and narrower in a narrow window, where it keeps
+    /// some of the page in sight on both sides.
+    pub fn width_fit(mut self, width: impl Into<AbsoluteLength>) -> Self {
+        self.width = Some(Width::Fit(width.into()));
+        self
+    }
+
+    pub fn max_w(mut self, width: impl Into<AbsoluteLength>) -> Self {
+        self.max_width = Some(width.into());
+        self
+    }
+
+    /// In the middle of the window, up and down, instead of near its top.
+    pub fn centered(mut self) -> Self {
+        self.centered = true;
+        self
+    }
+
+    /// While work it started is running, it cannot be closed: not by
+    /// Escape, a click outside or its close button. Give the footer the same
+    /// ([`DialogFooter::busy`]) so that Cancel waits too.
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
+        self
+    }
+
+    /// Whether a click outside closes it (it does, unless this says not).
+    pub fn overlay_closable(mut self, closable: bool) -> Self {
+        self.overlay_closable = closable;
+        self
+    }
+
+    /// Whether Escape closes it (it does, unless this says not).
+    pub fn keyboard(mut self, keyboard: bool) -> Self {
+        self.keyboard = keyboard;
+        self
+    }
+
+    /// Whether it has a close button in its corner (it does, unless this
+    /// says not).
+    pub fn close_button(mut self, close_button: bool) -> Self {
+        self.close_button = close_button;
+        self
+    }
+
+    /// What `Enter` does when no control in the dialog takes it: the
+    /// handler returns whether the dialog closes. `|_, _, _| false` makes
+    /// `Enter` do nothing, for a choice whose answers weigh the same.
+    pub fn on_ok(
+        mut self,
+        on_ok: impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static,
+    ) -> Self {
+        self.on_ok = Some(Rc::new(on_ok));
+        self
+    }
+
+    /// Runs when it closes, however it closes: to let go of what it held.
+    pub fn on_close(
+        mut self,
+        on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_close = Some(Rc::new(on_close));
+        self
+    }
+
+    /// The row of buttons along the bottom, outside what scrolls: usually a
+    /// [`DialogFooter`].
+    pub fn footer(mut self, footer: impl IntoElement) -> Self {
+        self.footer = Some(footer.into_any_element());
+        self
+    }
+
+    fn dress(self, kit: KitDialog, window: &Window, cx: &App) -> KitDialog {
+        let rem = window.rem_size();
+        let width = self.width.map(|width| match width {
+            Width::Fixed(width) => width.to_pixels(rem),
+            Width::Fit(width) => width
+                .to_pixels(rem)
+                .min(window.viewport_size().width * FIT_SHARE),
+        });
+        let max_width = self.max_width.map(|width| width.to_pixels(rem));
+        let description = self.description.map(|text| {
+            div()
+                .id("dialog-description")
+                // Drawn as plain text, which a screen reader would not meet.
+                .role(Role::Label)
+                .aria_value(text.clone())
+                .text_size(BODY)
+                .text_color(cx.theme().muted_foreground)
+                .child(text)
+        });
+        let open = !self.busy;
+        kit.when_some(self.title, |kit, title| kit.title(title))
+            .when_some(width, |kit, width| kit.w(width))
+            .when_some(max_width, |kit, width| kit.max_w(width))
+            .when(self.centered, |kit| kit.centered())
+            .overlay_closable(open && self.overlay_closable)
+            .keyboard(open && self.keyboard)
+            .close_button(open && self.close_button)
+            .when_some(self.on_ok, |kit, on_ok| {
+                kit.on_ok(move |event, window, cx| on_ok(event, window, cx))
+            })
+            .when_some(self.on_close, |kit, on_close| {
+                kit.on_close(move |event, window, cx| on_close(event, window, cx))
+            })
+            .children(description)
+            .children(self.children)
+            .when_some(self.footer, |kit, footer| kit.footer(footer))
+    }
+}
+
+impl ParentElement for Dialog {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Leave {
+    Cancel,
+    Close,
+}
+
+/// The buttons along the bottom of a dialog. The way out comes first, then
+/// the answers, the one most worth giving last; all of them sit at the end,
+/// and [`Self::start`] puts one apart at the start (discarding, deleting).
+///
+/// ```ignore
+/// DialogFooter::new()
+///     .cancel("rename-cancel")
+///     .busy(saving)
+///     .child(Button::new("rename-save").primary().label(save).loading(saving))
+/// ```
+#[derive(IntoElement, Default)]
+pub struct DialogFooter {
+    leave: Option<(ElementId, Leave)>,
+    start: Vec<AnyElement>,
+    end: Vec<AnyElement>,
+    busy: bool,
+    divided: bool,
+    style: StyleRefinement,
+}
+
+impl DialogFooter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A Cancel button under `id` that closes the dialog having done nothing.
+    pub fn cancel(mut self, id: impl Into<ElementId>) -> Self {
+        self.leave = Some((id.into(), Leave::Cancel));
+        self
+    }
+
+    /// A Close button under `id`, the one way out of a dialog that asks
+    /// nothing more.
+    pub fn close(mut self, id: impl Into<ElementId>) -> Self {
+        self.leave = Some((id.into(), Leave::Close));
+        self
+    }
+
+    /// A button kept apart at the start, away from the rest.
+    pub fn start(mut self, child: impl IntoElement) -> Self {
+        self.start.push(child.into_any_element());
+        self
+    }
+
+    /// While the dialog's work runs, Cancel cannot be pressed.
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
+        self
+    }
+
+    /// A line above, and a smaller Cancel without a border: for a dialog
+    /// that is mostly its question, whose answers are small buttons too.
+    pub fn divided(mut self) -> Self {
+        self.divided = true;
+        self
+    }
+}
+
+impl ParentElement for DialogFooter {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.end.extend(elements);
+    }
+}
+
+/// Room above it, say, when it ends a dialog's body instead of standing in
+/// [`Dialog::footer`].
+impl Styled for DialogFooter {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for DialogFooter {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let divided = self.divided;
+        let leave = self.leave.map(|(id, leave)| {
+            let label = match leave {
+                Leave::Cancel => ui_text!("dialog.cancel"),
+                Leave::Close => ui_text!("dialog.close"),
+            };
+            let button = Button::new(id).label(label).disabled(self.busy);
+            let button = if divided {
+                button.ghost().small()
+            } else {
+                button.outline()
+            };
+            button.on_click(|_, window, cx| window.close_dialog(cx))
+        });
+        let apart = !self.start.is_empty();
+        let mut row = h_flex()
+            .w_full()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .map(|row| {
+                if apart {
+                    row.justify_between()
+                } else {
+                    row.justify_end()
+                }
+            })
+            .when(divided, |row| {
+                row.pt_3().border_t_1().border_color(cx.theme().border)
+            })
+            .when(apart, |row| {
+                row.child(h_flex().gap_2().children(self.start))
+            })
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .children(leave)
+                    .children(self.end),
+            );
+        row.style().refine(&self.style);
+        row
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui_kit::base::TestSupportExt as _;
+    use gpui_kit::component::WindowExt as _;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, App, AppContext, Bounds, Context, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, WindowBounds,
+        WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Dialog, DialogFooter, FIT_SHARE};
+    use crate::{Button, ui_text};
+
+    /// An empty page that the tests open dialogs over.
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full()
+        }
+    }
+
+    async fn open(width: f32, cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(width), px(600.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page),
+                )
+            })
+            .await
+            .expect("open test window");
+        window
+    }
+
+    fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..4 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+    }
+
+    fn is_open(window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        cx.update_window(window, |_, window, cx| window.has_active_dialog(cx))
+            .expect("window is open")
+    }
+
+    /// Opens a rename dialog: Cancel, and Save that counts its presses.
+    fn rename(busy: bool, saves: Rc<Cell<usize>>, window: &mut Window, cx: &mut App) {
+        Dialog::open(window, cx, move |dialog, _, _| {
+            let saves = saves.clone();
+            dialog
+                .title("重命名“生存”")
+                .description("新名字会显示在列表里。")
+                .w(px(420.))
+                .busy(busy)
+                .child(div().h(px(40.)))
+                .footer(
+                    DialogFooter::new()
+                        .cancel("rename-cancel")
+                        .busy(busy)
+                        .child(Button::new("rename-save").primary().label("保存").on_click(
+                            move |_, window, cx| {
+                                saves.set(saves.get() + 1);
+                                window.close_dialog(cx);
+                            },
+                        )),
+                )
+        });
+    }
+
+    #[gpui_kit::test]
+    async fn cancel_closes_it_and_the_answer_runs(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        let saves = Rc::new(Cell::new(0));
+        let opened = saves.clone();
+        cx.update_window(window, |_, window, cx| rename(false, opened, window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(is_open(window, cx));
+        cx.update_window(window, |_, window, cx| {
+            let cancel = window.find("rename-cancel");
+            assert_eq!(cancel.label(), Some(ui_text!("dialog.cancel").as_ref()));
+            // Cancel comes before the answer, both at the end of the row.
+            assert!(cancel.bounds().right() <= window.find("rename-save").bounds().left());
+            window.click("rename-cancel", cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert!(!is_open(window, cx));
+        assert_eq!(saves.get(), 0);
+
+        let opened = saves.clone();
+        cx.update_window(window, |_, window, cx| rename(false, opened, window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| window.click("rename-save", cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert_eq!(saves.get(), 1);
+        assert!(!is_open(window, cx));
+    }
+
+    #[gpui_kit::test]
+    async fn escape_closes_it_unless_it_is_busy(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        cx.update_window(window, |_, window, cx| {
+            rename(true, Rc::default(), window, cx)
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert_eq!(window.find("rename-cancel").disabled(), Some(true));
+            window.press("escape", cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert!(is_open(window, cx), "a busy dialog stays");
+
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))
+            .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            rename(false, Rc::default(), window, cx)
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| window.press("escape", cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert!(!is_open(window, cx));
+    }
+
+    #[gpui_kit::test]
+    async fn a_button_apart_stands_at_the_start(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        cx.update_window(window, |_, window, cx| {
+            Dialog::open(window, cx, |dialog, _, _| {
+                dialog
+                    .title("要保存更改吗？")
+                    .child(div().h(px(20.)))
+                    .footer(
+                        DialogFooter::new()
+                            .divided()
+                            .start(Button::new("discard").danger().small().label("放弃"))
+                            .cancel("stay")
+                            .child(Button::new("save").primary().small().label("保存")),
+                    )
+            });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            let (discard, stay, save) = (
+                window.find("discard").bounds(),
+                window.find("stay").bounds(),
+                window.find("save").bounds(),
+            );
+            assert!(discard.right() < stay.left(), "{discard:?} {stay:?}");
+            assert!(stay.right() <= save.left());
+            // All on one line.
+            assert!(save.top() == stay.top() && stay.top() == discard.top());
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn a_fitted_dialog_is_narrower_in_a_narrow_window(cx: &mut TestAppContext) {
+        let window = open(400., cx).await;
+        cx.update_window(window, |_, window, cx| {
+            Dialog::open(window, cx, |dialog, _, _| {
+                dialog
+                    .title("选择实例")
+                    .width_fit(px(600.))
+                    .child(div().id("fitted-body").test_support().w_full().h(px(20.)))
+            });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            let body = window.find("fitted-body").bounds();
+            assert!(body.size.width <= px(400. * FIT_SHARE), "{body:?}");
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn a_screen_reader_hears_its_title_and_the_line_under_it(cx: &mut TestAppContext) {
+        let window = open(800., cx).await;
+        let mut visual = VisualTestContext::from_window(window, cx);
+        visual.simulate_accessibility_activation();
+        visual.update(|window, cx| rename(false, Rc::default(), window, cx));
+        for _ in 0..4 {
+            visual.update(|window, cx| window.draw(cx).clear(cx));
+            visual.run_until_parked();
+        }
+        let tree = visual
+            .update(|window, _| window.debug_a11y_tree_json())
+            .expect("accessibility tree");
+        let has = |role: &str, said: &str| {
+            tree.split("\"aria\"")
+                .any(|node| node.contains(&format!("\"role\": \"{role}\"")) && node.contains(said))
+        };
+        assert!(has("Dialog", "重命名“生存”"), "{tree}");
+        assert!(has("Label", "新名字会显示在列表里。"), "{tree}");
+    }
+}

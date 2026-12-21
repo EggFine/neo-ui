@@ -166,3 +166,26 @@ ribbon:
   back:
     en: Back
     zh-CN: 返回
+
+dialog:
+  cancel:
+    en: Cancel
+    zh-CN: 取消
+  close:
+    en: Close
+    zh-CN: 关闭
+
+spinner:
+  loading:
+    en: Loading
+    zh-CN: 正在加载
+
+skeleton:
+  loading:
+    en: Loading
+    zh-CN: 正在加载
+
+toast:
+  said:
+    en: "%{title}: %{message}"
+    zh-CN: "%{title}：%{message}"

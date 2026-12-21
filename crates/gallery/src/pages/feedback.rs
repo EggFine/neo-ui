@@ -5,7 +5,7 @@
 //! Feedback: toasts, dialogs, spinners and skeletons.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{radius_lg, radius_sm};

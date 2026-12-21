@@ -7,6 +7,7 @@
 
 use std::rc::Rc;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::spinner::Spinner;
@@ -51,6 +52,14 @@ struct ButtonInteraction {
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
+/// The little arrow that says a button opens something: [`Button::caret`],
+/// and a ribbon button's.
+pub(crate) fn caret() -> Icon {
+    Icon::new(IconName::ChevronDown)
+        .size(rems(0.75))
+        .flex_shrink_0()
+}
+
 /// A button. Filled and quiet looks, four sizes, a label, an icon before it,
 /// or an icon alone.
 #[derive(IntoElement)]
@@ -74,6 +83,8 @@ pub struct Button {
     on_click: Option<ClickHandler>,
     /// Takes the focus once, when it first appears.
     autofocus: bool,
+    /// The arrow at the end: it opens something.
+    caret: bool,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -96,6 +107,7 @@ impl Button {
             expanded: None,
             on_click: None,
             autofocus: false,
+            caret: false,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -215,6 +227,14 @@ impl Button {
     /// way.
     pub fn accessibility_expanded(mut self, expanded: bool) -> Self {
         self.expanded = Some(expanded);
+        self
+    }
+
+    /// The arrow at the end, after the label, that says it opens a menu
+    /// (`.dropdown_menu(...)`) or a popover rather than doing something
+    /// itself: the look of a ribbon button that opens one.
+    pub fn caret(mut self) -> Self {
+        self.caret = true;
         self
     }
 
@@ -378,7 +398,7 @@ impl RenderOnce for Button {
         let animated_border =
             transition_color((self.id.clone(), "bd"), target_border, FAST, window, cx);
 
-        let icon_alone = self.label.is_none() && self.children.is_empty();
+        let icon_alone = self.label.is_none() && self.children.is_empty() && !self.caret;
         let said = self.said.or_else(|| self.label.clone()).or_else(|| self.tooltip.clone());
         let leading = if self.loading {
             Some(Spinner::new().small().color(text).into_any_element())
@@ -469,7 +489,8 @@ impl RenderOnce for Button {
             .disabled(is_disabled)
             .children(leading)
             .children(label_el)
-            .children(self.children);
+            .children(self.children)
+            .when(self.caret, |button| button.child(caret()));
 
         button.style().refine(&self.style);
         if ringed {
@@ -693,6 +714,86 @@ mod autofocus {
                 form.read(cx).field.is_focused(window),
                 "the field keeps the focus"
             );
+        })
+        .expect("window is open");
+    }
+}
+
+#[cfg(test)]
+mod carets {
+    use gpui_kit::assets::IconName;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Button;
+
+    struct Triggers;
+
+    impl Render for Triggers {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_2()
+                .child(Button::new("sort").label("排序"))
+                .child(Button::new("sort-menu").label("排序").caret())
+                .child(
+                    Button::new("view")
+                        .icon(IconName::LayoutGrid)
+                        .tooltip("视图"),
+                )
+                .child(
+                    Button::new("view-menu")
+                        .icon(IconName::LayoutGrid)
+                        .tooltip("视图")
+                        .caret(),
+                )
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_caret_comes_after_the_label_and_widens_an_icon_button(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(400.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Triggers),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let (sort, sort_menu) = (window.find("sort"), window.find("sort-menu"));
+            assert!(sort_menu.bounds().size.width > sort.bounds().size.width);
+            assert_eq!(sort_menu.bounds().size.height, sort.bounds().size.height);
+            // It names nothing: the button is still called by its label.
+            assert_eq!(sort_menu.label(), Some("排序"));
+
+            // An icon alone is square; with the arrow it is not.
+            let (view, view_menu) = (
+                window.find("view").bounds(),
+                window.find("view-menu").bounds(),
+            );
+            assert_eq!(view.size.width, view.size.height);
+            assert!(view_menu.size.width > view.size.width);
+            assert_eq!(window.find("view-menu").label(), Some("视图"));
         })
         .expect("window is open");
     }

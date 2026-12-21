@@ -9,25 +9,18 @@
 
 use std::rc::Rc;
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::{Icon, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_ICON, RIBBON_LARGE_MIN, RIBBON_ROW};
 
+use crate::button::caret;
 use crate::{Button, Menu};
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuBuilder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 type ArrowWrapper = Box<dyn FnOnce(Button) -> AnyElement>;
-
-/// The little arrow that says a button opens something.
-fn caret() -> Icon {
-    Icon::new(IconName::ChevronDown)
-        .size(rems(0.75))
-        .flex_shrink_0()
-}
 
 /// A label under a large icon, with the arrow after it when the button opens
 /// something.

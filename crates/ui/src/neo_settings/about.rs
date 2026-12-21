@@ -16,7 +16,6 @@
 
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
@@ -24,10 +23,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, radius_xl};
 
+use crate::copy::{CopyFlash, copy_and_flash};
 use crate::{Button, Tag, field_set, separator};
-
-/// Duration a copy button shows its transient `已复制` / `Copied` confirmation.
-const COPIED_FLASH_DURATION: Duration = crate::FEEDBACK_DEBOUNCE;
 
 /// Zero-argument UI action callback for About action buttons.
 pub type NeoAboutActionCallback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -51,6 +48,31 @@ pub struct NeoContact {
     pub copy_tip: SharedString,
 }
 
+impl NeoContact {
+    /// A way to reach the people behind the app, `label` saying what it is
+    /// (a chat group) and `value` what is copied (its number). The copy
+    /// button's tooltip says "Copy", in the language chosen when this is
+    /// made, until [`Self::copy_tip`] says more.
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        value: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            value: value.into(),
+            copy_tip: neo_i18n::text("common.actions.copy"),
+        }
+    }
+
+    /// The copy button's tooltip, such as "Copy the group number".
+    pub fn copy_tip(mut self, tip: impl Into<SharedString>) -> Self {
+        self.copy_tip = tip.into();
+        self
+    }
+}
+
 /// A link button in the legal section (a license, terms of use…).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeoAboutLink {
@@ -58,6 +80,21 @@ pub struct NeoAboutLink {
     pub id: &'static str,
     pub label: SharedString,
     pub url: SharedString,
+}
+
+impl NeoAboutLink {
+    /// A button called `label` that opens `url`.
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        url: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            url: url.into(),
+        }
+    }
 }
 
 /// Visual tone for the optional release channel pill (`Beta` / `Canary`).
@@ -298,49 +335,20 @@ impl NeoAboutActions {
     }
 }
 
-#[derive(Clone, Default)]
-struct CopyFlashState {
-    key: Option<&'static str>,
-    generation: u64,
-}
-
+/// Copies `payload`, confirms it under `key` for a moment, and tells the
+/// app's observer.
 fn trigger_copy_flash(
-    state: &Entity<CopyFlashState>,
+    state: &Entity<CopyFlash<&'static str>>,
     key: &'static str,
     payload: &str,
     observer: Option<&NeoAboutCopyObserver>,
     window: &mut Window,
     cx: &mut App,
 ) {
-    cx.write_to_clipboard(ClipboardItem::new_string(payload.to_string()));
-    let next_gen = state.update(cx, |st, _| {
-        st.generation = st.generation.wrapping_add(1);
-        st.key = Some(key);
-        st.generation
-    });
+    copy_and_flash(state, key, payload, window, cx);
     if let Some(cb) = observer {
         cb(key, payload, window, cx);
     }
-    let clear_state = state.clone();
-    window
-        .spawn(cx, async move |cx| {
-            cx.background_executor().timer(COPIED_FLASH_DURATION).await;
-            let _ = cx.update(|window, cx| {
-                let changed = clear_state.update(cx, |st, _| {
-                    if st.generation == next_gen && st.key == Some(key) {
-                        st.key = None;
-                        true
-                    } else {
-                        false
-                    }
-                });
-                if changed {
-                    window.refresh();
-                }
-            });
-        })
-        .detach();
-    window.refresh();
 }
 
 /// Renders the shared open-editorial About section with zero outer bordered
@@ -352,8 +360,8 @@ pub fn render_neo_about(
     cx: &mut App,
 ) -> Div {
     let copied_state =
-        window.use_keyed_state("neo-about-copied-flash", cx, |_, _| CopyFlashState::default());
-    let active_copied = copied_state.read(cx).key;
+        window.use_keyed_state("neo-about-copied-flash", cx, |_, _| CopyFlash::<&'static str>::default());
+    let active_copied = copied_state.read(cx).key().copied();
 
     let theme = cx.theme();
     let (quiet, strong, primary, mono_font) = (
@@ -753,5 +761,37 @@ mod tests {
             copy_tip: "Copy".into(),
         }]);
         assert_eq!(product.contacts.len(), 1);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_contact_and_a_link_are_made_from_what_they_show() {
+        let locale = crate::test_locale("zh-CN");
+        let chat = NeoContact::new("copy-chat", "交流群", "12345");
+        assert_eq!(
+            chat,
+            NeoContact {
+                id: "copy-chat",
+                label: "交流群".into(),
+                value: "12345".into(),
+                copy_tip: "复制".into(),
+            }
+        );
+        assert_eq!(chat.copy_tip("复制群号").copy_tip.as_ref(), "复制群号");
+        locale.set("en");
+        assert_eq!(
+            NeoContact::new("copy-chat", "Chat", "12345")
+                .copy_tip
+                .as_ref(),
+            "Copy"
+        );
+
+        assert_eq!(
+            NeoAboutLink::new("license", "License", "https://example.com/LICENSE"),
+            NeoAboutLink {
+                id: "license",
+                label: "License".into(),
+                url: "https://example.com/LICENSE".into(),
+            }
+        );
     }
 }

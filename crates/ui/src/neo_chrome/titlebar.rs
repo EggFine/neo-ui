@@ -723,7 +723,8 @@ pub fn render_neo_titlebar(
 /// Lets the empty part of the bar move the window, and a double click on it
 /// maximize the window or put it back. Windows does both itself, from the
 /// bar's [`WindowControlArea::Drag`]; Linux and macOS (with the app owning
-/// the title bar, as `TitleBar::window_options` asks) leave it to the app.
+/// the title bar, as [`crate::chrome::window_options`] asks) leave it to the
+/// app.
 /// A press that a control in the bar keeps ([`keeps_the_press`]) or whose
 /// default it prevents does not move the window.
 fn moves_the_window(strip: Stateful<Div>, window: &mut Window, cx: &mut App) -> Stateful<Div> {

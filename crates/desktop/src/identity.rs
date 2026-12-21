@@ -31,8 +31,10 @@ pub struct AppIdentity {
     /// Win32 message-window class/title prefix (e.g. `"Notes"` -> `"NotesTrayHostClass"`).
     pub window_class_prefix: &'static str,
     /// Windows named mutex identifier (e.g. `"Local\\ExampleNotesSingleInstance"`).
+    /// Empty stands for one made from `app_id`: [`Self::single_instance_mutex_name`].
     pub single_instance_mutex: &'static str,
     /// POSIX Unix domain socket filename inside runtime/temp dir (e.g. `"notes.sock"`).
+    /// Empty stands for `<slug>.sock`: [`Self::ipc_socket_filename`].
     pub ipc_socket_name: &'static str,
     /// Optional socket filename preferred inside `<data_dir>` on Unix when within `sun_path` bounds.
     pub data_dir_ipc_socket_name: Option<&'static str>,
@@ -47,6 +49,122 @@ pub struct AppIdentity {
 }
 
 impl AppIdentity {
+    /// An identity from the three names every app has: its reverse-DNS
+    /// `app_id`, its lowercase ASCII `slug` and the `display_name` people
+    /// see. The rest starts from these, and a `with_*` setter changes each:
+    ///
+    /// - [`Self::short_name`], [`Self::data_dir_name`] and
+    ///   [`Self::tray_tooltip`] are `display_name`;
+    /// - [`Self::window_class_prefix`] is `app_id`;
+    /// - [`Self::single_instance_mutex`] and [`Self::ipc_socket_name`] are
+    ///   empty, which stands for names made from the identity
+    ///   ([`Self::single_instance_mutex_name`], [`Self::ipc_socket_filename`]);
+    /// - there is no socket in the data folder, no URL scheme and no icon.
+    ///
+    /// ```ignore
+    /// const NOTES: AppIdentity = AppIdentity::new("com.example.notes", "notes", "Example Notes")
+    ///     .with_short_name("Notes")
+    ///     .with_protocol_scheme("notes")
+    ///     .with_icons(include_bytes!("../assets/icon.png"), include_bytes!("../assets/icon.ico"));
+    /// ```
+    pub const fn new(app_id: &'static str, slug: &'static str, display_name: &'static str) -> Self {
+        Self {
+            app_id,
+            slug,
+            display_name,
+            short_name: display_name,
+            data_dir_name: display_name,
+            window_class_prefix: app_id,
+            single_instance_mutex: "",
+            ipc_socket_name: "",
+            data_dir_ipc_socket_name: None,
+            protocol_scheme: None,
+            tray_tooltip: display_name,
+            icon_png_bytes: &[],
+            icon_ico_bytes: &[],
+        }
+    }
+
+    /// The short name, such as `"Notes"` for `"Example Notes"`: the crash
+    /// dialog's and the tray's.
+    pub const fn with_short_name(mut self, short_name: &'static str) -> Self {
+        self.short_name = short_name;
+        self
+    }
+
+    /// The name of the app's data folder on Windows and macOS.
+    pub const fn with_data_dir_name(mut self, data_dir_name: &'static str) -> Self {
+        self.data_dir_name = data_dir_name;
+        self
+    }
+
+    /// What the hidden tray and IPC window's class and title start with.
+    pub const fn with_window_class_prefix(mut self, prefix: &'static str) -> Self {
+        self.window_class_prefix = prefix;
+        self
+    }
+
+    /// The Windows mutex that keeps one instance, such as
+    /// `"Local\\ExampleNotesSingleInstance"`.
+    pub const fn with_single_instance_mutex(mut self, mutex: &'static str) -> Self {
+        self.single_instance_mutex = mutex;
+        self
+    }
+
+    /// The Unix socket's file name, such as `"notes.sock"`.
+    pub const fn with_ipc_socket_name(mut self, socket_name: &'static str) -> Self {
+        self.ipc_socket_name = socket_name;
+        self
+    }
+
+    /// A socket file name to use inside the data folder first, where its
+    /// path is short enough.
+    pub const fn with_data_dir_ipc_socket_name(mut self, socket_name: &'static str) -> Self {
+        self.data_dir_ipc_socket_name = Some(socket_name);
+        self
+    }
+
+    /// The URL scheme the app opens, without `://`.
+    pub const fn with_protocol_scheme(mut self, scheme: &'static str) -> Self {
+        self.protocol_scheme = Some(scheme);
+        self
+    }
+
+    /// What the tray icon says while the pointer rests on it.
+    pub const fn with_tray_tooltip(mut self, tooltip: &'static str) -> Self {
+        self.tray_tooltip = tooltip;
+        self
+    }
+
+    /// The app's icon, as a PNG and as a multi-size `.ico`.
+    pub const fn with_icons(mut self, png: &'static [u8], ico: &'static [u8]) -> Self {
+        self.icon_png_bytes = png;
+        self.icon_ico_bytes = ico;
+        self
+    }
+
+    /// The Windows mutex that keeps one instance:
+    /// [`Self::single_instance_mutex`], or when that is empty
+    /// `Local\<app_id>.SingleInstance`.
+    pub fn single_instance_mutex_name(&self) -> String {
+        if self.single_instance_mutex.is_empty() {
+            // A backslash past the namespace would name a path, not a mutex.
+            format!("Local\\{}.SingleInstance", self.app_id.replace('\\', "_"))
+        } else {
+            self.single_instance_mutex.to_string()
+        }
+    }
+
+    /// The Unix socket's file name: [`Self::ipc_socket_name`], or when that is
+    /// empty `<slug>.sock`.
+    pub fn ipc_socket_filename(&self) -> String {
+        if self.ipc_socket_name.is_empty() {
+            format!("{}.sock", self.slug)
+        } else {
+            self.ipc_socket_name.to_string()
+        }
+    }
+
     /// Win32 hidden tray/IPC host window class name.
     pub fn tray_window_class(&self) -> String {
         format!("{}TrayHostClass", self.window_class_prefix)
@@ -227,6 +345,50 @@ mod tests {
             Some("x-scheme-handler/neotest")
         );
         assert!(TEST_IDENTITY.app_icon_image().is_none());
+    }
+
+    #[test]
+    fn new_and_the_setters_make_the_identity_a_literal_does() {
+        const BUILT: AppIdentity =
+            AppIdentity::new("com.example.test", "neotest", "NeoTest Launcher")
+                .with_short_name("NeoTest")
+                .with_data_dir_name("NeoTest")
+                .with_window_class_prefix("NeoTest")
+                .with_single_instance_mutex("Local\\NeoTestSingleInstance")
+                .with_ipc_socket_name("neotest.sock")
+                .with_data_dir_ipc_socket_name("neotest-ipc.sock")
+                .with_protocol_scheme("neotest")
+                .with_tray_tooltip("NeoTest")
+                .with_icons(&[], &[]);
+        assert_eq!(BUILT, TEST_IDENTITY);
+        assert_eq!(
+            BUILT.single_instance_mutex_name(),
+            "Local\\NeoTestSingleInstance"
+        );
+        assert_eq!(BUILT.ipc_socket_filename(), "neotest.sock");
+    }
+
+    #[test]
+    fn a_new_identity_takes_its_other_names_from_the_three() {
+        const NOTES: AppIdentity = AppIdentity::new("com.example.notes", "notes", "Example Notes");
+        assert_eq!(NOTES.short_name, "Example Notes");
+        assert_eq!(NOTES.data_dir_name, "Example Notes");
+        assert_eq!(NOTES.tray_tooltip, "Example Notes");
+        assert_eq!(NOTES.tray_window_class(), "com.example.notesTrayHostClass");
+        assert_eq!(NOTES.data_dir_ipc_socket_name, None);
+        assert_eq!(NOTES.protocol_mime_type(), None);
+        assert!(NOTES.app_icon_image().is_none());
+        // Empty: made from the identity where they are used.
+        assert_eq!(
+            NOTES.single_instance_mutex_name(),
+            "Local\\com.example.notes.SingleInstance"
+        );
+        assert_eq!(NOTES.ipc_socket_filename(), "notes.sock");
+        let odd = AppIdentity::new("odd\\id", "odd", "Odd");
+        assert_eq!(
+            odd.single_instance_mutex_name(),
+            "Local\\odd_id.SingleInstance"
+        );
     }
 
     #[test]

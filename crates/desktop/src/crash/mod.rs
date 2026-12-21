@@ -63,6 +63,20 @@ impl CrashConfig {
         }
     }
 
+    /// The title of the dialog for a failure before the first window
+    /// opened, in place of the localized one.
+    pub fn with_dialog_title(mut self, title: impl Into<String>) -> Self {
+        self.dialog_title = title.into();
+        self
+    }
+
+    /// Where the startup crash log is written, in place of
+    /// `crash-startup.log` in the app's data folder.
+    pub fn with_log_path(mut self, log_path: impl Into<PathBuf>) -> Self {
+        self.log_path = log_path.into();
+        self
+    }
+
     /// The dialog's `(title, body)` for a crash in `phase`, in `locale`.
     fn dialog_text(&self, phase: CrashPhase, summary: &str, locale: &str) -> (String, String) {
         let (title, body) =
@@ -524,6 +538,28 @@ mod tests {
         assert_eq!(
             own.dialog_text(CrashPhase::Running, "boom", "en").0,
             format!("{} stopped unexpectedly", ID.short_name)
+        );
+    }
+
+    #[test]
+    fn the_setters_set_the_title_and_the_log_and_keep_the_rest() {
+        let made = CrashConfig::for_identity(&ID, "1.0.0");
+        let config = made
+            .clone()
+            .with_dialog_title("Did not open")
+            .with_log_path("/var/tmp/notes/crash.log");
+        assert_eq!(
+            config.dialog_text(CrashPhase::Startup, "boom", "en").0,
+            "Did not open"
+        );
+        assert_eq!(config.log_path, PathBuf::from("/var/tmp/notes/crash.log"));
+        assert_eq!(
+            CrashConfig {
+                dialog_title: String::new(),
+                log_path: made.log_path.clone(),
+                ..config
+            },
+            made
         );
     }
 }

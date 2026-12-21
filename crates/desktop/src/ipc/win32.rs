@@ -53,7 +53,7 @@ pub(crate) fn claim_single_instance(
     identity: &AppIdentity,
     payload: Option<&IpcPayload>,
 ) -> WinClaimResult {
-    let mutex_name = HSTRING::from(identity.single_instance_mutex);
+    let mutex_name = HSTRING::from(identity.single_instance_mutex_name());
     // SAFETY: `mutex_name` is a valid NUL-terminated UTF-16 `HSTRING`.
     let (handle, outcome) = match unsafe { CreateMutexW(None, false, &mutex_name) } {
         // SAFETY: `GetLastError()` reads the calling thread's last-error slot immediately

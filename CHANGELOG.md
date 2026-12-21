@@ -31,6 +31,53 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Choice::on_click`.
 - `build_linux_protocol_desktop_entry_with_categories` and
   `ensure_url_protocol_registered_with_categories` in neo-desktop.
+- `neo_ui::prelude`, to import beside `gpui_kit::*`: the menu and
+  smooth-scroll traits, `Selectable`, `ActiveTheme`, `StyledExt`,
+  `TypeScale`, `FluentBuilder`, `h_flex`, `v_flex`, `Icon`, `IconName` and
+  the common controls (`Menu` and `MenuItem` stay out: GPUI's own app menus
+  have those names).
+- Modules that group the root's items by use: `neo_ui::menu` (with the
+  kit's `Side`), `icon` (`Icon`, `IconName`), `input` (with the kit's
+  `InputState`, `TextareaState`, `InputEvent`, `Position` and
+  `InputEditorStyle`), `motion` (with the kit's `TransitionId` and
+  `Interpolate`), `reveal`, `scroll`, `shortcut` and `focus`; and
+  `neo_ui::Selectable`. Every item stays at the root as well.
+- `Toast::show(window, cx)` and `Toast::dismiss(key, window, cx)`, and
+  `Dialog::close(window, cx)`, which closes the dialog on top: neither
+  needs the kit's `WindowExt` (`push_notification`, `close_dialog`) any
+  more. The gallery's samples use them.
+- `neo_ui::chrome`: what `neo_chrome` holds, under the same names, and
+  `chrome::window_options()` and `chrome::titlebar_options()` for a window
+  that draws its own title bar, in place of the kit's
+  `TitleBar::window_options()` and `TitleBar::title_bar_options()` (the
+  same options).
+- `Button::caret()`, the arrow that says a button opens a menu or a
+  popover, and `CopyButton::new(id, value)`, which copies `value` and shows
+  "Copied" for a moment, as the About page's copy buttons do (they share
+  that code now). The gallery's button page shows both.
+- `Field::new()`, `FieldSet::new(legend)` and `Tag::new()` (a secondary
+  tag), beside `field()`, `field_set(legend)` and `Tag::secondary()`; and
+  `Input::plain()`, a field with no frame of its own that takes its text
+  style from what holds it, for text edited in place.
+- `RevealOrigin::from_click(&ClickEvent)` and
+  `RevealOrigin::from_pointer(&Window)`: the origin itself, where
+  `click_reveal_origin` and `pointer_reveal_origin` give its point (they
+  stay, and now call these).
+- Constructors for neo-desktop's configuration: `AppIdentity::new(app_id,
+  slug, display_name)` and its `with_*` setters, all `const fn`;
+  `CrashConfig::with_dialog_title` and `with_log_path`;
+  `DesktopShortcutSpec::new(id, display_name, exe_path)` and its `with_*`
+  setters. An empty `single_instance_mutex` or `ipc_socket_name` now
+  stands for a name made from the identity (`Local\<app_id>.SingleInstance`,
+  `<slug>.sock`; `AppIdentity::single_instance_mutex_name` and
+  `ipc_socket_filename`), where it used to be taken as it was: a mutex
+  with an empty name and a socket path with no file name.
+- `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` and
+  `ThemePreset::custom(id, i18n_key)`, both `const fn`, for an app's own
+  theme catalog; `DEFAULT_THEME_PRESETS` is built with them.
+- `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
+  and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
+  the second.
 
 ### Changed
 

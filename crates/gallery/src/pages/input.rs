@@ -8,7 +8,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::{Button, Checkbox, Segmented, Switch, slider};
+use neo_ui::{
+    Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Switch, slider,
+};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -40,6 +42,11 @@ impl Gallery {
                 "button_click",
                 include_str!("samples/button_click.rs"),
                 include!("samples/button_click.rs"),
+            ),
+            Sample::new(
+                "button_caret_copy",
+                include_str!("samples/button_caret_copy.rs"),
+                include!("samples/button_caret_copy.rs"),
             ),
         ]
     }

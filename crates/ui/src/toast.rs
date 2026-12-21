@@ -8,8 +8,8 @@
 //!
 //! The kit's notification list still owns where toasts stand, how they stack,
 //! slide in and out, pause under the pointer and close themselves; a
-//! [`Toast`] becomes one of its notifications (`window.push_notification`)
-//! and draws its own inside:
+//! [`Toast`] becomes one of its notifications ([`Toast::show`]) and draws its
+//! own inside:
 //!
 //! - the four kinds keep the kit's icons and colours;
 //! - a title goes above the message, and both stay (the kit's `.message`
@@ -31,7 +31,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::BODY;
@@ -102,19 +102,17 @@ struct ToastAction {
 /// The identity of toasts that take each other's place.
 struct ToastKey;
 
-/// A toast, ready for `window.push_notification(toast, cx)`.
+/// A toast, shown with [`Toast::show`].
 ///
 /// ```ignore
-/// window.push_notification(Toast::success(text!("saved")), cx);
-/// window.push_notification(Toast::backend_error(&err.to_string()), cx);
-/// window.push_notification(
-///     Toast::success(text!("deleted"))
-///         .action(text!("common.actions.undo"), move |_, window, cx| undo(window, cx)),
-///     cx,
-/// );
+/// Toast::success(text!("saved")).show(window, cx);
+/// Toast::backend_error(&err.to_string()).show(window, cx);
+/// Toast::success(text!("deleted"))
+///     .action(text!("common.actions.undo"), move |_, window, cx| undo(window, cx))
+///     .show(window, cx);
 /// ```
 ///
-/// It holds no window, so a view can hand one to whoever pushes it (an event
+/// It holds no window, so a view can hand one to whoever shows it (an event
 /// that carries it, a function that returns it).
 #[derive(Clone)]
 pub struct Toast {
@@ -197,6 +195,19 @@ impl Toast {
     pub fn key(mut self, key: impl Into<SharedString>) -> Self {
         self.key = Some(key.into());
         self
+    }
+
+    /// Shows it at the top right of `window`. One just like it that still
+    /// shows, or one under the same [`Self::key`], gives it its place.
+    pub fn show(self, window: &mut Window, cx: &mut App) {
+        window.push_notification(self, cx);
+    }
+
+    /// Takes away the toast shown under `key` ([`Self::key`]), if there is
+    /// one still: an "Exporting…" whose work was called off, say. A toast
+    /// with an action does not run it.
+    pub fn dismiss(key: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
+        window.remove_notification1::<ToastKey>(ElementId::Name(key.into()), cx);
     }
 
     fn hides(&self) -> bool {
@@ -518,6 +529,40 @@ mod tests {
             settle(window, cx);
         }
         assert_eq!(shown(window, cx), 1, "only the one with an action is left");
+    }
+
+    #[gpui_kit::test]
+    async fn show_puts_it_up_and_dismiss_takes_it_down_by_its_key(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            Toast::info("正在导出").key("export").show(window, cx);
+            Toast::success("已保存").show(window, cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert_eq!(shown(window, cx), 2);
+
+        // The same key takes its place: still two.
+        cx.update_window(window, |_, window, cx| {
+            Toast::info("正在导出 3 个文件")
+                .key("export")
+                .show(window, cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert_eq!(shown(window, cx), 2);
+
+        // A key nothing shows under takes nothing away.
+        cx.update_window(window, |_, window, cx| Toast::dismiss("import", window, cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert_eq!(shown(window, cx), 2);
+
+        cx.update_window(window, |_, window, cx| Toast::dismiss("export", window, cx))
+            .expect("window is open");
+        cx.executor().advance_clock(Duration::from_millis(500));
+        settle(window, cx);
+        assert_eq!(shown(window, cx), 1, "only the one under the key went");
     }
 
     #[gpui_kit::test]

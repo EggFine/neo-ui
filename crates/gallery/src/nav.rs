@@ -203,7 +203,7 @@ impl Page {
             Page::Motion => {
                 "use neo_ui::{\n    MotionDirection, MotionStage, RevealOrigin, SidebarFold,\n    ThemeReveal, reveal_should_run, transition_color,\n};"
             }
-            Page::Button => "use neo_ui::Button;",
+            Page::Button => "use neo_ui::{Button, CopyButton, DropdownMenu as _, MenuItem};",
             Page::Toggles => "use neo_ui::{Checkbox, Switch};",
             Page::Segmented => "use neo_ui::{Choice, Segmented};",
             Page::Slider => {
@@ -243,10 +243,8 @@ impl Page {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"
             }
 
-            Page::Toast => "use neo_ui::Toast;\nuse gpui_kit::component::WindowExt as _;",
-            Page::Dialog => {
-                "use neo_ui::{Dialog, DialogFooter};\nuse gpui_kit::component::WindowExt as _;"
-            }
+            Page::Toast => "use neo_ui::Toast;",
+            Page::Dialog => "use neo_ui::{Dialog, DialogFooter};",
             Page::Spinner => "use neo_ui::Spinner;",
             Page::Skeleton => "use neo_ui::{Skeleton, SkeletonGroup};",
         })

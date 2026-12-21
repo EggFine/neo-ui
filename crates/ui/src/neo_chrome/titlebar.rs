@@ -816,9 +816,8 @@ mod shape {
     use gpui_kit::test::{TestSupportExt, TestWindowExt};
     use gpui_kit::{
         AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement, Modifiers,
-        MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Styled,
-        TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px,
-        size,
+        MouseButton, ParentElement, Pixels, Point, Render, Styled, TestAppContext,
+        VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px, size,
     };
     use neo_look::{Look, Motion};
 
@@ -980,6 +979,7 @@ mod shape {
 
     /// A point on the bar with nothing on it: the right of a document bar,
     /// short of its window buttons.
+    #[cfg(not(target_os = "windows"))]
     fn empty_part(window: AnyWindowHandle, cx: &mut TestAppContext) -> Point<Pixels> {
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
@@ -1015,10 +1015,14 @@ mod shape {
             .expect("the window is still there, unmoved");
     }
 
-    #[cfg(not(target_os = "windows"))]
+    // Linux only: on macOS the double click asks the system
+    // (`titlebar_double_click`), which the test platform answers with nothing.
+    #[cfg(target_os = "linux")]
     #[gpui_kit::test]
     #[should_panic(expected = "not implemented")]
     async fn a_double_click_on_the_empty_bar_zooms_the_window(cx: &mut TestAppContext) {
+        use gpui_kit::{MouseDownEvent, MouseUpEvent};
+
         let window = open(true, cx).await;
         let at = empty_part(window, cx);
         let mut visual = VisualTestContext::from_window(window, cx);

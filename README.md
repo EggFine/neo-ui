@@ -16,7 +16,7 @@
 <img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
 <img src="https://img.shields.io/badge/GPUI%20Kit-1.0-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.0">
 <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0"></a>
+<a href="COMMERCIAL.md"><img src="https://img.shields.io/badge/License-GPL--3.0%20%7C%20Commercial-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0 | Commercial"></a>
 
 <br>
 <br>
@@ -154,6 +154,11 @@ python scripts/check-guardrails.py --all-strict
 
 ## 许可证
 
-[GPL-3.0-only](LICENSE)。“NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在授权范围内。
+neo-ui 采用双重授权：
+
+- **开源**：[GPL-3.0-only](LICENSE)。免费，商用也可以，前提是用到 neo-ui 的软件也按 GPL-3.0 开源发布。
+- **商业授权**：要在闭源软件里使用，或者不想按 GPL-3.0 公开源码，需要向 EggFine 购买商业授权。
+
+哪些情况需要商业授权、怎么联系，见[授权方式](COMMERCIAL.md)。“NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在任何一种授权范围内。
 
 `vendor/gpui-fast-windows` 是 [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) 的代码，按 Apache-2.0 授权，见其中的 `LICENSE` 和 `PATCHED.md`。

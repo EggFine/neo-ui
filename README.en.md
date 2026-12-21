@@ -16,7 +16,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 <img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
 <img src="https://img.shields.io/badge/GPUI%20Kit-1.0-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.0">
 <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0"></a>
+<a href="COMMERCIAL.md"><img src="https://img.shields.io/badge/License-GPL--3.0%20%7C%20Commercial-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0 | Commercial"></a>
 
 <br>
 <br>
@@ -154,6 +154,11 @@ A `gallery-v<version>` tag makes the [release workflow](.github/workflows/galler
 
 ## License
 
-[GPL-3.0-only](LICENSE). The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are not licensed.
+neo-ui is dual-licensed:
+
+- **Open source**: [GPL-3.0-only](LICENSE). Free, commercial use included, as long as the software that uses neo-ui is also released under GPL-3.0.
+- **Commercial**: to use it in closed-source software, or without publishing your source under GPL-3.0, buy a commercial license from EggFine.
+
+[Licensing](COMMERCIAL.md) says when a commercial license is needed and how to ask for one. The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are licensed under neither.
 
 `vendor/gpui-fast-windows` is code from [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) under Apache-2.0; see its `LICENSE` and `PATCHED.md`.

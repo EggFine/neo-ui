@@ -253,6 +253,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     `Breadcrumb` (`Breadcrumb::new(label)`, and `.on_click(f)` for one that
     leads back, in place of `label_only` and `clickable`). Their fields are
     neo-ui's own now, set through their setters.
+  - `chrome::Sparkline::new(id, samples, color)` (`max_value`, `height`,
+    `fill_alpha`), an element in place of `SparklineProps` and
+    `render_sparkline`; `Kpi::new(id, label, value)` in a
+    `KpiStrip::new(items)`, whose sparkline is a `Sparkline` and whose cell
+    is called `neo-kpi-{id}`; `SectionHeader::new(title).subtitle(..)
+    .action(..)`, in place of `render_open_section_header(title, subtitle,
+    actions, cx)`.
+  - `chrome::TaskRow::new(id, status, title)`, with a setter for each field
+    of `NeoTaskRowProps` (its sparkline a `Sparkline`); `TaskStatus`
+    (`NeoTaskStatus`), `TaskStatus::progress(self, id, value)` (was
+    `build_neo_task_progress`) and `TaskStatusIcon::new(id, status)` (was
+    `render_neo_task_status_icon`), whose spinner is neo-ui's `Spinner`, so
+    a running task's icon is heard as progress.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -304,7 +317,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   the new names, and `render_neo_hero_banner` and
   `render_neo_entity_header` (the elements go to `child` as they are);
   `Breadcrumb::label_only` and `clickable`; `COMPACT_ENTITY_ICON_PX` is
-  neo-ui's own.
+  neo-ui's own. `SparklineProps` and `render_sparkline` (`Sparkline`),
+  `NeoKpiItem` and `render_kpi_strip` (`Kpi`, `KpiStrip`),
+  `render_open_section_header` (`SectionHeader`), `NeoTaskRowProps` and
+  `render_neo_task_row` (`TaskRow`), `NeoTaskStatus` (`TaskStatus`),
+  `render_neo_task_status_icon` (`TaskStatusIcon`) and
+  `build_neo_task_progress` (`TaskStatus::progress`);
+  `normalize_sparkline_samples` and `sparkline_points` are neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -398,6 +417,11 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `render_channel_popover(ChannelPopoverProps::new("beta", badge, aria_label, title, body).controlled_open(open, \|open: bool, ..\| ..).on_copy_notify(f).contacts(vec![NeoContact::new(..)]))` (deprecated) | `chrome::ChannelPopover::new("beta", badge).accessibility_label(aria_label).title(title).body(body).open(open).on_open_change(\|open: &bool, ..\| ..).on_copied(\|copied: &Copied, ..\| ..).contacts(vec![Contact::new(..)])`, an element |
 | `render_neo_hero_banner(NeoHeroBanner::new(headline)…, cx)`, `render_neo_entity_header(NeoEntityHeader::new(title, NeoEntityIcon::monogram(..))…, cx)` (deprecated) | `chrome::HeroBanner::new(headline)…`, `chrome::EntityHeader::new(title, EntityIcon::monogram(..))…`, as elements; reading their fields (`banner.headline`) is no longer possible |
 | `NeoBreadcrumbItem::label_only(label)`, `NeoBreadcrumbItem::clickable(label, f)`, `NeoStatusIndicator::new(color)` | `chrome::Breadcrumb::new(label)`, `Breadcrumb::new(label).on_click(f)`, `chrome::StatusIndicator::new(color)` |
+| `render_sparkline(id, SparklineProps::new(samples, color).height(h))` (deprecated) | `chrome::Sparkline::new(id, samples, color).height(h)`, an element |
+| `render_kpi_strip(vec![NeoKpiItem::new(id, label, value).sparkline(SparklineProps::new(samples, color))], cx)` (deprecated) | `chrome::KpiStrip::new(vec![Kpi::new(id, label, value).sparkline(Sparkline::new(spark_id, samples, color))])`, an element |
+| `render_open_section_header(title, Some(subtitle), vec![action.into_any_element()], cx)` (deprecated) | `chrome::SectionHeader::new(title).subtitle(subtitle).action(action)`, an element |
+| `render_neo_task_row(NeoTaskRowProps::new(id, NeoTaskStatus::Running, title)….sparkline(SparklineProps::new(..)), cx)` (deprecated) | `chrome::TaskRow::new(id, TaskStatus::Running, title)….sparkline(Sparkline::new(spark_id, ..))`, an element |
+| `render_neo_task_status_icon(status, cx)`, `build_neo_task_progress(id, status, value)` (deprecated) | `chrome::TaskStatusIcon::new(id, status)`, `status.progress(id, value)` |
 
 ## [0.1.1] - 2026-12-21
 

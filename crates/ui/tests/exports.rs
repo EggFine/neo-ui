@@ -237,6 +237,14 @@ fn the_0_1_paths_name_the_new_modules_items() {
             type_name::<neo_chrome::ChannelPill>(),
         ),
         (
+            type_name::<chrome::Copied>(),
+            type_name::<settings::Copied>(),
+        ),
+        (
+            type_name::<chrome::Contact>(),
+            type_name::<settings::Contact>(),
+        ),
+        (
             type_name::<chrome::TitlebarHistory>(),
             type_name::<neo_chrome::NeoTitlebarHistory>(),
         ),
@@ -251,6 +259,10 @@ fn the_0_1_paths_name_the_new_modules_items() {
         (
             type_name::<chrome::HeroBanner>(),
             type_name::<neo_chrome::hero::NeoHeroBanner>(),
+        ),
+        (
+            type_name::<chrome::TaskStatus>(),
+            type_name::<neo_chrome::metrics::NeoTaskStatus>(),
         ),
         (
             type_name::<settings::AboutIcon>(),
@@ -281,9 +293,10 @@ fn the_0_1_paths_name_the_new_modules_items() {
 mod named {
     use neo_ui::Selectable;
     use neo_ui::chrome::{
-        Breadcrumb, ChannelPill, ChannelPopover, EntityHeader, EntityIcon, HeroBanner,
-        StatusIndicator, Titlebar, TitlebarHistory, monogram_initials, titlebar_options,
-        window_options,
+        Breadcrumb, CAPTION_WIDTH, CAPTIONS_WIDTH, ChannelPill, ChannelPopover, EntityHeader,
+        EntityIcon, HeroBanner, Kpi, KpiStrip, SectionHeader, Sparkline, StatusIndicator,
+        TITLEBAR_HEIGHT, TaskRow, TaskStatus, TaskStatusIcon, Titlebar, TitlebarHistory,
+        monogram_initials, titlebar_options, window_options,
     };
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};

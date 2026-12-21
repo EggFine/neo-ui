@@ -7,9 +7,12 @@
 //!   history buttons, the centred search pill, the light/dark reveal toggle
 //!   and the window buttons), and the options a window that draws it opens
 //!   with ([`window_options`], [`titlebar_options`]).
-//! - The atmospheric hero banner and the entity header that sit flush above
-//!   [`crate::PageTabs`].
-//! - Sparklines, task rows, section headers and the summary strip of figures.
+//! - [`ChannelPill`] and the release channel's notice it opens,
+//!   [`ChannelPopover`].
+//! - The atmospheric [`HeroBanner`] and the [`EntityHeader`] that sit flush
+//!   above [`crate::PageTabs`].
+//! - [`Sparkline`]s, [`TaskRow`]s, [`SectionHeader`]s and the summary
+//!   [`KpiStrip`] of figures.
 //!
 //! ```ignore
 //! let options = WindowOptions {
@@ -33,12 +36,8 @@ pub use channel_pill::{ChannelPill, ChannelPopover};
 pub use hero::{
     Breadcrumb, EntityHeader, EntityIcon, HeroBanner, StatusIndicator, monogram_initials,
 };
-pub use layout::{NeoKpiItem, render_kpi_strip, render_open_section_header};
-pub use metrics::{
-    NeoTaskRowProps, NeoTaskStatus, SparklineProps, build_neo_task_progress,
-    normalize_sparkline_samples, render_neo_task_row, render_neo_task_status_icon,
-    render_sparkline, sparkline_points,
-};
+pub use layout::{Kpi, KpiStrip, SectionHeader};
+pub use metrics::{Sparkline, TaskRow, TaskStatus, TaskStatusIcon};
 pub use titlebar::{CAPTION_WIDTH, CAPTIONS_WIDTH, TITLEBAR_HEIGHT, Titlebar, TitlebarHistory};
 
 use std::rc::Rc;

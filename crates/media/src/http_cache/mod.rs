@@ -10,6 +10,7 @@ mod disk;
 mod ssrf;
 
 use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -54,6 +55,8 @@ pub struct HttpImageCacheConfig {
     pub request_timeout: Duration,
     pub max_concurrent_fetches: usize,
     pub max_concurrent_decodes: usize,
+    /// How many requests one fetch may make, the first one included, so it
+    /// follows at most one fewer redirects (as [`ssrf_redirect_policy`] counts).
     pub max_redirect_hops: usize,
     pub max_icon_edge_px: u32,
     pub stale_queue_cap: usize,
@@ -137,9 +140,97 @@ impl RasterTarget {
     }
 }
 
+/// Where the active client came from, which decides what the cache checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClientKind {
+    /// Built by [`HttpImageCache::with_default_client`]: its [`SsrfResolver`]
+    /// refuses a forbidden address before any connection it makes itself.
+    Own,
+    /// Passed in, with a resolver, proxy and redirect policy the cache can't see.
+    Supplied,
+}
+
+/// The client downloads use, and where it came from.
+struct ActiveClient {
+    client: Client,
+    kind: ClientKind,
+}
+
+/// How the cache looks a host up for its check before each request.
+enum HostLookup {
+    /// The system's resolver, through [`validate_resolved_host`].
+    System,
+    /// Fixed answers, for tests on a machine with no DNS.
+    #[cfg(test)]
+    Fixed(HashMap<String, Vec<IpAddr>>),
+}
+
+impl HostLookup {
+    /// Refuses `url` if its host resolves to any forbidden address.
+    async fn check(&self, url: &Url) -> Result<(), UrlValidationError> {
+        match self {
+            Self::System => validate_resolved_host(url).await.map(drop),
+            #[cfg(test)]
+            Self::Fixed(answers) => {
+                let ips = match url.host() {
+                    Some(url::Host::Domain(name)) => answers.get(name).cloned().unwrap_or_default(),
+                    Some(url::Host::Ipv4(ip)) => vec![IpAddr::V4(ip)],
+                    Some(url::Host::Ipv6(ip)) => vec![IpAddr::V6(ip)],
+                    None => return Err(UrlValidationError::MissingHost),
+                };
+                let port = url.port_or_known_default().unwrap_or(443);
+                ssrf::allowed_addrs(ips.into_iter().map(|ip| SocketAddr::new(ip, port))).map(drop)
+            }
+        }
+    }
+}
+
+/// The forbidden address a response came from, when that tells anything
+/// about where the request went.
+///
+/// The cache's own client needs no such check: its [`SsrfResolver`] refuses a
+/// forbidden address before connecting. A client passed in may lack that
+/// resolver, so its connection is checked after the fact, but only one that
+/// went straight to the target. A connection through a proxy ends at the
+/// proxy, often on a loopback or LAN address, and says nothing about the
+/// target. A straight one uses the target's port, as DNS answers carry none,
+/// so a connection on another port went to a proxy. (So does one that a
+/// resolver or `ClientBuilder::resolve` override of the caller's sends to a
+/// port of its own.) A proxy on the target's own port still trips the
+/// check: mark such a client with
+/// [`HttpImageCache::reconfigure_client_with_proxy`].
+fn forbidden_remote(kind: ClientKind, remote: Option<SocketAddr>, target: &Url) -> Option<IpAddr> {
+    let remote = remote.filter(|_| kind == ClientKind::Supplied)?;
+    let straight = target.port_or_known_default() == Some(remote.port());
+    (straight && is_forbidden_ip(remote.ip())).then_some(remote.ip())
+}
+
+/// Where a redirect sends a GET on to: `None` for a response that is no
+/// redirect a client follows, or has no usable `Location`.
+fn redirect_location(resp: &reqwest::Response) -> Option<Url> {
+    use reqwest::StatusCode;
+    let follows = [
+        StatusCode::MOVED_PERMANENTLY,
+        StatusCode::FOUND,
+        StatusCode::SEE_OTHER,
+        StatusCode::TEMPORARY_REDIRECT,
+        StatusCode::PERMANENT_REDIRECT,
+    ];
+    if !follows.contains(&resp.status()) {
+        return None;
+    }
+    let location = resp
+        .headers()
+        .get(reqwest::header::LOCATION)?
+        .to_str()
+        .ok()?;
+    resp.url().join(location).ok()
+}
+
 struct HttpImageCacheInner {
     config: HttpImageCacheConfig,
-    client: RwLock<Client>,
+    client: RwLock<ActiveClient>,
+    lookup: HostLookup,
     uses_proxy: AtomicBool,
     bytes: Mutex<BoundedLru<String, Arc<[u8]>>>,
     icons: Mutex<BoundedLru<String, Arc<RenderImage>>>,
@@ -186,6 +277,23 @@ pub struct HttpImageCache {
 
 impl HttpImageCache {
     /// Creates a new cache using a caller-supplied (e.g. proxy-configured) `reqwest::Client`.
+    ///
+    /// The cache follows redirects itself, so that it can check each hop
+    /// before requesting it: its URL, and where its name resolves unless DNS
+    /// checks are off or the client [is marked as using a
+    /// proxy](Self::reconfigure_client_with_proxy). It gets each redirect from
+    /// a client built with [`ssrf_redirect_policy`] or
+    /// `reqwest::redirect::Policy::none()`. A client with another redirect
+    /// policy follows redirects itself, with none of those checks; the cache
+    /// can then only check where it ended up.
+    ///
+    /// While DNS checks are on, the cache also refuses a response that came
+    /// straight from a forbidden address, as one can when a name's DNS answer
+    /// changes between the cache's lookup and the client's. A connection
+    /// through a proxy ends at the proxy, so the cache judges only one on the
+    /// target's own port (80 or 443 unless the URL names one): through a
+    /// proxy on a loopback or LAN address that listens on that port, every
+    /// image is refused unless the client is marked as using a proxy.
     pub fn new(client: Client, config: HttpImageCacheConfig) -> Self {
         let bytes = BoundedLru::with_byte_budget(
             config.max_memory_byte_entries,
@@ -204,7 +312,11 @@ impl HttpImageCache {
                 failed: Mutex::new(BoundedLru::new(config.max_failed_entries)),
                 bytes: Mutex::new(bytes),
                 in_flight: Mutex::new(HashMap::new()),
-                client: RwLock::new(client),
+                client: RwLock::new(ActiveClient {
+                    client,
+                    kind: ClientKind::Supplied,
+                }),
+                lookup: HostLookup::System,
                 uses_proxy: AtomicBool::new(false),
                 stale,
                 fetch_permits,
@@ -216,7 +328,14 @@ impl HttpImageCache {
         }
     }
 
-    /// Creates a new cache with a default SSRF-hardened direct HTTP client.
+    /// Creates a new cache with a default SSRF-hardened HTTP client ([`build_http_client`]).
+    ///
+    /// Like any `reqwest` client, it goes through a proxy named in the
+    /// environment (or, with `reqwest`'s `system-proxy` feature, in the
+    /// system's settings). The cache still checks where each hop's name
+    /// resolves before requesting it, and loads images through a proxy on a
+    /// loopback or LAN address, if the proxy is given by its address (see
+    /// [`build_http_client`]).
     pub fn with_default_client(user_agent: &str, config: HttpImageCacheConfig) -> Result<Self> {
         let client = build_http_client(
             user_agent,
@@ -224,26 +343,42 @@ impl HttpImageCache {
             config.url_policy,
             config.max_redirect_hops,
         )?;
-        Ok(Self::new(client, config))
+        let cache = Self::new(client, config);
+        cache.inner.client.write().kind = ClientKind::Own;
+        Ok(cache)
     }
 
     /// Clones the currently active `reqwest::Client`.
     pub fn http_client(&self) -> Client {
-        self.inner.client.read().clone()
+        self.inner.client.read().client.clone()
     }
 
     /// Hot-swaps the underlying HTTP client at runtime and clears the negative
     /// failure cache so previously unreachable URLs retry immediately.
+    ///
+    /// The cache treats `client` as described in [`Self::new`].
     pub fn reconfigure_client(&self, client: Client) {
-        *self.inner.client.write() = client;
+        *self.inner.client.write() = ActiveClient {
+            client,
+            kind: ClientKind::Supplied,
+        };
         self.clear_failed();
     }
 
     /// Hot-swaps the HTTP client and records whether requests traverse a proxy
     /// (when `uses_proxy` is `true`, local pre-connect DNS IP checks are skipped so
     /// fake-IP / proxy-side DNS configurations work cleanly).
+    ///
+    /// With `uses_proxy` `false`, a client that goes through a proxy keeps
+    /// every DNS check, on each redirect hop too. Pass `true` for a proxy
+    /// whose DNS hands out forbidden addresses (fake-IP), or one on a
+    /// loopback or LAN address that listens on the targets' own port (see
+    /// [`Self::new`]).
     pub fn reconfigure_client_with_proxy(&self, client: Client, uses_proxy: bool) {
-        *self.inner.client.write() = client;
+        *self.inner.client.write() = ActiveClient {
+            client,
+            kind: ClientKind::Supplied,
+        };
         self.inner.uses_proxy.store(uses_proxy, Ordering::Release);
         self.clear_failed();
     }
@@ -489,44 +624,71 @@ impl HttpImageCache {
     }
 
     async fn download_validated(&self, parsed: &Url) -> Option<Vec<u8>> {
-        if self.inner.config.validate_dns_ips
-            && !self.uses_proxy()
-            && let Err(err) = validate_resolved_host(parsed).await
-        {
-            tracing::debug!("SSRF DNS validation rejected {}: {err}", parsed);
-            return None;
-        }
-
+        let (client, kind) = {
+            let active = self.inner.client.read();
+            (active.client.clone(), active.kind)
+        };
+        let config = &self.inner.config;
+        // Done before every request of the chain, redirects included. Through a
+        // proxy, from the environment or the system's settings too, the client
+        // never resolves a hop's name, so this lookup is all that checks it.
+        let check_dns = config.validate_dns_ips && !self.uses_proxy();
+        let deadline = Instant::now() + config.request_timeout;
         let _permit = self.inner.fetch_permits.clone().acquire_owned().await.ok()?;
-        let resp = match self
-            .http_client()
-            .get(parsed.as_str())
-            .timeout(self.inner.config.request_timeout)
-            .send()
-            .await
-        {
-            Ok(resp) => resp,
-            Err(err) => {
-                tracing::debug!("image fetch failed for {}: {err}", parsed);
+
+        let mut url = parsed.clone();
+        let mut requested = 0;
+        let resp = loop {
+            if check_dns && let Err(err) = self.inner.lookup.check(&url).await {
+                tracing::debug!("SSRF DNS validation rejected {url}: {err}");
                 return None;
             }
+            let timeout = deadline.saturating_duration_since(Instant::now());
+            let request = client.get(url.as_str()).timeout(timeout).send();
+            requested += 1;
+            let resp = match ssrf::hand_redirects_back(request).await {
+                Ok(resp) => resp,
+                Err(err) => {
+                    tracing::debug!("image fetch failed for {url}: {err}");
+                    return None;
+                }
+            };
+            // A client whose redirect policy is neither `ssrf_redirect_policy` nor
+            // `Policy::none()` follows redirects itself: only where it ended up
+            // can be checked.
+            let followed_itself = resp.url() != &url;
+            if self.validate_url(resp.url().as_str()).is_err() {
+                tracing::warn!("blocked post-redirect SSRF target: {}", resp.url());
+                return None;
+            }
+            if check_dns && let Some(ip) = forbidden_remote(kind, resp.remote_addr(), resp.url()) {
+                tracing::warn!("blocked connection to forbidden IP {ip}");
+                return None;
+            }
+            if followed_itself
+                && check_dns
+                && let Err(err) = self.inner.lookup.check(resp.url()).await
+            {
+                tracing::warn!("blocked post-redirect SSRF target {}: {err}", resp.url());
+                return None;
+            }
+            let Some(next) = redirect_location(&resp) else {
+                break resp;
+            };
+            if followed_itself || requested >= config.max_redirect_hops {
+                tracing::debug!("image fetch for {parsed} stopped at redirect to {next}");
+                return None;
+            }
+            url = match self.validate_url(next.as_str()) {
+                Ok(next) => next,
+                Err(err) => {
+                    tracing::warn!("blocked SSRF redirect target {next}: {err}");
+                    return None;
+                }
+            };
         };
 
         if !resp.status().is_success() {
-            return None;
-        }
-        if validate_remote_image_url_with_policy(resp.url().as_str(), self.inner.config.url_policy)
-            .is_err()
-        {
-            tracing::warn!("blocked post-redirect SSRF target: {}", resp.url());
-            return None;
-        }
-        if self.inner.config.validate_dns_ips
-            && !self.uses_proxy()
-            && let Some(remote) = resp.remote_addr()
-            && is_forbidden_ip(remote.ip())
-        {
-            tracing::warn!("blocked connection to forbidden IP {}", remote.ip());
             return None;
         }
 
@@ -659,5 +821,374 @@ mod tests {
 
         cache.clear_all();
         assert_eq!(cache.take_evicted_for_drop().len(), 1);
+    }
+
+    /// Redirect hops and proxies, against servers on 127.0.0.1 and DNS
+    /// answers the test fixes, since the machine may have no DNS.
+    mod hops {
+        use std::io::{Read as _, Write as _};
+
+        use super::*;
+
+        const BODY: &str = "GIF89a-test-image";
+
+        /// Where the test's names point, for the cache's own check.
+        const NAMES: &[(&str, &str)] = &[
+            ("cdn.example.com", "93.184.215.14"),
+            ("img.example.org", "93.184.215.15"),
+            ("files.inside.example", "10.0.0.7"),
+        ];
+
+        fn image() -> String {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{BODY}",
+                BODY.len()
+            )
+        }
+
+        fn redirect(to: &str) -> String {
+            let head = "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nConnection: close";
+            format!("{head}\r\nLocation: {to}\r\n\r\n")
+        }
+
+        /// A server on 127.0.0.1 that answers each request with what `answer`
+        /// gives for its target, and logs the targets: whole URLs when it is
+        /// asked as a proxy, paths when it is asked straight.
+        struct Server {
+            port: u16,
+            asked: Arc<Mutex<Vec<String>>>,
+        }
+
+        impl Server {
+            fn start(answer: impl Fn(&str) -> String + Send + 'static) -> Self {
+                let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
+                let port = listener.local_addr().expect("address").port();
+                let asked = Arc::new(Mutex::new(Vec::new()));
+                let log = Arc::clone(&asked);
+                std::thread::spawn(move || {
+                    for stream in listener.incoming() {
+                        let Ok(mut stream) = stream else { return };
+                        let Some(target) = read_target(&mut stream) else {
+                            continue;
+                        };
+                        log.lock().push(target.clone());
+                        let _ = stream.write_all(answer(&target).as_bytes());
+                    }
+                });
+                Self { port, asked }
+            }
+
+            fn proxy(&self) -> reqwest::Proxy {
+                reqwest::Proxy::http(format!("http://127.0.0.1:{}", self.port)).expect("proxy")
+            }
+
+            fn asked(&self) -> Vec<String> {
+                self.asked.lock().clone()
+            }
+        }
+
+        /// The target in a request's first line.
+        fn read_target(stream: &mut std::net::TcpStream) -> Option<String> {
+            stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+            let mut head = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let read = stream.read(&mut buf).ok()?;
+                if read == 0 {
+                    return None;
+                }
+                head.extend_from_slice(&buf[..read]);
+            }
+            let head = String::from_utf8_lossy(&head);
+            head.split(' ').nth(1).map(str::to_owned)
+        }
+
+        fn block_on<F: Future>(future: F) -> F::Output {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(future)
+        }
+
+        /// The client [`HttpImageCache::with_default_client`] builds, with a
+        /// proxy as it would take one from the environment.
+        fn own_client(proxy: reqwest::Proxy) -> Client {
+            let timeout = Duration::from_secs(5);
+            ssrf::http_client_builder("neo-media-test", timeout, UrlPolicy::standard(), 4)
+                .proxy(proxy)
+                .build()
+                .expect("client")
+        }
+
+        /// A cache whose DNS check reads `answers` instead of the system's resolver.
+        fn cache_with(
+            client: Client,
+            kind: ClientKind,
+            config: HttpImageCacheConfig,
+            answers: &[(&str, &str)],
+        ) -> HttpImageCache {
+            let mut cache = HttpImageCache::new(client, config);
+            cache.inner.client.write().kind = kind;
+            let answers = answers
+                .iter()
+                .map(|&(name, ip)| (name.to_owned(), vec![ip.parse().expect("an address")]))
+                .collect();
+            Arc::get_mut(&mut cache.inner).expect("one handle").lookup = HostLookup::Fixed(answers);
+            cache
+        }
+
+        fn fetch(cache: &HttpImageCache, url: &str) -> Option<Vec<u8>> {
+            block_on(cache.fetch_bytes(url)).map(|bytes| bytes.to_vec())
+        }
+
+        #[test]
+        fn behind_a_proxy_a_redirect_to_a_name_inside_is_refused_before_it_is_requested() {
+            let server = Server::start(|target| {
+                if target == "http://cdn.example.com/start.png" {
+                    redirect("http://files.inside.example/secret.png")
+                } else {
+                    image()
+                }
+            });
+            let client = own_client(server.proxy());
+            let cache = cache_with(client, ClientKind::Own, Default::default(), NAMES);
+            assert_eq!(fetch(&cache, "http://cdn.example.com/start.png"), None);
+            assert_eq!(server.asked(), ["http://cdn.example.com/start.png"]);
+        }
+
+        #[test]
+        fn a_client_with_the_ssrf_redirect_policy_hands_each_redirect_to_the_cache() {
+            let server = Server::start(|target| match target {
+                "http://cdn.example.com/start.png" => {
+                    redirect("http://files.inside.example/secret.png")
+                }
+                "http://cdn.example.com/moved.png" => redirect("http://img.example.org/icon.png"),
+                _ => image(),
+            });
+            let client = || {
+                Client::builder()
+                    .redirect(ssrf_redirect_policy(UrlPolicy::standard(), 4))
+                    .proxy(server.proxy())
+                    .build()
+                    .expect("client")
+            };
+            // Outside the cache, the policy still follows a redirect itself.
+            let moved = client().get("http://cdn.example.com/moved.png");
+            let moved = block_on(async { moved.send().await.map(|resp| resp.url().clone()) });
+            assert_eq!(
+                moved.expect("response").as_str(),
+                "http://img.example.org/icon.png"
+            );
+
+            let cache = cache_with(client(), ClientKind::Supplied, Default::default(), NAMES);
+            assert_eq!(fetch(&cache, "http://cdn.example.com/start.png"), None);
+            assert_eq!(
+                server.asked(),
+                [
+                    "http://cdn.example.com/moved.png",
+                    "http://img.example.org/icon.png",
+                    "http://cdn.example.com/start.png",
+                ]
+            );
+        }
+
+        #[test]
+        fn the_cache_follows_redirects_a_client_hands_back_checking_each_hop() {
+            let server = Server::start(|target| match target {
+                "http://cdn.example.com/a.png" => redirect("/b.png"),
+                "http://cdn.example.com/b.png" => redirect("http://img.example.org/b.png"),
+                "http://cdn.example.com/c.png" => redirect("http://files.inside.example/c.png"),
+                _ => image(),
+            });
+            let client = Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .proxy(server.proxy())
+                .build()
+                .expect("client");
+            let cache = cache_with(client, ClientKind::Supplied, Default::default(), NAMES);
+            let got = fetch(&cache, "http://cdn.example.com/a.png");
+            assert_eq!(got.as_deref(), Some(BODY.as_bytes()));
+            assert_eq!(fetch(&cache, "http://cdn.example.com/c.png"), None);
+            assert_eq!(
+                server.asked(),
+                [
+                    "http://cdn.example.com/a.png",
+                    "http://cdn.example.com/b.png",
+                    "http://img.example.org/b.png",
+                    "http://cdn.example.com/c.png",
+                ]
+            );
+        }
+
+        #[test]
+        fn a_chain_longer_than_the_hop_limit_is_refused_at_the_limit() {
+            let server = Server::start(|target| {
+                let hop = target.trim_start_matches("http://cdn.example.com/");
+                match hop {
+                    "1.png" => redirect("/2.png"),
+                    "2.png" => redirect("/3.png"),
+                    "x1.png" => redirect("/x2.png"),
+                    "x2.png" => redirect("/x3.png"),
+                    "x3.png" => redirect("/x4.png"),
+                    _ => image(),
+                }
+            });
+            let client = Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .proxy(server.proxy())
+                .build()
+                .expect("client");
+            let config = HttpImageCacheConfig {
+                max_redirect_hops: 3,
+                ..HttpImageCacheConfig::default()
+            };
+            let cache = cache_with(client, ClientKind::Supplied, config, NAMES);
+            let got = fetch(&cache, "http://cdn.example.com/1.png");
+            assert_eq!(
+                got.as_deref(),
+                Some(BODY.as_bytes()),
+                "three requests are allowed"
+            );
+            assert_eq!(fetch(&cache, "http://cdn.example.com/x1.png"), None);
+            let asked = server.asked();
+            assert_eq!(asked.len(), 6, "no fourth request: {asked:?}");
+        }
+
+        #[test]
+        fn the_hops_of_one_fetch_share_its_timeout() {
+            let server = Server::start(|target| {
+                std::thread::sleep(Duration::from_millis(400));
+                match target {
+                    "http://cdn.example.com/a.png" => redirect("/b.png"),
+                    "http://cdn.example.com/b.png" => redirect("/c.png"),
+                    "http://cdn.example.com/c.png" => redirect("/d.png"),
+                    _ => image(),
+                }
+            });
+            let client = Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .proxy(server.proxy())
+                .build()
+                .expect("client");
+            let config = HttpImageCacheConfig {
+                request_timeout: Duration::from_secs(1),
+                ..HttpImageCacheConfig::default()
+            };
+            let cache = cache_with(client, ClientKind::Supplied, config, NAMES);
+            assert_eq!(fetch(&cache, "http://cdn.example.com/a.png"), None);
+        }
+
+        #[test]
+        fn the_default_client_loads_images_through_a_proxy_on_a_loopback_address() {
+            let server = Server::start(|_| image());
+            // All the old check after the response saw: the proxy's own address.
+            let request = own_client(server.proxy()).get("http://cdn.example.com/icon.png");
+            let remote = block_on(async { request.send().await.map(|resp| resp.remote_addr()) });
+            let proxy = SocketAddr::from(([127, 0, 0, 1], server.port));
+            assert_eq!(remote.expect("response"), Some(proxy));
+
+            let client = own_client(server.proxy());
+            let cache = cache_with(client, ClientKind::Own, Default::default(), NAMES);
+            let got = fetch(&cache, "http://cdn.example.com/icon.png");
+            assert_eq!(got.as_deref(), Some(BODY.as_bytes()));
+        }
+
+        #[test]
+        fn a_caller_client_through_a_proxy_loads_images_with_dns_checks_still_on() {
+            let server = Server::start(|target| match target {
+                "http://cdn.example.com/start.png" => {
+                    redirect("http://files.inside.example/secret.png")
+                }
+                _ => image(),
+            });
+            // `reqwest`'s own redirect policy: the client follows redirects itself.
+            let client = Client::builder()
+                .proxy(server.proxy())
+                .build()
+                .expect("client");
+            let cache = cache_with(client, ClientKind::Supplied, Default::default(), NAMES);
+            let got = fetch(&cache, "http://cdn.example.com/icon.png");
+            assert_eq!(got.as_deref(), Some(BODY.as_bytes()));
+            // It went on to a name inside unchecked; the cache refuses what came back.
+            assert_eq!(fetch(&cache, "http://cdn.example.com/start.png"), None);
+        }
+
+        #[test]
+        fn fake_ip_setups_behind_a_marked_proxy_load_and_follow_redirects() {
+            let server = Server::start(|target| match target {
+                "http://cdn.example.com/a.png" => redirect("http://img.example.org/b.png"),
+                _ => image(),
+            });
+            // A fake-IP DNS hands out 198.18.0.0/15, which is forbidden.
+            let fake_ip = &[
+                ("cdn.example.com", "198.18.0.5"),
+                ("img.example.org", "198.18.0.6"),
+            ];
+            let client = own_client(server.proxy());
+            let cache = cache_with(client, ClientKind::Own, Default::default(), fake_ip);
+            assert_eq!(
+                fetch(&cache, "http://cdn.example.com/a.png"),
+                None,
+                "not marked"
+            );
+            assert!(server.asked().is_empty());
+
+            cache.reconfigure_client_with_proxy(own_client(server.proxy()), true);
+            let got = fetch(&cache, "http://cdn.example.com/a.png");
+            assert_eq!(got.as_deref(), Some(BODY.as_bytes()));
+            assert_eq!(
+                server.asked(),
+                [
+                    "http://cdn.example.com/a.png",
+                    "http://img.example.org/b.png"
+                ]
+            );
+        }
+
+        #[test]
+        fn a_straight_connection_of_a_caller_client_to_an_inside_address_is_refused() {
+            let server = Server::start(|_| image());
+            // The client's lookup gives a loopback address where the cache's gave a
+            // public one, as when a name's DNS answer changes between the two.
+            let local = SocketAddr::from(([127, 0, 0, 1], server.port));
+            let client = Client::builder()
+                .no_proxy()
+                .resolve("cdn.example.com", local)
+                .build()
+                .expect("client");
+            let config = HttpImageCacheConfig {
+                url_policy: UrlPolicy {
+                    allow_non_standard_ports: true,
+                    ..UrlPolicy::standard()
+                },
+                ..HttpImageCacheConfig::default()
+            };
+            let cache = cache_with(client, ClientKind::Supplied, config, NAMES);
+            let url = format!("http://cdn.example.com:{}/icon.png", server.port);
+            assert_eq!(fetch(&cache, &url), None);
+            assert_eq!(server.asked(), ["/icon.png"]);
+        }
+
+        #[test]
+        fn only_a_straight_connection_of_a_caller_client_is_judged_by_its_address() {
+            let http = Url::parse("http://cdn.example.com/icon.png").expect("url");
+            let https = Url::parse("https://cdn.example.com/icon.png").expect("url");
+            let loopback = |port| Some(SocketAddr::from(([127, 0, 0, 1], port)));
+            let public = Some(SocketAddr::from(([93, 184, 215, 14], 80)));
+            let refused = Some(IpAddr::from([127, 0, 0, 1]));
+            let supplied = ClientKind::Supplied;
+            assert_eq!(forbidden_remote(supplied, loopback(80), &http), refused);
+            assert_eq!(forbidden_remote(supplied, loopback(443), &https), refused);
+            assert_eq!(
+                forbidden_remote(supplied, loopback(7890), &http),
+                None,
+                "a proxy"
+            );
+            assert_eq!(forbidden_remote(supplied, public, &http), None);
+            assert_eq!(forbidden_remote(supplied, None, &http), None);
+            let own = forbidden_remote(ClientKind::Own, loopback(80), &http);
+            assert_eq!(own, None, "its resolver checks every connection it makes");
+        }
     }
 }

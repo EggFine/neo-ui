@@ -23,11 +23,11 @@ pub use crate::settings::appearance::compat::{
     neo_theme_preset_label, neo_theme_presets, neo_theme_presets_slice, pointer_reveal_origin,
     render_neo_appearance, render_theme_sketch_preview,
 };
-pub use crate::settings::{
+pub use crate::settings::row::{neo_setting_named, neo_setting_row, neo_setting_stacked};
+pub use crate::settings::sidebar::{
     NEO_SETTINGS_SIDEBAR_WIDTH, NeoClickCallback, NeoNavSelectCallback, NeoSettingsHeader,
     NeoSettingsNavItem, NeoSettingsSidebar, neo_chrome_row, neo_chrome_row_state,
-    neo_setting_named, neo_setting_row, neo_setting_stacked, render_settings_header,
-    render_settings_sidebar, settings_search_placeholder,
+    render_settings_header, render_settings_sidebar, settings_search_placeholder,
 };
 
 use gpui_kit::SharedString;
@@ -69,7 +69,7 @@ pub mod appearance {
 
 /// The 0.1 path of the settings sidebar and header.
 pub mod chrome {
-    pub use crate::settings::chrome::{
+    pub use crate::settings::sidebar::{
         NEO_SETTINGS_SIDEBAR_WIDTH, NeoClickCallback, NeoNavSelectCallback, NeoSettingsHeader,
         NeoSettingsNavItem, NeoSettingsSidebar, neo_chrome_row, neo_chrome_row_state,
         render_settings_header, render_settings_sidebar, settings_search_placeholder,

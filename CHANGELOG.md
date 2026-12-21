@@ -228,6 +228,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     `wrap_section`, as on `About`. `ThemeSketch::new(&look)` draws a theme
     card's miniature window; `WIDE_REMS`, `backdrop_kinds` and
     `theme_label` take the `Neo` names' places.
+  - `settings::Sidebar::new(&scroll)` with `.back(label, on_back)`,
+    `.items(..)`, `.on_select(|id: &SharedString, ..|)` and
+    `.search_input(&input)`, where `NeoSettingsSidebar::new` took them all
+    in order; without `.back` it has no way back. `NavItem::new(id, icon,
+    label)`, `nav_row` (was `neo_chrome_row`), `SIDEBAR_WIDTH` and
+    `search_placeholder()`.
+  - `settings::Header::new(title)`, with a setter for each field of
+    `NeoSettingsHeader`.
+  - `settings::SettingRow::new(label)` with `.note(..)`, `.control(..)`,
+    `.wide(bool)` and `.stacked()`, in place of `neo_setting_named`,
+    `neo_setting_row` and `neo_setting_stacked`.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -265,6 +276,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `active_theme_preset_id`). `click_reveal_origin` and
   `pointer_reveal_origin` give way to `RevealOrigin::from_click` and
   `from_pointer`; `neo_theme_grid_columns` is neo-ui's own.
+  `NeoSettingsSidebar` and `render_settings_sidebar` (`Sidebar`),
+  `NeoSettingsNavItem` (`NavItem`), `NeoSettingsHeader` and
+  `render_settings_header` (`Header`), `neo_setting_named`,
+  `neo_setting_row` and `neo_setting_stacked` (`SettingRow`),
+  `neo_chrome_row` (`nav_row`), `NEO_SETTINGS_SIDEBAR_WIDTH`,
+  `settings_search_placeholder` and the callback aliases `NeoClickCallback`
+  and `NeoNavSelectCallback`; `neo_chrome_row_state` is neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -351,6 +369,10 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `render_theme_sketch_preview(&look)` | `settings::ThemeSketch::new(&look)`, an element |
 | `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`, `neo_theme_presets()`, `neo_theme_presets_slice()`, `find_neo_theme_preset(id)`, `active_neo_theme_preset_id(&look)`, `neo_theme_preset_label(&preset)` | `neo_look::ThemePreset`, `neo_look::THEME_PRESET_CUSTOM`, `neo_look::theme_presets().to_vec()`, `neo_look::theme_presets()`, `neo_look::find_theme_preset(id).copied()`, `neo_look::active_theme_preset_id(&look)`, `settings::theme_label(&preset)` |
 | `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds(..)`, `click_reveal_origin(click)`, `pointer_reveal_origin(window)` | `settings::WIDE_REMS`, `settings::backdrop_kinds(..)`, `RevealOrigin::from_click(click)`, `RevealOrigin::from_pointer(window)` (the origin, not its point) |
+| `neo_settings::render_settings_sidebar(NeoSettingsSidebar::new(back_label, items, &scroll, on_back, \|id: &str, ..\| ..).search_input(&input), window, cx)` (deprecated) | `settings::Sidebar::new(&scroll).back(back_label, on_back).items(items).on_select(\|id: &SharedString, ..\| ..).search_input(&input)`, an element |
+| `NeoSettingsNavItem::new(id, icon, label)`, `NEO_SETTINGS_SIDEBAR_WIDTH`, `settings_search_placeholder()`, `neo_chrome_row(id, active, window, cx)` | `settings::NavItem::new(id, icon, label)`, `settings::SIDEBAR_WIDTH`, `settings::search_placeholder()`, `settings::nav_row(id, active, window, cx)` |
+| `render_settings_header(NeoSettingsHeader::new(title)…, cx)` (deprecated) | `settings::Header::new(title)…`, an element |
+| `neo_setting_named(label, note, cx)`, `neo_setting_row(label, note, control, wide, cx)`, `neo_setting_stacked(label, note, control, cx)` (deprecated) | `settings::SettingRow::new(label).note(note)`, `….control(control).wide(wide)`, `….control(control).stacked()`, an element (`note` takes the line itself; leave it out for none) |
 
 ## [0.1.1] - 2026-12-21
 

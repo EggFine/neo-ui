@@ -288,7 +288,10 @@ impl NeoTitlebarCallbacks {
 
 /// One of the window's buttons. With no `on_click` and `system_hit_test`
 /// (Windows), the system answers the pointer from its own hit test of the
-/// window, and the button answers only `Enter` and `Space`.
+/// window, and the button is left out of the Tab order, as the system's own
+/// are: the keyboard has the system's ways, Alt+F4, Win+Up and Win+Down and
+/// the window menu, which ask `on_window_should_close` before closing. A press
+/// from here could not ask it, nor put a maximized window back.
 fn render_caption_button(
     id: &'static str,
     icon: Lucide,
@@ -300,10 +303,12 @@ fn render_caption_button(
 ) -> AnyElement {
     let elem_id = ElementId::Name(id.into());
     let closes = matches!(area, WindowControlArea::Close);
-    // A stop for `Tab` like any button, at the end of the bar. A press of
-    // the pointer leaves the focus where it was, as the system's own
-    // window buttons do: it stays in what the window was being used for.
-    let focus = keyboard_focus(&elem_id, window, cx).0.tab_stop(true);
+    // Otherwise a stop for `Tab` like any button, at the end of the bar. A
+    // press of the pointer still leaves the focus where it was, as the
+    // system's own window buttons do: it stays in what the window was being
+    // used for.
+    let system_answers = on_click.is_none() && system_hit_test;
+    let focus = (!system_answers).then(|| keyboard_focus(&elem_id, window, cx).0.tab_stop(true));
     let said = match area {
         WindowControlArea::Min => rust_i18n::t!("neo_chrome.titlebar.minimize"),
         WindowControlArea::Max if window.is_maximized() => {
@@ -327,9 +332,11 @@ fn render_caption_button(
         .role(Role::Button)
         .aria_label(to_shared(said))
         .test_support()
-        .track_focus(&focus)
-        // Inside its edge: the button meets the window's.
-        .focus_visible(ring_inside(theme.ring))
+        .when_some(focus, |btn, focus| {
+            btn.track_focus(&focus)
+                // Inside its edge: the button meets the window's.
+                .focus_visible(ring_inside(theme.ring))
+        })
         .h_full()
         .w(NEO_TITLEBAR_CAPTION_WIDTH)
         .flex()
@@ -340,32 +347,22 @@ fn render_caption_button(
         .when(hover_t > 0.001, |d| d.bg(over_bg.opacity(hover_t)))
         .child(Icon::new(icon).size_3());
 
-    let act = move |window: &mut Window| match area {
-        WindowControlArea::Min => window.minimize_window(),
-        WindowControlArea::Max => window.zoom_window(),
-        _ => window.remove_window(),
-    };
     let interactive = match on_click {
         Some(cb) => keeps_the_press(btn)
             .cursor_pointer()
             .on_click(move |_, window, cx| cb(window, cx)),
-        // Windows answers the pointer from its own hit test of the window;
-        // the keyboard is the button's to answer. The press is let through
-        // to the system, and only kept from moving the focus.
-        None if system_hit_test => btn
-            .window_control_area(area)
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(move |click, window, _| {
-                if click.is_keyboard() {
-                    act(window);
-                }
-            }),
+        // Windows answers these from its own hit test of the window.
+        None if system_hit_test => btn.window_control_area(area),
         // Elsewhere nothing asks the window what lies under the pointer, so
         // the button does its work itself (macOS draws its own buttons and
         // never gets here).
         None => keeps_the_press(btn)
             .cursor_pointer()
-            .on_click(move |_, window, _| act(window)),
+            .on_click(move |_, window, _| match area {
+                WindowControlArea::Min => window.minimize_window(),
+                WindowControlArea::Max => window.zoom_window(),
+                _ => window.remove_window(),
+            }),
     };
 
     track_hover(interactive, hovered).into_any_element()
@@ -1341,7 +1338,7 @@ mod keys {
     }
 
     #[gpui_kit::test]
-    async fn where_the_system_answers_the_pointer_the_button_leaves_it_alone(
+    async fn where_the_system_answers_the_pointer_the_button_leaves_it_to_the_system(
         cx: &mut TestAppContext,
     ) {
         let (window, view) = open(cx, |cx| SystemButton {
@@ -1358,20 +1355,10 @@ mod keys {
             assert!(view.read(cx).page.is_focused(window), "the page keeps it");
         })
         .expect("window is open");
-    }
-
-    // The test platform's `zoom` is `unimplemented!()`, so reaching it shows
-    // up as this panic.
-    #[gpui_kit::test]
-    #[should_panic(expected = "not implemented")]
-    async fn where_the_system_answers_the_pointer_the_keyboard_still_presses_the_button(
-        cx: &mut TestAppContext,
-    ) {
-        let (window, _) = open(cx, |cx| SystemButton {
-            page: cx.focus_handle(),
-        })
-        .await;
-        tab_to("neo-titlebar-maximize", window, cx);
-        press("enter", window, cx);
+        // Nor does Tab reach it: the keyboard has the system's own ways.
+        for _ in 0..3 {
+            press("tab", window, cx);
+            assert!(!focused("neo-titlebar-maximize", window, cx));
+        }
     }
 }

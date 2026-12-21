@@ -28,6 +28,7 @@ use neo_ui::{
 use neo_ui::{ThumbnailAxis, ThumbnailEvent, ThumbnailList};
 
 use crate::nav::{GROUPS, Page, group_title};
+use crate::pages::grid::Ledger;
 use crate::pages::office::Deck;
 use crate::{app_icon, pages, ui_text};
 
@@ -135,6 +136,7 @@ pub struct Gallery {
     pub(crate) many_active: u64,
     pub(crate) deck: Entity<ThumbnailList<Deck>>,
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
+    pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -195,6 +197,16 @@ impl Gallery {
                 cx.notify();
             }));
         }
+        let ledger = cx.new(|cx| {
+            let mut grid =
+                neo_ui::grid::DataGrid::new(Ledger::new(), window, cx).accessibility_label("预算");
+            Ledger::shape(&mut grid, cx);
+            grid
+        });
+        subscriptions.push(cx.subscribe(&ledger, |_, grid, event, cx| {
+            grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
+            cx.notify();
+        }));
 
         Self {
             page,
@@ -327,6 +339,7 @@ impl Gallery {
             many_active: 18,
             deck,
             strip,
+            ledger,
 
             undone: 0,
             album: "春游".into(),

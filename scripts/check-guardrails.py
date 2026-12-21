@@ -28,7 +28,12 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
  11. UI layer independence (`--strict-ui-layer`): the UI layer crates (see `UI_LAYER_CRATES`)
      depend only on each other, and their sources, dictionaries and tests name nothing
      from Minecraft; Minecraft content lives in `mc-widgets` and the crates above it.
- 12. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
+ 12. Product names (`--strict-product-names`): production code (comments included, tests
+     left out), locale files and manifests under `crates/` name none of the products
+     neo-ui was taken from (NeoCraft, NeoMC); an app's own names come from the app.
+     `PRODUCT_NAME_COMPAT` lists the old wire names kept so that older files and builds
+     keep working.
+ 13. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
 from __future__ import annotations
@@ -120,9 +125,22 @@ UI_LAYER_PACKAGES = REPO_CONFIG["ui_layer"]
 UI_LAYER_CRATES = tuple(UI_LAYER_PACKAGES)
 # Words that only make sense in a Minecraft app (checked in UI layer sources, dictionaries and tests).
 UI_LAYER_FORBIDDEN_RE = re.compile(
-    r"minecraft|mojang|modrinth|curseforge|forgecdn|neoforge|optifine|liteloader|\bjvm\b|\bjdk\b|\bjava\b|我的世界|麦块",
+    r"minecraft|mojang|modrinth|curseforge|forgecdn|neoforge|optifine|liteloader|\bjvm\b|\bjdk\b|\bjava\b|我的世界|麦块"
+    r"|\bfabric\b|\bforge\b|\bquilt\b|modpack|mrpack|spigot|bukkit|整合包|模组|光影包|材质包",
     re.IGNORECASE,
 )
+
+# The products neo-ui was taken from (`--strict-product-names`): production code, locale files
+# and manifests under `crates/` must not name them.
+PRODUCT_NAME_RE = re.compile(r"neocraft|neomc", re.IGNORECASE)
+# Old wire names kept on purpose, by file, so that files and builds made before keep working.
+PRODUCT_NAME_COMPAT = {
+    # The `format` id every `.neotheme.json` carries; older versions read only this one.
+    "crates/look/src/presets.rs": ("neocraft-theme",),
+    # The release channel variable's earlier name, still read as a deprecated fallback.
+    "crates/winres/src/lib.rs": ("NEOCRAFT_RELEASE_CHANNEL",),
+    "crates/winres/src/format.rs": ("NEOCRAFT_RELEASE_CHANNEL",),
+}
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
 FORBIDDEN_I18N_BYPASSES = (
@@ -172,6 +190,8 @@ class ParsedRustFile:
     prod_code_only: str
     prod_loc: int
     total_loc: int
+    # The source with test items blanked out, comments and strings kept.
+    prod_text: str
 
 
 def is_test_only_rs(rs_file: pathlib.Path) -> bool:
@@ -371,11 +391,12 @@ def _walk_back_preceding_outer_attrs(code_only: str, attr_start: int) -> int:
         return cur
 
 
-def extract_production_rust(src: str) -> tuple[str, str, int]:
+def extract_production_rust(src: str) -> tuple[str, str, int, str]:
     """Strip all `#[cfg(test)]` / `#[cfg(all(test, ...))]` items from `src`.
 
-    Returns `(prod_no_comments, prod_code_only, prod_loc)` where stripped regions
-    keep exact newlines so line numbers remain 1:1 with the original source file.
+    Returns `(prod_no_comments, prod_code_only, prod_loc, prod_text)` where stripped regions
+    keep exact newlines so line numbers remain 1:1 with the original source file;
+    `prod_text` keeps comments and strings.
     """
     n = len(src)
     total_lines = len(src.splitlines())
@@ -385,7 +406,7 @@ def extract_production_rust(src: str) -> tuple[str, str, int]:
     for m in INNER_CFG_ATTR_RE.finditer(code_only):
         if is_test_only_cfg(m.group(1)):
             blank_all = "\n" * src.count("\n")
-            return blank_all, blank_all, 0
+            return blank_all, blank_all, 0, blank_all
 
     test_spans: list[tuple[int, int]] = []
     pos = 0
@@ -473,10 +494,11 @@ def extract_production_rust(src: str) -> tuple[str, str, int]:
         pos = cur
 
     if not test_spans:
-        return no_comments, code_only, total_lines
+        return no_comments, code_only, total_lines, src
 
     nc_list = list(no_comments)
     co_list = list(code_only)
+    text_list = list(src)
     line_starts = [0]
     for idx, ch in enumerate(src):
         if ch == "\n":
@@ -489,13 +511,15 @@ def extract_production_rust(src: str) -> tuple[str, str, int]:
                 nc_list[k] = " "
             if co_list[k] != "\n":
                 co_list[k] = " "
+            if text_list[k] != "\n":
+                text_list[k] = " "
         start_ln = bisect.bisect_right(line_starts, start) - 1
         end_ln = bisect.bisect_right(line_starts, max(start, end - 1)) - 1
         for ln in range(start_ln, end_ln + 1):
             test_line_indices.add(ln)
 
     prod_lines = max(0, total_lines - len(test_line_indices))
-    return "".join(nc_list), "".join(co_list), prod_lines
+    return "".join(nc_list), "".join(co_list), prod_lines, "".join(text_list)
 
 
 def load_parsed_rust_files() -> list[ParsedRustFile]:
@@ -520,10 +544,11 @@ def load_parsed_rust_files() -> list[ParsedRustFile]:
                     prod_code_only=blank,
                     prod_loc=0,
                     total_loc=total_loc,
+                    prod_text=blank,
                 )
             )
         else:
-            prod_nc, prod_co, prod_loc = extract_production_rust(raw_text)
+            prod_nc, prod_co, prod_loc, prod_text = extract_production_rust(raw_text)
             parsed.append(
                 ParsedRustFile(
                     path=rs_file,
@@ -535,6 +560,7 @@ def load_parsed_rust_files() -> list[ParsedRustFile]:
                     prod_code_only=prod_co,
                     prod_loc=prod_loc,
                     total_loc=total_loc,
+                    prod_text=prod_text,
                 )
             )
     return parsed
@@ -616,6 +642,11 @@ def parse_args() -> argparse.Namespace:
         help="Fail if a UI layer crate depends on a crate outside the UI layer or mentions Minecraft",
     )
     parser.add_argument(
+        "--strict-product-names",
+        action="store_true",
+        help="Fail if production code, a locale file or a manifest under `crates/` names NeoCraft or NeoMC",
+    )
+    parser.add_argument(
         "--strict-svg",
         action="store_true",
         help="Treat unreferenced `.svg` files under `assets/` as errors rather than warnings",
@@ -626,7 +657,8 @@ def parse_args() -> argparse.Namespace:
         help=(
             "Enable all permanent Phase 3 strict gates (--strict-no-nsl-backend --strict-no-nsl-sqlite "
             "--strict-no-ui-core --strict-no-dup-assets --strict-no-i18n-bypass --strict-file-size "
-            "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer)"
+            "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer "
+            "--strict-product-names)"
         ),
     )
     parser.add_argument(
@@ -647,6 +679,7 @@ def parse_args() -> argparse.Namespace:
         args.strict_forbid_unsafe = True
         args.strict_lf = True
         args.strict_ui_layer = True
+        args.strict_product_names = True
     return args
 
 
@@ -1328,6 +1361,38 @@ def check_ui_layer(errors: list[str], warnings: list[str], *, strict: bool) -> N
         )
 
 
+def check_product_names(
+    parsed_files: list[ParsedRustFile], errors: list[str], warnings: list[str], *, strict: bool
+) -> None:
+    """Production code, locale files and manifests name none of the products neo-ui came from."""
+    found: list[str] = []
+
+    def scan(rel: str, text: str) -> None:
+        allowed = PRODUCT_NAME_COMPAT.get(rel, ())
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for name in allowed:
+                line = line.replace(name, "")
+            if PRODUCT_NAME_RE.search(line):
+                found.append(f"product-name: {rel}:{lineno}: {line.strip()[:80]}")
+
+    scanned = 0
+    for pf in parsed_files:
+        if pf.is_test_only:
+            continue
+        scanned += 1
+        scan(pf.rel, pf.prod_text)
+    crates_root = REPO_ROOT / "crates"
+    others = sorted(crates_root.glob("*/locales/*.yml")) + sorted(crates_root.glob("*/Cargo.toml"))
+    for path in [*others, REPO_ROOT / "Cargo.toml"]:
+        if path.is_file():
+            scanned += 1
+            scan(path.relative_to(REPO_ROOT).as_posix(), path.read_text(encoding="utf-8", errors="ignore"))
+    if found:
+        (errors if strict else warnings).extend(found)
+    else:
+        print(f"[ok] product-name check: {scanned} production files, locale files and manifests name no product")
+
+
 def check_lf(errors: list[str], warnings: list[str], *, strict: bool) -> None:
     scan_specs = (
         (REPO_ROOT / "crates", "*.rs"),
@@ -1399,6 +1464,7 @@ def main() -> int:
     check_forbid_unsafe(errors, warnings, strict=args.strict_forbid_unsafe)
     check_lf(errors, warnings, strict=args.strict_lf)
     check_ui_layer(errors, warnings, strict=args.strict_ui_layer)
+    check_product_names(parsed_files, errors, warnings, strict=args.strict_product_names)
 
     if args.strict_no_nsl_backend or args.strict_no_nsl_sqlite or args.strict_no_ui_core:
         for package, forbidden, reason in REPO_CONFIG["arch"]:

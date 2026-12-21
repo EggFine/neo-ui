@@ -382,18 +382,18 @@ fn sys_locks_write_atomic_console_flag_and_filename_sanitization() {
         assert!(is_windows_reserved_name(extra));
         assert!(!is_windows_reserved_name(&sanitize_filename(extra, "fb")));
     }
-    for ok in ["COM", "COM10", "console", "null", "1.21.4-beta", "我的存档 (1.21)"] {
+    for ok in ["COM", "COM10", "console", "null", "1.21.4-beta", "我的文档 (2.1)"] {
         assert!(!is_windows_reserved_name(ok));
         assert_eq!(sanitize_filename(ok, "fb"), ok);
     }
-    assert_eq!(sanitize_filename("我的:世界/测试...", "fb"), "我的_世界_测试");
+    assert_eq!(sanitize_filename("我的:文档/测试...", "fb"), "我的_文档_测试");
     assert_eq!(sanitize_filename("a\\b/c*d?e\"f<g>h|i\x00j", "fb"), "a_b_c_d_e_f_g_h_i_j");
-    assert_eq!(sanitize_filename("   ...   ", "默认实例"), "默认实例");
+    assert_eq!(sanitize_filename("   ...   ", "默认文档"), "默认文档");
     assert_eq!(sanitize_filename("///", "fallback"), "fallback");
     assert_eq!(sanitize_filename("", "CON"), "_CON");
     assert_eq!(sanitize_filename("", "..."), "unnamed");
 
-    let long_cjk = "超长整合包名称测试".repeat(30);
+    let long_cjk = "超长文档标题名称测试".repeat(30);
     let bounded = sanitize_filename(&long_cjk, "fb");
     assert!(bounded.len() <= MAX_SANITIZED_FILENAME_BYTES && !bounded.is_empty());
 }

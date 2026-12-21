@@ -81,7 +81,7 @@ fn disk_cache_serves_icon_halo_banner_and_prunes_oldest_entries() {
         max_disk_cache_bytes: 100,
         ..HttpImageCacheConfig::default()
     };
-    let cache = HttpImageCache::with_default_client("NeoCraftTest/1.0", cfg).expect("build cache");
+    let cache = HttpImageCache::with_default_client("NeoUiTest/1.0", cfg).expect("build cache");
 
     rt.block_on(async {
         // Fetching bytes loads from disk cache into memory LRU without hitting network.
@@ -183,7 +183,7 @@ fn validate_resolved_host_rejects_loopback_dns_resolution() {
 
 #[test]
 fn reconfigure_client_clears_negative_cache() {
-    let cache = HttpImageCache::with_default_client("NeoCraftTest/1.0", Default::default())
+    let cache = HttpImageCache::with_default_client("NeoUiTest/1.0", Default::default())
         .expect("build cache");
     let url = "https://cdn.example.com/data/reconf/icon.png";
     cache.record_failed(url);

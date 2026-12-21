@@ -9,8 +9,7 @@
 //! pages, and the complete Appearance page (8 visual theme preview cards,
 //! Light/Dark/Black mode, Follow System, Accent swatches, Surface Tone pills,
 //! OS-gated Window Background with Tone-blend harmony caption, Scale, Language,
-//! and Motion) for both `NeoCraft Launcher` (`NCL`) and `NeoServer Launcher`
-//! (`NSL`).
+//! and Motion) for every app built on neo-ui.
 
 pub mod about;
 pub mod appearance;

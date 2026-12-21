@@ -273,8 +273,8 @@ mod tests {
             "Missing settings.toml"
         );
         assert_eq!(
-            localize_backend_error("存档名称已存在").as_ref(),
-            "存档名称已存在"
+            localize_backend_error("文档名称已存在").as_ref(),
+            "文档名称已存在"
         );
         // Unanchored numbers must NOT trigger false HTTP/OS error rewrites.
         assert_eq!(
@@ -363,6 +363,55 @@ mod tests {
         assert_eq!(
             localize_backend_error("Unauthorized").as_ref(),
             t!("errors.unauthorized").as_ref()
+        );
+    }
+
+    #[::core::prelude::v1::test]
+    fn hints_speak_of_the_network_files_and_rights_not_of_one_app() {
+        let locale = crate::test_locale("en");
+        let app_words = [
+            "mirror",
+            "launcher",
+            "in settings",
+            "game",
+            "下载源",
+            "启动器",
+            "设置中",
+            "游戏",
+        ];
+        let keys = [
+            "errors.timeout",
+            "errors.connection_refused",
+            "errors.connection_reset",
+            "errors.dns",
+            "errors.tls",
+            "errors.proxy",
+            "errors.network_unreachable",
+            "errors.rate_limited",
+            "errors.unauthorized",
+            "errors.forbidden",
+            "errors.http_not_found",
+            "errors.server_unavailable",
+            "errors.file_in_use",
+            "errors.disk_full",
+            "errors.permission_denied",
+            "errors.file_not_found",
+            "errors.corrupt_archive",
+        ];
+        for loc in ["en", "zh-CN"] {
+            locale.set(loc);
+            for key in keys {
+                let hint = t!(key).to_lowercase();
+                assert_ne!(hint, key, "{key} has a hint in {loc}");
+                for word in app_words {
+                    assert!(!hint.contains(word), "{loc}: {key} -> {hint}");
+                }
+            }
+        }
+        locale.set("en");
+        assert_eq!(
+            localize_backend_error("Network is unreachable (os error 101)").as_ref(),
+            "Unable to reach the server. Check your network connection and try again."
         );
     }
 

@@ -73,6 +73,18 @@ pub fn escape_posix_single_quoted(arg: &str) -> String {
     format!("'{}'", clean.replace('\'', "'\\''"))
 }
 
+/// The `Categories=` line of a `.desktop` file for `categories` (such as
+/// `"Office;"`), or nothing when it is empty: the file then claims no menu
+/// category rather than a wrong one.
+pub(crate) fn desktop_categories_line(categories: &str) -> String {
+    let value = sanitize_desktop_value(categories);
+    if value.is_empty() {
+        String::new()
+    } else {
+        format!("Categories={value}\n")
+    }
+}
+
 /// Formats a FreeDesktop `.desktop` shortcut entry for `spec`.
 pub fn format_linux_desktop_entry(
     spec: &DesktopShortcutSpec,
@@ -94,12 +106,7 @@ pub fn format_linux_desktop_entry(
         exec_tokens.push(escape_desktop_exec_arg(arg));
     }
     let exec_line = exec_tokens.join(" ");
-    let categories = sanitize_desktop_value(&spec.categories);
-    let categories_val = if categories.is_empty() {
-        "Game;"
-    } else {
-        categories.as_str()
-    };
+    let categories_line = desktop_categories_line(&spec.categories);
 
     let mut content = format!(
         "[Desktop Entry]\n\
@@ -109,7 +116,7 @@ pub fn format_linux_desktop_entry(
          Comment={comment}\n\
          Exec={exec_line}\n\
          Terminal=false\n\
-         Categories={categories_val}\n"
+         {categories_line}"
     );
     if let Some(icon) = icon_path.and_then(|p| p.to_str()) {
         let safe_icon = sanitize_desktop_value(icon);

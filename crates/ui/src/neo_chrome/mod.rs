@@ -4,8 +4,7 @@
 
 //! Shared Neo Desktop Design System Chrome & Layout Skeletons.
 //!
-//! Physically enforces 1:1 visual unity between NeoCraft Launcher (`NCL`) and
-//! NeoServer Launcher (`NSL`) across four reusable modules:
+//! Gives every app built on neo-ui the same chrome through four reusable modules:
 //! - [`titlebar`]: Frameless desktop titlebar matching NCL's exact proportions,
 //!   drag region, channel pill, history controls, centered command-palette pill,
 //!   dark/light reveal toggle, and native window controls.

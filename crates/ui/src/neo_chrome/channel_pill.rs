@@ -11,14 +11,13 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::TypeScale as _;
 
 use super::{NeoChromeCallback, hover_progress, track_hover};
-use crate::{Button, Tooltip, separator};
+use crate::{Button, Popover, Tooltip, separator};
 
 /// Callback invoked when a controlled channel popover opens or closes.
 pub type NeoChannelOpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -30,8 +29,8 @@ pub type NeoChannelFooterBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElemen
 /// Parameterized interactive capsule trigger for titlebar release-channel
 /// popovers (NCL `Beta` / `内测` and NSL `Canary`).
 ///
-/// Implements [`Selectable`] so `gpui_kit::component::popover::Popover`
-/// automatically synchronizes its open state onto the pill.
+/// Implements [`Selectable`] so a [`Popover`] it opens shows its open state
+/// on the pill.
 #[derive(IntoElement)]
 pub struct ChannelPill {
     id: ElementId,
@@ -464,5 +463,97 @@ mod tests {
         assert_eq!(props.open, Some(true));
         assert!(props.on_open_change.is_some());
         assert!(props.show_copied_label);
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod drawn {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
+        Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{ChannelPopoverProps, render_channel_popover};
+
+    struct Bar;
+
+    impl Render for Bar {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .p_4()
+                .child(render_channel_popover(ChannelPopoverProps::new(
+                    "canary",
+                    "Canary",
+                    "Canary preview",
+                    "Canary Build",
+                    "Early preview",
+                )))
+        }
+    }
+
+    fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+    }
+
+    fn panel() -> ElementId {
+        ElementId::from((
+            ElementId::Name("canary-popover".into()),
+            "neo-popover-panel",
+        ))
+    }
+
+    /// The pill opens neo-ui's popover, which takes the focus and closes on
+    /// Escape.
+    #[gpui_kit::test]
+    async fn the_pill_opens_its_popover_and_escape_closes_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(480.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Bar),
+                )
+            })
+            .await
+            .expect("open test window");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert!(window.try_find(panel()).is_none());
+            window.click("canary-pill", cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert_eq!(
+                window.find(panel()).focused(),
+                Some(true),
+                "it took the focus"
+            );
+            window.press("escape", cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            assert!(window.try_find(panel()).is_none(), "Escape closed it");
+        })
+        .expect("window is open");
     }
 }

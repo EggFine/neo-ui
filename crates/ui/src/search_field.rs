@@ -157,10 +157,7 @@ impl RenderOnce for SearchField {
             let is_filtered = self
                 .shown
                 .is_some_and(|shown| !value.trim().is_empty() || shown != total);
-            match (is_filtered, self.shown) {
-                (true, Some(shown)) => SharedString::from(format!("{shown} / {total}")),
-                _ => SharedString::from(t!("search_field.items_total", total = total).into_owned()),
-            }
+            count_text(total, self.shown.filter(|_| is_filtered))
         });
 
         let theme = cx.theme();
@@ -347,6 +344,35 @@ impl RenderOnce for SearchField {
 
         root.style().refine(&self.style);
         root.when(focused && !disabled, |d| d.focus_ring_style(window, cx))
+    }
+}
+
+/// What the field says of the list: `"1 item"`, `"12,345 items"`, or
+/// `"3 / 1,200"` while a search or filter shows only some.
+fn count_text(total: usize, shown: Option<usize>) -> SharedString {
+    let thousands = |count: usize| crate::format::format_thousands(count as u64);
+    match shown {
+        Some(shown) => SharedString::from(format!("{} / {}", thousands(shown), thousands(total))),
+        None if total == 1 => SharedString::from(t!("search_field.items_one").into_owned()),
+        None => SharedString::from(
+            t!("search_field.items_total", total = thousands(total)).into_owned(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod count {
+    use super::count_text;
+
+    #[::core::prelude::v1::test]
+    fn the_count_reads_naturally_for_one_and_for_thousands() {
+        let locale = crate::test_locale("en");
+        assert_eq!(count_text(1, None).as_ref(), "1 item");
+        assert_eq!(count_text(12_345, None).as_ref(), "12,345 items");
+        assert_eq!(count_text(1_200, Some(3)).as_ref(), "3 / 1,200");
+        locale.set("zh-CN");
+        assert_eq!(count_text(1, None).as_ref(), "1 项");
+        assert_eq!(count_text(12_345, None).as_ref(), "12,345 项");
     }
 }
 

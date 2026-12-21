@@ -135,6 +135,13 @@ page:
     summary:
       en: A value in a range, where the feel of it matters more than the exact number.
       zh-CN: 在一个范围里取值，适合手感比精确数字更重要的场合。
+  zoom:
+    title:
+      en: Zoom
+      zh-CN: 缩放
+    summary:
+      en: "How large a document is shown: minus and plus, a slider with 100% in the middle, and the level, which opens presets and fits."
+      zh-CN: 文档显示得多大：缩小和放大按钮、100% 居中的滑块，以及打开预设和适应选项的缩放级别。
   colour:
     title:
       en: Colour picker
@@ -163,6 +170,13 @@ page:
     summary:
       en: One of many options in a list that drops down, searchable from the keyboard.
       zh-CN: 从下拉列表的众多选项里选一个，可以用键盘搜索。
+  combobox:
+    title:
+      en: Combo box
+      zh-CN: 组合框
+    summary:
+      en: Type a value of your own or pick a suggestion, as in a font size box or a name box.
+      zh-CN: 可以自己输入值，也可以从建议里选，比如字号框和名称框。
   tabs:
     title:
       en: Page tabs
@@ -425,6 +439,20 @@ sample:
     note:
       en: The state's step snaps the thumb; here every quarter.
       zh-CN: 状态里的 step 会让滑块按档位停，这里是每 25 一档。
+  zoom_document:
+    title:
+      en: A document's zoom
+      zh-CN: 文档的缩放
+    note:
+      en: As in Word's status bar. The level drops the presets and the fits; a drag near the middle lands on 100%.
+      zh-CN: 和 Word 状态栏里的一样。缩放级别会弹出预设和适应选项；拖到中间附近会停在 100%。
+  zoom_slides:
+    title:
+      en: With a fit button
+      zh-CN: 带适应按钮
+    note:
+      en: As in PowerPoint, from 10% to 400%. The slider gives way when the window is narrow.
+      zh-CN: 和 PowerPoint 里的一样，范围是 10% 到 400%。窗口变窄时可以隐藏滑块。
   colour_picker:
     title:
       en: Colour picker
@@ -474,6 +502,34 @@ sample:
     note:
       en: As tall as a field, to stand beside one in a form.
       zh-CN: 和输入框一样高，适合放在表单里。
+  select_typeahead:
+    title:
+      en: Select of your own options
+      zh-CN: 自带选项的下拉选择
+    note:
+      en: "Select::new takes the options and the owner keeps the value. Focused, typing a name goes to it; a hint sits at the end of a row; Sunday cannot be chosen."
+      zh-CN: Select::new 接收选项，值由调用方保管。聚焦后打字就能跳到对应的选项；行尾可以带提示；周日不能选。
+  select_fonts:
+    title:
+      en: Searchable, with previews
+      zh-CN: 可搜索，带预览
+    note:
+      en: As Word's font list, compact for a ribbon. Typing goes into the search; each font is shown in itself.
+      zh-CN: 和 Word 的字体列表一样，紧凑尺寸适合功能区。打字会输入到搜索框里；每种字体都用它自己显示。
+  combobox_font_size:
+    title:
+      en: Font size
+      zh-CN: 字号
+    note:
+      en: "Numeric: the text is selected as the field takes the focus, and Up and Down step to the next size. A size the owner refuses keeps the text and says why."
+      zh-CN: 数字模式：获得焦点时会选中文字，上下键跳到相邻的字号。调用方拒绝的值会保留在框里并说明原因。
+  combobox_name_box:
+    title:
+      en: Name box
+      zh-CN: 名称框
+    note:
+      en: As Excel's. Suggestions that start with what is typed; Enter goes there.
+      zh-CN: 和 Excel 的一样。只列出以输入内容开头的建议；按 Enter 转到那里。
   select_small:
     title:
       en: Small select

@@ -54,6 +54,7 @@ mod states;
 mod surface;
 mod switch;
 mod tag;
+mod zoom;
 
 mod dialog;
 mod skeleton;
@@ -104,7 +105,9 @@ pub use scroll::{
 };
 pub use search_field::SearchField;
 pub use segmented::{Choice, Segmented};
-pub use select::{select, select_compact, select_small};
+pub use select::{
+    ComboBox, ComboFilter, Select, SelectOption, SelectSize, select, select_compact, select_small,
+};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::slider;
 pub use states::{
@@ -113,6 +116,7 @@ pub use states::{
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;
+pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
 pub use dialog::{Dialog, DialogFooter};
 pub use skeleton::{Skeleton, SkeletonGroup};

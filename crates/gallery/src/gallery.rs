@@ -7,6 +7,7 @@
 //! The samples' own state lives here too, in the fields their code names
 //! (`self.clicks`, `self.volume`…): a sample reads as it would in any view.
 
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
@@ -26,7 +27,7 @@ use neo_ui::neo_chrome::{
 use neo_ui::neo_settings::neo_chrome_row;
 use neo_ui::{
     ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu, RevealOrigin,
-    SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut,
+    SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut,
     reveal_should_run,
 };
 
@@ -72,6 +73,9 @@ pub struct Gallery {
     pub(crate) volume: Entity<SliderState>,
     pub(crate) volume_value: f32,
     pub(crate) brightness: Entity<SliderState>,
+    pub(crate) zoom: f32,
+    pub(crate) slide_zoom: f32,
+    pub(crate) slide_zoom_slider: bool,
     pub(crate) picker: Entity<ColourPicker>,
     pub(crate) picked: Hex,
     pub(crate) name: Entity<InputState>,
@@ -82,6 +86,14 @@ pub struct Gallery {
     pub(crate) searching: bool,
     pub(crate) fruit: Entity<SelectState<Vec<SharedString>>>,
     pub(crate) sort: Entity<SelectState<Vec<SharedString>>>,
+    pub(crate) weekdays: Rc<[SelectOption<usize>]>,
+    pub(crate) weekday: Option<usize>,
+    pub(crate) fonts: Rc<[SelectOption<SharedString>]>,
+    pub(crate) font: SharedString,
+    pub(crate) font_sizes: Rc<[SharedString]>,
+    pub(crate) font_size: SharedString,
+    pub(crate) range_names: Rc<[SharedString]>,
+    pub(crate) cell_name: SharedString,
     pub(crate) tab: usize,
     pub(crate) inner_tab: usize,
     pub(crate) menu_said: SharedString,
@@ -199,6 +211,9 @@ impl Gallery {
             volume,
             volume_value: 40.,
             brightness,
+            zoom: 100.,
+            slide_zoom: 66.,
+            slide_zoom_slider: true,
             picker,
             picked,
             name,
@@ -209,6 +224,53 @@ impl Gallery {
             searching: false,
             fruit,
             sort,
+            weekdays: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+                .into_iter()
+                .enumerate()
+                .map(|(day, name)| {
+                    let english = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day];
+                    // Typed by its English name too: "t" for Tuesday.
+                    let option =
+                        SelectOption::new(day, format!("{english} {name}")).disabled(day == 6);
+                    if day >= 5 {
+                        option.hint("休息日")
+                    } else {
+                        option
+                    }
+                })
+                .collect(),
+            weekday: Some(0),
+            fonts: [
+                "Arial",
+                "Calibri",
+                "Georgia",
+                "Times New Roman",
+                "宋体",
+                "黑体",
+                "楷体",
+            ]
+            .into_iter()
+            .map(|font| {
+                let name = SharedString::from(font);
+                let face = name.clone();
+                SelectOption::new(name.clone(), name.clone())
+                    .preview(move |_, _| div().font_family(face.clone()).child(face.clone()))
+            })
+            .collect(),
+            font: "宋体".into(),
+            font_sizes: [
+                "初号", "小初", "一号", "小一", "二号", "8", "9", "10", "10.5", "11", "12", "14",
+                "16", "18", "20", "24", "28", "36", "48", "72",
+            ]
+            .into_iter()
+            .map(SharedString::from)
+            .collect(),
+            font_size: "12".into(),
+            range_names: ["A1", "B2:D7", "Sales", "Sales2026", "Table1"]
+                .into_iter()
+                .map(SharedString::from)
+                .collect(),
+            cell_name: "A1".into(),
             tab: 0,
             inner_tab: 0,
             menu_said: "—".into(),

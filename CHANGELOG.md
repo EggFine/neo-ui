@@ -239,6 +239,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   - `settings::SettingRow::new(label)` with `.note(..)`, `.control(..)`,
     `.wide(bool)` and `.stacked()`, in place of `neo_setting_named`,
     `neo_setting_row` and `neo_setting_stacked`.
+  - `chrome::ChannelPopover::new(id, badge)` with `.accessibility_label`,
+    `.title`, `.body`, `.tooltip`, `.width`, `.open(bool)` and
+    `.on_open_change(&bool)` (together the 0.1 `controlled_open`),
+    `.show_copied_label`, `.footer`, `.contacts(Vec<Contact>)` and
+    `.on_copied(&Copied)`, where `ChannelPopoverProps::new` took five
+    strings in order and its id prefix only as a `&'static str`. Its copy
+    rows confirm a copy as the About page does (`copy_and_flash`), which
+    repaints the window by itself: `on_copied` is told once a copy, where
+    `on_copy_notify` was also called at the end of the confirmation.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -283,6 +292,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `neo_chrome_row` (`nav_row`), `NEO_SETTINGS_SIDEBAR_WIDTH`,
   `settings_search_placeholder` and the callback aliases `NeoClickCallback`
   and `NeoNavSelectCallback`; `neo_chrome_row_state` is neo-ui's own.
+- In `neo_chrome`: `ChannelPopoverProps` and `render_channel_popover`
+  (`ChannelPopover`), and `NeoChannelOpenChangeCallback` and
+  `NeoChannelFooterBuilder`.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
@@ -373,6 +385,7 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `NeoSettingsNavItem::new(id, icon, label)`, `NEO_SETTINGS_SIDEBAR_WIDTH`, `settings_search_placeholder()`, `neo_chrome_row(id, active, window, cx)` | `settings::NavItem::new(id, icon, label)`, `settings::SIDEBAR_WIDTH`, `settings::search_placeholder()`, `settings::nav_row(id, active, window, cx)` |
 | `render_settings_header(NeoSettingsHeader::new(title)…, cx)` (deprecated) | `settings::Header::new(title)…`, an element |
 | `neo_setting_named(label, note, cx)`, `neo_setting_row(label, note, control, wide, cx)`, `neo_setting_stacked(label, note, control, cx)` (deprecated) | `settings::SettingRow::new(label).note(note)`, `….control(control).wide(wide)`, `….control(control).stacked()`, an element (`note` takes the line itself; leave it out for none) |
+| `render_channel_popover(ChannelPopoverProps::new("beta", badge, aria_label, title, body).controlled_open(open, \|open: bool, ..\| ..).on_copy_notify(f).contacts(vec![NeoContact::new(..)]))` (deprecated) | `chrome::ChannelPopover::new("beta", badge).accessibility_label(aria_label).title(title).body(body).open(open).on_open_change(\|open: &bool, ..\| ..).on_copied(\|copied: &Copied, ..\| ..).contacts(vec![Contact::new(..)])`, an element |
 
 ## [0.1.1] - 2026-12-21
 

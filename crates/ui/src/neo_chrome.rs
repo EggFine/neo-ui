@@ -8,18 +8,20 @@
 
 #![allow(deprecated)]
 
+pub use crate::chrome::channel_pill::{
+    ChannelPopoverProps, NeoChannelFooterBuilder, NeoChannelOpenChangeCallback,
+    render_channel_popover,
+};
 pub use crate::chrome::titlebar::{
     NEO_TITLEBAR_CAPTION_WIDTH, NEO_TITLEBAR_CAPTIONS_WIDTH, NEO_TITLEBAR_HEIGHT,
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
 pub use crate::chrome::{
-    ChannelPill, ChannelPopoverProps, NeoBreadcrumbItem, NeoChannelFooterBuilder,
-    NeoChannelOpenChangeCallback, NeoChromeCallback, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,
-    NeoKpiItem, NeoStatusIndicator, NeoTaskRowProps, NeoTaskStatus, SparklineProps,
-    build_neo_task_progress, monogram_initials, normalize_sparkline_samples,
-    render_channel_popover, render_kpi_strip, render_neo_entity_header, render_neo_hero_banner,
-    render_neo_task_row, render_neo_task_status_icon, render_open_section_header, render_sparkline,
-    sparkline_points,
+    ChannelPill, NeoBreadcrumbItem, NeoChromeCallback, NeoEntityHeader, NeoEntityIcon,
+    NeoHeroBanner, NeoKpiItem, NeoStatusIndicator, NeoTaskRowProps, NeoTaskStatus, SparklineProps,
+    build_neo_task_progress, monogram_initials, normalize_sparkline_samples, render_kpi_strip,
+    render_neo_entity_header, render_neo_hero_banner, render_neo_task_row,
+    render_neo_task_status_icon, render_open_section_header, render_sparkline, sparkline_points,
 };
 
 use gpui_kit::{App, ElementId, Entity, InteractiveElement, StatefulInteractiveElement, Window};

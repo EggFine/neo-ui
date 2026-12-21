@@ -14,7 +14,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 <a href="https://github.com/EggFine/neo-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EggFine/neo-ui/ci.yml?branch=main&style=flat-square&labelColor=0C1D26&label=CI" alt="CI"></a>
 <br>
 <img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
-<img src="https://img.shields.io/badge/GPUI%20Kit-1.0-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.0">
+<img src="https://img.shields.io/badge/GPUI%20Kit-1.1-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.1">
 <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
 <a href="COMMERCIAL.md"><img src="https://img.shields.io/badge/License-GPL--3.0%20%7C%20Commercial-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0 | Commercial"></a>
 
@@ -89,17 +89,13 @@ cargo run -p neo-gallery -- --lang=en --dark --page=button
 
 ```toml
 [dependencies]
-gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
-
-[patch.crates-io]
-gpui-fast-windows = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 ```
 
-> [!IMPORTANT]
-> On Windows, gpui-fast 0.1.23 (the one GPUI Kit 1.0.0 uses) stops redrawing a window on its own after three frames and then only repaints on input. Upstream has fixed it ([longbridge/gpui-fast#268](https://github.com/longbridge/gpui-fast/pull/268)) but not released it yet. Until it does, the last line swaps in the fixed copy neo-ui carries. Cargo ignores the `[patch]` sections of dependencies, so the line has to be in your app's own root `Cargo.toml`. Remove it once the next gpui-fast release is out.
+neo-ui is built on GPUI Kit's gpui-fast backend: turn the default features off and choose `gpui-fast`, or the default GPUI backend gets built as well.
 
 **2. Start the app and put a control in it:**
 
@@ -160,5 +156,3 @@ neo-ui is dual-licensed:
 - **Commercial**: to use it in closed-source software, or without publishing your source under GPL-3.0, buy a commercial license from EggFine.
 
 [Licensing](COMMERCIAL.md) says when a commercial license is needed and how to ask for one. The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are licensed under neither.
-
-`vendor/gpui-fast-windows` is code from [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) under Apache-2.0; see its `LICENSE` and `PATCHED.md`.

@@ -14,7 +14,7 @@
 <a href="https://github.com/EggFine/neo-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EggFine/neo-ui/ci.yml?branch=main&style=flat-square&labelColor=0C1D26&label=CI" alt="CI"></a>
 <br>
 <img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
-<img src="https://img.shields.io/badge/GPUI%20Kit-1.0-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.0">
+<img src="https://img.shields.io/badge/GPUI%20Kit-1.1-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.1">
 <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
 <a href="COMMERCIAL.md"><img src="https://img.shields.io/badge/License-GPL--3.0%20%7C%20Commercial-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0 | Commercial"></a>
 
@@ -89,17 +89,13 @@ cargo run -p neo-gallery -- --lang=en --dark --page=button
 
 ```toml
 [dependencies]
-gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
-
-[patch.crates-io]
-gpui-fast-windows = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 ```
 
-> [!IMPORTANT]
-> GPUI Kit 1.0.0 带的 gpui-fast 0.1.23 在 Windows 上有个问题：窗口画完 3 帧就不再自己刷新，之后只在有输入时才重画。上游已经修好（[longbridge/gpui-fast#268](https://github.com/longbridge/gpui-fast/pull/268)），还没发版。在那之前，用最后那行补丁换上 neo-ui 带的修好的版本。Cargo 不会采用依赖包里的 `[patch]`，所以这一行要写在应用自己的根 `Cargo.toml` 里。gpui-fast 发下一版以后删掉即可。
+neo-ui 建在 GPUI Kit 的 gpui-fast 后端上：关掉默认特性再选上 `gpui-fast`，不然还会多编一套默认的 GPUI 后端。
 
 **2. 启动应用，放一个控件：**
 
@@ -160,5 +156,3 @@ neo-ui 采用双重授权：
 - **商业授权**：要在闭源软件里使用，或者不想按 GPL-3.0 公开源码，需要向 EggFine 购买商业授权。
 
 哪些情况需要商业授权、怎么联系，见[授权方式](COMMERCIAL.md)。“NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在任何一种授权范围内。
-
-`vendor/gpui-fast-windows` 是 [longbridge/gpui-fast](https://github.com/longbridge/gpui-fast) 的代码，按 Apache-2.0 授权，见其中的 `LICENSE` 和 `PATCHED.md`。

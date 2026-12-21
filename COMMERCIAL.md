@@ -30,10 +30,10 @@ If you are unsure which applies, ask EggFine.
 
 ## 不在授权范围内的部分 / What neither license covers
 
-- 第三方代码按各自的许可证授权，商业授权不改变它们的条款：`vendor/gpui-fast-windows` 按 Apache-2.0（见其中的 `LICENSE` 和 `PATCHED.md`），GPUI Kit 等依赖按各自的许可证。
+- 依赖的第三方代码（GPUI Kit 等）按各自的许可证授权，商业授权不改变它们的条款。
 - “NeoCraft”“NeoServer”“NeoMC”这些名称和图标不在任何一种授权范围内。
 
-- Third-party code stays under its own license, which a commercial license does not change: `vendor/gpui-fast-windows` under Apache-2.0 (see its `LICENSE` and `PATCHED.md`), and GPUI Kit and the other dependencies under theirs.
+- The third-party code it depends on, GPUI Kit and the rest, stays under its own licenses, which a commercial license does not change.
 - The names "NeoCraft", "NeoServer" and "NeoMC" and their icons are licensed under neither.
 
 ## 联系 / Contact

@@ -52,8 +52,8 @@ home:
       en: 1. Add the crates
       zh-CN: 1. 加上依赖
     body:
-      en: Pin neo-ui to a commit; the interface still changes with the apps built on it. Until gpui-fast 0.1.24 is out, the patch line keeps windows redrawing on Windows.
-      zh-CN: 把 neo-ui 钉在一个具体的提交上，接口还在随上面的应用一起变化。在 gpui-fast 0.1.24 发布之前，Windows 上需要最后那行补丁，窗口才会一直刷新。
+      en: Pin neo-ui to a commit; the interface still changes with the apps built on it. Turn GPUI Kit's default features off and choose gpui-fast, the backend neo-ui is built on.
+      zh-CN: 把 neo-ui 钉在一个具体的提交上，接口还在随上面的应用一起变化。GPUI Kit 要关掉默认特性、选上 gpui-fast，neo-ui 建在这个后端上。
   step2:
     title:
       en: 2. Start the app

@@ -440,6 +440,9 @@ Deprecated items go in 0.3.
 - A screen reader hears `ErrorState` as an alert, its title and then its
   detail, as it does `InlineErrorAlert`; `ErrorState::id` names it where
   two with the same title stand side by side.
+- A `Question` with one line of detail gives that line to the dialog as
+  its description, which a screen reader reads after the question; it
+  looks as before.
 
 ### Security
 

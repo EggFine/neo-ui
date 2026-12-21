@@ -267,9 +267,12 @@ pub async fn validate_resolved_host(url: &Url) -> Result<Vec<SocketAddr>, UrlVal
 
 /// A DNS resolver for `reqwest` that never hands back an address
 /// [`is_forbidden_ip`] rejects. `reqwest` asks it for every connection it
-/// makes, so it covers each redirect hop, and a name whose DNS answer
+/// makes itself, so it covers each redirect hop, and a name whose DNS answer
 /// changes between [`validate_resolved_host`] and the connection (DNS
 /// rebinding): the connection goes only to an address checked here.
+///
+/// Through a proxy, `reqwest` asks it only for the proxy's own name: the
+/// proxy resolves the target's, and this resolver checks nothing of it.
 ///
 /// [`build_http_client`] installs it. Install it on a client of your own
 /// with `ClientBuilder::dns_resolver(Arc::new(SsrfResolver))`, unless the
@@ -295,7 +298,7 @@ impl reqwest::dns::Resolve for SsrfResolver {
 /// The addresses a lookup found, if none of them is forbidden. A name that
 /// resolves to a public address and a private one at once is refused whole:
 /// that is how a rebinding name looks.
-fn allowed_addrs(
+pub(super) fn allowed_addrs(
     found: impl IntoIterator<Item = SocketAddr>,
 ) -> Result<Vec<SocketAddr>, UrlValidationError> {
     let addrs: Vec<SocketAddr> = found.into_iter().collect();
@@ -310,10 +313,33 @@ fn allowed_addrs(
     Ok(addrs)
 }
 
+tokio::task_local! {
+    /// Set while [`HttpImageCache`](super::HttpImageCache) sends one request
+    /// of a redirect chain that it follows itself.
+    static REDIRECTS_HANDED_BACK: ();
+}
+
+/// Runs `request` so that a client whose redirect policy is
+/// [`ssrf_redirect_policy`] stops at a redirect and returns it, for the
+/// image cache to check and follow itself. `reqwest` asks the policy while
+/// it polls `request`, so the policy sees this task's value.
+pub(super) async fn hand_redirects_back<F: Future>(request: F) -> F::Output {
+    REDIRECTS_HANDED_BACK.scope((), request).await
+}
+
 /// Builds a `reqwest` redirect policy that validates every hop against `policy`.
+///
+/// `max_hops` counts requests, the first one included, so a chain follows at
+/// most `max_hops - 1` redirects. The URL check is all a hop gets here: a
+/// client asks its resolver about a hop's name only when it connects without
+/// a proxy, and the proxy may come from the environment (see
+/// [`build_http_client`]). Inside [`HttpImageCache`](super::HttpImageCache),
+/// the policy hands every redirect back to the cache, which also checks where
+/// the hop's name resolves before requesting it.
 pub fn ssrf_redirect_policy(policy: UrlPolicy, max_hops: usize) -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(move |attempt| {
-        if attempt.previous().len() >= max_hops {
+        let handed_back = REDIRECTS_HANDED_BACK.try_with(|_| ()).is_ok();
+        if handed_back || attempt.previous().len() >= max_hops {
             attempt.stop()
         } else if validate_remote_image_url_with_policy(attempt.url().as_str(), policy).is_ok() {
             attempt.follow()
@@ -324,6 +350,15 @@ pub fn ssrf_redirect_policy(policy: UrlPolicy, max_hops: usize) -> reqwest::redi
 }
 
 /// Builds a default SSRF-hardened `reqwest::Client` using `user_agent`, `timeout`, and `policy`.
+///
+/// Like any `reqwest` client, it goes through a proxy named in `HTTP_PROXY`,
+/// `HTTPS_PROXY` or `ALL_PROXY` (and, where `reqwest`'s `system-proxy`
+/// feature is on, in the system's settings). Through a proxy, its
+/// [`SsrfResolver`] is not asked about the target's name, and a proxy given
+/// by a name that resolves to a private address is refused: give the proxy's
+/// address instead. [`HttpImageCache`](super::HttpImageCache) checks every
+/// hop's name itself, but a request you send with this client outside the
+/// cache gets only [`ssrf_redirect_policy`]'s URL check on each redirect.
 pub fn build_http_client(
     user_agent: &str,
     timeout: Duration,
@@ -335,7 +370,7 @@ pub fn build_http_client(
         .context("failed to build SSRF-hardened HTTP image client")
 }
 
-fn http_client_builder(
+pub(super) fn http_client_builder(
     user_agent: &str,
     timeout: Duration,
     policy: UrlPolicy,

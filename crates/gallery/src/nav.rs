@@ -254,7 +254,7 @@ impl Page {
             }
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
             Page::Headers => {
-                "use neo_ui::neo_chrome::{\n    NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,\n    render_neo_entity_header, render_neo_hero_banner, render_open_section_header,\n};"
+                "use neo_ui::chrome::{\n    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, StatusIndicator,\n};\nuse neo_ui::neo_chrome::render_open_section_header;"
             }
             Page::Ribbon => {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"

@@ -31,8 +31,7 @@ pub use crate::copy::Copied;
 pub use crate::settings::Contact;
 pub use channel_pill::{ChannelPill, ChannelPopover};
 pub use hero::{
-    NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoStatusIndicator,
-    monogram_initials, render_neo_entity_header, render_neo_hero_banner,
+    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, StatusIndicator, monogram_initials,
 };
 pub use layout::{NeoKpiItem, render_kpi_strip, render_open_section_header};
 pub use metrics::{

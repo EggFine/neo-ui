@@ -245,6 +245,14 @@ fn the_0_1_paths_name_the_new_modules_items() {
             type_name::<neo_chrome::titlebar::NeoTitlebarHistory>(),
         ),
         (
+            type_name::<chrome::EntityHeader>(),
+            type_name::<neo_chrome::NeoEntityHeader>(),
+        ),
+        (
+            type_name::<chrome::HeroBanner>(),
+            type_name::<neo_chrome::hero::NeoHeroBanner>(),
+        ),
+        (
             type_name::<settings::AboutIcon>(),
             type_name::<neo_settings::NeoAboutIcon>(),
         ),
@@ -273,7 +281,9 @@ fn the_0_1_paths_name_the_new_modules_items() {
 mod named {
     use neo_ui::Selectable;
     use neo_ui::chrome::{
-        ChannelPill, ChannelPopover, Titlebar, TitlebarHistory, titlebar_options, window_options,
+        Breadcrumb, ChannelPill, ChannelPopover, EntityHeader, EntityIcon, HeroBanner,
+        StatusIndicator, Titlebar, TitlebarHistory, monogram_initials, titlebar_options,
+        window_options,
     };
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};

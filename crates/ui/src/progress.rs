@@ -11,6 +11,7 @@ use gpui_kit::base::{
     transition,
 };
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Motion, SLOW, ease_out_quint};
 
@@ -28,6 +29,8 @@ pub struct Progress {
     value: f32,
     loading: bool,
     tone: ProgressTone,
+    /// What assistive technology calls it.
+    said: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -38,8 +41,17 @@ impl Progress {
             value: 0.,
             loading: false,
             tone: ProgressTone::Primary,
+            said: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The name a screen reader gives the bar, with how far it has got: what
+    /// is under way, such as the name of the file going up. A bar has no text
+    /// of its own to be named by.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
     }
 
     /// How far, out of a hundred.
@@ -97,6 +109,7 @@ impl RenderOnce for Progress {
         );
         let indicator = ProgressIndicator::new().absolute().top_0().left_0().h_full().rounded_full().bg(fill);
         let mut bar = BaseProgress::new(self.id)
+            .when_some(self.said, |bar, said| bar.accessibility_label(said))
             .value(self.value)
             .indeterminate(self.loading)
             .relative()
@@ -127,5 +140,77 @@ impl RenderOnce for Progress {
             });
         bar.style().refine(&self.style);
         bar
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Progress;
+
+    struct Bars;
+
+    impl Render for Bars {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(320.))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Progress::new("upload")
+                        .accessibility_label("上传")
+                        .value(40.),
+                )
+                .child(
+                    Progress::new("prepare")
+                        .accessibility_label("准备中")
+                        .loading(true),
+                )
+                .child(Progress::new("bare").value(10.))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_bar_says_what_is_under_way_and_how_far(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Bars),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let upload = window.find("upload");
+            assert_eq!(upload.role(), Some(Role::ProgressIndicator));
+            assert_eq!(upload.label(), Some("上传"));
+            assert_eq!(upload.numeric_value(), Some(40.));
+            // At work with no saying how far: named, with no number.
+            let prepare = window.find("prepare");
+            assert_eq!(prepare.label(), Some("准备中"));
+            assert_eq!(prepare.numeric_value(), None);
+            assert_eq!(window.find("bare").label(), None);
+        })
+        .expect("window is open");
     }
 }

@@ -447,6 +447,7 @@ impl RenderOnce for PageTabs {
             let ix_up = ix_state;
 
             let tab_el = BaseTab::new(tab_id)
+                .accessibility_label(item.label.clone())
                 .selected(is_selected)
                 .disabled(disabled)
                 .set_position(vis_ix + 1, vis_count)
@@ -665,5 +666,75 @@ mod tests {
         assert!(should_show_icons(true, px(0.0), rem));
         assert!(!should_show_icons(true, px(1023.0), rem));
         assert!(should_show_icons(true, px(1024.0), rem));
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{PageTab, PageTabs};
+
+    struct Tabs;
+
+    impl Render for Tabs {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w_full().child(
+                PageTabs::new("tabs")
+                    .tab(PageTab::new("overview", "概览"))
+                    .tab(PageTab::new("content", "内容").count(12))
+                    .tab(PageTab::new("logs", "日志").disabled(true))
+                    .selected_index(1),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn every_tab_is_named_by_its_label_and_says_if_it_is_chosen(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(800.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Tabs),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let tabs = window.find_all_by_role(Role::Tab);
+            let said: Vec<_> = tabs
+                .iter()
+                .map(|tab| (tab.label().map(str::to_owned), tab.selected()))
+                .collect();
+            assert_eq!(
+                said,
+                vec![
+                    (Some("概览".to_owned()), Some(false)),
+                    (Some("内容".to_owned()), Some(true)),
+                    (Some("日志".to_owned()), Some(false)),
+                ]
+            );
+            assert_eq!(tabs[2].disabled(), Some(true));
+        })
+        .expect("window is open");
     }
 }

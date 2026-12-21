@@ -8,6 +8,9 @@
 //! already takes its outline, its corners and its focus ring from the theme.
 //! What it is given here is the launcher's height, padding and type size, so
 //! that it stands level with a field or a button beside it.
+//!
+//! A screen reader hears the choice made, never what the list is of: give
+//! each select `.accessibility_label(...)`, usually the label of its field.
 
 use gpui_kit::component::select::{Select, SelectDelegate, SelectItem, SelectState};
 use gpui_kit::*;
@@ -56,4 +59,67 @@ where
         .rounded(radius_control_xs(cx))
         .text_size(BODY)
         .line_height(relative(1.45))
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::component::IndexPath;
+    use gpui_kit::component::select::SelectState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Role,
+        SharedString, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::select;
+
+    struct Fruit {
+        fruit: Entity<SelectState<Vec<SharedString>>>,
+    }
+
+    impl Render for Fruit {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().child(select(&self.fruit).accessibility_label("水果"))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_select_is_named_by_what_it_is_given(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(360.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        cx.new(|cx| Fruit {
+                            fruit: cx.new(|cx| {
+                                let items: Vec<SharedString> = vec!["苹果".into(), "香蕉".into()];
+                                SelectState::new(items, Some(IndexPath::new(0)), window, cx)
+                            }),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let fruit = window.find_by_label("水果");
+            assert_eq!(fruit.role(), Some(Role::ComboBox));
+            // The name says what it is of; the choice made is its value.
+            assert_eq!(fruit.value(), Some("苹果"));
+        })
+        .expect("window is open");
+    }
 }

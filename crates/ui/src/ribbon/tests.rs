@@ -829,3 +829,55 @@ async fn a_click_on_the_page_keeps_escape_working(cx: &mut TestAppContext) {
     settle(window, cx);
     cx.update(|cx| assert!(!view.read(cx).open));
 }
+
+// ----- The keyboard -----------------------------------------------------------
+
+fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    cx.update_window(window, |_, window, cx| window.press(key, cx))
+        .expect("window is open");
+    settle(window, cx);
+}
+
+fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    cx.update_window(window, |_, window, _| {
+        window.try_find(id).and_then(|found| found.focused()) == Some(true)
+    })
+    .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn a_tab_the_keyboard_moves_to_scrolls_into_view(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.in_table = true;
+            cx.notify();
+        })
+    });
+    cx.simulate_window_resize(window, size(px(150.), px(400.)));
+    settle(window, cx);
+    let past_the_edge = |window: &Window| {
+        let tab = window.find("ribbon-tab-table").bounds();
+        tab.right() > window.viewport_size().width + px(0.5)
+    };
+    cx.update_window(window, |_, window, _| {
+        assert!(
+            past_the_edge(window),
+            "the window is too narrow for every tab"
+        );
+    })
+    .expect("window is open");
+    for _ in 0..4 {
+        if focused("ribbon-tab-home", window, cx) {
+            break;
+        }
+        press("tab", window, cx);
+    }
+    assert!(focused("ribbon-tab-home", window, cx));
+    press("end", window, cx);
+    assert!(focused("ribbon-tab-table", window, cx));
+    cx.update_window(window, |_, window, _| {
+        assert!(!past_the_edge(window), "the tab came into view");
+    })
+    .expect("window is open");
+}

@@ -23,6 +23,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   fields, selects, sliders, settings tabs and the save bar;
   `Button::accessibility_expanded` and `Button::autofocus`.
 - `SsrfResolver` in neo-media, for apps that build their own HTTP client.
+- Keyboard access: the settings sidebar, theme cards and own accent and
+  tone, the title bar's search and window buttons, breadcrumbs, quick-pick
+  colours and segmented choices (arrow keys) can be reached and used from
+  the keyboard; Escape closes a ribbon panel shown for the moment and a
+  folded group; tabs the keyboard moves to scroll into view.
+  `Choice::on_click`.
+- `build_linux_protocol_desktop_entry_with_categories` and
+  `ensure_url_protocol_registered_with_categories` in neo-desktop.
 
 ### Changed
 
@@ -40,6 +48,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   On Windows the dialog runs on a thread of its own, so a panic on the UI
   thread does not have its windows handle messages while the box is open.
   A panic after startup is logged as `PANIC`, not `STARTUP_PANIC`.
+- neo-winres reads the release channel from `NEO_RELEASE_CHANNEL`;
+  `NEOCRAFT_RELEASE_CHANNEL` is still read, with a warning. CompanyName and
+  LegalCopyright default to the building package's authors.
+- Linux `.desktop` files carry the categories the app gives, and none by
+  default, instead of `Game`.
+- An unnamed `TokioBridge` keeps Tokio's own thread names.
+- `common.about.website` is gone from neo-i18n.
+- Closing a collapse section or the save bar with the focus inside leaves
+  the focus with the section or gives it back to where it was; a press on
+  the ribbon's or the save bar's background no longer moves the focus.
 - The CI workflow builds with `--locked` and pins its actions to commit
   SHAs; the workspace states `rust-version = "1.100"`, which the guardrails
   check against `rust-toolchain.toml`.
@@ -72,6 +90,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   icon comes back after Explorer restarts.
 - The crash dialog says the app stopped unexpectedly, not that it failed to
   start, when the crash comes after the first window opened.
+- Theme file errors and network error hints name no particular product.
 - Locale tests no longer fail at random when run in parallel; several tests
   and guardrails that could not fail now can.
 
@@ -80,6 +99,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - neo-media's image cache checks the address of every connection, every
   redirect hop and every DNS answer included, and refuses more IPv6 forms
   that reach an internal address (6to4, NAT64, Teredo and others).
+- Behind a proxy, the image cache follows redirects itself and checks
+  where each hop's name resolves before requesting it; the default client
+  no longer refuses every image when the proxy runs on a local address.
 
 ## [0.1.1] - 2026-12-21
 

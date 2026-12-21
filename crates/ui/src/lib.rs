@@ -88,8 +88,8 @@ pub use motion::{
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use overlays::{
-    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu, Popover, Tooltip,
-    menu_picker, more_button, tooltip, track_open_row,
+    ContextMenuArea, ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu,
+    Popover, Tooltip, menu_picker, more_button, tooltip, track_open_row,
 };
 pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;

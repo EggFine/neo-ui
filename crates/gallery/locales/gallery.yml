@@ -442,7 +442,7 @@ sample:
   segmented_kinds:
     title:
       en: Kinds
-      zh-CN: 变体
+      zh-CN: 样式
     note:
       en: Small, separate buttons (the default, whose colour fades over), joined, and disabled.
       zh-CN: 小号、独立按钮（默认样式，选中时颜色渐变）、相连和禁用。
@@ -935,7 +935,7 @@ sample:
       zh-CN: 动效档位
     note:
       en: Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
-      zh-CN: 完整档全部动画都有，减少档只保留淡入淡出，关闭档直接切换。系统设置了减少动画时，完整档会自动降为减少档。
+      zh-CN: 完整档全部动画都有，减弱档只保留淡入淡出，关闭档直接切换。系统设置了减少动画时，完整档会自动降为减弱档。
 
   toast_kinds:
     title:

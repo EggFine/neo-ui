@@ -179,6 +179,7 @@ mod tests {
 
     #[gpui_kit::test]
     async fn a_group_is_said_once_as_loading(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         let window = open(cx).await;
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);

@@ -384,17 +384,14 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn a_screen_reader_hears_the_title_then_the_message() {
-        let _lock = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        rust_i18n::set_locale("zh-CN");
+        let locale = crate::test_locale("zh-CN");
         assert_eq!(Toast::error("磁盘已满").said().as_ref(), "磁盘已满");
         assert_eq!(
             Toast::error("磁盘已满").title("保存失败").said().as_ref(),
             "保存失败：磁盘已满"
         );
         assert_eq!(Toast::info("").title("已同步").said().as_ref(), "已同步");
-        rust_i18n::set_locale("en");
+        locale.set("en");
         assert_eq!(
             Toast::error("Disk full")
                 .title("Couldn't save")

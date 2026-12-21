@@ -249,6 +249,7 @@ fn choose(window: AnyWindowHandle, place: usize, cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn the_more_button_drops_its_menu_and_keeps_the_press_from_its_row(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
     let (window, harness) = open(Motion::Off, cx).await;
     cx.update_window(window, |_, window, cx| {
         assert_eq!(

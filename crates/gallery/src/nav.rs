@@ -289,8 +289,9 @@ mod tests {
 
     #[test]
     fn every_page_group_and_sample_has_words_in_both_languages() {
+        // Asked of the table itself: `t!` would quietly fall back to English.
+        let table = crate::_rust_i18n_backend();
         for locale in ["en", "zh-CN"] {
-            neo_i18n::set_locale(locale);
             let mut keys: Vec<String> = Vec::new();
             for page in Page::all() {
                 keys.push(format!("page.{}.title", page.id()));
@@ -304,8 +305,10 @@ mod tests {
                 keys.push(format!("sample.{id}.note"));
             }
             for key in keys {
-                let said = ui_text!(&key);
-                assert_ne!(said.as_ref(), key, "no {locale} words for {key}");
+                assert!(
+                    table.translate(locale, &key).is_some(),
+                    "no {locale} words for {key}"
+                );
             }
         }
     }

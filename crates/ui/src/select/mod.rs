@@ -231,6 +231,13 @@ impl<V: Clone + PartialEq + 'static> Select<V> {
     }
 }
 
+impl<V: Clone + PartialEq + 'static> crate::FieldControl for Select<V> {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
+        self
+    }
+}
+
 impl<V: Clone + PartialEq + 'static> Styled for Select<V> {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style

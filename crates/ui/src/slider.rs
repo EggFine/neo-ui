@@ -94,6 +94,13 @@ impl Slider {
     }
 }
 
+impl crate::FieldControl for Slider {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
+        self
+    }
+}
+
 impl Styled for Slider {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style

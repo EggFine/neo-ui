@@ -23,10 +23,12 @@ use neo_look::{
     radius_md,
 };
 
+use crate::arrows::{Along, move_focus};
 use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
 type ChooseHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shape {
@@ -261,12 +263,14 @@ impl Segmented {
         let on_click = self.on_click;
         let disabled = self.disabled;
         let mut choices = Vec::with_capacity(count);
+        let mut focuses = Vec::with_capacity(count);
 
         for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
             let is_chosen = Some(place) == chosen;
             let on_click = on_click.clone();
             let id = segment_id(&self.id, place);
             let (focus, ringed) = keyboard_focus(&id, window, cx);
+            focuses.push(focus.clone());
             let has_label = !choice.is_empty();
             let has_mark = mark.is_some();
 
@@ -352,6 +356,9 @@ impl Segmented {
 
         let measured_for_group = measured_rc;
         let mut group = ToggleGroup::new(self.id)
+            .on_key_down(move |event, window, cx| {
+                move_focus(&focuses, Along::Row, event, window, cx);
+            })
             .relative()
             .flex()
             .flex_shrink_0()
@@ -390,10 +397,12 @@ impl RenderOnce for Segmented {
         let fill_joined = joined && self.style.size.width.is_some();
         let last = self.choices.len().saturating_sub(1);
         let mut choices = Vec::with_capacity(self.choices.len());
+        let mut focuses = Vec::with_capacity(self.choices.len());
         for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
             let on_click = on_click.clone();
             let id = segment_id(&self.id, place);
             let (focus, ringed) = keyboard_focus(&id, window, cx);
+            focuses.push(focus.clone());
             let has_label = !choice.is_empty();
             let has_mark = mark.is_some();
             let shape = Outline {
@@ -434,7 +443,13 @@ impl RenderOnce for Segmented {
                 .when(has_label, |this| this.child(choice)),
             );
         }
+        // Each choice keeps its stop for Tab; the arrow keys also move between
+        // them, as in the kit's tabs and radio groups. Only the focus moves:
+        // Enter or Space chooses.
         let mut group = ToggleGroup::new(self.id)
+            .on_key_down(move |event, window, cx| {
+                move_focus(&focuses, Along::Row, event, window, cx);
+            })
             .flex()
             .flex_shrink_0()
             .items_center()
@@ -620,6 +635,7 @@ pub struct Choice {
     small: bool,
     dotted: bool,
     disabled: bool,
+    on_click: Option<ClickHandler>,
 }
 
 impl Choice {
@@ -632,7 +648,16 @@ impl Choice {
             small: false,
             dotted: false,
             disabled: false,
+            on_click: None,
         }
+    }
+
+    /// Called when it is pressed, by the pointer or by `Enter` or `Space`
+    /// while it has the focus, chosen already or not. A disabled choice is
+    /// not pressed.
+    pub fn on_click(mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
     }
 
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
@@ -701,6 +726,9 @@ impl RenderOnce for Choice {
             window,
             cx,
         )
+        .when_some(self.on_click, |this, on_click| {
+            this.on_change(move |_, event, window, cx| on_click(event, window, cx))
+        })
         .when(ringed, |this| this.focus_ring_style(window, cx))
         .when(has_label, |this| this.accessibility_label(self.label.clone()))
         .children(self.mark)
@@ -836,5 +864,121 @@ mod names {
             assert_eq!(window.find("density").label(), Some("紧凑"));
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
+        Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Segmented, segment_id};
+
+    /// Both shapes, and the choices made in them.
+    struct Choices {
+        chose: Rc<RefCell<Vec<(&'static str, usize)>>>,
+    }
+
+    impl Render for Choices {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (apart, trough) = (self.chose.clone(), self.chose.clone());
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Segmented::new("orientation")
+                        .child("纵向")
+                        .child("横向")
+                        .child("自动")
+                        .on_click(move |place, _, _| {
+                            apart.borrow_mut().push(("orientation", *place))
+                        }),
+                )
+                .child(
+                    Segmented::new("view")
+                        .trough()
+                        .child("列表")
+                        .child("网格")
+                        .on_click(move |place, _, _| trough.borrow_mut().push(("view", *place))),
+                )
+        }
+    }
+
+    fn focused(
+        group: &'static str,
+        place: usize,
+        window: AnyWindowHandle,
+        cx: &mut TestAppContext,
+    ) -> bool {
+        let id = segment_id(&ElementId::from(group), place);
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).focused() == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    async fn the_arrow_keys_move_between_the_choices(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let chose = Rc::new(RefCell::new(Vec::new()));
+        let log = chose.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(320.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Choices { chose: log }),
+                )
+            })
+            .await
+            .expect("open test window");
+        press("tab", window, cx);
+        assert!(focused("orientation", 0, window, cx));
+        press("right", window, cx);
+        assert!(focused("orientation", 1, window, cx));
+        press("left", window, cx);
+        press("left", window, cx);
+        assert!(
+            focused("orientation", 2, window, cx),
+            "round from the start"
+        );
+        assert!(chose.borrow().is_empty(), "moving chooses nothing");
+        press("space", window, cx);
+        press("home", window, cx);
+        assert!(focused("orientation", 0, window, cx));
+        // Each choice is still a stop for Tab, and the trough moves the same.
+        for _ in 0..3 {
+            press("tab", window, cx);
+        }
+        assert!(focused("view", 0, window, cx));
+        press("end", window, cx);
+        assert!(focused("view", 1, window, cx));
+        press("enter", window, cx);
+        assert_eq!(*chose.borrow(), [("orientation", 2), ("view", 1)]);
     }
 }

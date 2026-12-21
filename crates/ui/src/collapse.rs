@@ -21,6 +21,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BASE, Motion, ease_out_quint};
 
+use crate::keyboard_focus;
+
 #[derive(Clone, Copy, Debug)]
 struct CollapseMemory {
     initialized: bool,
@@ -330,9 +332,24 @@ impl RenderOnce for CollapsibleSection {
             window.request_animation_frame();
         }
 
+        // Closing with the focus in the body, which goes with it, gives the
+        // focus to the section itself, out of the Tab order: the next Tab
+        // goes on from there, to its header.
+        let (own_id, body_id) = (
+            ElementId::from((self.id.clone(), "focus")),
+            ElementId::from((self.id.clone(), "body-focus")),
+        );
+        let own_focus = keyboard_focus(&own_id, window, cx).0.tab_stop(false);
+        let body_focus = keyboard_focus(&body_id, window, cx).0.tab_stop(false);
+        if !self.open && body_focus.contains_focused(window, cx) {
+            let own_focus = own_focus.clone();
+            window.defer(cx, move |window, cx| own_focus.focus(window, cx));
+        }
+
         let reveal_id = ElementId::from((self.id.clone(), "reveal"));
         let body = sample.should_render.then(|| {
             let content = div()
+                .track_focus(&body_focus)
                 .w_full()
                 .flex()
                 .flex_col()
@@ -356,6 +373,7 @@ impl RenderOnce for CollapsibleSection {
             .role(Role::Group)
             .when_some(self.said, |root, said| root.aria_label(said))
             .test_support()
+            .track_focus(&own_focus)
             .flex()
             .flex_col()
             .children(self.header)
@@ -508,5 +526,98 @@ mod names {
             assert_eq!(details.label(), None);
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod focus {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::CollapsibleSection;
+    use crate::Button;
+
+    /// A button before a section whose body has a button that closes it.
+    struct Page {
+        open: bool,
+    }
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .child(Button::new("before").label("之前"))
+                .child(
+                    CollapsibleSection::new("advanced", self.open)
+                        .header(Button::new("advanced-toggle").label("高级选项"))
+                        .child(Button::new("done").label("完成").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.open = false;
+                                cx.notify();
+                            },
+                        ))),
+                )
+        }
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        for _ in 0..3 {
+            cx.run_until_parked();
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+        }
+    }
+
+    fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        cx.update_window(window, |_, window, _| {
+            window.try_find(id).and_then(|found| found.focused()) == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    #[gpui_kit::test]
+    async fn closing_with_the_focus_inside_leaves_it_with_the_section(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page { open: true }),
+                )
+            })
+            .await
+            .expect("open test window");
+        for _ in 0..3 {
+            press("tab", window, cx);
+        }
+        assert!(focused("done", window, cx), "Tab reaches the button inside");
+        press("enter", window, cx);
+        cx.update_window(window, |_, window, cx| {
+            assert!(window.try_find("done").is_none(), "the section closed");
+            assert!(window.focused(cx).is_some(), "the focus is not lost");
+        })
+        .expect("window is open");
+        assert!(focused("advanced", window, cx), "the section has it");
+        // Tab goes on from there, to the section's own header.
+        press("tab", window, cx);
+        assert!(focused("advanced-toggle", window, cx));
     }
 }

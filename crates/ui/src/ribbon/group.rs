@@ -19,6 +19,7 @@ use super::button::RibbonButton;
 use crate::Button;
 
 type Launch = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+pub(super) type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// Small controls stacked in the rows of a group's body, each child one row,
 /// as Word stacks cut, copy and the format painter. Three rows fill the
@@ -157,8 +158,14 @@ impl RibbonGroup {
             .into_any_element()
     }
 
-    /// The group folded into one large button that opens it.
-    pub(super) fn render_folded(self, cx: &App) -> AnyElement {
+    /// The group folded into one large button that opens it. Whether it is
+    /// open is the ribbon's, which closes it once a command has run.
+    pub(super) fn render_folded(
+        self,
+        shown: bool,
+        on_open_change: OpenChange,
+        cx: &App,
+    ) -> AnyElement {
         let id = self.element_id("-folded");
         let button_id = self.element_id("-fold");
         let label = self.label.clone();
@@ -175,6 +182,8 @@ impl RibbonGroup {
             .px_1p5()
             .child(
                 Popover::new(popover_id)
+                    .open(shown)
+                    .on_open_change(move |open, window, cx| on_open_change(open, window, cx))
                     .p_1()
                     .trigger(
                         RibbonButton::new(button_id, icon, label)

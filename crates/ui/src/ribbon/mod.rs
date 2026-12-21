@@ -48,8 +48,9 @@ use gpui_kit::*;
 use neo_look::{BODY, CONTROL_XS, FAST, RIBBON_BODY, RIBBON_LABEL, RIBBON_TAB, radius_md};
 
 use crate::motion::transition_color;
-use crate::{Button, ui_text};
+use crate::{Button, keyboard_focus, ui_text};
 use fit::{SharedFit, Widths};
+use group::OpenChange;
 
 type TabHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type AppHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -238,6 +239,15 @@ struct Peek {
     away: bool,
 }
 
+/// Which folded group's commands show, and whether the content has lost the
+/// focus since they opened, so that its getting it back, as after a command,
+/// closes them as it closes the panel.
+#[derive(Default)]
+struct FoldOpen {
+    group: Option<SharedString>,
+    away: bool,
+}
+
 /// What a tab looks like: a quiet pill under the pointer, the selected one
 /// underlined, a contextual one in the accent colour.
 struct TabLook {
@@ -357,85 +367,124 @@ impl Ribbon {
                 }
             });
 
-        let tabs = listed.into_iter().enumerate().map(|(ix, tab)| {
-            let selected = self.selected.as_ref() == Some(&tab.id);
-            let element_id = self.tab_id(&tab.id);
-            let hovered = window.use_keyed_state((element_id.clone(), "hover"), cx, |_, _| false);
-            let look = tab_look(tab.kind, selected, *hovered.read(cx), cx);
-            let text = transition_color((element_id.clone(), "fg"), look.text, FAST, window, cx);
-            let pill = transition_color((element_id.clone(), "pill"), look.pill, FAST, window, cx);
-            let click = Self::tab_click(
-                tab.id.clone(),
-                self.collapsed,
-                peek.clone(),
-                self.content_focus.clone(),
-                self.on_select.clone(),
-                self.on_collapse.clone(),
-            );
-            BaseTab::new(element_id)
-                .selected(selected)
-                .set_position(ix + 1, count)
-                .accessibility_label(tab.label.clone())
-                .relative()
-                .h_full()
-                .px_2p5()
-                .flex_shrink_0()
-                .whitespace_nowrap()
-                .text_size(BODY)
-                .line_height(relative(1.45))
-                .font_weight(if selected {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
-                .text_color(text)
-                .on_hover(move |over, _, cx| {
-                    hovered.update(cx, |hovered, cx| {
-                        if *hovered != *over {
-                            *hovered = *over;
-                            cx.notify();
-                        }
+        // Each tab sits in a slot whose focus holds the tab's, so that the tab
+        // the keyboard has moved to can be told and scrolled into view: the
+        // tabs scroll sideways when the window is too narrow for them.
+        let slots: Vec<FocusHandle> = listed
+            .iter()
+            .map(|tab| {
+                let slot = ElementId::from((self.tab_id(&tab.id), "slot"));
+                keyboard_focus(&slot, window, cx).0.tab_stop(false)
+            })
+            .collect();
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "tab-scroll"), cx, |_, _| {
+                ScrollHandle::new()
+            })
+            .read(cx)
+            .clone();
+        let reached = slots
+            .iter()
+            .position(|slot| slot.contains_focused(window, cx));
+        let shown = window.use_keyed_state((self.id.clone(), "tab-reached"), cx, |_, _| None);
+        if *shown.read(cx) != reached {
+            shown.update(cx, |shown, _| *shown = reached);
+            if let Some(ix) = reached
+                && window.last_input_was_keyboard()
+            {
+                scroll.scroll_to_item(ix);
+            }
+        }
+        let tabs = listed
+            .into_iter()
+            .zip(slots)
+            .enumerate()
+            .map(|(ix, (tab, slot))| {
+                let selected = self.selected.as_ref() == Some(&tab.id);
+                let element_id = self.tab_id(&tab.id);
+                let hovered =
+                    window.use_keyed_state((element_id.clone(), "hover"), cx, |_, _| false);
+                let look = tab_look(tab.kind, selected, *hovered.read(cx), cx);
+                let text =
+                    transition_color((element_id.clone(), "fg"), look.text, FAST, window, cx);
+                let pill =
+                    transition_color((element_id.clone(), "pill"), look.pill, FAST, window, cx);
+                let click = Self::tab_click(
+                    tab.id.clone(),
+                    self.collapsed,
+                    peek.clone(),
+                    self.content_focus.clone(),
+                    self.on_select.clone(),
+                    self.on_collapse.clone(),
+                );
+                let tab = BaseTab::new(element_id)
+                    .selected(selected)
+                    .set_position(ix + 1, count)
+                    .accessibility_label(tab.label.clone())
+                    .relative()
+                    .h_full()
+                    .px_2p5()
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
+                    .text_size(BODY)
+                    .line_height(relative(1.45))
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
                     })
-                })
-                .on_click(click)
-                .child(
-                    div()
-                        .absolute()
-                        .left_1()
-                        .right_1()
-                        .top_1()
-                        .bottom_1()
-                        .rounded(radius)
-                        .bg(pill),
-                )
-                .child(div().relative().child(tab.label.clone()))
-                .when_some(look.underline, |tab, colour| {
-                    tab.child(
+                    .text_color(text)
+                    .on_hover(move |over, _, cx| {
+                        hovered.update(cx, |hovered, cx| {
+                            if *hovered != *over {
+                                *hovered = *over;
+                                cx.notify();
+                            }
+                        })
+                    })
+                    .on_click(click)
+                    .child(
                         div()
                             .absolute()
-                            .bottom_0()
-                            .left_2()
-                            .right_2()
-                            .h(px(2.))
-                            .rounded_full()
-                            .bg(colour),
+                            .left_1()
+                            .right_1()
+                            .top_1()
+                            .bottom_1()
+                            .rounded(radius)
+                            .bg(pill),
                     )
-                })
-                .focus_visible(move |style| {
-                    style.shadow(vec![BoxShadow {
-                        color: ring,
-                        offset: point(px(0.), px(0.)),
-                        blur_radius: px(0.),
-                        spread_radius: px(2.),
-                        inset: true,
-                    }])
-                })
-        });
+                    .child(div().relative().child(tab.label.clone()))
+                    .when_some(look.underline, |tab, colour| {
+                        tab.child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .left_2()
+                                .right_2()
+                                .h(px(2.))
+                                .rounded_full()
+                                .bg(colour),
+                        )
+                    })
+                    .focus_visible(move |style| {
+                        style.shadow(vec![BoxShadow {
+                            color: ring,
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(0.),
+                            spread_radius: px(2.),
+                            inset: true,
+                        }])
+                    });
+                div().h_full().flex_shrink_0().track_focus(&slot).child(tab)
+            });
         let list = BaseTabs::new((self.id.clone(), "tabs"))
             .h_full()
+            .min_w_0()
             .flex()
             .flex_row()
             .items_center()
+            .overflow_x_scroll()
+            .track_scroll(&scroll)
             .children(tabs)
             .into_any_element();
         (app, list)
@@ -446,6 +495,8 @@ impl Ribbon {
         groups: Vec<RibbonGroup>,
         tab: SharedString,
         fit: &SharedFit,
+        fold_open: &Entity<FoldOpen>,
+        content: Option<FocusHandle>,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
@@ -469,6 +520,16 @@ impl Ribbon {
         };
         let orders: Vec<Option<usize>> = groups.iter().map(|group| group.fold_order).collect();
         let folded = fit::fold(room, &widths, &fit::fold_order(&orders));
+        // Commands that no longer show folded are closed, so that they do
+        // not open of themselves when their group folds again.
+        let open_group = fold_open.read(cx).group.clone();
+        let still_folded = groups
+            .iter()
+            .zip(&folded)
+            .any(|(group, folded)| *folded && open_group.as_ref() == Some(&group.id));
+        if open_group.is_some() && !still_folded {
+            fold_open.update(cx, |open, _| open.group = None);
+        }
         groups
             .into_iter()
             .zip(folded)
@@ -476,7 +537,13 @@ impl Ribbon {
                 let key = (tab.clone(), group.id.clone());
                 let fit = fit.clone();
                 let shown = if folded {
-                    group.render_folded(cx)
+                    let open = open_group.as_ref() == Some(&group.id);
+                    let on_open_change = Self::fold_open_change(
+                        group.id.clone(),
+                        fold_open.clone(),
+                        content.clone(),
+                    );
+                    group.render_folded(open, on_open_change, cx)
                 } else {
                     group.render_open(cx)
                 };
@@ -504,6 +571,29 @@ impl Ribbon {
                     .into_any_element()
             })
             .collect()
+    }
+
+    /// Opens or closes a folded group's commands as the pointer or Escape
+    /// asks, noting whether the content had the focus when they opened.
+    fn fold_open_change(
+        group: SharedString,
+        fold_open: Entity<FoldOpen>,
+        content: Option<FocusHandle>,
+    ) -> OpenChange {
+        Rc::new(move |open, window, cx| {
+            let away = content
+                .as_ref()
+                .is_none_or(|content| !content.contains_focused(window, cx));
+            fold_open.update(cx, |state, cx| {
+                if *open {
+                    state.group = Some(group.clone());
+                    state.away = away;
+                } else if state.group.as_ref() == Some(&group) {
+                    state.group = None;
+                }
+                cx.notify();
+            });
+        })
     }
 
     /// The fold button at the end of an open panel, or the pin at the end of
@@ -573,8 +663,36 @@ impl RenderOnce for Ribbon {
                 }
             });
         }
+        let fold_open = window.use_keyed_state((self.id.clone(), "fold-open"), cx, |_, _| {
+            FoldOpen::default()
+        });
+        if fold_open.read(cx).group.is_some()
+            && let Some(content) = &self.content_focus
+        {
+            let focused = content.contains_focused(window, cx);
+            fold_open.update(cx, |open, _| {
+                if !focused {
+                    open.away = true;
+                } else if open.away {
+                    open.group = None;
+                }
+            });
+        }
         let peeking = self.collapsed && peek.read(cx).open;
         let panel_shown = !self.collapsed || peeking;
+        // The focus the ribbon keeps for itself, out of the Tab order: where
+        // Escape leaves it, when the panel it closes had it and there is no
+        // content to give it back to.
+        let own_focus = keyboard_focus(&ElementId::from((self.id.clone(), "focus")), window, cx)
+            .0
+            .tab_stop(false);
+        let panel_focus = keyboard_focus(
+            &ElementId::from((self.id.clone(), "panel-focus")),
+            window,
+            cx,
+        )
+        .0
+        .tab_stop(false);
 
         let (app, tabs) = self.render_tabs(&peek, window, cx);
         let strip = div()
@@ -600,7 +718,8 @@ impl RenderOnce for Ribbon {
         let panel = panel_shown.then(|| {
             let groups = std::mem::take(&mut self.groups);
             let tab = self.selected.clone().unwrap_or_default();
-            let groups = Self::render_groups(groups, tab, &fit, window, cx);
+            let content = self.content_focus.clone();
+            let groups = Self::render_groups(groups, tab, &fit, &fold_open, content, window, cx);
             let fold = self.fold_button(peeking, &peek);
             let fit_for_room = fit.clone();
             div()
@@ -608,6 +727,9 @@ impl RenderOnce for Ribbon {
                 .role(Role::TabPanel)
                 .aria_label(selected_label)
                 .test_support()
+                .track_focus(&panel_focus)
+                // A press on the panel itself leaves the focus where it was.
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .relative()
                 .flex()
                 .flex_row()
@@ -659,9 +781,38 @@ impl RenderOnce for Ribbon {
         });
 
         let peek_for_close = peek.clone();
+        let peek_for_escape = peek.clone();
         let closes_on_focus = self.content_focus.is_some();
+        let content_for_escape = self.content_focus.clone();
+        let own_focus_for_escape = own_focus.clone();
         let mut ribbon = div()
             .id(self.id.clone())
+            .track_focus(&own_focus)
+            // A press on the ribbon itself leaves the focus where it was.
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            // Escape closes the panel shown for the moment, unless something
+            // opened from it, such as a menu, takes the key first, and gives
+            // the content the focus back, as Word does.
+            .when(peeking, |ribbon| {
+                ribbon.on_key_down(move |event, window, cx| {
+                    if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() {
+                        return;
+                    }
+                    peek_for_escape.update(cx, |peek, cx| {
+                        peek.open = false;
+                        cx.notify();
+                    });
+                    match &content_for_escape {
+                        Some(content) => window.focus(content, cx),
+                        // The panel goes, and its focus with it.
+                        None if panel_focus.contains_focused(window, cx) => {
+                            window.focus(&own_focus_for_escape, cx)
+                        }
+                        None => {}
+                    }
+                    cx.stop_propagation();
+                })
+            })
             .relative()
             .flex()
             .flex_col()

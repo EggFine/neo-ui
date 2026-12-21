@@ -19,8 +19,11 @@ use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::slider::SliderState;
-use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, StyledExt as _, ThemeStyled as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_i18n::{LOCALE_EN, LOCALE_ZH_CN, current_locale, normalize_locale};
@@ -31,7 +34,11 @@ use neo_look::{
 };
 
 use super::{neo_setting_named, neo_setting_row, neo_setting_stacked};
-use crate::{Button, Choice, CollapsibleSection, Segmented, Switch, fields, separator, slider};
+use crate::arrows::{Along, move_focus};
+use crate::{
+    Button, Choice, CollapsibleSection, Segmented, Switch, fields, keyboard_focus, separator,
+    slider,
+};
 
 /// Minimum measured content width (in rems) where setting labels and controls
 /// share a horizontal row, matching NCL's `appearance::ONE_LINE_FROM`.
@@ -621,15 +628,41 @@ struct ThemeCardPreview<'a> {
     roundness: Roundness,
 }
 
-fn render_theme_card(
+/// How the keyboard reaches a theme card: the focus its picture takes, and
+/// its place among the cards, which are one set of choices.
+struct ThemeCardFocus {
+    focus: FocusHandle,
+    ringed: bool,
+    place: usize,
+    count: usize,
+}
+
+/// One theme card as [`render_theme_card`] draws it.
+struct ThemeCard<'a> {
     preset_id: &'static str,
     label: SharedString,
-    preview: ThemeCardPreview<'_>,
+    preview: ThemeCardPreview<'a>,
     chosen: bool,
     dashed: bool,
     on_select: Option<NeoThemeSelectCallback>,
-    cx: &App,
-) -> Div {
+    keys: ThemeCardFocus,
+}
+
+/// The id a theme card's picture goes by, which takes the focus.
+fn theme_card_id(preset_id: &str) -> ElementId {
+    ElementId::Name(format!("neo-theme-{preset_id}").into())
+}
+
+fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: &App) -> Div {
+    let ThemeCard {
+        preset_id,
+        label,
+        preview,
+        chosen,
+        dashed,
+        on_select,
+        keys,
+    } = card_shown;
     let theme = cx.theme();
     let (primary, on_primary, strong, quiet, edge) = (
         theme.primary,
@@ -665,9 +698,26 @@ fn render_theme_card(
                     .hover(move |style| style.border_color(strong.opacity(0.25)))
             }
         })
+        // The card wears the ring, round its whole edge: its picture, which
+        // has the focus, is cut off by the card's rounded corners.
+        .when(keys.ringed, |this| this.focus_ring_style(window, cx))
         .child(
             div()
-                .id(ElementId::Name(format!("neo-theme-{preset_id}").into()))
+                .id(theme_card_id(preset_id))
+                // One of the set, the chosen one said both ways, as the
+                // colour picker's swatches are.
+                .role(Role::RadioButton)
+                .aria_label(label.clone())
+                .aria_toggled(if chosen {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+                .aria_selected(chosen)
+                .aria_position_in_set(keys.place + 1)
+                .aria_size_of_set(keys.count)
+                .test_support()
+                .track_focus(&keys.focus)
                 .w_full()
                 .cursor_pointer()
                 .child(render_theme_sketch_preview_from_sketch(
@@ -766,6 +816,37 @@ pub fn render_neo_appearance(
     let theme = cx.theme();
     let (strong, quiet) = (theme.foreground, theme.muted_foreground);
 
+    // The built-in cards and the custom one are one stop for `Tab`, entered
+    // on the chosen card, or else on the first; the arrow keys move between
+    // them, and `Enter` or `Space` chooses one.
+    let active_theme = state
+        .active_theme_id
+        .as_deref()
+        .unwrap_or_else(|| active_neo_theme_preset_id(&state.look));
+    let custom_preset = neo_look::custom_theme_preset();
+    let card_ids: Vec<&'static str> = neo_look::builtin_theme_presets()
+        .map(|preset| preset.id)
+        .chain([custom_preset.id])
+        .collect();
+    let card_focus: Vec<(FocusHandle, bool)> = card_ids
+        .iter()
+        .map(|id| keyboard_focus(&theme_card_id(id), window, cx))
+        .collect();
+    let card_stop = card_focus
+        .iter()
+        .position(|(focus, _)| focus.is_focused(window))
+        .or_else(|| card_ids.iter().position(|id| *id == active_theme))
+        .unwrap_or(0);
+    let card_count = card_ids.len();
+    let card_keys = |place: usize| ThemeCardFocus {
+        focus: card_focus[place].0.clone().tab_stop(place == card_stop),
+        ringed: card_focus[place].1,
+        place,
+        count: card_count,
+    };
+    let card_handles: Vec<FocusHandle> =
+        card_focus.iter().map(|(focus, _)| focus.clone()).collect();
+
     let wrap = |group: &'static str, content: Div| -> Div {
         match &callbacks.wrap_group {
             Some(wrapper) => wrapper(group, content, cx),
@@ -774,30 +855,38 @@ pub fn render_neo_appearance(
     };
 
     // 1. Themes (a preview card per built-in preset, the user's cards, the custom card & Import)
-    let active_theme = state
-        .active_theme_id
-        .as_deref()
-        .unwrap_or_else(|| active_neo_theme_preset_id(&state.look));
     let builtin_sketches = builtin_preset_sketches();
-    let mut cards_grid = div().grid().grid_cols(theme_cols).gap_3();
-    for (preset, preset_sketch) in neo_look::builtin_theme_presets().zip(builtin_sketches) {
-        cards_grid = cards_grid.child(render_theme_card(
-            preset.id,
-            neo_theme_preset_label(preset),
-            ThemeCardPreview {
+    let mut cards_grid = div()
+        .id("neo-theme-cards")
+        .role(Role::RadioGroup)
+        .aria_label(neo_i18n::text("common.appearance.themes.title"))
+        .grid()
+        .grid_cols(theme_cols)
+        .gap_3()
+        .on_key_down(move |event, window, cx| {
+            move_focus(&card_handles, Along::Both, event, window, cx);
+        });
+    for (place, (preset, preset_sketch)) in neo_look::builtin_theme_presets()
+        .zip(builtin_sketches)
+        .enumerate()
+    {
+        let shown = ThemeCard {
+            preset_id: preset.id,
+            label: neo_theme_preset_label(preset),
+            preview: ThemeCardPreview {
                 sketch: preset_sketch,
                 roundness: preset.roundness,
             },
-            active_theme == preset.id,
-            false,
-            callbacks.on_select_theme.clone(),
-            cx,
-        ));
+            chosen: active_theme == preset.id,
+            dashed: false,
+            on_select: callbacks.on_select_theme.clone(),
+            keys: card_keys(place),
+        };
+        cards_grid = cards_grid.child(render_theme_card(shown, window, cx));
     }
     for extra_card in state.extra_theme_cards {
         cards_grid = cards_grid.child(extra_card);
     }
-    let custom_preset = neo_look::custom_theme_preset();
     let custom_chosen = active_theme == NEO_THEME_CUSTOM_ID;
     let custom_preview = if custom_chosen {
         &state.look
@@ -805,18 +894,19 @@ pub fn render_neo_appearance(
         state.custom_theme_preview.as_ref().unwrap_or(&state.look)
     };
     let custom_sketch = cached_sketch_for_look(custom_preview);
-    cards_grid = cards_grid.child(render_theme_card(
-        custom_preset.id,
-        neo_theme_preset_label(custom_preset),
-        ThemeCardPreview {
+    let custom_card = ThemeCard {
+        preset_id: custom_preset.id,
+        label: neo_theme_preset_label(custom_preset),
+        preview: ThemeCardPreview {
             sketch: &custom_sketch,
             roundness: custom_preview.roundness(),
         },
-        custom_chosen,
-        true,
-        callbacks.on_select_theme.clone(),
-        cx,
-    ));
+        chosen: custom_chosen,
+        dashed: true,
+        on_select: callbacks.on_select_theme.clone(),
+        keys: card_keys(card_count - 1),
+    };
+    cards_grid = cards_grid.child(render_theme_card(custom_card, window, cx));
 
     let import_btn = callbacks.on_import_theme.map(|cb| {
         Button::new("neo-import-theme")
@@ -938,18 +1028,20 @@ pub fn render_neo_appearance(
             };
             div()
                 .id("neo-own-accent-btn")
-                .on_click(move |click: &ClickEvent, window, cx| {
-                    if let Some(cb) = &on_accent_custom {
-                        cb(Accent::Custom, click_reveal_origin(click), window, cx);
-                    }
-                })
                 .child(
                     Choice::new(
                         "neo-own-accent-choice",
                         neo_i18n::text("common.appearance.accent.custom"),
                     )
                     .dot(mark)
-                    .chosen(own_accent),
+                    .chosen(own_accent)
+                    // On the choice, which has the focus, so that `Enter`
+                    // and `Space` press it as a click does.
+                    .on_click(move |click, window, cx| {
+                        if let Some(cb) = &on_accent_custom {
+                            cb(Accent::Custom, click_reveal_origin(click), window, cx);
+                        }
+                    }),
                 )
                 .into_any_element()
         }
@@ -1014,12 +1106,11 @@ pub fn render_neo_appearance(
             } else {
                 div()
                     .id("neo-own-tone-btn")
-                    .on_click(move |click: &ClickEvent, window, cx| {
+                    .child(choice.on_click(move |click, window, cx| {
                         if let Some(cb) = &on_tone_custom {
                             cb(Tone::Custom, click_reveal_origin(click), window, cx);
                         }
-                    })
-                    .child(choice)
+                    }))
                     .into_any_element()
             }
         }
@@ -1472,5 +1563,160 @@ mod reveal {
         visual.update(|window, _| assert_eq!(pointer_reveal_origin(window), Some(spot)));
         visual.simulate_keystrokes("tab");
         visual.update(|window, _| assert_eq!(pointer_reveal_origin(window), None));
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role,
+        Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{
+        NeoAppearanceCallbacks, NeoAppearanceState, active_neo_theme_preset_id,
+        render_neo_appearance,
+    };
+
+    /// The Appearance page, and what its choices were asked to do.
+    struct Page {
+        chose: Rc<RefCell<Vec<String>>>,
+    }
+
+    impl Render for Page {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let (theme, accent, tone) =
+                (self.chose.clone(), self.chose.clone(), self.chose.clone());
+            let callbacks = NeoAppearanceCallbacks::new()
+                .on_select_theme(move |id, origin, _, _| {
+                    theme.borrow_mut().push(format!("theme {id} {origin:?}"))
+                })
+                .on_select_accent(move |accent_chosen, origin, _, _| {
+                    accent
+                        .borrow_mut()
+                        .push(format!("accent {accent_chosen:?} {origin:?}"))
+                })
+                .on_select_tone(move |tone_chosen, origin, _, _| {
+                    tone.borrow_mut()
+                        .push(format!("tone {tone_chosen:?} {origin:?}"))
+                });
+            let state = NeoAppearanceState::new(Look::default().with_motion(Motion::Off))
+                .content_width(px(900.));
+            div()
+                .w_full()
+                .child(render_neo_appearance(state, callbacks, window, cx))
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let chose = Rc::new(RefCell::new(Vec::new()));
+        let log = chose.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(960.), px(2400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Page { chose: log }),
+                )
+            })
+            .await
+            .expect("open test window");
+        (window, chose)
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+
+    fn focused(id: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        let id = gpui_kit::ElementId::Name(id.to_owned().into());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).focused() == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    /// Presses Tab until `id` has the focus, as someone at the keyboard does.
+    fn tab_to(id: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..60 {
+            if focused(id, window, cx) {
+                return;
+            }
+            press("tab", window, cx);
+        }
+        panic!("Tab never reached {id}");
+    }
+
+    #[gpui_kit::test]
+    async fn the_theme_cards_are_one_stop_the_arrows_move_through(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        let (window, chose) = open(cx).await;
+        let ids: Vec<&'static str> = neo_look::builtin_theme_presets()
+            .map(|preset| preset.id)
+            .collect();
+        let chosen = active_neo_theme_preset_id(&Look::default());
+        let at = ids
+            .iter()
+            .position(|id| *id == chosen)
+            .expect("the default look's theme is built in");
+        press("tab", window, cx);
+        assert!(
+            focused(&format!("neo-theme-{chosen}"), window, cx),
+            "Tab starts on the chosen theme"
+        );
+        cx.update_window(window, |_, window, _| {
+            let card = window.find(gpui_kit::ElementId::Name(
+                format!("neo-theme-{chosen}").into(),
+            ));
+            assert_eq!(card.role(), Some(Role::RadioButton));
+            assert_eq!(card.selected(), Some(true));
+            assert!(card.label().is_some_and(|label| !label.is_empty()));
+        })
+        .expect("window is open");
+        let next = ids[(at + 1) % ids.len()];
+        press("right", window, cx);
+        assert!(focused(&format!("neo-theme-{next}"), window, cx));
+        assert!(chose.borrow().is_empty(), "moving chooses nothing");
+        press("enter", window, cx);
+        assert_eq!(*chose.borrow(), [format!("theme {next} None")]);
+        // The custom card is the last of them.
+        press("end", window, cx);
+        assert!(focused("neo-theme-custom", window, cx));
+        // Tab leaves the set at once.
+        press("tab", window, cx);
+        assert!(
+            !ids.iter()
+                .any(|id| focused(&format!("neo-theme-{id}"), window, cx))
+        );
+    }
+
+    #[gpui_kit::test]
+    async fn the_own_accent_and_tone_are_pressed_from_the_keyboard(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        let (window, chose) = open(cx).await;
+        tab_to("neo-own-accent-choice", window, cx);
+        press("space", window, cx);
+        tab_to("neo-own-tone-choice", window, cx);
+        press("enter", window, cx);
+        assert_eq!(*chose.borrow(), ["accent Custom None", "tone Custom None"]);
     }
 }

@@ -157,6 +157,32 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   own while a drag nears an end. A multi-selectable list box to a screen
   reader. neo-look: `THUMB_GAP`, `THUMB_NUMBER`. On the gallery's new
   Thumbnails page.
+- `neo_ui::grid::DataGrid<D: GridDelegate>`, a spreadsheet's grid of cells
+  as Excel draws one, read-only for now: up to 1,048,576 rows by 16,384
+  columns (`AxisSizes`: one size for all but the few set, positions in
+  `f64`, exact past 2^24 px; 0 hides a line), frozen rows and columns,
+  merges, zoom, gridlines, headers, `GridPaper` (white paper in a dark
+  theme too) and a copied range's marquee. One element paints it and asks
+  the delegate only for the cells in view (`CellView`: text, `CellKind`,
+  `CellLook` with font, fill, alignment, wrap and `CellBorders`), with
+  Excel's text rules: numbers right, text left, logical values and errors
+  centred, text running on over empty neighbours, `#`s for a number too
+  wide. Excel's keys (arrows over hidden lines and out of merges, Shift,
+  Ctrl+arrows to the data's edge through `GridDelegate::data_edge`, Tab
+  and Enter round a selection, Home, Ctrl+Home past frozen panes, Ctrl+End,
+  Page Up and Down, Alt+Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A,
+  Delete, Shift+F10); clicks, Shift and Ctrl clicks, drags that scroll at
+  the edges both ways, the headers and the corner; header edges dragged to
+  resize and double-clicked to fit; the wheel eased, Shift+wheel sideways,
+  Ctrl+wheel to zoom. `GridSelection` (ranges, active cell, anchor),
+  `GridEvent` (`SelectionChanged`, `ColumnsResized`, `RowsResized`,
+  `ContextMenu`, `ZoomBy`), `view_state` and `restore` per sheet,
+  `hit_test`, `cell_bounds`, `a1_column`, `a1_cell`, `a1_range`. A grid to
+  a screen reader, with its counts, the active cell, the cells and headers
+  in view and what is selected. The delegate already has editing's places
+  (`edit_text`, `commit` with `CellCommit`, `copy`, `paste`, `clear`,
+  `formula_references`); editing in the cells comes later. neo-look:
+  `GRID_HEADER`. On the gallery's new Grid page.
 
 ### Changed
 

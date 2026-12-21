@@ -6,14 +6,13 @@
 //! the backstage its File tab opens.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::ribbon::{
     Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,
     RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,
 };
-use neo_ui::{Button, Checkbox};
+use neo_ui::{Button, Checkbox, DropdownMenu as _};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;

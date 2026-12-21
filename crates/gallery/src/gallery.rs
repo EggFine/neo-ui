@@ -25,8 +25,9 @@ use neo_ui::neo_chrome::{
 };
 use neo_ui::neo_settings::neo_chrome_row;
 use neo_ui::{
-    ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, RevealOrigin, SidebarFold,
-    SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut, reveal_should_run,
+    ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu, RevealOrigin,
+    SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut,
+    reveal_should_run,
 };
 
 use crate::nav::{GROUPS, Page, group_title};
@@ -86,6 +87,8 @@ pub struct Gallery {
     pub(crate) menu_said: SharedString,
     pub(crate) menu_sort: usize,
     pub(crate) menu_view: usize,
+    pub(crate) point_menu: Option<PointMenu>,
+    pub(crate) point_said: SharedString,
     pub(crate) popover_hidden: bool,
     pub(crate) popover_sizes: bool,
     pub(crate) popover_open: bool,
@@ -95,6 +98,7 @@ pub struct Gallery {
     pub(crate) saving: bool,
     pub(crate) just_saved: bool,
     pub(crate) deleted: bool,
+    pub(crate) close_answer: Option<&'static str>,
     pub(crate) advanced_open: bool,
     pub(crate) card: usize,
     pub(crate) warm: bool,
@@ -210,6 +214,8 @@ impl Gallery {
             menu_said: "—".into(),
             menu_sort: 0,
             menu_view: 0,
+            point_menu: None,
+            point_said: "—".into(),
             popover_hidden: false,
             popover_sizes: true,
             popover_open: false,
@@ -219,6 +225,7 @@ impl Gallery {
             saving: false,
             just_saved: false,
             deleted: false,
+            close_answer: None,
             advanced_open: false,
             card: 0,
             warm: false,

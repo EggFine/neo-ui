@@ -6,10 +6,10 @@ h_flex()
         RibbonButton::new("big-margins", IconName::Proportions, "页边距")
             .caret()
             .dropdown_menu(|menu, _, _| {
-                menu.item(PopupMenuItem::new("常规"))
-                    .item(PopupMenuItem::new("窄"))
+                menu.item("常规")
+                    .item("窄")
                     .separator()
-                    .item(PopupMenuItem::new("自定义页边距…"))
+                    .item("自定义页边距…")
             }),
     )
     .child(
@@ -17,8 +17,7 @@ h_flex()
             .large()
             .arrow_label("粘贴选项")
             .menu(|menu, _, _| {
-                menu.item(PopupMenuItem::new("保留源格式"))
-                    .item(PopupMenuItem::new("只保留文本"))
+                menu.item("保留源格式").item("只保留文本")
             }),
     )
     .child(
@@ -26,11 +25,11 @@ h_flex()
             .child(
                 RibbonSplitButton::new("small-colour", IconName::Baseline, "字体颜色")
                     .arrow_label("字体颜色选项")
-                    .menu(|menu, _, _| menu.item(PopupMenuItem::new("红色")).item(PopupMenuItem::new("蓝色"))),
+                    .menu(|menu, _, _| menu.item("红色").item("蓝色")),
             )
             .child(
                 RibbonSplitButton::new("small-highlight", IconName::Highlighter, "文本突出显示颜色")
                     .arrow_label("突出显示颜色选项")
-                    .menu(|menu, _, _| menu.item(PopupMenuItem::new("黄色")).item(PopupMenuItem::new("无颜色"))),
+                    .menu(|menu, _, _| menu.item("黄色").item("无颜色")),
             ),
     )

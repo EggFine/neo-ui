@@ -219,7 +219,7 @@ impl Page {
             }
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",
             Page::Menu => {
-                "use neo_ui::{\n    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem,\n    menu_picker, more_button,\n};"
+                "use neo_ui::{\n    ContextMenuExt as _, DropdownMenu as _, Menu, MenuItem, PointMenu,\n    menu_picker, more_button,\n};"
             }
             Page::Tooltip => "use neo_ui::{Tooltip, tooltip};",
             Page::Popover => "use neo_ui::Popover;",
@@ -228,7 +228,7 @@ impl Page {
             Page::States => {
                 "use neo_ui::{ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert};"
             }
-            Page::Saving => "use neo_ui::{Confirm, SaveBar};",
+            Page::Saving => "use neo_ui::{Confirm, Question, SaveBar};",
             Page::Form => {
                 "use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};\nuse neo_ui::{field, field_set, fields};"
             }
@@ -237,7 +237,7 @@ impl Page {
                 "use neo_ui::neo_chrome::{\n    NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,\n    render_neo_entity_header, render_neo_hero_banner, render_open_section_header,\n};"
             }
             Page::Ribbon => {
-                "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};"
+                "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::DropdownMenu as _;"
             }
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"

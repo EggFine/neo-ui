@@ -35,6 +35,11 @@ pub enum Page {
     Ribbon,
     Metrics,
     About,
+
+    Toast,
+    Dialog,
+    Spinner,
+    Skeleton,
 }
 
 /// A run of pages under one heading in the sidebar.
@@ -70,6 +75,10 @@ pub const GROUPS: &[Group] = &[
     Group {
         id: "status",
         pages: &[Page::Progress, Page::Tags, Page::States, Page::Saving],
+    },
+    Group {
+        id: "feedback",
+        pages: &[Page::Toast, Page::Dialog, Page::Spinner, Page::Skeleton],
     },
     Group {
         id: "layout",
@@ -113,6 +122,11 @@ impl Page {
             Page::Ribbon => "ribbon",
             Page::Metrics => "metrics",
             Page::About => "about",
+
+            Page::Toast => "toast",
+            Page::Dialog => "dialog",
+            Page::Spinner => "spinner",
+            Page::Skeleton => "skeleton",
         }
     }
 
@@ -145,6 +159,11 @@ impl Page {
             Page::Ribbon => Lucide::PanelTop,
             Page::Metrics => Lucide::Activity,
             Page::About => Lucide::Info,
+
+            Page::Toast => Lucide::Bell,
+            Page::Dialog => Lucide::AppWindow,
+            Page::Spinner => Lucide::LoaderCircle,
+            Page::Skeleton => Lucide::SquareDashed,
         }
     }
 
@@ -205,6 +224,13 @@ impl Page {
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"
             }
+
+            Page::Toast => "use neo_ui::Toast;\nuse gpui_kit::component::WindowExt as _;",
+            Page::Dialog => {
+                "use neo_ui::{Dialog, DialogFooter};\nuse gpui_kit::component::WindowExt as _;"
+            }
+            Page::Spinner => "use neo_ui::Spinner;",
+            Page::Skeleton => "use neo_ui::{Skeleton, SkeletonGroup};",
         })
     }
 

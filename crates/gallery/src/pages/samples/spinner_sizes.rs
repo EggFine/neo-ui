@@ -1,0 +1,8 @@
+h_flex()
+    .items_center()
+    .gap_6()
+    .child(Spinner::new("spin-xs").xsmall())
+    .child(Spinner::new("spin-sm").small())
+    .child(Spinner::new("spin-md"))
+    .child(Spinner::new("spin-lg").large())
+    .child(Spinner::new("spin-accent").color(cx.theme().primary))

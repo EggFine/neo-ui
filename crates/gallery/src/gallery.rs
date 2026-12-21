@@ -103,6 +103,12 @@ pub struct Gallery {
     pub(crate) backstage_page: SharedString,
     pub(crate) backstage_focus: FocusHandle,
 
+    pub(crate) undone: usize,
+    pub(crate) album: SharedString,
+    pub(crate) album_name: Entity<InputState>,
+    pub(crate) answer: SharedString,
+    pub(crate) rows_loading: bool,
+
     _subscriptions: Vec<Subscription>,
 }
 
@@ -214,6 +220,13 @@ impl Gallery {
             backstage_open: true,
             backstage_page: "open".into(),
             backstage_focus: cx.focus_handle(),
+
+            undone: 0,
+            album: "春游".into(),
+            album_name: cx.new(|cx| InputState::new(window, cx).default_value("春游")),
+            answer: SharedString::default(),
+            rows_loading: true,
+
             _subscriptions: subscriptions,
         }
     }

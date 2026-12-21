@@ -1,0 +1,19 @@
+// Shaped like a profile card: its picture, its name, a line under it.
+SkeletonGroup::new("profile-loading")
+    .flex_row()
+    .items_center()
+    .gap_3()
+    .w(rems(20.))
+    .child(
+        Skeleton::new()
+            .size_12()
+            .flex_shrink_0()
+            .rounded(radius_lg(cx)),
+    )
+    .child(
+        v_flex()
+            .flex_1()
+            .gap_1p5()
+            .child(Skeleton::new().h_3p5().w_32().rounded(radius_sm(cx)))
+            .child(Skeleton::new().h_3().w_24().rounded(radius_sm(cx))),
+    )

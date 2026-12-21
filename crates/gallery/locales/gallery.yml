@@ -43,6 +43,10 @@ nav:
       en: App shell
       zh-CN: 应用外壳
 
+    feedback:
+      en: Feedback
+      zh-CN: 反馈
+
 home:
   intro:
     en: "neo-ui is a desktop UI layer on GPUI Kit: controls, theming, desktop integration and wording shared by several apps. Every page here shows a piece live, with the code that draws it underneath; copy the code into your own view and it works the same."
@@ -234,6 +238,35 @@ page:
     summary:
       en: The About page the apps share, filled in for this gallery.
       zh-CN: 各应用共用的“关于”页，这里填的是本展示程序自己的信息。
+
+  toast:
+    title:
+      en: Toasts
+      zh-CN: 通知
+    summary:
+      en: A short word in the corner about something that happened, which needs no answer. It can carry one action, such as Undo.
+      zh-CN: 在窗口角上简短地说一件已经发生的事，不需要回答，最多带一个操作，比如“撤销”。
+  dialog:
+    title:
+      en: Dialogs
+      zh-CN: 对话框
+    summary:
+      en: A short form or a choice that has to be answered before going on. Details and lists open in the page instead.
+      zh-CN: 一个简短的表单或者一个必须先回答的选择。详情和列表直接在页面里展开，不放进对话框。
+  spinner:
+    title:
+      en: Spinners
+      zh-CN: 加载圈
+    summary:
+      en: Something is under way and nobody knows how long it takes. Next to text it says what it waits for.
+      zh-CN: 有事正在进行，而且不知道要多久。放在文字旁边时，说明在等什么。
+  skeleton:
+    title:
+      en: Skeletons
+      zh-CN: 骨架屏
+    summary:
+      en: The shape of what is still loading, so that nothing jumps when it arrives.
+      zh-CN: 先画出还在加载的内容的轮廓，内容到了以后页面不会跳动。
 
 sample:
   tokens_colours:
@@ -670,6 +703,63 @@ sample:
     note:
       en: Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
       zh-CN: 完整档全部动画都有，减少档只保留淡入淡出，关闭档直接切换。系统设置了减少动画时，完整档会自动降为减少档。
+
+  toast_kinds:
+    title:
+      en: Four kinds
+      zh-CN: 四种通知
+    note:
+      en: Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
+      zh-CN: 成功、提示、警告、失败，各有自己的图标。消息是细节时，在上面加一行标题。同一条通知再发一次，会替换还在显示的那条，不会叠一摞。
+  toast_action:
+    title:
+      en: With an action
+      zh-CN: 带一个操作
+    note:
+      en: A toast with an action stays until it is closed. The action runs once and closes the toast; .autohide(true) lets it go after a few seconds anyway.
+      zh-CN: 带操作的通知会一直留着，直到被关掉。操作只运行一次，然后关闭通知。想让它几秒后自己消失，加 .autohide(true)。
+  dialog_form:
+    title:
+      en: A short form
+      zh-CN: 简短的表单
+    note:
+      en: Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
+      zh-CN: 输入框的状态要在打开前建好，对话框每次绘制时只读取它。DialogFooter 把“取消”放在回答前面。
+  dialog_choice:
+    title:
+      en: A choice
+      zh-CN: 让用户选择
+    note:
+      en: The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
+      zh-CN: 有破坏性的回答单独放在开头。几个回答分量相同时，回车不替用户选。
+  spinner_sizes:
+    title:
+      en: Sizes
+      zh-CN: 尺寸
+    note:
+      en: Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+      zh-CN: 特小号配说明文字，小号配正文，默认尺寸用在页面的一块区域，大号用在整页。不设颜色时，跟周围文字的颜色一致。
+  spinner_label:
+    title:
+      en: With a label
+      zh-CN: 带说明
+    note:
+      en: The label says what it waits for, in quieter text sized to the spinner. A screen reader hears the label; without one it hears "Loading".
+      zh-CN: 说明文字写清楚在等什么，颜色浅一些，字号跟着加载圈的尺寸走。读屏会念出说明，没有说明时念“正在加载”。
+  skeleton_card:
+    title:
+      en: Shapes of a card
+      zh-CN: 卡片的轮廓
+    note:
+      en: Size and round each shape like what it stands for. The group says "Loading" once for all of them.
+      zh-CN: 每块轮廓按它代表的内容定大小和圆角。整组只告诉读屏一次“正在加载”。
+  skeleton_rows:
+    title:
+      en: Rows
+      zh-CN: 列表行
+    note:
+      en: Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
+      zh-CN: 占位行和真正的行一样高，内容到了以后页面不会移动。
 
 motion:
   how:

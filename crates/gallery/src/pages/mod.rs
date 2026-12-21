@@ -6,6 +6,8 @@
 //! `include!` and shows it with `include_str!`, so the code on screen is the
 //! code that drew what is above it.
 
+mod feedback;
+
 mod input;
 mod layout;
 mod motion;
@@ -52,6 +54,11 @@ pub fn render(
         Page::Ribbon => gallery.ribbon_samples(cx),
         Page::Metrics => gallery.metric_samples(cx),
         Page::About => gallery.about_samples(window, cx),
+
+        Page::Toast => gallery.toast_samples(cx),
+        Page::Dialog => gallery.dialog_samples(cx),
+        Page::Spinner => gallery.spinner_samples(cx),
+        Page::Skeleton => gallery.skeleton_samples(cx),
     };
     v_flex()
         .w_full()

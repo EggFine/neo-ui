@@ -9,14 +9,13 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, RIBBON_BODY, RIBBON_LABEL, RIBBON_LAUNCHER, RIBBON_ROW};
 
 use super::button::RibbonButton;
-use crate::Button;
+use crate::{Button, Popover};
 
 type Launch = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub(super) type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;

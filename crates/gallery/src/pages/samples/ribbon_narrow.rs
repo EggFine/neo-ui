@@ -10,7 +10,19 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
         .group(
             RibbonGroup::new("font", "字体").icon(IconName::Type).child(
                 ribbon_rows()
-                    .child(ribbon_row().child(div().w(rems(9.)).child(neo_ui::select_compact(&self.fruit, cx))))
+                    .child(
+                        ribbon_row().child(
+                            Select::new("narrow-fruit", self.fruits.clone())
+                                .selected(Some(self.fruit.clone()))
+                                .size(SelectSize::Compact)
+                                .accessibility_label("水果")
+                                .on_change(cx.listener(|this, fruit: &SharedString, _, cx| {
+                                    this.fruit = fruit.clone();
+                                    cx.notify();
+                                }))
+                                .w(rems(9.)),
+                        ),
+                    )
                     .child(
                         ribbon_row()
                             .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip("加粗"))

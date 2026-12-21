@@ -22,10 +22,10 @@ mod tests;
 mod tooltip;
 
 pub use menu::{
-    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu, menu_picker,
-    more_button, track_open_row,
+    ContextMenuArea, ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu,
+    menu_picker, more_button, track_open_row,
 };
-pub use popover::Popover;
+pub use popover::{Popover, PopoverPanel};
 pub use tooltip::{Tooltip, tooltip};
 
 use std::time::Duration;

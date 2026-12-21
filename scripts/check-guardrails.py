@@ -36,10 +36,13 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      `PRODUCT_NAME_COMPAT` lists the old wire names kept so that older files and builds
      keep working.
  13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no `pub fn`, `pub struct`,
-     `pub enum` or `pub trait` signature in `crates/ui` names one of the kit's component state or
-     event types (`KIT_API_TYPES`, such as `SelectState`, `SliderValue`, `IndexPath`); apps reach
-     neo-ui's controls through its own types. `KIT_API_ALLOWED` lists today's signatures that
-     still do, until the API unification takes them out.
+     `pub enum` or `pub trait` signature in `crates/ui` names one of the kit's component state,
+     event or component types (`KIT_API_TYPES`, such as `SelectState`, `SliderValue`, `PopupMenu`,
+     `DialogId`); apps reach neo-ui's controls through its own types. A kit type that neo-ui
+     re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`, such as
+     `neo_ui::input::InputState`) is part of neo-ui's API and may be named. `KIT_API_ALLOWED`
+     lists the deprecated shims that still name one until they go in 0.3; each must be
+     `#[deprecated]`.
  14. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
@@ -149,9 +152,10 @@ PRODUCT_NAME_COMPAT = {
     "crates/winres/src/format.rs": ("NEOCRAFT_RELEASE_CHANNEL",),
 }
 
-# The kit's component state and event types (`gpui_kit::base::*`, `gpui_kit::component::*`), which
-# `--strict-no-kit-in-api` keeps out of the signatures of neo-ui's public items. Names neo-ui gives
-# types of its own (`CheckboxState`) are left out.
+# The kit's component state and event types (`gpui_kit::base::*`, `gpui_kit::component::*`), and
+# the kit components neo-ui wraps whose names are the kit's alone, which `--strict-no-kit-in-api`
+# keeps out of the signatures of neo-ui's public items. Names neo-ui gives types of its own
+# (`CheckboxState`, `Select`, `Slider`, `Popover`) are left out.
 KIT_API_TYPES = (
     "SelectState", "SelectEvent", "SearchableVec", "SearchableListState", "IndexPath",
     "SliderState", "SliderEvent", "SliderValue",
@@ -162,22 +166,22 @@ KIT_API_TYPES = (
     "TimeFieldState", "TimeFieldEvent", "TreeState", "TreeEvent", "TabGroupEvent",
     "OtpState", "OtpEvent", "ResizableState", "ResizablePanelEvent", "DockState", "DockEvent",
     "PopoverState", "NavStackState", "NavStackEvent", "CarouselState", "CarouselEvent",
+    "PopupMenu", "PopupMenuItem", "ContextMenu", "DialogId", "Notification",
 )
 KIT_API_TYPES_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(KIT_API_TYPES) + r")(?![A-Za-z0-9_])")
 # A public item (`pub fn`, `pub struct`, `pub enum`, `pub trait`, not `pub(crate)`) and its name.
 PUB_API_ITEM_RE = re.compile(
     r"(?<![A-Za-z0-9_])pub\s+(?:(?:const|async|unsafe)\s+)*(fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)"
 )
-# Signatures that name a kit type today, by file and item: the API unification
-# (`neo-ui-plans/api-unification.md`, steps N1/N2) moves them behind neo-ui's own types or
-# re-exports, and takes each entry out as it goes. Add none: a new public item takes neo-ui types.
+# Kit types neo-ui re-exports under paths of its own (`pub use gpui_kit::...` in `crates/ui`), with
+# what they are re-exported as: the kit's foundation that neo-ui's API is built on, which a
+# signature may name.
+PUB_USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])pub\s+use\s+gpui_kit::([^;]*);")
+# Deprecated shims that still name a kit type, by file and item: they go in 0.3, with the kit types
+# their signatures name. Each one must be `#[deprecated]`; add none that is not.
 KIT_API_ALLOWED = {
-    "crates/ui/src/input.rs": ("new",),
-    "crates/ui/src/search_field.rs": ("new",),
-    "crates/ui/src/overlays/popover.rs": ("content",),
     "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
     "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/neo_settings/chrome.rs": ("search_input",),
     "crates/ui/src/neo_settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
 }
 
@@ -1478,12 +1482,57 @@ def pub_item_signature(code: str, start: int) -> str:
     return code[start:]
 
 
+def private_tuple_fields_dropped(signature: str) -> str:
+    """A tuple struct's signature without its fields when none of them is `pub`: they are not API."""
+    open_at = signature.find("(")
+    if open_at == -1:
+        return signature
+    depth = 0
+    for k in range(open_at, len(signature)):
+        if signature[k] == "(":
+            depth += 1
+        elif signature[k] == ")":
+            depth -= 1
+            if depth == 0:
+                fields = signature[open_at + 1 : k]
+                if re.search(r"(?<![A-Za-z0-9_])pub(?![A-Za-z0-9_])", fields):
+                    return signature
+                return signature[:open_at] + signature[k + 1 :]
+    return signature
+
+
+def kit_reexports(parsed_files: list[ParsedRustFile]) -> set[str]:
+    """The names under which neo-ui re-exports kit types: `pub use gpui_kit::a::B;`, `::{B, C as D}`."""
+    names: set[str] = set()
+    for pf in parsed_files:
+        if pf.is_test_only or pf.crate_name != "ui":
+            continue
+        for m in PUB_USE_KIT_RE.finditer(pf.prod_code_only):
+            tree = m.group(1)
+            leaves = tree[tree.index("{") + 1 : tree.rindex("}")].split(",") if "{" in tree else [tree]
+            for leaf in leaves:
+                leaf = leaf.strip()
+                if not leaf:
+                    continue
+                parts = leaf.split()
+                name = parts[-1] if len(parts) == 3 and parts[1] == "as" else leaf.split("::")[-1]
+                names.add(name.strip())
+    return names
+
+
+def is_deprecated_item(code: str, start: int) -> bool:
+    """Whether the item at `start` carries `#[deprecated]` among the attributes right before it."""
+    before = max(code.rfind(mark, 0, start) for mark in ";{}")
+    return re.search(r"#\s*\[\s*deprecated\b", code[before + 1 : start]) is not None
+
+
 def check_no_kit_in_api(
     parsed_files: list[ParsedRustFile], errors: list[str], warnings: list[str], *, strict: bool
 ) -> None:
-    """neo-ui's public items name none of the kit's component state or event types."""
+    """neo-ui's public items name none of the kit's component types it does not re-export."""
     found: list[str] = []
     allowed_hits: set[tuple[str, str]] = set()
+    reexported = kit_reexports(parsed_files)
     scanned = 0
     for pf in parsed_files:
         if pf.is_test_only or pf.crate_name != "ui":
@@ -1493,16 +1542,25 @@ def check_no_kit_in_api(
         allowed = KIT_API_ALLOWED.get(pf.rel, ())
         for m in PUB_API_ITEM_RE.finditer(code):
             signature = pub_item_signature(code, m.start())
-            kit_types = sorted(set(KIT_API_TYPES_RE.findall(signature)))
+            if m.group(1) == "struct":
+                signature = private_tuple_fields_dropped(signature)
+            kit_types = sorted(set(KIT_API_TYPES_RE.findall(signature)) - reexported)
             if not kit_types:
                 continue
+            lineno = code.count("\n", 0, m.start()) + 1
             if m.group(2) in allowed:
                 allowed_hits.add((pf.rel, m.group(2)))
+                if not is_deprecated_item(code, m.start()):
+                    found.append(
+                        f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` is listed in "
+                        f"KIT_API_ALLOWED but not `#[deprecated]`; only deprecated shims may name "
+                        f"{', '.join(kit_types)}"
+                    )
                 continue
-            lineno = code.count("\n", 0, m.start()) + 1
             found.append(
                 f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` names "
-                f"{', '.join(kit_types)}; take neo-ui's own types instead"
+                f"{', '.join(kit_types)}; take neo-ui's own types instead, or re-export the kit's "
+                f"under a neo-ui path"
             )
     # An entry whose item no longer names a kit type (or is gone) comes off the list.
     for rel, names in KIT_API_ALLOWED.items():
@@ -1513,8 +1571,9 @@ def check_no_kit_in_api(
         (errors if strict else warnings).extend(found)
     else:
         print(
-            f"[ok] kit-in-api check: {scanned} neo-ui files, no new public item names a kit state or "
-            f"event type ({len(allowed_hits)} listed in KIT_API_ALLOWED)"
+            f"[ok] kit-in-api check: {scanned} neo-ui files, no public item names a kit type neo-ui does "
+            f"not re-export ({len(reexported)} re-exported; {len(allowed_hits)} deprecated shims listed "
+            f"in KIT_API_ALLOWED)"
         )
 
 

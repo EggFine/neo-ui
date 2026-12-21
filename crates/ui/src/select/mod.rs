@@ -23,6 +23,7 @@ mod tests;
 mod typeahead;
 
 pub use combobox::{ComboBox, ComboFilter};
+#[allow(deprecated)]
 pub use kit::{select, select_compact, select_small};
 
 use std::rc::Rc;

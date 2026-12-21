@@ -10,13 +10,12 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_TILE};
 
-use crate::{Button, ui_text};
+use crate::{Button, Popover, ui_text};
 
 type Preview = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -214,11 +213,9 @@ impl RenderOnce for RibbonGallery {
                         .px_0()
                         .h(RIBBON_BODY),
                 )
-                .content(move |_, window, cx| {
-                    let popover = cx.entity().downgrade();
-                    let close: Then = Rc::new(move |window, cx| {
-                        let _ = popover.update(cx, |state, cx| state.dismiss(window, cx));
-                    });
+                .content(move |panel, window, cx| {
+                    let panel = panel.clone();
+                    let close: Then = Rc::new(move |window, cx| panel.dismiss(window, cx));
                     let tiles: Vec<Button> = items
                         .iter()
                         .map(|item| {

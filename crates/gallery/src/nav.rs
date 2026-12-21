@@ -213,18 +213,14 @@ impl Page {
             Page::Button => "use neo_ui::{Button, CopyButton, DropdownMenu as _, MenuItem};",
             Page::Toggles => "use neo_ui::{Checkbox, Switch};",
             Page::Segmented => "use neo_ui::{Choice, Segmented};",
-            Page::Slider => {
-                "use neo_ui::slider;\nuse gpui_kit::component::slider::{SliderEvent, SliderState};"
-            }
+            Page::Slider => "use neo_ui::Slider;",
             Page::Zoom => "use neo_ui::ZoomControl;",
             Page::Colour => "use neo_ui::{ColourPicked, ColourPicker};",
             Page::Input => {
                 "use neo_ui::{Input, Textarea};\nuse gpui_kit::base::input::{InputState, TextareaState};"
             }
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
-            Page::Select => {
-                "use neo_ui::{Select, SelectOption, SelectSize};\nuse neo_ui::{select, select_small};\nuse gpui_kit::component::select::SelectState;"
-            }
+            Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",
             Page::Menu => {
@@ -246,7 +242,7 @@ impl Page {
                 "use neo_ui::neo_chrome::{\n    NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,\n    render_neo_entity_header, render_neo_hero_banner, render_open_section_header,\n};"
             }
             Page::Ribbon => {
-                "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::DropdownMenu as _;"
+                "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"
             }
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"

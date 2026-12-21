@@ -36,8 +36,8 @@ use neo_look::{
 use super::{neo_setting_named, neo_setting_row, neo_setting_stacked};
 use crate::arrows::{Along, move_focus};
 use crate::{
-    Button, Choice, CollapsibleSection, RevealOrigin, Segmented, Switch, fields, keyboard_focus,
-    separator, slider,
+    Button, Choice, CollapsibleSection, RevealOrigin, Segmented, Slider, Switch, fields,
+    keyboard_focus, separator,
 };
 
 /// Minimum measured content width (in rems) where setting labels and controls
@@ -354,7 +354,15 @@ pub struct NeoAppearanceState<'a> {
     pub mica_supported: bool,
     pub win11_22h2_supported: bool,
     pub supports_picture_backdrop: bool,
+    #[deprecated(
+        since = "0.2.0",
+        note = "use NeoAppearanceCallbacks::on_backdrop_strength_change"
+    )]
     pub backdrop_strength_slider: Option<&'a Entity<SliderState>>,
+    #[deprecated(
+        since = "0.2.0",
+        note = "use NeoAppearanceCallbacks::on_backdrop_blur_change"
+    )]
     pub backdrop_blur_slider: Option<&'a Entity<SliderState>>,
     pub backdrop_picture_slot: Option<AnyElement>,
     pub content_width: Option<Pixels>,
@@ -362,6 +370,7 @@ pub struct NeoAppearanceState<'a> {
 }
 
 impl<'a> NeoAppearanceState<'a> {
+    #[allow(deprecated)]
     pub fn new(look: Look) -> Self {
         let backdrop_kind = look.backdrop_kind();
         let backdrop_strength = look
@@ -459,11 +468,23 @@ impl<'a> NeoAppearanceState<'a> {
         self
     }
 
+    /// The kit's slider over `state` for the backdrop's strength.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use NeoAppearanceCallbacks::on_backdrop_strength_change; the slider stands at `backdrop`'s strength"
+    )]
+    #[allow(deprecated)]
     pub fn backdrop_strength_slider(mut self, state: &'a Entity<SliderState>) -> Self {
         self.backdrop_strength_slider = Some(state);
         self
     }
 
+    /// The kit's slider over `state` for the backdrop picture's blur.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use NeoAppearanceCallbacks::on_backdrop_blur_change; the slider stands at `backdrop_image_state`'s blur"
+    )]
+    #[allow(deprecated)]
     pub fn backdrop_blur_slider(mut self, state: &'a Entity<SliderState>) -> Self {
         self.backdrop_blur_slider = Some(state);
         self
@@ -506,6 +527,10 @@ pub type NeoLocaleSelectCallback = Rc<dyn Fn(&'static str, &mut Window, &mut App
 /// Callback for selecting [`Motion`].
 pub type NeoMotionSelectCallback = Rc<dyn Fn(Motion, &mut Window, &mut App)>;
 
+/// Callback for a backdrop slider moved to a value: a strength in per cent,
+/// a blur in pixels.
+type BackdropAmountCallback = Rc<dyn Fn(&u8, &mut Window, &mut App)>;
+
 /// Optional wrapper for named Appearance groups (`"themes"`, `"mode"`,
 /// `"accent"`, `"tone"`, `"backdrop"`, `"scale"`, `"language"`, `"motion"`).
 pub type NeoAppearanceGroupWrapper = Rc<dyn Fn(&'static str, Div, &App) -> Div>;
@@ -523,6 +548,8 @@ pub struct NeoAppearanceCallbacks {
     pub on_select_scale: Option<NeoScaleSelectCallback>,
     pub on_select_locale: Option<NeoLocaleSelectCallback>,
     pub on_select_motion: Option<NeoMotionSelectCallback>,
+    pub on_backdrop_strength_change: Option<BackdropAmountCallback>,
+    pub on_backdrop_blur_change: Option<BackdropAmountCallback>,
     pub wrap_group: Option<NeoAppearanceGroupWrapper>,
 }
 
@@ -602,10 +629,59 @@ impl NeoAppearanceCallbacks {
         self
     }
 
+    /// Shows the backdrop's strength slider, standing at the strength given
+    /// to [`NeoAppearanceState::backdrop`], and is called with the strength,
+    /// in per cent, it is moved to.
+    pub fn on_backdrop_strength_change(
+        mut self,
+        f: impl Fn(&u8, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_backdrop_strength_change = Some(Rc::new(f));
+        self
+    }
+
+    /// Shows the backdrop picture's blur slider beside the strength's,
+    /// standing at the blur given to
+    /// [`NeoAppearanceState::backdrop_image_state`], and is called with the
+    /// blur, in pixels, it is moved to.
+    pub fn on_backdrop_blur_change(
+        mut self,
+        f: impl Fn(&u8, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_backdrop_blur_change = Some(Rc::new(f));
+        self
+    }
+
     pub fn wrap_group(mut self, f: impl Fn(&'static str, Div, &App) -> Div + 'static) -> Self {
         self.wrap_group = Some(Rc::new(f));
         self
     }
+}
+
+/// A backdrop slider standing at `value` within `range`, telling `on_change`
+/// where it is moved, or else the kit's slider over the app's `kit_state`;
+/// none when neither is given.
+fn backdrop_slider(
+    id: &'static str,
+    value: u8,
+    (least, most): (u8, u8),
+    on_change: Option<BackdropAmountCallback>,
+    kit_state: Option<&Entity<SliderState>>,
+    said: SharedString,
+) -> Option<AnyElement> {
+    if let Some(on_change) = on_change {
+        let slider = Slider::new(id, f32::from(value.clamp(least, most)))
+            .range(f32::from(least), f32::from(most))
+            .accessibility_label(said)
+            .on_change(move |value, window, cx| {
+                let value = value.round().clamp(f32::from(least), f32::from(most)) as u8;
+                on_change(&value, window, cx);
+            });
+        return Some(slider.into_any_element());
+    }
+    #[allow(deprecated)]
+    let kit = kit_state.map(|state| crate::slider(state).accessibility_label(said));
+    kit.map(IntoElement::into_any_element)
 }
 
 #[derive(Clone, Copy)]
@@ -1185,6 +1261,27 @@ pub fn render_neo_appearance(
             )
     });
 
+    // The new sliders, of the strength and blur the state gives, or the
+    // kit's over the app's own slider states (deprecated).
+    #[allow(deprecated)]
+    let strength_slider = backdrop_slider(
+        "neo-backdrop-strength",
+        state.backdrop_strength,
+        (BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX),
+        callbacks.on_backdrop_strength_change,
+        state.backdrop_strength_slider,
+        neo_i18n::text("common.appearance.backdrop.strength"),
+    );
+    #[allow(deprecated)]
+    let blur_slider = backdrop_slider(
+        "neo-backdrop-blur",
+        state.backdrop_blur,
+        (BACKDROP_BLUR_MIN, BACKDROP_BLUR_MAX),
+        callbacks.on_backdrop_blur_change,
+        state.backdrop_blur_slider,
+        neo_i18n::text("common.appearance.backdrop.blur"),
+    );
+
     let show_sliders = ((state.backdrop_kind == BackdropKind::Image
         && !state.backdrop_image_broken
         && state.backdrop_has_image)
@@ -1194,9 +1291,9 @@ pub fn render_neo_appearance(
                 state.mica_supported,
                 state.win11_22h2_supported,
             )))
-        && state.backdrop_strength_slider.is_some();
+        && strength_slider.is_some();
 
-    let sliders_section = state.backdrop_strength_slider.map(|strength_slider| {
+    let sliders_section = strength_slider.map(|strength_slider| {
         let strength_pct = state
             .backdrop_strength
             .clamp(BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX);
@@ -1214,13 +1311,10 @@ pub fn render_neo_appearance(
                     .child(neo_i18n::text("common.appearance.backdrop.strength"))
                     .child(div().text_color(strong).child(strength_readout)),
             )
-            .child(
-                slider(strength_slider)
-                    .accessibility_label(neo_i18n::text("common.appearance.backdrop.strength")),
-            );
+            .child(strength_slider);
 
         let blur_col = (state.backdrop_kind == BackdropKind::Image)
-            .then_some(state.backdrop_blur_slider)
+            .then_some(blur_slider)
             .flatten()
             .map(|blur_slider| {
                 let blur_px = state
@@ -1244,10 +1338,7 @@ pub fn render_neo_appearance(
                             .child(neo_i18n::text("common.appearance.backdrop.blur"))
                             .child(div().text_color(strong).child(blur_readout)),
                     )
-                    .child(
-                        slider(blur_slider)
-                            .accessibility_label(neo_i18n::text("common.appearance.backdrop.blur")),
-                    )
+                    .child(blur_slider)
             });
 
         let grid = if wide {
@@ -1704,5 +1795,162 @@ mod keys {
         tab_to("neo-own-tone-choice", window, cx);
         press("enter", window, cx);
         assert_eq!(*chose.borrow(), ["accent Custom None", "tone Custom None"]);
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod backdrop {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::component::slider::SliderState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render,
+        Role, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{BackdropKind, Look, Motion};
+
+    use super::{NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance};
+
+    /// The Appearance page with a picture behind it, its sliders given as
+    /// callbacks or, deprecated, as the kit's slider states.
+    struct Page {
+        moved: Rc<RefCell<Vec<String>>>,
+        kit: Option<(Entity<SliderState>, Entity<SliderState>)>,
+    }
+
+    impl Render for Page {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let look = Look::default().with_motion(Motion::Off);
+            let mut state = NeoAppearanceState::new(look)
+                .supports_picture_backdrop(true)
+                .backdrop(BackdropKind::Image, 60)
+                .backdrop_image_state(true, false, 8)
+                .content_width(px(900.));
+            let mut callbacks = NeoAppearanceCallbacks::new();
+            match &self.kit {
+                #[allow(deprecated)]
+                Some((strength, blur)) => {
+                    state = state
+                        .backdrop_strength_slider(strength)
+                        .backdrop_blur_slider(blur);
+                }
+                None => {
+                    let (strength, blur) = (self.moved.clone(), self.moved.clone());
+                    callbacks = callbacks
+                        .on_backdrop_strength_change(move |value, _, _| {
+                            strength.borrow_mut().push(format!("strength {value}"))
+                        })
+                        .on_backdrop_blur_change(move |value, _, _| {
+                            blur.borrow_mut().push(format!("blur {value}"))
+                        });
+                }
+            }
+            div()
+                .w_full()
+                .child(render_neo_appearance(state, callbacks, window, cx))
+        }
+    }
+
+    async fn open(
+        kit: bool,
+        cx: &mut TestAppContext,
+    ) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let moved = Rc::new(RefCell::new(Vec::new()));
+        let log = moved.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(960.), px(2400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| {
+                        let kit = kit.then(|| {
+                            (
+                                cx.new(|_| SliderState::new().min(10.).max(80.).default_value(30.)),
+                                cx.new(|_| SliderState::new().min(0.).max(32.).default_value(4.)),
+                            )
+                        });
+                        cx.new(|_| Page { moved: log, kit })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+        (window, moved)
+    }
+
+    /// Where the slider named `said` stands.
+    fn standing(said: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<f64> {
+        cx.update_window(window, |_, window, _| {
+            let slider = window.find_by_label(said);
+            assert_eq!(slider.role(), Some(Role::Slider), "{said}");
+            slider.numeric_value()
+        })
+        .expect("window is open")
+    }
+
+    /// Presses Tab until the slider named `said` has the focus, then `key`.
+    fn press_on(said: &str, key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..80 {
+            let reached = cx
+                .update_window(window, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.find_by_label(said).focused() == Some(true)
+                })
+                .expect("window is open");
+            if reached {
+                cx.update_window(window, |_, window, cx| window.press(key, cx))
+                    .expect("window is open");
+                cx.run_until_parked();
+                return;
+            }
+            cx.update_window(window, |_, window, cx| window.press("tab", cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+        panic!("Tab never reached {said}");
+    }
+
+    #[gpui_kit::test]
+    async fn the_backdrop_sliders_stand_at_the_state_and_tell_their_moves(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("zh-CN");
+        let strength = neo_i18n::text("common.appearance.backdrop.strength");
+        let blur = neo_i18n::text("common.appearance.backdrop.blur");
+        let (window, moved) = open(false, cx).await;
+        assert_eq!(standing(&strength, window, cx), Some(60.));
+        assert_eq!(standing(&blur, window, cx), Some(8.));
+        press_on(&strength, "right", window, cx);
+        press_on(&blur, "left", window, cx);
+        assert_eq!(*moved.borrow(), ["strength 61", "blur 7"]);
+    }
+
+    /// The deprecated setters still draw the kit's slider over the app's own
+    /// states.
+    #[gpui_kit::test]
+    async fn the_deprecated_slider_states_still_draw(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("zh-CN");
+        let strength = neo_i18n::text("common.appearance.backdrop.strength");
+        let blur = neo_i18n::text("common.appearance.backdrop.blur");
+        let (window, moved) = open(true, cx).await;
+        assert_eq!(standing(&strength, window, cx), Some(30.));
+        assert_eq!(standing(&blur, window, cx), Some(4.));
+        assert!(moved.borrow().is_empty());
     }
 }

@@ -61,6 +61,8 @@ impl Switch {
     }
 
     /// What it turns on, for a reader that cannot see what stands beside it.
+    /// Without it the switch is named by its label: give one when it has none,
+    /// as when it sits at the end of a row whose text says what it is.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
         self
@@ -125,9 +127,10 @@ impl RenderOnce for Switch {
             cx,
         );
         let on_click = self.on_click;
+        let said = self.said.or_else(|| self.label.clone());
         BaseSwitch::new(self.id.clone())
             .track_focus(&focus)
-            .when_some(self.said, |this, said| this.accessibility_label(said))
+            .when_some(said, |this, said| this.accessibility_label(said))
             .checked(checked)
             .disabled(disabled)
             .flex()
@@ -173,5 +176,65 @@ impl RenderOnce for Switch {
                     ),
             )
             .children(self.label)
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Switch;
+
+    struct Switches;
+
+    impl Render for Switches {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Switch::new("wifi").label("无线网络").checked(true))
+                // At the end of a row whose text names it.
+                .child(Switch::new("auto-update").accessibility_label("自动检查更新"))
+                .child(Switch::new("bare"))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_switch_is_named_by_its_label(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Switches),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let wifi = window.find("wifi");
+            assert_eq!(wifi.label(), Some("无线网络"));
+            assert_eq!(wifi.checked(), Some(true));
+            assert_eq!(window.find("auto-update").label(), Some("自动检查更新"));
+            assert_eq!(window.find("bare").label(), None);
+        })
+        .expect("window is open");
     }
 }

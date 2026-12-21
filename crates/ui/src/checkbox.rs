@@ -86,7 +86,9 @@ impl Checkbox {
         self
     }
 
-    /// Screen-reader label when the checkbox has no visible text child.
+    /// The name a screen reader gives the checkbox. Without it the checkbox
+    /// is named by its label: give one when it has none, or when the text
+    /// beside it is drawn by the caller.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
         self
@@ -168,9 +170,10 @@ impl RenderOnce for Checkbox {
             CheckboxState::Indeterminate => Some(Icon::new(IconName::Minus).size(MARK_SIZE)),
         };
 
+        let said = self.said.or_else(|| self.label.clone());
         let mut root = BaseCheckbox::new(self.id)
             .track_focus(&focus)
-            .when_some(self.said, |this, said| this.accessibility_label(said))
+            .when_some(said, |this, said| this.accessibility_label(said))
             .state(state)
             .disabled(disabled)
             .flex()
@@ -225,5 +228,71 @@ impl RenderOnce for Checkbox {
             .children(self.label);
         root.style().refine(&self.style);
         root
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Checkbox;
+
+    struct Boxes;
+
+    impl Render for Boxes {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Checkbox::new("verbose").label("记录详细日志").checked(true))
+                .child(Checkbox::new("all").accessibility_label("全选"))
+                .child(
+                    Checkbox::new("both")
+                        .label("同意")
+                        .accessibility_label("同意服务条款"),
+                )
+                .child(Checkbox::new("bare"))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_checkbox_is_named_by_its_label(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Boxes),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let verbose = window.find("verbose");
+            assert_eq!(verbose.label(), Some("记录详细日志"));
+            assert_eq!(verbose.checked(), Some(true));
+            // A name given outright, with no label or over one.
+            assert_eq!(window.find("all").label(), Some("全选"));
+            assert_eq!(window.find("both").label(), Some("同意服务条款"));
+            assert_eq!(window.find("bare").label(), None);
+        })
+        .expect("window is open");
     }
 }

@@ -42,6 +42,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `InputEditorStyle`), `motion` (with the kit's `TransitionId` and
   `Interpolate`), `reveal`, `scroll`, `shortcut` and `focus`; and
   `neo_ui::Selectable`. Every item stays at the root as well.
+- `Toast::show(window, cx)` and `Toast::dismiss(key, window, cx)`, and
+  `Dialog::close(window, cx)`, which closes the dialog on top: neither
+  needs the kit's `WindowExt` (`push_notification`, `close_dialog`) any
+  more. The gallery's samples use them.
 
 ### Changed
 

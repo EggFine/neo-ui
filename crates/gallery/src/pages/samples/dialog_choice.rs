@@ -11,7 +11,7 @@ h_flex()
                         let view = view.clone();
                         Button::new(id).small().label(said).on_click(
                             move |_, window, cx| {
-                                window.close_dialog(cx);
+                                Dialog::close(window, cx);
                                 let _ = view.update(cx, |this, cx| {
                                     this.answer = said.into();
                                     cx.notify();

@@ -15,6 +15,7 @@ pub enum Page {
     Home,
     Appearance,
     Tokens,
+    Motion,
     Button,
     Toggles,
     Segmented,
@@ -45,7 +46,7 @@ pub struct Group {
 pub const GROUPS: &[Group] = &[
     Group {
         id: "start",
-        pages: &[Page::Home, Page::Appearance, Page::Tokens],
+        pages: &[Page::Home, Page::Appearance, Page::Tokens, Page::Motion],
     },
     Group {
         id: "input",
@@ -91,6 +92,7 @@ impl Page {
             Page::Home => "home",
             Page::Appearance => "appearance",
             Page::Tokens => "tokens",
+            Page::Motion => "motion",
             Page::Button => "button",
             Page::Toggles => "toggles",
             Page::Segmented => "segmented",
@@ -121,6 +123,7 @@ impl Page {
             Page::Home => Lucide::House,
             Page::Appearance => Lucide::Palette,
             Page::Tokens => Lucide::Braces,
+            Page::Motion => Lucide::WandSparkles,
             Page::Button => Lucide::Zap,
             Page::Toggles => Lucide::SquareCheck,
             Page::Segmented => Lucide::Columns2,
@@ -162,6 +165,9 @@ impl Page {
                 "use neo_ui::neo_settings::{\n    NeoAboutActions, NeoAboutIcon, NeoAboutProduct, render_neo_about,\n};"
             }
             Page::Tokens => "use neo_look::{BODY, CAPTION, CONTROL, FAST, radius_lg};",
+            Page::Motion => {
+                "use neo_ui::{\n    MotionDirection, MotionStage, RevealOrigin, SidebarFold,\n    ThemeReveal, reveal_should_run, transition_color,\n};"
+            }
             Page::Button => "use neo_ui::Button;",
             Page::Toggles => "use neo_ui::{Checkbox, Switch};",
             Page::Segmented => "use neo_ui::{Choice, Segmented};",

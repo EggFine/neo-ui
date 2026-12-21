@@ -7,24 +7,26 @@
 //! The samples' own state lives here too, in the fields their code names
 //! (`self.clicks`, `self.volume`…): a sample reads as it would in any view.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::SelectState;
 use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IndexPath, Sizable as _, StyledExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{Hex, Mode};
+use neo_look::{Hex, Look, Mode, SLOW};
 use neo_ui::neo_chrome::{
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
 use neo_ui::neo_settings::neo_chrome_row;
 use neo_ui::{
-    ColourPicked, ColourPicker, Input, SmoothScroll, SmoothScrollExt as _, primary_shortcut,
+    ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, RevealOrigin, SidebarFold,
+    SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut, reveal_should_run,
 };
 
 use crate::nav::{GROUPS, Page, group_title};
@@ -39,8 +41,9 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([binding]);
 }
 
-/// How wide the sidebar is.
+/// How wide the sidebar is, open and folded to a rail of icons.
 const SIDEBAR_WIDTH: Rems = Rems(15.5);
+const RAIL_WIDTH: Rems = Rems(3.5);
 /// How wide a page's column grows at most.
 const PAGE_WIDTH: Rems = Rems(56.);
 
@@ -49,6 +52,8 @@ pub struct Gallery {
     back: Vec<Page>,
     forward: Vec<Page>,
     sidebar_folded: bool,
+    fold: SidebarFold,
+    reveal: ThemeReveal,
     search: Entity<InputState>,
     nav_scroll: SmoothScroll,
     page_scroll: SmoothScroll,
@@ -85,6 +90,10 @@ pub struct Gallery {
     pub(crate) just_saved: bool,
     pub(crate) deleted: bool,
     pub(crate) advanced_open: bool,
+    pub(crate) card: usize,
+    pub(crate) warm: bool,
+    pub(crate) demo_fold: SidebarFold,
+    pub(crate) demo_folded: bool,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -149,6 +158,8 @@ impl Gallery {
             back: Vec::new(),
             forward: Vec::new(),
             sidebar_folded: false,
+            fold: SidebarFold::new(SIDEBAR_WIDTH, RAIL_WIDTH),
+            reveal: ThemeReveal::new(),
             search,
             nav_scroll: SmoothScroll::new(),
             page_scroll: SmoothScroll::new(),
@@ -183,6 +194,10 @@ impl Gallery {
             just_saved: false,
             deleted: false,
             advanced_open: false,
+            card: 0,
+            warm: false,
+            demo_fold: SidebarFold::new(rems(9.), rems(2.75)),
+            demo_folded: false,
             _subscriptions: subscriptions,
         }
     }
@@ -234,6 +249,35 @@ impl Gallery {
         .detach();
     }
 
+    /// Puts on `look`, opening it over the old one in a circle from `origin`
+    /// when the change is one of theme (see `reveal_should_run`). The Motion
+    /// page shows this code.
+    pub(crate) fn change_look(
+        &mut self,
+        look: Look,
+        origin: RevealOrigin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        include!("snippets/change_look.rs")
+    }
+
+    /// Light or dark, the other way, from `origin`.
+    pub(crate) fn flip_mode(
+        &mut self,
+        origin: RevealOrigin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let look = neo_look::chosen(cx);
+        let mode = if look.mode().is_dark() {
+            Mode::Light
+        } else {
+            Mode::Dark
+        };
+        self.change_look(look.with_mode(mode), origin, window, cx);
+    }
+
     fn switch_locale(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let next = if neo_i18n::is_zh() { "en" } else { "zh-CN" };
         self.set_locale(next, window, cx);
@@ -277,6 +321,7 @@ impl Gallery {
         let back = cx.weak_entity();
         let forward = cx.weak_entity();
         let search = self.search.clone();
+        let flip = cx.weak_entity();
         let callbacks = NeoTitlebarCallbacks::new()
             .on_toggle_sidebar(move |_, cx| {
                 let _ = fold.update(cx, |this, cx| {
@@ -293,14 +338,10 @@ impl Gallery {
             .on_open_search(move |window, cx| {
                 search.update(cx, |state, cx| state.focus(window, cx));
             })
-            .on_toggle_dark(|_, _, cx| {
-                let look = neo_look::chosen(cx);
-                let mode = if look.mode().is_dark() {
-                    Mode::Light
-                } else {
-                    Mode::Dark
-                };
-                neo_look::choose(look.with_mode(mode), cx);
+            .on_toggle_dark(move |at, window, cx| {
+                let _ = flip.update(cx, |this, cx| {
+                    this.flip_mode(RevealOrigin::from_point(at), window, cx)
+                });
             });
         render_neo_titlebar(props, callbacks, window, cx)
     }
@@ -332,7 +373,60 @@ impl Gallery {
         .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
     }
 
-    fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn render_rail_row(
+        &self,
+        page: Page,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let active = page == self.page;
+        let theme = cx.theme();
+        let (primary, muted) = (theme.primary, theme.muted_foreground);
+        let title = page.title();
+        neo_chrome_row(
+            ElementId::Name(format!("gallery-rail-{}", page.id()).into()),
+            active,
+            window,
+            cx,
+        )
+        .h(rems(2.125))
+        .justify_center()
+        .child(
+            Icon::new(page.icon())
+                .size(rems(1.0625))
+                .text_color(if active { primary } else { muted }),
+        )
+        .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+        .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
+    }
+
+    /// The sidebar folded to a rail: one icon a page, the groups apart.
+    fn render_rail(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let mut body = v_flex().gap(px(1.)).pb_3();
+        for (ix, group) in GROUPS.iter().enumerate() {
+            if ix > 0 {
+                body = body.child(div().my_2().mx_2().h(px(1.)).bg(cx.theme().sidebar_border));
+            }
+            for page in group.pages {
+                body = body.child(self.render_rail_row(*page, window, cx));
+            }
+        }
+        v_flex().size_full().px_2().pt_1().child(
+            div()
+                .id("gallery-rail-scroll")
+                .flex_1()
+                .min_h_0()
+                .smooth_y_scrollbar_with(&self.nav_scroll)
+                .child(body),
+        )
+    }
+
+    fn render_sidebar(
+        &self,
+        text_opacity: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let theme = cx.theme();
         let (muted, sidebar_fg) = (theme.muted_foreground, theme.sidebar_foreground);
         let query = self.search.read(cx).value();
@@ -378,6 +472,7 @@ impl Gallery {
             .px_2()
             .pt_1()
             .gap_1()
+            .opacity(text_opacity)
             .text_color(sidebar_fg)
             .child(
                 Input::new(&self.search)
@@ -397,6 +492,7 @@ impl Gallery {
 
     fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let page = self.page;
+        let order = Page::all().position(|each| each == page).unwrap_or(0) as isize;
         let body = pages::render(self, page, window, cx);
         let theme = cx.theme();
         let header = v_flex()
@@ -436,17 +532,27 @@ impl Gallery {
             .border_color(theme.border)
             .smooth_y_scrollbar_with(&self.page_scroll)
             .child(
-                h_flex().w_full().justify_center().child(
-                    v_flex()
-                        .w_full()
-                        .max_w(PAGE_WIDTH)
-                        .px_8()
-                        .pt_7()
-                        .pb_12()
-                        .gap_8()
-                        .child(header)
-                        .child(body),
-                ),
+                // A new page settles in from below when it is further down the
+                // sidebar, from above when further up.
+                MotionStage::new("gallery-page-stage", page.id())
+                    .direction(MotionDirection::Vertical)
+                    .distance(px(10.))
+                    .duration(SLOW)
+                    .order(order)
+                    .w_full()
+                    .child(
+                        h_flex().w_full().justify_center().child(
+                            v_flex()
+                                .w_full()
+                                .max_w(PAGE_WIDTH)
+                                .px_8()
+                                .pt_7()
+                                .pb_12()
+                                .gap_8()
+                                .child(header)
+                                .child(body),
+                        ),
+                    ),
             )
             .into_any_element()
     }
@@ -460,17 +566,24 @@ impl Focusable for Gallery {
 
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.reveal.finish_if_done(false, window);
+        let fold = self
+            .fold
+            .sync(self.sidebar_folded, Instant::now(), neo_look::motion(cx));
+        if fold.is_animating() {
+            window.request_animation_frame();
+        }
+
         let title_bar = self.render_title_bar(window, cx);
-        let sidebar = (!self.sidebar_folded).then(|| self.render_sidebar(window, cx));
+        let sidebar = if fold.renders_open() {
+            self.render_sidebar(fold.text_opacity(), window, cx)
+        } else {
+            self.render_rail(window, cx)
+        };
         let page = self.render_page(window, cx);
         let theme = cx.theme();
-        v_flex()
-            .id("neo-gallery")
-            .key_context(KEY_CONTEXT)
-            .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
-                this.search.update(cx, |state, cx| state.focus(window, cx));
-            }))
+        let base = self.reveal.old_background().unwrap_or(theme.sidebar);
+        let body = v_flex()
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.foreground)
@@ -482,8 +595,27 @@ impl Render for Gallery {
                     .min_h_0()
                     .w_full()
                     .items_stretch()
-                    .children(sidebar)
+                    .child(
+                        div()
+                            .h_full()
+                            .w(fold.width())
+                            .flex_shrink_0()
+                            .overflow_hidden()
+                            .child(sidebar),
+                    )
                     .child(page),
-            )
+            );
+
+        div()
+            .id("neo-gallery")
+            .key_context(KEY_CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
+                this.search.update(cx, |state, cx| state.focus(window, cx));
+            }))
+            .relative()
+            .size_full()
+            .bg(base)
+            .child(self.reveal.render(body, window))
     }
 }

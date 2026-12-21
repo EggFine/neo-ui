@@ -8,6 +8,7 @@
 
 mod input;
 mod layout;
+mod motion;
 mod shell;
 mod start;
 mod status;
@@ -30,6 +31,7 @@ pub fn render(
         Page::Home => return gallery.home(cx),
         Page::Appearance => return gallery.appearance(window, cx),
         Page::Tokens => gallery.token_samples(cx),
+        Page::Motion => return gallery.motion(window, cx),
         Page::Button => gallery.button_samples(cx),
         Page::Toggles => gallery.toggle_samples(cx),
         Page::Segmented => gallery.segmented_samples(cx),

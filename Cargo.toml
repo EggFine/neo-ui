@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 publish = false
 # GPL-3.0-only.
@@ -57,6 +57,7 @@ tracing = "0.1"
 windows = "0.62"
 
 # This workspace's own crates.
+neo-desktop = { path = "crates/desktop" }
 neo-i18n = { path = "crates/i18n" }
 neo-look = { path = "crates/look" }
 neo-runtime = { path = "crates/runtime" }

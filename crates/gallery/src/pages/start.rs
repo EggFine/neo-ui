@@ -7,9 +7,10 @@
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{
-    BASE, BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, HEADING, SLOW, SLOWER,
-    card, radius_lg, radius_md, radius_sm, radius_xl,
+    BASE, BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, HEADING, Look, SLOW,
+    SLOWER, card, radius_lg, radius_md, radius_sm, radius_xl,
 };
+use neo_ui::RevealOrigin;
 use neo_ui::neo_settings::{
     NEO_THEME_CUSTOM_ID, NeoAppearanceCallbacks, NeoAppearanceState, active_neo_theme_preset_id,
     find_neo_theme_preset, render_neo_appearance,
@@ -156,30 +157,74 @@ impl Gallery {
             .locale(neo_i18n::current_locale())
             .os_capabilities(false, false)
             .supports_picture_backdrop(false);
+        // A change of theme opens in a circle from where it was clicked; one of
+        // size or motion shows at once.
+        let gallery = cx.weak_entity();
+        let put_on = move |look: Look, origin: RevealOrigin, window: &mut Window, cx: &mut App| {
+            let _ = gallery.update(cx, |this, cx| this.change_look(look, origin, window, cx));
+        };
         let locale = cx.weak_entity();
+        let (theme, mode, accent, tone, scale, motion) = (
+            put_on.clone(),
+            put_on.clone(),
+            put_on.clone(),
+            put_on.clone(),
+            put_on.clone(),
+            put_on,
+        );
         let callbacks = NeoAppearanceCallbacks::new()
-            .on_select_theme(|id, _, _, cx| {
+            .on_select_theme(move |id, at, window, cx| {
                 if id == NEO_THEME_CUSTOM_ID {
                     return;
                 }
                 if let Some(preset) = find_neo_theme_preset(id) {
-                    neo_look::choose(preset.apply_to(neo_look::chosen(cx)), cx);
+                    theme(
+                        preset.apply_to(neo_look::chosen(cx)),
+                        RevealOrigin::from_point(at),
+                        window,
+                        cx,
+                    );
                 }
             })
-            .on_select_mode(|mode, _, _, cx| {
-                neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)
+            .on_select_mode(move |choice, at, window, cx| {
+                mode(
+                    neo_look::chosen(cx).with_mode(choice),
+                    RevealOrigin::from_point(at),
+                    window,
+                    cx,
+                )
             })
-            .on_select_accent(|accent, _, _, cx| {
-                neo_look::choose(neo_look::chosen(cx).with_accent(accent), cx)
+            .on_select_accent(move |choice, at, window, cx| {
+                accent(
+                    neo_look::chosen(cx).with_accent(choice),
+                    RevealOrigin::from_point(at),
+                    window,
+                    cx,
+                )
             })
-            .on_select_tone(|tone, _, _, cx| {
-                neo_look::choose(neo_look::chosen(cx).with_tone(tone), cx)
+            .on_select_tone(move |choice, at, window, cx| {
+                tone(
+                    neo_look::chosen(cx).with_tone(choice),
+                    RevealOrigin::from_point(at),
+                    window,
+                    cx,
+                )
             })
-            .on_select_scale(|scale, _, cx| {
-                neo_look::choose(neo_look::chosen(cx).with_scale(scale), cx)
+            .on_select_scale(move |choice, window, cx| {
+                scale(
+                    neo_look::chosen(cx).with_scale(choice),
+                    RevealOrigin::None,
+                    window,
+                    cx,
+                )
             })
-            .on_select_motion(|motion, _, cx| {
-                neo_look::choose(neo_look::chosen(cx).with_motion(motion), cx)
+            .on_select_motion(move |choice, window, cx| {
+                motion(
+                    neo_look::chosen(cx).with_motion(choice),
+                    RevealOrigin::None,
+                    window,
+                    cx,
+                )
             })
             .on_select_locale(move |id, window, cx| {
                 let _ = locale.update(cx, |this, cx| this.set_locale(id, window, cx));

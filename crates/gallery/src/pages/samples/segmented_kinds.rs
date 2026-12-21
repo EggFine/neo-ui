@@ -10,7 +10,7 @@
         .items_start()
         .gap_3()
         .child(choices(Segmented::new("small").small()))
-        .child(choices(Segmented::new("trough").trough()))
+        .child(choices(Segmented::new("plain")))
         .child(choices(Segmented::new("joined").joined()))
         .child(choices(Segmented::new("off").disabled(true)))
 }

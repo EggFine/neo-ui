@@ -94,6 +94,13 @@ page:
     summary:
       en: The colours, corners, type sizes, control heights and durations every control is built from.
       zh-CN: 所有控件共用的颜色、圆角、字号、控件高度和动画时长。
+  motion:
+    title:
+      en: Motion
+      zh-CN: 动效
+    summary:
+      en: "The motion the apps share: content that settles in, colours that ease over, the sidebar fold and the circular theme reveal. Each follows the motion setting."
+      zh-CN: 各应用共用的动效：内容进场、颜色渐变、侧栏收起和圆形主题切换。它们都跟随动效设置。
   button:
     title:
       en: Button
@@ -318,8 +325,8 @@ sample:
       en: Text choices
       zh-CN: 文字选项
     note:
-      en: The thumb slides to the chosen segment.
-      zh-CN: 选中块会滑到被选的那一段。
+      en: In a trough, the thumb slides to the chosen segment.
+      zh-CN: 放在凹槽里时，选中块会滑到被选的那一段。
   segmented_marks:
     title:
       en: With icons
@@ -332,8 +339,8 @@ sample:
       en: Kinds
       zh-CN: 变体
     note:
-      en: Small, in a trough, joined, and disabled.
-      zh-CN: 小号、凹槽、相连和禁用。
+      en: Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+      zh-CN: 小号、独立按钮（默认样式，选中时颜色渐变）、相连和禁用。
   slider_basic:
     title:
       en: Continuous
@@ -586,3 +593,47 @@ sample:
     note:
       en: The app passes in its name, version, links and legal lines; the page lays them out.
       zh-CN: 应用传入名称、版本、链接和法律声明，页面负责排版。
+  motion_stage:
+    title:
+      en: Entrance
+      zh-CN: 进场
+    note:
+      en: MotionStage replays its entrance whenever its key changes; the app uses it for pages and tabs.
+      zh-CN: MotionStage 的键一变就重放进场动画，应用里换页、换页签都用它。
+  colour_transition:
+    title:
+      en: Colour transition
+      zh-CN: 颜色渐变
+    note:
+      en: transition_color eases from the colour shown to the new one, also from and to transparent.
+      zh-CN: transition_color 让颜色从当前值渐变到新值，和透明色之间也能平滑过渡。
+  sidebar_fold:
+    title:
+      en: Sidebar fold
+      zh-CN: 侧栏收起
+    note:
+      en: SidebarFold eases the width and fades the labels; reversed mid-way, it turns back from where it is.
+      zh-CN: SidebarFold 让宽度渐变、文字淡出；中途反向时从当前位置折返。
+  theme_reveal:
+    title:
+      en: Circular theme reveal
+      zh-CN: 圆形主题切换
+    note:
+      en: The new look opens in a circle from the click. The title bar's toggle and the Appearance page do the same.
+      zh-CN: 新外观从点击的位置以圆形扩散开。标题栏的明暗按钮和“外观与主题”页也是这样。
+  motion_levels:
+    title:
+      en: How much moves
+      zh-CN: 动效档位
+    note:
+      en: Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
+      zh-CN: 完整档全部动画都有，减少档只保留淡入淡出，关闭档直接切换。系统设置了减少动画时，完整档会自动降为减少档。
+
+motion:
+  how:
+    title:
+      en: How the reveal is started
+      zh-CN: 圆形切换是怎么触发的
+    body:
+      en: "Capture the window before the change, choose the new look, then hand the capture to ThemeReveal; the view draws its content through ThemeReveal::render."
+      zh-CN: 先在切换前截下窗口，再选定新外观，然后把截图交给 ThemeReveal；视图通过 ThemeReveal::render 绘制内容。

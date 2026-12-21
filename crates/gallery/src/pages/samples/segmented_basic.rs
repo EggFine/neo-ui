@@ -1,4 +1,5 @@
 Segmented::new("view")
+    .trough()
     .child("列表")
     .child("网格")
     .child("看板")

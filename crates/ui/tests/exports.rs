@@ -96,9 +96,17 @@ fn the_prelude_brings_neo_uis_own_controls() {
 /// not copies.
 #[::core::prelude::v1::test]
 fn each_module_names_the_roots_items() {
-    use neo_ui::{icon, input, menu, motion, reveal, scroll};
+    use neo_ui::{chrome, icon, input, menu, motion, neo_chrome, reveal, scroll};
 
     let same = [
+        (
+            type_name::<chrome::NeoTitlebarProps>(),
+            type_name::<neo_chrome::NeoTitlebarProps>(),
+        ),
+        (
+            type_name::<chrome::ChannelPill>(),
+            type_name::<neo_chrome::ChannelPill>(),
+        ),
         (type_name::<menu::Menu>(), type_name::<neo_ui::Menu>()),
         (
             type_name::<menu::MenuItem>(),
@@ -227,6 +235,7 @@ fn each_module_names_the_roots_items() {
 #[allow(dead_code, unused_imports)]
 mod named {
     use neo_ui::Selectable;
+    use neo_ui::chrome::{render_neo_titlebar, titlebar_options, window_options};
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};
     use neo_ui::motion::{Interpolate, transition_color};

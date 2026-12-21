@@ -46,6 +46,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Dialog::close(window, cx)`, which closes the dialog on top: neither
   needs the kit's `WindowExt` (`push_notification`, `close_dialog`) any
   more. The gallery's samples use them.
+- `neo_ui::chrome`: what `neo_chrome` holds, under the same names, and
+  `chrome::window_options()` and `chrome::titlebar_options()` for a window
+  that draws its own title bar, in place of the kit's
+  `TitleBar::window_options()` and `TitleBar::title_bar_options()` (the
+  same options).
 
 ### Changed
 

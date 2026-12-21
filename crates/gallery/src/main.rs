@@ -22,9 +22,9 @@ mod sample;
 
 use std::sync::Arc;
 
-use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use neo_look::{Look, Mode};
+use neo_ui::chrome::{titlebar_options, window_options};
 
 use crate::gallery::Gallery;
 use crate::nav::Page;
@@ -98,9 +98,9 @@ fn main() {
                 window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
                 titlebar: Some(TitlebarOptions {
                     title: Some(SharedString::from("neo-ui Gallery")),
-                    ..TitleBar::title_bar_options()
+                    ..titlebar_options()
                 }),
-                ..TitleBar::window_options()
+                ..window_options()
             };
             let first_page = args.page.unwrap_or(Page::Home);
             // The window opens asynchronously; dropping this task would cancel it.

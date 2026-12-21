@@ -142,7 +142,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `ColourMenu`, what an Office colour button drops: automatic, the theme's
   colours and their shades (`theme_shades`, Office's rule), the standard
   colours, those used lately (`ColourMenu::remember`), none, and "More
-  Colours…", a picker in a popover with OK and Cancel. The arrow keys go on
+  colours…", a picker in a popover with OK and Cancel. The arrow keys go on
   from one part to the next in the same column.
 - neo-look: `SWATCH`, `SWATCH_GAP`, `CHECKER`, `checker_inks`,
   `standard_colours` and `theme_colours` (Office's standard colours and
@@ -454,6 +454,12 @@ Deprecated items go in 0.3.
 - A `Question` with one line of detail gives that line to the dialog as
   its description, which a screen reader reads after the question; it
   looks as before.
+- neo-ui's English is written one way: in sentence case ("Clear search",
+  "Zoom in", "Accent colour", "Open data folder") where some labels were
+  in Title Case, with British spelling, as its API (`ColourPicker`,
+  `colour`) and most of its text already were ("Behaviour", "Neutral
+  grey", "Minimise", "Maximise"), and "folder" for a folder ("Data
+  folder", not "Data Directory").
 - `SidebarFold` jumps to where it goes when motion is reduced, as it does
   with motion off, where it faded the labels for 180 ms; a fold under way
   when motion is reduced or turned off ends at once. No frame is drawn in

@@ -281,7 +281,7 @@ impl About {
         self
     }
 
-    /// Formats the plain bug-report string copied by "Copy Version Info".
+    /// Formats the plain bug-report string copied by "Copy version info".
     pub fn version_report(&self) -> String {
         version_report(
             &self.name,
@@ -387,7 +387,7 @@ impl RenderOnce for About {
     }
 }
 
-/// The plain bug-report string copied by "Copy Version Info".
+/// The plain bug-report string copied by "Copy version info".
 fn version_report(
     name: &SharedString,
     version: &SharedString,
@@ -1023,7 +1023,7 @@ impl NeoAboutProduct {
         self
     }
 
-    /// Formats the plain bug-report string copied by "Copy Version Info".
+    /// Formats the plain bug-report string copied by "Copy version info".
     pub fn version_report(&self) -> String {
         version_report(
             &self.name,

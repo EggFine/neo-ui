@@ -207,8 +207,8 @@ impl ClearFiltersButton {
         }
     }
 
-    /// `true`: `"清除搜索" / "Clear Search"` (`SearchX` icon);
-    /// `false` (default): `"清除筛选" / "Clear Filters"` (`FunnelX` icon).
+    /// `true`: `"清除搜索" / "Clear search"` (`SearchX` icon);
+    /// `false` (default): `"清除筛选" / "Clear filters"` (`FunnelX` icon).
     pub fn search_only(mut self, search_only: bool) -> Self {
         self.search_only = search_only;
         self

@@ -12,7 +12,7 @@ common:
       en: General
       zh-CN: 常规
     behaviour:
-      en: Behavior
+      en: Behaviour
       zh-CN: 行为
     about:
       en: About
@@ -39,25 +39,25 @@ common:
       en: Clear search
       zh-CN: 清除搜索
     all_sections:
-      en: All Sections
+      en: All sections
       zh-CN: 返回全部设置
     reload_config:
-      en: Reload Settings
+      en: Reload settings
       zh-CN: 重新读取配置
     reloaded:
       en: Reloaded
       zh-CN: 已重新读取
     reload_failed:
-      en: Couldn't Reload Settings
+      en: Couldn't reload settings
       zh-CN: 重新读取配置失败
     restore_defaults:
-      en: Restore Defaults
+      en: Restore defaults
       zh-CN: 恢复默认设置
     restore_defaults_title:
-      en: Restore Default Settings?
+      en: Restore default settings?
       zh-CN: 恢复默认设置？
     restore_defaults_ok:
-      en: Restore Defaults
+      en: Restore defaults
       zh-CN: 恢复默认
     restore_defaults_done:
       en: Default settings restored
@@ -75,7 +75,7 @@ common:
       en: "Save (Ctrl+S)"
       zh-CN: "保存（Ctrl+S）"
     save_failed:
-      en: Couldn't Save Settings
+      en: Couldn't save settings
       zh-CN: 保存设置失败
 
   appearance:
@@ -83,7 +83,7 @@ common:
       en: Custom
       zh-CN: 自定义
     more:
-      en: More Appearance Options
+      en: More appearance options
       zh-CN: 更多外观选项
     themes:
       title:
@@ -93,7 +93,7 @@ common:
         en: Import
         zh-CN: 导入
       save_as:
-        en: Save as Theme
+        en: Save as theme
         zh-CN: 保存为主题
       save:
         en: Save
@@ -102,7 +102,7 @@ common:
         en: Theme name
         zh-CN: 主题名称
       mine:
-        en: My Theme
+        en: My theme
         zh-CN: 我的主题
       more:
         en: "More actions for %{name}"
@@ -111,7 +111,7 @@ common:
         en: Rename
         zh-CN: 重命名
       export:
-        en: Export to File
+        en: Export to file
         zh-CN: 导出为文件
       delete:
         en: Delete
@@ -126,7 +126,7 @@ common:
         en: "Exported \"%{name}\""
         zh-CN: "已导出「%{name}」"
       show_file:
-        en: Show in Folder
+        en: Show in folder
         zh-CN: 在文件夹中显示
       export_failed:
         en: "Couldn't export the theme: %{reason}"
@@ -141,7 +141,7 @@ common:
         en: "Imported \"%{name}\""
         zh-CN: "已导入「%{name}」"
       imported_name:
-        en: Imported Theme
+        en: Imported theme
         zh-CN: 导入的主题
       use:
         en: Use
@@ -167,7 +167,7 @@ common:
           zh-CN: 自定义
     mode:
       title:
-        en: Light or Dark
+        en: Light or dark
         zh-CN: 明暗
       light:
         en: Light
@@ -180,17 +180,17 @@ common:
         zh-CN: 纯黑
     follow_system:
       title:
-        en: Follow System Theme
+        en: Follow system theme
         zh-CN: 跟随系统
       note:
         en: A manual switch lasts until the system theme next changes.
         zh-CN: 手动切换后，系统下次切换浅色或深色时仍会同步。
     accent:
       title:
-        en: Accent Color
+        en: Accent colour
         zh-CN: 强调色
       custom_title:
-        en: Custom Accent
+        en: Custom accent
         zh-CN: 自定义强调色
       custom:
         en: Custom
@@ -224,13 +224,13 @@ common:
         zh-CN: 红色
     tone:
       title:
-        en: Surface Color
+        en: Surface colour
         zh-CN: 底色
       black:
         en: Always black in Black.
         zh-CN: 纯黑下固定为黑色。
       custom_title:
-        en: Custom Surface Color
+        en: Custom surface colour
         zh-CN: 自定义底色
       custom:
         en: Custom
@@ -239,20 +239,20 @@ common:
         en: Only its hue is used; light or dark decides how deep it is.
         zh-CN: 只取它的色调，深浅由明暗决定。
       auto:
-        en: Follow Accent
+        en: Follow accent
         zh-CN: 跟随强调色
       neutral:
-        en: Neutral Gray
+        en: Neutral grey
         zh-CN: 中性灰
       warm:
-        en: Warm Paper
+        en: Warm paper
         zh-CN: 暖纸
       navy:
-        en: Deep Blue
+        en: Deep blue
         zh-CN: 深蓝
     backdrop:
       title:
-        en: Window Background
+        en: Window background
         zh-CN: 窗口背景
       none:
         en: Solid
@@ -273,7 +273,7 @@ common:
         en: Change
         zh-CN: 换一张
       pick_image:
-        en: Choose Picture
+        en: Choose picture
         zh-CN: 选择图片
       clear:
         en: Clear
@@ -297,7 +297,7 @@ common:
         en: This file couldn't be opened as an image.
         zh-CN: 无法打开该文件，或不受支持的图片格式。
       mica_note:
-        en: The desktop's colors come through the title bar and sidebar.
+        en: The desktop's colours come through the title bar and sidebar.
         zh-CN: 标题栏和侧栏透出桌面的颜色。
       mica_alt_note:
         en: Richer desktop wallpaper tint behind the title bar and sidebar.
@@ -309,11 +309,11 @@ common:
         en: Mica and Acrylic require Windows 11.
         zh-CN: 云母与亚克力效果需要 Windows 11。
       tone_blend_note:
-        en: Blends softly with the active surface color behind the title bar and sidebar.
+        en: Blends softly with the active surface colour behind the title bar and sidebar.
         zh-CN: 与当前底色在标题栏和侧栏后方柔和融合，保持界面文字清晰可读。
     scale:
       title:
-        en: Interface Size
+        en: Interface size
         zh-CN: 界面大小
       compact:
         en: Compact
@@ -329,7 +329,7 @@ common:
         zh-CN: 大
     density:
       title:
-        en: List Density
+        en: List density
         zh-CN: 列表密度
       compact:
         en: Compact
@@ -361,10 +361,10 @@ common:
         en: Default (Noto Sans SC)
         zh-CN: 默认（思源黑体）
       system:
-        en: System Font
+        en: System font
         zh-CN: 系统字体
       named:
-        en: Named Font
+        en: Named font
         zh-CN: 自己指定
       name_placeholder:
         en: Font name, e.g. Inter
@@ -413,13 +413,13 @@ common:
       en: Feedback
       zh-CN: 反馈
     copy_version_info:
-      en: Copy Version Info
+      en: Copy version info
       zh-CN: 复制版本信息
     copied:
       en: Copied
       zh-CN: 已复制
     export_diag:
-      en: "Export Diagnostics..."
+      en: "Export diagnostics..."
       zh-CN: 导出诊断包…
     export_diag_done:
       en: "Saved sanitized diagnostic bundle to %{path}"
@@ -428,25 +428,25 @@ common:
       en: "Couldn't export diagnostics: %{reason}"
       zh-CN: "导出诊断包失败：%{reason}"
     open_logs:
-      en: Open the Logs Folder
+      en: Open the logs folder
       zh-CN: 打开日志文件夹
     data_dir:
-      en: Data Directory
-      zh-CN: 数据目录
+      en: Data folder
+      zh-CN: 数据文件夹
     open_data_dir:
-      en: Open Data Folder
+      en: Open data folder
       zh-CN: 打开数据文件夹
     send_feedback:
-      en: Send Feedback
+      en: Send feedback
       zh-CN: 去反馈
     this_pc:
-      en: This Computer
+      en: This computer
       zh-CN: 这台电脑
     system:
       en: System
       zh-CN: 系统
     legal_title:
-      en: Copyright & Legal
+      en: Copyright & legal
       zh-CN: 版权与声明
 
   actions:
@@ -481,10 +481,10 @@ common:
       en: Copied
       zh-CN: 已复制
     open_folder:
-      en: Open Folder
+      en: Open folder
       zh-CN: 打开文件夹
     show_in_folder:
-      en: Show in Folder
+      en: Show in folder
       zh-CN: 在文件夹中显示
     search:
       en: Search

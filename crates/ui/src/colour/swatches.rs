@@ -28,7 +28,7 @@ type PickHandler = Rc<dyn Fn(Hex, &mut Window, &mut App)>;
 /// A grid of colours, `columns` to a row, one of which may be chosen.
 ///
 /// A screen reader hears a radio group of radio buttons, each called by
-/// [`ColourSwatches::named`], or else by its standard name ("Dark Red") or
+/// [`ColourSwatches::named`], or else by its standard name ("Dark red") or
 /// its hex code, the chosen one checked.
 #[derive(IntoElement)]
 pub struct ColourSwatches {

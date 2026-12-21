@@ -27,6 +27,7 @@ use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
 type ChooseHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shape {
@@ -620,6 +621,7 @@ pub struct Choice {
     small: bool,
     dotted: bool,
     disabled: bool,
+    on_click: Option<ClickHandler>,
 }
 
 impl Choice {
@@ -632,7 +634,16 @@ impl Choice {
             small: false,
             dotted: false,
             disabled: false,
+            on_click: None,
         }
+    }
+
+    /// Called when it is pressed, by the pointer or by `Enter` or `Space`
+    /// while it has the focus, chosen already or not. A disabled choice is
+    /// not pressed.
+    pub fn on_click(mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
     }
 
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
@@ -701,6 +712,9 @@ impl RenderOnce for Choice {
             window,
             cx,
         )
+        .when_some(self.on_click, |this, on_click| {
+            this.on_change(move |_, event, window, cx| on_click(event, window, cx))
+        })
         .when(ringed, |this| this.focus_ring_style(window, cx))
         .when(has_label, |this| this.accessibility_label(self.label.clone()))
         .children(self.mark)

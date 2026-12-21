@@ -13,8 +13,8 @@
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
-//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`], [`select`]
-//! and [`chrome`] (the window chrome of [`neo_chrome`], with the options a
+//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`], [`select`],
+//! [`slider`] and [`chrome`] (the window chrome of [`neo_chrome`], with the options a
 //! window drawing its own title bar opens with). Everything that was at the
 //! root before these modules came stays there too.
 
@@ -49,7 +49,7 @@ mod search_field;
 mod segmented;
 pub mod select;
 mod sidebar_fold;
-mod slider;
+pub mod slider;
 mod states;
 mod surface;
 mod switch;
@@ -109,6 +109,8 @@ pub use select::{ComboBox, ComboFilter, Select, SelectOption, SelectSize};
 #[allow(deprecated)]
 pub use select::{select, select_compact, select_small};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
+pub use slider::Slider;
+#[allow(deprecated)]
 pub use slider::slider;
 pub use states::{
     ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,

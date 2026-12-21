@@ -48,7 +48,10 @@ search_field:
     zh-CN: 搜索
   clear:
     en: Clear Search (Esc)
-    zh-CN: 清空搜索 (Esc)
+    zh-CN: 清空搜索（Esc）
+  items_one:
+    en: "1 item"
+    zh-CN: "1 项"
   items_total:
     en: "%{total} items"
     zh-CN: "%{total} 项"

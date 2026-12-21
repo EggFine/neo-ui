@@ -75,6 +75,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` and
   `ThemePreset::custom(id, i18n_key)`, both `const fn`, for an app's own
   theme catalog; `DEFAULT_THEME_PRESETS` is built with them.
+- `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
+  and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
+  the second.
 
 ### Changed
 

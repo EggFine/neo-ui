@@ -22,8 +22,7 @@ use neo_look::{BASE, BODY};
 
 use super::{RISE, entrance, surface};
 
-type Content =
-    Box<dyn FnOnce(&mut PopoverState, &mut Window, &mut Context<PopoverState>) -> AnyElement>;
+type Content = Box<dyn FnOnce(&PopoverPanel, &mut Window, &mut App) -> AnyElement>;
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// A panel that opens from its trigger: a button, a badge, anything that can
@@ -84,11 +83,24 @@ impl Popover {
     }
 
     /// What the panel holds, drawn each time it is shown: for what reads the
-    /// state of the moment, or closes the panel (`state.dismiss(window, cx)`).
+    /// state of the moment, or closes the panel, which it is handed
+    /// ([`PopoverPanel::dismiss`]).
+    ///
+    /// ```ignore
+    /// Popover::new("colours")
+    ///     .trigger(Button::new("colours-trigger").label("颜色"))
+    ///     .content(|panel, _, _| {
+    ///         let panel = panel.clone();
+    ///         Button::new("red").label("红").on_click(move |_, window, cx| {
+    ///             // Pick red, then close.
+    ///             panel.dismiss(window, cx);
+    ///         })
+    ///     })
+    /// ```
     pub fn content<E, F>(mut self, content: F) -> Self
     where
         E: IntoElement,
-        F: FnOnce(&mut PopoverState, &mut Window, &mut Context<PopoverState>) -> E + 'static,
+        F: FnOnce(&PopoverPanel, &mut Window, &mut App) -> E + 'static,
     {
         self.content = Some(Box::new(move |state, window, cx| {
             content(state, window, cx).into_any_element()
@@ -178,6 +190,25 @@ impl Popover {
     }
 }
 
+/// The panel of an open [`Popover`], handed to [`Popover::content`]: kept
+/// by what the panel holds to close it.
+#[derive(Clone)]
+pub struct PopoverPanel {
+    state: WeakEntity<PopoverState>,
+}
+
+impl PopoverPanel {
+    /// Closes the panel, as Escape does: the focus goes back to where it was
+    /// before it opened, and [`Popover::on_open_change`] hears it. For a
+    /// handler, such as a button's in the panel, not while the panel is
+    /// drawn; nothing happens once it has closed.
+    pub fn dismiss(&self, window: &mut Window, cx: &mut App) {
+        if let Some(state) = self.state.upgrade() {
+            state.update(cx, |state, cx| state.dismiss(window, cx));
+        }
+    }
+}
+
 impl ParentElement for Popover {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         self.children.extend(elements);
@@ -221,9 +252,14 @@ impl RenderOnce for Popover {
             .when_some(self.on_open_change, |this, callback| {
                 this.on_open_change(move |open, window, cx| callback(open, window, cx))
             })
-            .content(move |state, window, cx| {
+            .content(move |_, window, cx| {
                 let came = entrance((id.clone(), "neo-popover-entrance"), BASE, window, cx);
-                let inner = content.map(|content| content(state, window, cx));
+                let inner = content.map(|content| {
+                    let panel = PopoverPanel {
+                        state: cx.entity().downgrade(),
+                    };
+                    content(&panel, window, cx)
+                });
                 let mut panel = surface(came.shadow(), cx)
                     .id((id.clone(), "neo-popover-panel"))
                     .when_some(said, |this, said| this.role(Role::Group).aria_label(said))

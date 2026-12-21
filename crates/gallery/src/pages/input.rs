@@ -9,8 +9,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::{
-    Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Switch, ZoomControl,
-    slider,
+    Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch,
+    ZoomControl,
 };
 
 use crate::gallery::Gallery;
@@ -92,7 +92,7 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn slider_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
+    pub(super) fn slider_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
         vec![
             Sample::new(
                 "slider_basic",

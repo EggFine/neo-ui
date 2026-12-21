@@ -9,13 +9,12 @@ use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, TypeScale as _, radius_lg, radius_md};
 
-use crate::{Progress, Tag, separator};
+use crate::{Progress, Tag, Tooltip, separator};
 
 /// Configuration for [`render_sparkline`]: smooth GPU-rendered polygon area
 /// fill + anti-aliased polyline stroke suitable for download speed, 60-second

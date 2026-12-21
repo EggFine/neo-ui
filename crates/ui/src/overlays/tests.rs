@@ -670,3 +670,418 @@ async fn escape_closes_a_point_menu_and_tells_its_owner(cx: &mut TestAppContext)
         assert!(owner.menu.is_none());
     });
 }
+
+/// A trigger of an application's own, whose being selected (the current
+/// view) and being open (its menu showing) are two things, as a sidebar row
+/// has them.
+#[derive(IntoElement)]
+struct OwnTrigger {
+    base: gpui_kit::Stateful<gpui_kit::Div>,
+    selected: bool,
+    open: bool,
+}
+
+impl OwnTrigger {
+    fn new(id: &'static str) -> Self {
+        Self {
+            base: div().id(id),
+            selected: false,
+            open: false,
+        }
+    }
+}
+
+impl gpui_kit::component::Selectable for OwnTrigger {
+    fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+
+    fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    fn is_open(&self) -> bool {
+        self.open
+    }
+}
+
+impl Styled for OwnTrigger {
+    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+        self.base.style()
+    }
+}
+
+impl InteractiveElement for OwnTrigger {
+    fn interactivity(&mut self) -> &mut gpui_kit::Interactivity {
+        self.base.interactivity()
+    }
+}
+
+impl gpui_kit::RenderOnce for OwnTrigger {
+    fn render(self, _: &mut Window, _: &mut gpui_kit::App) -> impl IntoElement {
+        use gpui_kit::prelude::FluentBuilder as _;
+        self.base
+            .w(px(120.))
+            .h(px(24.))
+            .child("自己的")
+            .when(self.open, |this| {
+                this.child(div().id("own-open").test_support().size(px(4.)))
+            })
+            .when(self.selected, |this| {
+                this.child(div().id("own-selected").test_support().size(px(4.)))
+            })
+            .test_support()
+    }
+}
+
+struct OwnHarness {
+    ran: usize,
+}
+
+impl Render for OwnHarness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.weak_entity();
+        div()
+            .size_full()
+            .p_4()
+            .child(OwnTrigger::new("own").dropdown_menu(move |menu, _, _| {
+                let view = view.clone();
+                menu.item(MenuItem::new("打开").on_click(move |_, _, cx| {
+                    view.update(cx, |this, cx| {
+                        this.ran += 1;
+                        cx.notify();
+                    })
+                    .ok();
+                }))
+            }))
+    }
+}
+
+#[gpui_kit::test]
+async fn any_trigger_drops_a_menu_and_is_told_it_is_open(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| OwnHarness { ran: 0 });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(320.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("own-open").is_none());
+        window.click("own", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(menu_is_open(window));
+        assert!(window.try_find("own-open").is_some(), "told it is open");
+        assert!(
+            window.try_find("own-selected").is_none(),
+            "being open is not being selected"
+        );
+    })
+    .expect("window is open");
+    choose(window, 0, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(!menu_is_open(window));
+        assert!(window.try_find("own-open").is_none());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(view.read(cx).ran, 1));
+}
+
+/// With the kit's menu trait in scope as well, a neo-ui button's
+/// `dropdown_menu` is neo-ui's alone: the button no longer has the kit's, so
+/// the call is not ambiguous (E0034) and takes a [`Menu`].
+#[::core::prelude::v1::test]
+fn the_kits_menu_trait_in_scope_leaves_dropdown_menu_neo_uis() {
+    #[allow(unused_imports)]
+    use gpui_kit::component::menu::DropdownMenu as _;
+
+    let _dropdown: super::DropdownMenuPopover<Button> = Button::new("both")
+        .label("两个")
+        .dropdown_menu(|menu: Menu, _, _| menu.item("一"));
+    let _ribbon: super::DropdownMenuPopover<crate::ribbon::RibbonButton> =
+        crate::ribbon::RibbonButton::new("both-ribbon", IconName::Square, "两个")
+            .dropdown_menu(|menu: Menu, _, _| menu.item("一"));
+}
+
+/// Right-click areas: two with no id side by side, one given its handler
+/// and size after its menu, and one holding a button.
+struct Areas {
+    clicks: usize,
+}
+
+impl Render for Areas {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .id("pair")
+                    .test_support()
+                    .flex()
+                    .w(px(200.))
+                    .h(px(40.))
+                    .child(div().w(px(100.)).h(px(40.)).context_menu(|menu, _, _| {
+                        menu.accessibility_label("左边").item("左边的命令")
+                    }))
+                    .child(div().w(px(100.)).h(px(40.)).context_menu(|menu, _, _| {
+                        menu.accessibility_label("右边").item("右边的命令")
+                    })),
+            )
+            .child(
+                div()
+                    .id("clickable")
+                    .test_support()
+                    .context_menu(|menu, _, _| menu.item("属性"))
+                    .w(px(120.))
+                    .h(px(30.))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.clicks += 1;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .id("keyed")
+                    .w(px(160.))
+                    .context_menu(|menu, _, _| menu.accessibility_label("按键").item("打开"))
+                    .child(Button::new("inside").label("里面")),
+            )
+    }
+}
+
+async fn open_areas(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Areas>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Areas { clicks: 0 });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(360.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// The label of the one menu open.
+fn open_menu(window: &Window) -> Option<String> {
+    let menus = window.find_all_by_role(Role::Menu);
+    assert!(menus.len() <= 1, "one menu at most is open");
+    menus
+        .first()
+        .and_then(|menu| menu.label().map(str::to_owned))
+}
+
+fn right_click_at(window: AnyWindowHandle, x: f32, cx: &mut TestAppContext) {
+    cx.update_window(window, |_, window, cx| {
+        let options = gpui_kit::test::ClickOptions::new()
+            .with_offset(gpui_kit::point(px(x), px(20.)))
+            .with_button(gpui_kit::MouseButton::Right);
+        window.click_with_options("pair", options, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn areas_with_no_id_keep_menus_of_their_own(cx: &mut TestAppContext) {
+    let (window, _) = open_areas(cx).await;
+    right_click_at(window, 50., cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(open_menu(window).as_deref(), Some("左边"));
+        window.press("escape", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    right_click_at(window, 150., cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(open_menu(window).as_deref(), Some("右边"));
+        assert!(window.try_find_by_label("右边的命令").is_some());
+        assert!(window.try_find_by_label("左边的命令").is_none());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn an_area_takes_handlers_and_styles_after_its_menu(cx: &mut TestAppContext) {
+    let (window, view) = open_areas(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        let bounds = window.find("clickable").bounds();
+        assert_eq!(bounds.size.width, px(120.));
+        window.click("clickable", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).clicks, 1));
+    cx.update_window(window, |_, window, cx| window.right_click("clickable", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find_by_label("属性").is_some());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(view.read(cx).clicks, 1, "a right click is no click"));
+}
+
+#[gpui_kit::test]
+async fn shift_f10_opens_the_menu_of_the_area_with_the_focus(cx: &mut TestAppContext) {
+    let (window, _) = open_areas(cx).await;
+    cx.update_window(window, |_, window, cx| window.click("inside", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(open_menu(window), None);
+        window.press("shift-f10", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(open_menu(window).as_deref(), Some("按键"));
+    })
+    .expect("window is open");
+}
+
+/// An area is known by where `context_menu` was called, through the trait
+/// as well: what names the menu of an element with no id.
+#[::core::prelude::v1::test]
+fn an_area_is_known_by_where_its_menu_was_given() {
+    use gpui_kit::Element as _;
+
+    let line = line!() + 1;
+    let area = div().context_menu(|menu, _, _| menu.item("一"));
+    let caller = area.source_location().expect("an area knows its caller");
+    assert_eq!((caller.file(), caller.line()), (file!(), line));
+}
+
+/// A popover whose content closes it, and what it heard of opening and
+/// closing.
+struct Palette {
+    picked: Option<&'static str>,
+    open_changes: Vec<bool>,
+}
+
+impl Render for Palette {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.weak_entity();
+        div().size_full().p_4().child(
+            Popover::new("palette")
+                .title("颜色")
+                .trigger(Button::new("palette-trigger").label("颜色"))
+                .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                    this.open_changes.push(*open);
+                    cx.notify();
+                }))
+                .content(move |panel, _, _| {
+                    let (panel, view) = (panel.clone(), view.clone());
+                    Button::new("palette-red")
+                        .label("红")
+                        .on_click(move |_, window, cx| {
+                            view.update(cx, |this, cx| {
+                                this.picked = Some("red");
+                                cx.notify();
+                            })
+                            .ok();
+                            panel.dismiss(window, cx);
+                        })
+                }),
+        )
+    }
+}
+
+#[gpui_kit::test]
+async fn what_a_popover_holds_can_close_it(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Palette {
+        picked: None,
+        open_changes: Vec::new(),
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(320.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("palette-trigger", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(
+            window.try_find("palette-red").is_some(),
+            "the panel is open"
+        );
+        window.click("palette-red", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("palette-red").is_none(), "and closed");
+        assert_eq!(
+            window.find("palette-trigger").focused(),
+            Some(true),
+            "the focus is back on its trigger"
+        );
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        let view = view.read(cx);
+        assert_eq!(view.picked, Some("red"));
+        assert_eq!(view.open_changes, [true, false]);
+    });
+}

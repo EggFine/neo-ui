@@ -9,7 +9,6 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::{Icon, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -123,8 +122,6 @@ impl InteractiveElement for RibbonButton {
         self.button.interactivity()
     }
 }
-
-impl DropdownMenu for RibbonButton {}
 
 impl RenderOnce for RibbonButton {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {

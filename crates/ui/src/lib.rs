@@ -13,10 +13,11 @@
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
-//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`] and
-//! [`chrome`] (the window chrome of [`neo_chrome`], with the options a
-//! window drawing its own title bar opens with). Everything that was at the
-//! root before these modules came stays there too.
+//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
+//! [`select`](mod@select), [`slider`](mod@slider) and [`chrome`] (the window
+//! chrome of [`neo_chrome`], with the options a window drawing its own title
+//! bar opens with). Everything that was at the root before these modules
+//! came stays there too.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
@@ -47,9 +48,9 @@ mod save_bar;
 pub mod scroll;
 mod search_field;
 mod segmented;
-mod select;
+pub mod select;
 mod sidebar_fold;
-mod slider;
+pub mod slider;
 mod states;
 mod surface;
 mod switch;
@@ -88,8 +89,8 @@ pub use motion::{
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use overlays::{
-    ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu, Popover, Tooltip,
-    menu_picker, more_button, tooltip, track_open_row,
+    ContextMenuArea, ContextMenuExt, DropdownMenu, DropdownMenuPopover, Menu, MenuItem, PointMenu,
+    Popover, PopoverPanel, Tooltip, menu_picker, more_button, tooltip, track_open_row,
 };
 pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
@@ -105,10 +106,12 @@ pub use scroll::{
 };
 pub use search_field::SearchField;
 pub use segmented::{Choice, Segmented};
-pub use select::{
-    ComboBox, ComboFilter, Select, SelectOption, SelectSize, select, select_compact, select_small,
-};
+pub use select::{ComboBox, ComboFilter, Select, SelectOption, SelectSize};
+#[allow(deprecated)]
+pub use select::{select, select_compact, select_small};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
+pub use slider::Slider;
+#[allow(deprecated)]
 pub use slider::slider;
 pub use states::{
     ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,
@@ -118,7 +121,7 @@ pub use switch::Switch;
 pub use tag::Tag;
 pub use zoom::{ZoomControl, fraction_to_zoom, zoom_to_fraction};
 
-pub use dialog::{Dialog, DialogFooter};
+pub use dialog::{Dialog, DialogFooter, DialogHandle};
 pub use skeleton::{Skeleton, SkeletonGroup};
 pub use spinner::Spinner;
 pub use toast::{Toast, ToastKind};

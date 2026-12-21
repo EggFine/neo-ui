@@ -12,9 +12,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{InputAccessibility, InputState};
 use gpui_kit::base::{Button as BaseButton, Input as BaseInput, InputBase, RoleOverride};
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, ThemeStyled as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -25,6 +23,7 @@ use rust_i18n::t;
 use crate::input::field_accessibility;
 use crate::kbd;
 use crate::motion::transition_color;
+use crate::{Spinner, Tooltip};
 
 /// Shared search box for toolbars, lists, and filter panels (`SearchField` in `src/components/search-field.tsx`).
 #[derive(IntoElement)]
@@ -193,7 +192,10 @@ impl RenderOnce for SearchField {
         );
 
         let leading = if self.loading {
-            Spinner::new().xsmall().color(quiet).into_any_element()
+            Spinner::new((field_id.clone(), "spinner"))
+                .xsmall()
+                .color(quiet)
+                .into_any_element()
         } else {
             Icon::new(IconName::Search)
                 .size(rems(0.9375))
@@ -414,7 +416,11 @@ mod names {
                 .gap_2()
                 .child(SearchField::new(&self.hinted).counts(8, 24))
                 .child(SearchField::new(&self.bare))
-                .child(SearchField::new(&self.named).accessibility_label("搜索文档"))
+                .child(
+                    SearchField::new(&self.named)
+                        .accessibility_label("搜索文档")
+                        .loading(true),
+                )
                 .child(SearchField::new(&self.off).disabled(true))
         }
     }
@@ -448,11 +454,12 @@ mod names {
             .expect("open test window");
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
-            let (hinted, bare, off) = {
+            let (hinted, bare, named, off) = {
                 let searches = searches.read(cx);
                 (
                     searches.hinted.clone(),
                     searches.bare.clone(),
+                    searches.named.clone(),
                     searches.off.clone(),
                 )
             };
@@ -479,6 +486,9 @@ mod names {
                 window.find_by_label("搜索文档").role(),
                 Some(Role::SearchInput)
             );
+            // Searching, it turns neo-ui's spinner in place of its icon.
+            let spinner = window.find(ElementId::from((frame(&named), "spinner")));
+            assert_eq!(spinner.role(), Some(Role::ProgressIndicator));
 
             // Turned off, the frame is the field: still named, and said to be
             // turned off.

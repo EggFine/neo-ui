@@ -33,6 +33,7 @@ mod copy;
 mod error_localize;
 mod field;
 pub mod format;
+pub mod grid;
 pub mod input;
 mod kbd;
 pub mod motion;

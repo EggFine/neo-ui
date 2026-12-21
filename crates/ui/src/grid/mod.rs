@@ -1,0 +1,651 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by
+//! 16,384 columns if need be, painted by one element that asks only for the
+//! cells in view.
+//!
+//! [`DataGrid`] holds what is seen (the selection, the scroll, the zoom the
+//! owner sets) and is told the sheet's shape: rows and columns with their
+//! sizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says
+//! what each cell shows ([`CellView`], with a [`CellLook`]) and where the
+//! data ends. It tells the owner what the user asks for with [`GridEvent`]:
+//! a new selection, columns or rows resized, a menu, a zoom.
+//!
+//! The keys are Excel's: arrows (over hidden lines and out of merges in one
+//! step), Shift to extend, Ctrl+arrows to the edge of the data, Tab and
+//! Enter round a selection of several cells, Home, Ctrl+Home (past frozen
+//! panes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),
+//! Ctrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or
+//! a merge, Shift+click extends, Ctrl+click adds a range, a drag selects
+//! and scrolls at the edges; the headers select whole columns and rows,
+//! the corner all; a drag on a header's edge resizes, a double click fits.
+//! The wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.
+//!
+//! A screen reader hears a grid with its counts of rows and columns, the
+//! active cell by [`GridDelegate::cell_label`], the other cells and the
+//! headers in view, and what is selected.
+//!
+//! Editing in the cells, the formula bar, the clipboard and the fill handle
+//! come later; [`GridDelegate`] already has their places.
+
+mod a11y;
+mod axis;
+mod cells;
+mod delegate;
+mod element;
+mod frame;
+mod hit;
+mod keys;
+mod merges;
+mod mouse;
+mod paint;
+mod scroll;
+mod selection;
+mod text;
+mod types;
+
+#[cfg(test)]
+mod tests;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui_kit::base::{Scrollbar, ScrollbarAxis, TestSupportExt as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+pub use axis::AxisSizes;
+pub use delegate::{DATA_EDGE_WALK, GridDelegate, walk_data_edge};
+pub use selection::GridSelection;
+pub use types::{
+    BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign,
+    CellView, CommitMove, Direction, FormulaReference, GridCell, GridHit, GridPaper, GridRange,
+    a1_cell, a1_column, a1_range,
+};
+
+use element::GridElement;
+use hit::Geometry;
+use keys::{Command, Nav};
+use merges::MergeIndex;
+pub(crate) use mouse::Drag;
+use scroll::{GridScrollbar, ScrollState};
+
+use crate::ui_text;
+
+/// The least and the most zoom a grid draws at.
+const LEAST_ZOOM: f32 = 0.1;
+const MOST_ZOOM: f32 = 4.;
+
+/// The key context a grid's keys are bound in.
+const KEY_CONTEXT: &str = "DataGrid";
+
+actions!(data_grid, [NextCell, PreviousCell]);
+
+/// Marks the grid's keys as bound, once for the app.
+struct GridKeys;
+
+impl Global for GridKeys {}
+
+/// Binds Tab and Shift+Tab inside a grid, where they move the active cell
+/// instead of the focus, as in Excel. Once for the app.
+fn bind_keys(cx: &mut App) {
+    if cx.has_global::<GridKeys>() {
+        return;
+    }
+    cx.set_global(GridKeys);
+    cx.bind_keys([
+        KeyBinding::new("tab", NextCell, Some(KEY_CONTEXT)),
+        KeyBinding::new("shift-tab", PreviousCell, Some(KEY_CONTEXT)),
+    ]);
+}
+
+/// What the user asks of the owner of a [`DataGrid`].
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum GridEvent {
+    /// The selection or the active cell changed.
+    SelectionChanged,
+    /// Columns were dragged, or fitted, to `size` (logical pixels at
+    /// 100%; 0 hides them): the owner keeps the size and pushes the columns
+    /// again.
+    ColumnsResized { cols: Vec<u32>, size: Pixels },
+    /// The same for rows.
+    RowsResized { rows: Vec<u32>, size: Pixels },
+    /// A menu is asked for, at `position` in the window: a right click, or
+    /// Shift+F10 or the Menu key at the active cell.
+    ContextMenu {
+        hit: GridHit,
+        position: Point<Pixels>,
+    },
+    /// Ctrl+wheel: zoom in by this many wheel notches (out when below 0);
+    /// the owner keeps the zoom and sets it.
+    ZoomBy(f32),
+}
+
+/// What a sheet's grid looked like, to come back to: the selection and the
+/// scroll. [`DataGrid::view_state`] and [`DataGrid::restore`], one per sheet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GridViewState {
+    selection: GridSelection,
+    scroll: (f64, f64),
+}
+
+impl GridViewState {
+    pub fn selection(&self) -> &GridSelection {
+        &self.selection
+    }
+}
+
+/// A grid of cells; see the [module](self).
+pub struct DataGrid<D: GridDelegate> {
+    delegate: D,
+    rows: AxisSizes,
+    cols: AxisSizes,
+    frozen: (u32, u32),
+    merges: MergeIndex,
+    zoom: f32,
+    font: Option<SharedString>,
+    font_size: Pixels,
+    gridlines: bool,
+    headers: bool,
+    paper: GridPaper,
+    marquee: Option<GridRange>,
+    read_only: bool,
+    said: Option<SharedString>,
+    selection: GridSelection,
+    /// The column a run of Tabs started in.
+    tab_from: Option<u32>,
+    focus: FocusHandle,
+    scroll: Rc<RefCell<ScrollState>>,
+    /// The grid as it was last laid out.
+    geometry: Geometry,
+    /// A cell to scroll into view once the grid is laid out.
+    reveal: Option<GridCell>,
+    drag: Option<Drag>,
+    /// The pointer of a drag that left the view, and the task that scrolls
+    /// towards it.
+    pointer: Option<Point<Pixels>>,
+    auto_scroll: Option<Task<()>>,
+    /// How many cells the delegate was asked for in the last frame.
+    asked: usize,
+    /// Where text out of view that may run into it was found, by row, the
+    /// line at the view's edge and the way looked: kept until the content
+    /// or the shape changes.
+    spill_found: RefCell<HashMap<(u32, u32, bool), Option<u32>>>,
+}
+
+impl<D: GridDelegate> EventEmitter<GridEvent> for DataGrid<D> {}
+
+impl<D: GridDelegate> Focusable for DataGrid<D> {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl<D: GridDelegate> DataGrid<D> {
+    /// A grid of Excel's size (1,048,576 rows of 20 px, 16,384 columns of
+    /// 64 px) showing what `delegate` says, with A1 selected. The first grid
+    /// binds Tab and Shift+Tab in the grid's key context (`DataGrid`), where
+    /// they move the active cell rather than the focus, as in Excel.
+    pub fn new(delegate: D, _: &mut Window, cx: &mut Context<Self>) -> Self {
+        bind_keys(cx);
+        Self {
+            delegate,
+            rows: AxisSizes::uniform(1 << 20, 20.),
+            cols: AxisSizes::uniform(1 << 14, 64.),
+            frozen: (0, 0),
+            merges: MergeIndex::default(),
+            zoom: 1.,
+            font: None,
+            font_size: px(14.),
+            gridlines: true,
+            headers: true,
+            paper: GridPaper::Document,
+            marquee: None,
+            read_only: false,
+            said: None,
+            selection: GridSelection::default(),
+            tab_from: None,
+            focus: cx.focus_handle().tab_stop(true),
+            scroll: Rc::new(RefCell::new(ScrollState::default())),
+            geometry: Geometry::default(),
+            reveal: None,
+            drag: None,
+            pointer: None,
+            auto_scroll: None,
+            asked: 0,
+            spill_found: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// What a screen reader calls the grid: "Grid" until told otherwise; a
+    /// sheet's name is a good one.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
+        self
+    }
+
+    /// The rows: how many, and how tall.
+    pub fn set_rows(&mut self, rows: AxisSizes, cx: &mut Context<Self>) {
+        self.rows = rows;
+        self.reshaped(cx);
+    }
+
+    /// The columns: how many, and how wide.
+    pub fn set_columns(&mut self, cols: AxisSizes, cx: &mut Context<Self>) {
+        self.cols = cols;
+        self.reshaped(cx);
+    }
+
+    pub fn rows(&self) -> &AxisSizes {
+        &self.rows
+    }
+
+    pub fn columns(&self) -> &AxisSizes {
+        &self.cols
+    }
+
+    /// Freezes the first `rows` rows and `cols` columns: they stay while the
+    /// rest scrolls. Excel's freeze at B2 is (1, 1).
+    pub fn set_frozen(&mut self, rows: u32, cols: u32, cx: &mut Context<Self>) {
+        self.frozen = (rows, cols);
+        self.reshaped(cx);
+    }
+
+    pub fn frozen(&self) -> (u32, u32) {
+        self.frozen
+    }
+
+    /// The merged ranges, which must not overlap (one that overlaps an
+    /// earlier one is left out). A merge shows as one cell, with what its
+    /// top left cell shows.
+    pub fn set_merges(&mut self, merges: Vec<GridRange>, cx: &mut Context<Self>) {
+        self.merges = MergeIndex::new(merges);
+        self.spill_found.borrow_mut().clear();
+        self.selection = self.selection.mapped(|range| self.merges.expand(range));
+        cx.notify();
+    }
+
+    pub fn merges(&self) -> &[GridRange] {
+        self.merges.ranges()
+    }
+
+    /// How large the grid draws: 1.0 is 100%, from 0.1 to 4. The top left of
+    /// the view stays where it is.
+    pub fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
+        let zoom = if zoom.is_finite() { zoom } else { 1. };
+        self.zoom = zoom.clamp(LEAST_ZOOM, MOST_ZOOM);
+        cx.notify();
+    }
+
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    /// The font and size (logical pixels at 100%) of cells whose look names
+    /// none: the UI's font at 14 px until told otherwise.
+    pub fn set_default_font(
+        &mut self,
+        family: impl Into<SharedString>,
+        size: Pixels,
+        cx: &mut Context<Self>,
+    ) {
+        self.font = Some(family.into());
+        self.font_size = size.max(px(1.));
+        cx.notify();
+    }
+
+    /// Whether the lines between cells show: they do until told otherwise.
+    pub fn set_gridlines(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.gridlines = shown;
+        cx.notify();
+    }
+
+    /// Whether the row and column headers show: they do until told
+    /// otherwise.
+    pub fn set_headers(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.headers = shown;
+        cx.notify();
+    }
+
+    /// What the cells are drawn on: white paper until told otherwise.
+    pub fn set_paper(&mut self, paper: GridPaper, cx: &mut Context<Self>) {
+        self.paper = paper;
+        cx.notify();
+    }
+
+    /// The range that was copied, outlined with dashes until it is let go of
+    /// (Escape lets go of it too).
+    pub fn set_copy_marquee(&mut self, copied: Option<GridRange>, cx: &mut Context<Self>) {
+        self.marquee = copied;
+        cx.notify();
+    }
+
+    pub fn copy_marquee(&self) -> Option<GridRange> {
+        self.marquee
+    }
+
+    /// Whether the grid is only read: then nothing in it is changed from the
+    /// keys (Delete does nothing) and no header can be resized.
+    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
+        self.read_only = read_only;
+        if read_only && matches!(self.drag, Some(Drag::Resize { .. })) {
+            self.drag = None;
+        }
+        cx.notify();
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// Draws the cells afresh: what they show changed.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.spill_found.borrow_mut().clear();
+        cx.notify();
+    }
+
+    pub fn selection(&self) -> &GridSelection {
+        &self.selection
+    }
+
+    /// Selects `selection`, kept on the sheet, merges grown over, the active
+    /// cell scrolled into view. Nobody is told.
+    pub fn set_selection(&mut self, selection: GridSelection, cx: &mut Context<Self>) {
+        let selection = selection.clamped(self.rows.count(), self.cols.count());
+        self.selection = selection.mapped(|range| self.merges.expand(range));
+        self.tab_from = None;
+        self.reveal = Some(self.selection.active());
+        cx.notify();
+    }
+
+    /// Scrolls `cell` into view.
+    pub fn scroll_to(&mut self, cell: GridCell, cx: &mut Context<Self>) {
+        self.reveal = Some(cell);
+        cx.notify();
+    }
+
+    /// The selection and the scroll, to [restore](Self::restore) later: one
+    /// per sheet, as Excel keeps them.
+    pub fn view_state(&self) -> GridViewState {
+        let scroll = self.scroll.borrow();
+        GridViewState {
+            selection: self.selection.clone(),
+            scroll: (scroll.target_x, scroll.target_y),
+        }
+    }
+
+    /// Comes back to a [`GridViewState`].
+    pub fn restore(&mut self, state: GridViewState, cx: &mut Context<Self>) {
+        let selection = state
+            .selection
+            .clamped(self.rows.count(), self.cols.count());
+        self.selection = selection.mapped(|range| self.merges.expand(range));
+        self.tab_from = None;
+        self.reveal = None;
+        let mut scroll = self.scroll.borrow_mut();
+        scroll.max_x = scroll.max_x.max(state.scroll.0);
+        scroll.max_y = scroll.max_y.max(state.scroll.1);
+        scroll.jump(state.scroll.0, state.scroll.1);
+        drop(scroll);
+        cx.notify();
+    }
+
+    /// What the window point `at` is over, as the grid was last drawn.
+    pub fn hit_test(&self, at: Point<Pixels>) -> Option<GridHit> {
+        self.geometry.hit(&self.rows, &self.cols, at)
+    }
+
+    /// Where `cell` (or the merge it is in) was last drawn, in the window;
+    /// `None` when it is out of view.
+    pub fn cell_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>> {
+        let range = self.merges.at(cell).unwrap_or(GridRange::cell(cell));
+        let bounds = self.geometry.range_bounds(&self.rows, &self.cols, range);
+        let view = self.geometry.bounds;
+        let shown = bounds.intersect(&view);
+        (self.geometry.bounds.size.width > px(0.)
+            && shown.size.width > px(0.)
+            && shown.size.height > px(0.))
+        .then_some(bounds)
+    }
+
+    /// How many cells the delegate was asked for to draw the last frame.
+    pub fn cells_asked(&self) -> usize {
+        self.asked
+    }
+
+    pub fn delegate(&self) -> &D {
+        &self.delegate
+    }
+
+    pub fn delegate_mut(&mut self) -> &mut D {
+        &mut self.delegate
+    }
+
+    /// The sheet's shape changed: keep the selection and the frozen lines
+    /// on it.
+    fn reshaped(&mut self, cx: &mut Context<Self>) {
+        self.spill_found.borrow_mut().clear();
+        self.frozen = (
+            self.frozen.0.min(self.rows.count()),
+            self.frozen.1.min(self.cols.count()),
+        );
+        self.selection = self
+            .selection
+            .clamped(self.rows.count(), self.cols.count())
+            .mapped(|range| self.merges.expand(range));
+        let last = GridCell::new(
+            self.rows.count().saturating_sub(1),
+            self.cols.count().saturating_sub(1),
+        );
+        self.reveal = self
+            .reveal
+            .map(|at| GridCell::new(at.row.min(last.row), at.col.min(last.col)));
+        self.scroll.borrow_mut().clamp();
+        cx.notify();
+    }
+
+    /// Makes `selection` the selection, telling the owner if it changed.
+    fn select(&mut self, selection: GridSelection, cx: &mut Context<Self>) {
+        if selection != self.selection {
+            self.selection = selection;
+            cx.emit(GridEvent::SelectionChanged);
+        }
+        cx.notify();
+    }
+
+    /// Runs `with` on the grid's navigation.
+    fn with_nav<R>(&self, cx: &App, with: impl FnOnce(&Nav) -> R) -> R {
+        let edge = |from: GridCell, dir: Direction| self.delegate.data_edge(from, dir, cx);
+        let nav = Nav {
+            rows: &self.rows,
+            cols: &self.cols,
+            merges: &self.merges,
+            frozen: self.frozen,
+            page: self.geometry.page(&self.rows, &self.cols),
+            used: self.delegate.used_range(cx),
+            edge: &edge,
+        };
+        with(&nav)
+    }
+
+    /// A key pressed with the focus on the grid.
+    fn keyed(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let modifiers = event.keystroke.modifiers;
+        let secondary = modifiers.secondary(cx);
+        let Some(command) = keys::command(event.keystroke.key.as_str(), modifiers, secondary)
+        else {
+            return;
+        };
+        cx.stop_propagation();
+        self.run(command, window, cx);
+    }
+
+    /// Does what a key asks.
+    fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        match command {
+            Command::Menu => {
+                let active = self.selection.active();
+                let position = self
+                    .cell_bounds(active)
+                    .map(|bounds| bounds.bottom_left())
+                    .unwrap_or(self.geometry.bounds.origin);
+                cx.emit(GridEvent::ContextMenu {
+                    hit: GridHit::Cell(active),
+                    position,
+                });
+            }
+            Command::Clear => {
+                if !self.read_only {
+                    let selection = self.selection.clone();
+                    self.delegate.clear(&selection, window, cx);
+                    cx.notify();
+                }
+            }
+            Command::Escape => {
+                if self.marquee.take().is_some() {
+                    cx.notify();
+                }
+            }
+            command => {
+                let before = self.selection.clone();
+                let mut tab_from = self.tab_from;
+                let next = self.with_nav(cx, |nav| {
+                    keys::apply(&self.selection, command, nav, &mut tab_from)
+                });
+                self.tab_from = tab_from;
+                let Some(next) = next else {
+                    return;
+                };
+                if let Command::Page { dir, extend } = command {
+                    self.scroll_page(&before, &next, dir, extend);
+                }
+                let shown = match command {
+                    Command::Extend(_) | Command::ExtendJump(_) => next.lead(),
+                    Command::Page { extend: true, .. }
+                    | Command::Home { extend: true }
+                    | Command::Start { extend: true }
+                    | Command::End { extend: true } => next.lead(),
+                    _ => next.active(),
+                };
+                self.reveal = Some(shown);
+                self.select(next, cx);
+            }
+        }
+    }
+
+    /// Page Up and Page Down move the view a screen with the cell.
+    fn scroll_page(
+        &mut self,
+        before: &GridSelection,
+        after: &GridSelection,
+        dir: Direction,
+        extend: bool,
+    ) {
+        let (from, to) = if extend {
+            (before.lead(), after.lead())
+        } else {
+            (before.active(), after.active())
+        };
+        let mut scroll = self.scroll.borrow_mut();
+        if dir.is_vertical() {
+            let delta = self.rows.start(to.row) - self.rows.start(from.row);
+            let (x, y) = (scroll.target_x, scroll.target_y + delta);
+            scroll.jump(x, y);
+        } else {
+            let delta = self.cols.start(to.col) - self.cols.start(from.col);
+            let (x, y) = (scroll.target_x + delta, scroll.target_y);
+            scroll.jump(x, y);
+        }
+    }
+
+    /// The geometry as it will be drawn: the last bounds, today's scroll.
+    fn geometry_now(&self) -> Geometry {
+        let mut geometry = self.geometry.clone();
+        let scroll = self.scroll.borrow();
+        geometry.scroll_x = scroll.x;
+        geometry.scroll_y = scroll.y;
+        geometry.zoom = self.zoom;
+        geometry.frozen = self.frozen;
+        geometry.frozen_height = self.rows.start(self.frozen.0);
+        geometry.frozen_width = self.cols.start(self.frozen.1);
+        geometry
+    }
+}
+
+impl<D: GridDelegate> Render for DataGrid<D> {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let said = self.said.clone().unwrap_or_else(|| ui_text!("grid.grid"));
+        let header_line = usize::from(self.headers);
+        let geometry = self.geometry_now();
+        let active = self.selection.active();
+        let active_range = self.merges.at(active).unwrap_or(GridRange::cell(active));
+        let active_bounds = geometry.range_bounds(&self.rows, &self.cols, active_range);
+        let origin = geometry.bounds.origin;
+        let free = geometry.free_origin();
+        let synthetic = window
+            .is_a11y_active()
+            .then(|| self.a11y_nodes(&geometry, window.scale_factor(), cx));
+        let scrollbar = GridScrollbar(self.scroll.clone());
+        let grid = cx.entity();
+
+        div()
+            .id("data-grid")
+            .test_support()
+            .role(Role::Grid)
+            .aria_label(said)
+            .aria_row_count(self.rows.count() as usize + header_line)
+            .aria_column_count(self.cols.count() as usize + header_line)
+            .when_some(synthetic, |this, nodes| {
+                this.a11y_synthetic_children(move |builder| a11y::push(nodes, builder))
+            })
+            .track_focus(&self.focus)
+            .key_context(KEY_CONTEXT)
+            .on_key_down(cx.listener(Self::keyed))
+            .on_action(cx.listener(|this, _: &NextCell, window, cx| {
+                this.run(Command::Tab { back: false }, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &PreviousCell, window, cx| {
+                this.run(Command::Tab { back: true }, window, cx)
+            }))
+            .relative()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
+            .child(GridElement::new(grid))
+            .child(
+                div()
+                    .id("grid-active-cell")
+                    .test_support()
+                    .role(Role::GridCell)
+                    .aria_label(self.delegate.cell_label(active, cx))
+                    .aria_selected(true)
+                    .aria_row_index(active.row as usize + header_line)
+                    .aria_column_index(active.col as usize + header_line)
+                    .aria_active_descendant()
+                    .absolute()
+                    .left(active_bounds.left() - origin.x)
+                    .top(active_bounds.top() - origin.y)
+                    .w(active_bounds.size.width.max(px(1.)))
+                    .h(active_bounds.size.height.max(px(1.))),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(free.x)
+                    .top(free.y)
+                    .right_0()
+                    .bottom_0()
+                    .child(
+                        Scrollbar::new(&scrollbar)
+                            .id("grid-scrollbar")
+                            .axis(ScrollbarAxis::Both)
+                            .viewport_from_layout(),
+                    ),
+            )
+    }
+}

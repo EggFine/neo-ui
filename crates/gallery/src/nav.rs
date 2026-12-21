@@ -39,6 +39,7 @@ pub enum Page {
     Headers,
     Ribbon,
     SheetTabs,
+    Grid,
     Thumbnails,
     Metrics,
     About,
@@ -102,6 +103,7 @@ pub const GROUPS: &[Group] = &[
             Page::Headers,
             Page::Ribbon,
             Page::SheetTabs,
+            Page::Grid,
             Page::Thumbnails,
             Page::Metrics,
             Page::About,
@@ -145,6 +147,7 @@ impl Page {
             Page::Headers => "headers",
             Page::Ribbon => "ribbon",
             Page::SheetTabs => "sheet_tabs",
+            Page::Grid => "grid",
             Page::Thumbnails => "thumbnails",
             Page::Metrics => "metrics",
             Page::About => "about",
@@ -189,6 +192,7 @@ impl Page {
             Page::Headers => Lucide::LayoutGrid,
             Page::Ribbon => Lucide::PanelTop,
             Page::SheetTabs => Lucide::PanelBottom,
+            Page::Grid => Lucide::Sheet,
             Page::Thumbnails => Lucide::GalleryVerticalEnd,
             Page::Metrics => Lucide::Activity,
             Page::About => Lucide::Info,
@@ -260,6 +264,9 @@ impl Page {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"
             }
             Page::SheetTabs => "use neo_ui::{SheetTab, SheetTabs};",
+            Page::Grid => {
+                "use neo_ui::grid::{\n    AxisSizes, CellLook, CellView, DataGrid, GridCell, GridDelegate,\n    GridEvent, GridRange,\n};"
+            }
             Page::Thumbnails => {
                 "use neo_ui::{\n    ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList,\n};"
             }

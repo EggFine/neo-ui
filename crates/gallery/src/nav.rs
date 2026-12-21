@@ -38,6 +38,8 @@ pub enum Page {
     Containers,
     Headers,
     Ribbon,
+    SheetTabs,
+    Thumbnails,
     Metrics,
     About,
 
@@ -96,7 +98,14 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "shell",
-        pages: &[Page::Headers, Page::Ribbon, Page::Metrics, Page::About],
+        pages: &[
+            Page::Headers,
+            Page::Ribbon,
+            Page::SheetTabs,
+            Page::Thumbnails,
+            Page::Metrics,
+            Page::About,
+        ],
     },
 ];
 
@@ -135,6 +144,8 @@ impl Page {
             Page::Containers => "containers",
             Page::Headers => "headers",
             Page::Ribbon => "ribbon",
+            Page::SheetTabs => "sheet_tabs",
+            Page::Thumbnails => "thumbnails",
             Page::Metrics => "metrics",
             Page::About => "about",
 
@@ -177,6 +188,8 @@ impl Page {
             Page::Containers => Lucide::Boxes,
             Page::Headers => Lucide::LayoutGrid,
             Page::Ribbon => Lucide::PanelTop,
+            Page::SheetTabs => Lucide::PanelBottom,
+            Page::Thumbnails => Lucide::GalleryVerticalEnd,
             Page::Metrics => Lucide::Activity,
             Page::About => Lucide::Info,
 
@@ -215,7 +228,9 @@ impl Page {
             Page::Segmented => "use neo_ui::{Choice, Segmented};",
             Page::Slider => "use neo_ui::Slider;",
             Page::Zoom => "use neo_ui::ZoomControl;",
-            Page::Colour => "use neo_ui::{ColourPicked, ColourPicker};",
+            Page::Colour => {
+                "use neo_ui::{\n    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches,\n    theme_shades,\n};"
+            }
             Page::Input => {
                 "use neo_ui::{Input, Textarea};\nuse gpui_kit::base::input::{InputState, TextareaState};"
             }
@@ -243,6 +258,10 @@ impl Page {
             }
             Page::Ribbon => {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"
+            }
+            Page::SheetTabs => "use neo_ui::{SheetTab, SheetTabs};",
+            Page::Thumbnails => {
+                "use neo_ui::{\n    ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList,\n};"
             }
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"

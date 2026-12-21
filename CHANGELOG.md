@@ -116,6 +116,47 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `NeoAppearanceCallbacks::on_backdrop_strength_change` and
   `on_backdrop_blur_change` (`&u8`): the appearance page draws the backdrop
   sliders itself, at the strength and blur its state holds.
+- `ColourPicker::with_alpha(alpha)`: a strip for how opaque the colour is,
+  over a chequered ground, and a field for it in per cent; the hex field
+  takes eight digits (`RRGGBBAA`). `alpha()`, `show_alpha` and the
+  `AlphaPicked` event. The plane and the strips take the keys as sliders
+  do (arrows, Shift for ten, Page Up and Page Down, Home and End) and say
+  their values to a screen reader ("Saturation 75%, brightness 80%").
+- `ColourSwatches`, a grid of ready colours: one stop for Tab, the arrow
+  keys in two directions, Enter or Space to pick; a radio group to a
+  screen reader, each swatch called by its name.
+- `ColourMenu`, what an Office colour button drops: automatic, the theme's
+  colours and their shades (`theme_shades`, Office's rule), the standard
+  colours, those used lately (`ColourMenu::remember`), none, and "More
+  Colours…", a picker in a popover with OK and Cancel. The arrow keys go on
+  from one part to the next in the same column.
+- neo-look: `SWATCH`, `SWATCH_GAP`, `CHECKER`, `checker_inks`,
+  `standard_colours` and `theme_colours` (Office's standard colours and
+  default theme).
+- `SheetTabs`, the row of a workbook's sheet tabs (`SheetTab`: the owner's
+  key, a name, a colour), known by keys rather than places: open, add,
+  rename in place (`renaming`, `on_rename`, whose `Err` stays in the field),
+  reorder by a drag or Ctrl+Shift+Left and Right (`on_reorder` with the key
+  to go before, `None` for the end), Delete, and a menu per tab
+  (`context_menu`, on a right click or Shift+F10). The active tab scrolls
+  into view; buttons scroll the row by a tab, the wheel scrolls it
+  sideways, and a menu lists every sheet. A tab list of tabs to a screen
+  reader, which hears where a moved tab went. neo-look: `SHEET_TAB`,
+  `SHEET_TAB_MIN`. On the gallery's new Sheet tabs page.
+- `ThumbnailList<D: ThumbnailDelegate>`, a list of thumbnails as
+  PowerPoint's pane of slides or a viewer's strip of pages
+  (`ThumbnailAxis`): the delegate gives the count, a key that stays with
+  each one, their shape, what each shows (asked only of those in view), a
+  label, a number and whether it is dimmed. It keeps the chosen ones by key
+  (`selection`, `set_selection`, `scroll_to`, `refresh`) and emits
+  `ThumbnailEvent`s: `SelectionChanged`, `Activated` (a double click),
+  `Reorder { keys, before }` (a drag of one or of all chosen, or Ctrl+Up
+  and Ctrl+Down, with Shift to the ends), `Delete`, `Insert { after }`
+  (Enter) and `ContextMenu` (a right click or Shift+F10). Clicks choose
+  one, Ctrl+click adds or takes away, Shift a run; the list scrolls on its
+  own while a drag nears an end. A multi-selectable list box to a screen
+  reader. neo-look: `THUMB_GAP`, `THUMB_NUMBER`. On the gallery's new
+  Thumbnails page.
 
 ### Changed
 

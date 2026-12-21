@@ -9,9 +9,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::Button as BaseButton;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Sizable as _, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, ThemeStyled as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -20,7 +18,7 @@ use neo_look::{
 };
 
 use crate::motion::transition_color;
-use crate::{keyboard_focus, mixed};
+use crate::{Spinner, Tooltip, keyboard_focus, mixed};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Look {
@@ -397,7 +395,8 @@ impl RenderOnce for Button {
         let icon_alone = self.label.is_none() && self.children.is_empty() && !self.caret;
         let said = self.said.or_else(|| self.label.clone()).or_else(|| self.tooltip.clone());
         let leading = if self.loading {
-            Some(Spinner::new().small().color(text).into_any_element())
+            let spinner = Spinner::new((self.id.clone(), "spinner"));
+            Some(spinner.small().color(text).into_any_element())
         } else {
             self.icon
                 .map(|icon| icon.size(rems(icon_size)).flex_shrink_0().into_any_element())
@@ -521,15 +520,18 @@ impl RenderOnce for Button {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use gpui_kit::assets::IconName;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
-        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
-        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+        AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
+        Render, Role, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
 
     use super::Button;
+    use crate::ui_text;
 
     struct Buttons;
 
@@ -558,6 +560,7 @@ mod tests {
                         .accessibility_label("关闭"),
                 )
                 .child(Button::new("bare").ghost().icon(IconName::X))
+                .child(Button::new("busy").label("保存").loading(true))
                 .child(
                     Button::new("advanced")
                         .ghost()
@@ -608,6 +611,33 @@ mod tests {
             // One that opens something says whether it is open; the rest say nothing of it.
             assert_eq!(window.find("advanced").expanded(), Some(true));
             assert_eq!(window.find("save").expanded(), None);
+        })
+        .expect("window is open");
+    }
+
+    /// Its tooltip and the spinner of a button at work are neo-ui's own.
+    #[gpui_kit::test]
+    async fn its_tooltip_and_spinner_are_neo_uis(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("zh-CN");
+        let window = open(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let spinner = window.find(ElementId::from((ElementId::from("busy"), "spinner")));
+            assert_eq!(spinner.role(), Some(Role::ProgressIndicator));
+            assert_eq!(spinner.label(), Some(ui_text!("spinner.loading").as_ref()));
+            window.hover("bold", cx);
+        })
+        .expect("window is open");
+        cx.executor().advance_clock(Duration::from_millis(600));
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+        cx.update_window(window, |_, window, _| {
+            let note = window.find("neo-tooltip");
+            assert_eq!(note.role(), Some(Role::Tooltip));
+            assert_eq!(note.label(), Some("加粗"));
         })
         .expect("window is open");
     }

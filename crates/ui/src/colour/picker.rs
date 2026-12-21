@@ -493,6 +493,26 @@ impl ColourPicker {
         }
     }
 
+    /// A step a screen reader asks of a strip (Increment, Decrement), taken
+    /// as Up or Down is.
+    fn nudged(&mut self, part: Part, up: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let key = if up { "up" } else { "down" };
+        match part {
+            Part::Plane => {}
+            Part::Strip => {
+                if let Some(hue) = hue_keyed(key, false, self.hue) {
+                    let (saturation, value) = hue_strip_sv(self.saturation, self.value);
+                    self.moved(hue, saturation, value, window, cx);
+                }
+            }
+            Part::Alpha => {
+                if let Some(alpha) = self.alpha.and_then(|alpha| alpha_keyed(key, false, alpha)) {
+                    self.alpha_moved(alpha, window, cx);
+                }
+            }
+        }
+    }
+
     /// The focus one of the three takes.
     fn focus_of(&self, part: Part) -> &FocusHandle {
         match part {
@@ -591,6 +611,8 @@ impl ColourPicker {
             .on_key_down(
                 cx.listener(|this, event, window, cx| this.keyed(Part::Alpha, event, window, cx)),
             )
+            .on_a11y_action(AccessibleAction::Increment, nudge(Part::Alpha, true, cx))
+            .on_a11y_action(AccessibleAction::Decrement, nudge(Part::Alpha, false, cx))
             .relative()
             .h(rems(0.875))
             .w_full()
@@ -624,6 +646,20 @@ impl ColourPicker {
                     .when(ringed, |this| this.focus_ring_style(window, cx)),
             )
             .child(self.follows(Part::Alpha, cx))
+    }
+}
+
+/// What a screen reader's Increment (`up`) or Decrement does on a strip.
+fn nudge(
+    part: Part,
+    up: bool,
+    cx: &mut Context<ColourPicker>,
+) -> impl FnMut(Option<&accesskit::ActionData>, &mut Window, &mut App) + 'static {
+    let picker = cx.weak_entity();
+    move |_, window, cx| {
+        picker
+            .update(cx, |this, cx| this.nudged(part, up, window, cx))
+            .ok();
     }
 }
 
@@ -786,6 +822,8 @@ impl Render for ColourPicker {
             .on_key_down(
                 cx.listener(|this, event, window, cx| this.keyed(Part::Strip, event, window, cx)),
             )
+            .on_a11y_action(AccessibleAction::Increment, nudge(Part::Strip, true, cx))
+            .on_a11y_action(AccessibleAction::Decrement, nudge(Part::Strip, false, cx))
             .relative()
             .h(rems(0.875))
             .w_full()

@@ -65,6 +65,8 @@ pub struct Button {
     loading: bool,
     selected: bool,
     tooltip: Option<SharedString>,
+    /// What assistive technology calls it, when not its label or tooltip.
+    said: Option<SharedString>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -84,6 +86,7 @@ impl Button {
             loading: false,
             selected: false,
             tooltip: None,
+            said: None,
             on_click: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
@@ -170,6 +173,15 @@ impl Button {
 
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// The name a screen reader gives the button. Without it the button is
+    /// named by its label, or, with an icon alone, by its tooltip: give one
+    /// when neither says what it does, or when the tooltip carries more than
+    /// a name, such as its shortcut.
+    pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
+        self.said = Some(said.into());
         self
     }
 
@@ -315,6 +327,7 @@ impl RenderOnce for Button {
             transition_color((self.id.clone(), "bd"), target_border, FAST, window, cx);
 
         let icon_alone = self.label.is_none() && self.children.is_empty();
+        let said = self.said.or_else(|| self.label.clone()).or_else(|| self.tooltip.clone());
         let leading = if self.loading {
             Some(Spinner::new().small().color(text).into_any_element())
         } else {
@@ -339,6 +352,7 @@ impl RenderOnce for Button {
         let mut button = self
             .base
             .track_focus(&focus)
+            .when_some(said, |this, said| this.accessibility_label(said))
             .h(height)
             .flex_shrink_0()
             .gap(rems(gap))
@@ -411,5 +425,89 @@ impl RenderOnce for Button {
             Some(on_click) => button.on_click(move |event, window, cx| on_click(event, window, cx)),
             None => button,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::assets::IconName;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Button;
+
+    struct Buttons;
+
+    impl Render for Buttons {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    Button::new("save")
+                        .primary()
+                        .label("保存")
+                        .tooltip("保存 (Ctrl+S)"),
+                )
+                .child(
+                    Button::new("bold")
+                        .ghost()
+                        .icon(IconName::X)
+                        .tooltip("加粗"),
+                )
+                .child(
+                    Button::new("close")
+                        .ghost()
+                        .icon(IconName::X)
+                        .tooltip("关闭 (Esc)")
+                        .accessibility_label("关闭"),
+                )
+                .child(Button::new("bare").ghost().icon(IconName::X))
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Buttons),
+                )
+            })
+            .await
+            .expect("open test window");
+        window
+    }
+
+    #[gpui_kit::test]
+    async fn a_button_is_named_by_its_label_then_its_tooltip(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            // The label, not the tooltip that adds the shortcut.
+            assert_eq!(window.find("save").label(), Some("保存"));
+            // An icon alone is named by its tooltip.
+            assert_eq!(window.find("bold").label(), Some("加粗"));
+            // A name given outright wins over both.
+            assert_eq!(window.find("close").label(), Some("关闭"));
+            // With nothing to go by, it has no name: there is none to make up.
+            assert_eq!(window.find("bare").label(), None);
+        })
+        .expect("window is open");
     }
 }

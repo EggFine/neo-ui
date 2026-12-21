@@ -332,6 +332,7 @@ impl Segmented {
                     }
                 })
                 .when(ringed, |this| this.focus_ring_style(window, cx))
+                .when(has_label, |t| t.accessibility_label(choice.clone()))
                 .children(mark)
                 .when(has_label, |t| t.child(choice));
 
@@ -428,6 +429,7 @@ impl RenderOnce for Segmented {
                     }
                 })
                 .when(ringed, |this| this.focus_ring_style(window, cx))
+                .when(has_label, |this| this.accessibility_label(choice.clone()))
                 .children(mark)
                 .when(has_label, |this| this.child(choice)),
             );
@@ -700,6 +702,7 @@ impl RenderOnce for Choice {
             cx,
         )
         .when(ringed, |this| this.focus_ring_style(window, cx))
+        .when(has_label, |this| this.accessibility_label(self.label.clone()))
         .children(self.mark)
         .when(has_label, |this| this.child(self.label))
     }
@@ -752,5 +755,86 @@ mod tests {
             resolve_trough_pill_duration(Some(0), Some(1), true, Motion::Reduced),
             (Duration::ZERO, false)
         );
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Choice, Segmented, segment_id};
+
+    struct Choices;
+
+    impl Render for Choices {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Segmented::new("orientation")
+                        .child("纵向")
+                        .child("横向")
+                        .selected_index(0),
+                )
+                .child(
+                    Segmented::new("view")
+                        .trough()
+                        .child("列表")
+                        .child("网格")
+                        .selected_index(1),
+                )
+                .child(Choice::new("density", "紧凑"))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn every_choice_is_named_by_its_text(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(320.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Choices),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for (group, place, said) in [
+                ("orientation", 0, "纵向"),
+                ("orientation", 1, "横向"),
+                ("view", 0, "列表"),
+                ("view", 1, "网格"),
+            ] {
+                let segment = window.find_by_label(said);
+                assert_eq!(
+                    segment.path().last(),
+                    Some(&segment_id(&ElementId::from(group), place)),
+                    "{said} names segment {place} of {group}"
+                );
+            }
+            assert_eq!(window.find("density").label(), Some("紧凑"));
+        })
+        .expect("window is open");
     }
 }

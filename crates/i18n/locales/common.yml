@@ -567,39 +567,7 @@ common:
       en: ", "
       zh-CN: "、"
 
-  update:
-    downloading_stage:
-      en: "Downloading update..."
-      zh-CN: 正在下载更新…
-    verified_stage:
-      en: Verified SHA-256 checksum
-      zh-CN: 已完成 SHA-256 校验
-
   errors:
-    path_must_be_absolute:
-      en: The file path must be absolute
-      zh-CN: 文件路径必须是绝对路径
-    not_a_file:
-      en: "'%{path}' is not a file"
-      zh-CN: "「%{path}」不是文件"
-    file_too_large_to_read:
-      en: "'%{path}' is too large to read as text (%{bytes} bytes)"
-      zh-CN: "「%{path}」过大，无法作为文本读取（%{bytes} 字节）"
-    not_utf8_text:
-      en: "'%{path}' is not UTF-8 text"
-      zh-CN: "「%{path}」不是有效的 UTF-8 文本"
-    text_too_large_to_write:
-      en: "The text is too large to write (%{bytes} bytes)"
-      zh-CN: "文本内容过大，无法写入（%{bytes} 字节）"
-    path_is_folder:
-      en: "'%{path}' is a folder"
-      zh-CN: "「%{path}」是一个文件夹"
-    target_path_empty:
-      en: Target path cannot be empty
-      zh-CN: 目标路径不能为空
-    path_does_not_exist:
-      en: "Path does not exist: %{path}"
-      zh-CN: "路径不存在：%{path}"
     open_explorer_failed:
       en: "Failed to open '%{path}' in Windows Explorer: %{error}"
       zh-CN: "无法在资源管理器中打开「%{path}」：%{error}"

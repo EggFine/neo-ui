@@ -34,8 +34,11 @@ pub trait GridDelegate: Sized + 'static {
         self.cell(at, cx).map(|cell| cell.text).unwrap_or_default()
     }
 
-    /// Keeps what the user typed. An `Err` keeps the editor open, showing
-    /// the message. A grid that is only read never asks.
+    /// Keeps what the user typed into `commit.cell`, or, with
+    /// `to_selection` (Ctrl+Enter), into every cell of `commit.ranges`. An
+    /// `Err` keeps the field open, showing the message, and the active
+    /// cell where it is. A grid that is only read never asks. The default
+    /// refuses: a delegate that edits nothing need not answer.
     fn commit(
         &mut self,
         commit: CellCommit,

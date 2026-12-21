@@ -27,14 +27,24 @@
 //! active cell by [`GridDelegate::cell_label`], the other cells and the
 //! headers in view, and what is selected.
 //!
-//! Editing in the cells, the formula bar, the clipboard and the fill handle
-//! come later; [`GridDelegate`] already has their places.
+//! Typing into a cell edits it, as do F2, Backspace (from nothing) and a
+//! double click; the first character an input method composes starts
+//! editing too, and goes on into the field. A field over the cell, or in
+//! a [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;
+//! Enter, Tab and the arrows (in Enter mode) keep it through
+//! [`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every
+//! selected cell, Escape lets it go.
+//!
+//! The fill handle comes later; [`GridDelegate`] has its place.
 
 mod a11y;
 mod axis;
 mod cells;
 mod delegate;
+mod edit;
+mod editing;
 mod element;
+mod formula_bar;
 mod frame;
 mod hit;
 mod keys;
@@ -60,6 +70,8 @@ use gpui_kit::*;
 
 pub use axis::AxisSizes;
 pub use delegate::{DATA_EDGE_WALK, GridDelegate, walk_data_edge};
+pub use edit::{CellEdit, CellEditEvent, EditMode, EditSurface};
+pub use formula_bar::FormulaBar;
 pub use selection::GridSelection;
 pub use types::{
     BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign,
@@ -91,7 +103,8 @@ struct GridKeys;
 impl Global for GridKeys {}
 
 /// Binds Tab and Shift+Tab inside a grid, where they move the active cell
-/// instead of the focus, as in Excel. Once for the app.
+/// instead of the focus, as in Excel, and the keys of the field a cell is
+/// edited in. Once for the app.
 fn bind_keys(cx: &mut App) {
     if cx.has_global::<GridKeys>() {
         return;
@@ -101,6 +114,8 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", NextCell, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", PreviousCell, Some(KEY_CONTEXT)),
     ]);
+    edit::bind_editor_keys(cx);
+    formula_bar::bind_bar_keys(cx);
 }
 
 /// What the user asks of the owner of a [`DataGrid`].
@@ -176,6 +191,8 @@ pub struct DataGrid<D: GridDelegate> {
     /// line at the view's edge and the way looked: kept until the content
     /// or the shape changes.
     spill_found: RefCell<HashMap<(u32, u32, bool), Option<u32>>>,
+    /// What is being typed, shared with a formula bar.
+    edit: Entity<CellEdit>,
 }
 
 impl<D: GridDelegate> EventEmitter<GridEvent> for DataGrid<D> {}
@@ -190,10 +207,18 @@ impl<D: GridDelegate> DataGrid<D> {
     /// A grid of Excel's size (1,048,576 rows of 20 px, 16,384 columns of
     /// 64 px) showing what `delegate` says, with A1 selected. The first grid
     /// binds Tab and Shift+Tab in the grid's key context (`DataGrid`), where
-    /// they move the active cell rather than the focus, as in Excel.
-    pub fn new(delegate: D, _: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// they move the active cell rather than the focus, as in Excel, and the
+    /// keys of the field a cell is edited in (key context `CellEditor`).
+    pub fn new(delegate: D, window: &mut Window, cx: &mut Context<Self>) -> Self {
         bind_keys(cx);
-        Self {
+        let focus = cx.focus_handle().tab_stop(true);
+        let edit = cx.new(|cx| CellEdit::new(window, cx));
+        let grid = cx.entity().downgrade();
+        let hook: edit::AskHook = Rc::new(move |ask, window, cx| {
+            grid.update(cx, |grid, cx| grid.asked(ask, window, cx)).ok();
+        });
+        edit.update(cx, |edit, _| edit.set_hook(hook, focus.clone()));
+        let grid = Self {
             delegate,
             rows: AxisSizes::uniform(1 << 20, 20.),
             cols: AxisSizes::uniform(1 << 14, 64.),
@@ -210,7 +235,7 @@ impl<D: GridDelegate> DataGrid<D> {
             said: None,
             selection: GridSelection::default(),
             tab_from: None,
-            focus: cx.focus_handle().tab_stop(true),
+            focus,
             scroll: Rc::new(RefCell::new(ScrollState::default())),
             geometry: Geometry::default(),
             reveal: None,
@@ -219,7 +244,10 @@ impl<D: GridDelegate> DataGrid<D> {
             auto_scroll: None,
             asked: 0,
             spill_found: RefCell::new(HashMap::new()),
-        }
+            edit,
+        };
+        grid.sync_edit(cx);
+        grid
     }
 
     /// What a screen reader calls the grid: "Grid" until told otherwise; a
@@ -267,6 +295,7 @@ impl<D: GridDelegate> DataGrid<D> {
         self.merges = MergeIndex::new(merges);
         self.spill_found.borrow_mut().clear();
         self.selection = self.selection.mapped(|range| self.merges.expand(range));
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -319,7 +348,7 @@ impl<D: GridDelegate> DataGrid<D> {
     }
 
     /// The range that was copied, outlined with dashes until it is let go of
-    /// (Escape lets go of it too).
+    /// (Escape and editing a cell let go of it too).
     pub fn set_copy_marquee(&mut self, copied: Option<GridRange>, cx: &mut Context<Self>) {
         self.marquee = copied;
         cx.notify();
@@ -330,12 +359,17 @@ impl<D: GridDelegate> DataGrid<D> {
     }
 
     /// Whether the grid is only read: then nothing in it is changed from the
-    /// keys (Delete does nothing) and no header can be resized.
+    /// keys (no cell is edited, Delete does nothing) and no header can be
+    /// resized. What was being typed is let go of.
     pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
         self.read_only = read_only;
-        if read_only && matches!(self.drag, Some(Drag::Resize { .. })) {
-            self.drag = None;
+        if read_only {
+            if matches!(self.drag, Some(Drag::Resize { .. })) {
+                self.drag = None;
+            }
+            self.drop_edit(cx);
         }
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -346,6 +380,7 @@ impl<D: GridDelegate> DataGrid<D> {
     /// Draws the cells afresh: what they show changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.spill_found.borrow_mut().clear();
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -354,12 +389,15 @@ impl<D: GridDelegate> DataGrid<D> {
     }
 
     /// Selects `selection`, kept on the sheet, merges grown over, the active
-    /// cell scrolled into view. Nobody is told.
+    /// cell scrolled into view. Nobody is told. What was being typed is let
+    /// go of: keep it first with [`DataGrid::commit_edit`].
     pub fn set_selection(&mut self, selection: GridSelection, cx: &mut Context<Self>) {
+        self.drop_edit(cx);
         let selection = selection.clamped(self.rows.count(), self.cols.count());
         self.selection = selection.mapped(|range| self.merges.expand(range));
         self.tab_from = None;
         self.reveal = Some(self.selection.active());
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -379,8 +417,10 @@ impl<D: GridDelegate> DataGrid<D> {
         }
     }
 
-    /// Comes back to a [`GridViewState`].
+    /// Comes back to a [`GridViewState`]; what was being typed is let go
+    /// of.
     pub fn restore(&mut self, state: GridViewState, cx: &mut Context<Self>) {
+        self.drop_edit(cx);
         let selection = state
             .selection
             .clamped(self.rows.count(), self.cols.count());
@@ -392,6 +432,7 @@ impl<D: GridDelegate> DataGrid<D> {
         scroll.max_y = scroll.max_y.max(state.scroll.1);
         scroll.jump(state.scroll.0, state.scroll.1);
         drop(scroll);
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -446,6 +487,7 @@ impl<D: GridDelegate> DataGrid<D> {
             .reveal
             .map(|at| GridCell::new(at.row.min(last.row), at.col.min(last.col)));
         self.scroll.borrow_mut().clamp();
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -455,6 +497,7 @@ impl<D: GridDelegate> DataGrid<D> {
             self.selection = selection;
             cx.emit(GridEvent::SelectionChanged);
         }
+        self.sync_edit(cx);
         cx.notify();
     }
 
@@ -475,6 +518,10 @@ impl<D: GridDelegate> DataGrid<D> {
 
     /// A key pressed with the focus on the grid.
     fn keyed(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The field a cell is edited in has the keys it leaves.
+        if self.edit.read(cx).is_editing() {
+            return;
+        }
         let modifiers = event.keystroke.modifiers;
         let secondary = modifiers.secondary(cx);
         let Some(command) = keys::command(event.keystroke.key.as_str(), modifiers, secondary)
@@ -503,6 +550,9 @@ impl<D: GridDelegate> DataGrid<D> {
                 if !self.read_only {
                     let selection = self.selection.clone();
                     self.delegate.clear(&selection, window, cx);
+                    self.marquee = None;
+                    self.spill_found.borrow_mut().clear();
+                    self.sync_edit(cx);
                     cx.notify();
                 }
             }
@@ -510,6 +560,12 @@ impl<D: GridDelegate> DataGrid<D> {
                 if self.marquee.take().is_some() {
                     cx.notify();
                 }
+            }
+            Command::Edit => {
+                self.begin_edit(None, window, cx);
+            }
+            Command::ClearEdit => {
+                self.begin_edit(Some(SharedString::default()), window, cx);
             }
             command => {
                 let before = self.selection.clone();
@@ -592,6 +648,7 @@ impl<D: GridDelegate> Render for DataGrid<D> {
             .then(|| self.a11y_nodes(&geometry, window.scale_factor(), cx));
         let scrollbar = GridScrollbar(self.scroll.clone());
         let grid = cx.entity();
+        let editor = self.editor_overlay(&geometry, window, cx);
 
         div()
             .id("data-grid")
@@ -634,6 +691,7 @@ impl<D: GridDelegate> Render for DataGrid<D> {
                     .w(active_bounds.size.width.max(px(1.)))
                     .h(active_bounds.size.height.max(px(1.))),
             )
+            .children(editor)
             .child(
                 div()
                     .absolute()

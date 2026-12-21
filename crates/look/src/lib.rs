@@ -115,6 +115,11 @@ pub const CHECKER: Rems = Rems(0.25);
 /// grid scales them with its zoom.
 pub const GRID_HEADER: Rems = Rems(1.25);
 
+/// How wide a formula bar's name box is, and how tall its formula field
+/// grows to when the bar is expanded, in lines.
+pub const NAME_BOX: Rems = Rems(7.);
+pub const FORMULA_BAR_LINES: usize = 4;
+
 /// How long a pause between keys starts typing a choice's name afresh, in a
 /// select that is not searched (the web's and Windows' one second).
 pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);

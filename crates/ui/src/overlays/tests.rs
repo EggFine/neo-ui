@@ -994,3 +994,94 @@ fn an_area_is_known_by_where_its_menu_was_given() {
     let caller = area.source_location().expect("an area knows its caller");
     assert_eq!((caller.file(), caller.line()), (file!(), line));
 }
+
+/// A popover whose content closes it, and what it heard of opening and
+/// closing.
+struct Palette {
+    picked: Option<&'static str>,
+    open_changes: Vec<bool>,
+}
+
+impl Render for Palette {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.weak_entity();
+        div().size_full().p_4().child(
+            Popover::new("palette")
+                .title("颜色")
+                .trigger(Button::new("palette-trigger").label("颜色"))
+                .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                    this.open_changes.push(*open);
+                    cx.notify();
+                }))
+                .content(move |panel, _, _| {
+                    let (panel, view) = (panel.clone(), view.clone());
+                    Button::new("palette-red")
+                        .label("红")
+                        .on_click(move |_, window, cx| {
+                            view.update(cx, |this, cx| {
+                                this.picked = Some("red");
+                                cx.notify();
+                            })
+                            .ok();
+                            panel.dismiss(window, cx);
+                        })
+                }),
+        )
+    }
+}
+
+#[gpui_kit::test]
+async fn what_a_popover_holds_can_close_it(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Palette {
+        picked: None,
+        open_changes: Vec::new(),
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(320.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("palette-trigger", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(
+            window.try_find("palette-red").is_some(),
+            "the panel is open"
+        );
+        window.click("palette-red", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("palette-red").is_none(), "and closed");
+        assert_eq!(
+            window.find("palette-trigger").focused(),
+            Some(true),
+            "the focus is back on its trigger"
+        );
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        let view = view.read(cx);
+        assert_eq!(view.picked, Some("red"));
+        assert_eq!(view.open_changes, [true, false]);
+    });
+}

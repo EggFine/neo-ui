@@ -94,6 +94,12 @@ impl RibbonButton {
         self
     }
 
+    /// Whether it is on, for a command that toggles, or its menu is open.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.button = self.button.selected(selected);
+        self
+    }
+
     pub fn on_click(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -104,9 +110,8 @@ impl RibbonButton {
 }
 
 impl Selectable for RibbonButton {
-    fn selected(mut self, selected: bool) -> Self {
-        self.button = Selectable::selected(self.button, selected);
-        self
+    fn selected(self, selected: bool) -> Self {
+        RibbonButton::selected(self, selected)
     }
 
     fn is_selected(&self) -> bool {

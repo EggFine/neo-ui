@@ -257,6 +257,11 @@ fn the_0_1_paths_name_the_new_modules_items() {
         assert_eq!(module, old);
     }
     assert_eq!(neo_chrome::NEO_TITLEBAR_HEIGHT, chrome::TITLEBAR_HEIGHT);
+    assert_eq!(neo_settings::NEO_SETTINGS_WIDE_REMS, settings::WIDE_REMS);
+    assert_eq!(
+        type_name::<neo_settings::NeoThemePreset>(),
+        type_name::<neo_look::ThemePreset>()
+    );
 }
 
 /// The functions and traits the modules hold, by name.
@@ -273,7 +278,10 @@ mod named {
     use neo_ui::scroll::{
         SmoothScrollExt, SmoothScrollable, SmoothUniformListExt, observe_scroll_wheel,
     };
-    use neo_ui::settings::{About, AboutLink, Contact, Copied, os_summary};
+    use neo_ui::settings::{
+        About, AboutLink, Appearance, Contact, Copied, Picked, ThemeSketch, WIDE_REMS,
+        backdrop_kinds, os_summary, theme_label,
+    };
     use neo_ui::shortcut::{
         format_shortcut_chord, format_shortcut_chord_for, kbd, primary_shortcut, with_shortcut,
         with_shortcut_for,

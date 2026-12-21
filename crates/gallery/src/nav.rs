@@ -214,7 +214,7 @@ impl Page {
         Some(match self {
             Page::Home => return None,
             Page::Appearance => {
-                "use neo_ui::neo_settings::{\n    NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance,\n};"
+                "use neo_ui::settings::{Appearance, Picked, ThemeSketch};"
             }
             Page::About => {
                 "use neo_ui::settings::{About, AboutLink, Contact, Copied};"

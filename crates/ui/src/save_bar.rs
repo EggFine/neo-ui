@@ -12,6 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -502,6 +503,18 @@ impl RenderOnce for SaveBar {
             theme.foreground,
         );
 
+        // What the bar says, said again to a reader: a trouble as an alert,
+        // anything else as the state of the page.
+        let (role, message, more) = match &active_message {
+            BarMessage::Unsaved(label) | BarMessage::Saved(label) => {
+                (Role::Status, label.clone(), None)
+            }
+            BarMessage::Trouble { title, detail } => (
+                Role::Alert,
+                title.clone(),
+                Some(detail.clone()).filter(|detail| !detail.as_ref().trim().is_empty()),
+            ),
+        };
         let said = h_flex().flex_1().min_w_0().items_center().gap_2();
         let said = match active_message {
             BarMessage::Saved(label) => said
@@ -611,6 +624,11 @@ impl RenderOnce for SaveBar {
         });
 
         let mut card = floating(cx)
+            .id((self.id.clone(), "card"))
+            .role(role)
+            .aria_label(message)
+            .when_some(more, |card, more| card.aria_description(more))
+            .test_support()
             .when(!is_leaving, |d| d.occlude())
             .flex()
             .items_center()
@@ -838,5 +856,84 @@ mod tests {
             ),
             "visibility transition must trigger entity.update"
         );
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, ElementId, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::SaveBar;
+
+    struct Bars;
+
+    impl Render for Bars {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .flex()
+                .child(
+                    div().relative().w_1_2().h_full().child(
+                        SaveBar::new("unsaved")
+                            .dirty(true)
+                            .unsaved_label("有 2 项改动"),
+                    ),
+                )
+                .child(
+                    div().relative().w_1_2().h_full().child(
+                        SaveBar::new("failed")
+                            .dirty(true)
+                            .error("保存失败", Some("磁盘已满")),
+                    ),
+                )
+        }
+    }
+
+    fn card(bar: &'static str) -> ElementId {
+        ElementId::from((ElementId::from(bar), "card"))
+    }
+
+    #[gpui_kit::test]
+    async fn the_bar_says_what_it_shows(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(1200.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Bars),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            // The first frame settles where the bar stands; the next draws it.
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let unsaved = window.find(card("unsaved"));
+            assert_eq!(unsaved.role(), Some(Role::Status));
+            assert_eq!(unsaved.label(), Some("有 2 项改动"));
+            let failed = window.find(card("failed"));
+            assert_eq!(failed.role(), Some(Role::Alert));
+            assert_eq!(failed.label(), Some("保存失败"));
+            assert_eq!(failed.description(), Some("磁盘已满"));
+        })
+        .expect("window is open");
     }
 }

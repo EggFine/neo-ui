@@ -9,6 +9,7 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -528,6 +529,8 @@ impl RenderOnce for InlineErrorAlert {
             (retry_btn, None)
         };
 
+        let said = title.clone();
+        let detail_said = self.detail.clone();
         let mut text_col = v_flex()
             .flex_1()
             .min_w_0()
@@ -564,6 +567,11 @@ impl RenderOnce for InlineErrorAlert {
 
         let mut root = h_flex()
             .id(self.id)
+            // What went wrong, said as an alert: its title, then its detail.
+            .role(Role::Alert)
+            .aria_label(said)
+            .when_some(detail_said, |root, detail| root.aria_description(detail))
+            .test_support()
             .w_full()
             .items_start()
             .gap_2p5()
@@ -585,5 +593,62 @@ impl RenderOnce for InlineErrorAlert {
 
         root.style().refine(&self.style);
         root
+    }
+}
+
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::InlineErrorAlert;
+
+    struct Alerts;
+
+    impl Render for Alerts {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(480.)).child(
+                InlineErrorAlert::new("refresh")
+                    .title("刷新失败")
+                    .detail("连接被目标服务器拒绝")
+                    .on_dismiss(|_, _, _| {}),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn an_inline_error_is_an_alert_with_its_title_and_detail(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Alerts),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let alert = window.find("refresh");
+            assert_eq!(alert.role(), Some(Role::Alert));
+            assert_eq!(alert.label(), Some("刷新失败"));
+            assert!(alert.description().is_some_and(|said| !said.is_empty()));
+        })
+        .expect("window is open");
     }
 }

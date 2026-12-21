@@ -203,7 +203,7 @@ impl Page {
             Page::Motion => {
                 "use neo_ui::{\n    MotionDirection, MotionStage, RevealOrigin, SidebarFold,\n    ThemeReveal, reveal_should_run, transition_color,\n};"
             }
-            Page::Button => "use neo_ui::Button;",
+            Page::Button => "use neo_ui::{Button, CopyButton, DropdownMenu as _, MenuItem};",
             Page::Toggles => "use neo_ui::{Checkbox, Switch};",
             Page::Segmented => "use neo_ui::{Choice, Segmented};",
             Page::Slider => {

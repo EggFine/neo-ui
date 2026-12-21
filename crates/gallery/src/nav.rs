@@ -213,9 +213,7 @@ impl Page {
             Page::Button => "use neo_ui::{Button, CopyButton, DropdownMenu as _, MenuItem};",
             Page::Toggles => "use neo_ui::{Checkbox, Switch};",
             Page::Segmented => "use neo_ui::{Choice, Segmented};",
-            Page::Slider => {
-                "use neo_ui::slider;\nuse gpui_kit::component::slider::{SliderEvent, SliderState};"
-            }
+            Page::Slider => "use neo_ui::Slider;",
             Page::Zoom => "use neo_ui::ZoomControl;",
             Page::Colour => "use neo_ui::{ColourPicked, ColourPicker};",
             Page::Input => {

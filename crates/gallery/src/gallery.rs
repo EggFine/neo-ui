@@ -12,7 +12,6 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -67,9 +66,8 @@ pub struct Gallery {
     pub(crate) view: usize,
     pub(crate) align: usize,
     pub(crate) density: usize,
-    pub(crate) volume: Entity<SliderState>,
-    pub(crate) volume_value: f32,
-    pub(crate) brightness: Entity<SliderState>,
+    pub(crate) volume: f32,
+    pub(crate) brightness: f32,
     pub(crate) zoom: f32,
     pub(crate) slide_zoom: f32,
     pub(crate) slide_zoom_slider: bool,
@@ -136,14 +134,6 @@ pub struct Gallery {
 impl Gallery {
     pub fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(ui_text!("nav.search")));
-        let volume = cx.new(|_| SliderState::new().min(0.).max(100.).default_value(40.));
-        let brightness = cx.new(|_| {
-            SliderState::new()
-                .min(0.)
-                .max(100.)
-                .step(25.)
-                .default_value(50.)
-        });
         let picked = Hex::new(0x3d, 0xd5, 0xff);
         let picker = cx.new(|cx| ColourPicker::new(picked, window, cx));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("你的名字"));
@@ -164,13 +154,6 @@ impl Gallery {
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.nav_scroll.set_offset(point(px(0.), px(0.)));
-                    cx.notify();
-                }
-            }),
-            cx.subscribe(&volume, |this, _, event: &SliderEvent, cx| {
-                let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-                if let SliderValue::Single(value) = value {
-                    this.volume_value = *value;
                     cx.notify();
                 }
             }),
@@ -199,9 +182,8 @@ impl Gallery {
             view: 0,
             align: 1,
             density: 1,
-            volume,
-            volume_value: 40.,
-            brightness,
+            volume: 40.,
+            brightness: 50.,
             zoom: 100.,
             slide_zoom: 66.,
             slide_zoom_slider: true,

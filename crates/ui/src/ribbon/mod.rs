@@ -41,21 +41,20 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::{ElementExt as _, ScrollableMask, Tab as BaseTab, Tabs as BaseTabs};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CONTROL_XS, FAST, RIBBON_BODY, RIBBON_LABEL, RIBBON_TAB, radius_md};
 
 use crate::motion::transition_color;
-use crate::{Button, keyboard_focus, ui_text};
+use crate::{Button, DropdownMenu as _, Menu, keyboard_focus, ui_text};
 use fit::{SharedFit, Widths};
 use group::OpenChange;
 
 type TabHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type AppHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type CollapseHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
-type MenuBuilder = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
+type MenuBuilder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TabKind {
@@ -197,10 +196,13 @@ impl Ribbon {
         self
     }
 
-    /// A menu the application tab opens, in place of [`Ribbon::on_app`].
+    /// The [`Menu`] the application tab drops, in place of
+    /// [`Ribbon::on_app`]: said afresh each time it opens, as
+    /// [`crate::DropdownMenu::dropdown_menu`] says one, and a command runs
+    /// once it has closed.
     pub fn app_menu(
         mut self,
-        builder: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+        builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static,
     ) -> Self {
         self.app_menu = Some(Rc::new(builder));
         self
@@ -354,7 +356,7 @@ impl Ribbon {
                     (Some(menu), _) => {
                         let menu = menu.clone();
                         button
-                            .dropdown_menu(move |popup, window, cx| menu(popup, window, cx))
+                            .dropdown_menu(move |items, window, cx| menu(items, window, cx))
                             .into_any_element()
                     }
                     (None, Some(on_app)) => {

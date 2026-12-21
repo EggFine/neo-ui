@@ -1035,3 +1035,84 @@ async fn without_the_content_escape_leaves_the_focus_on_the_ribbon(cx: &mut Test
         "Tab goes on from the ribbon"
     );
 }
+
+/// A ribbon whose application tab drops a menu.
+struct WithAppMenu {
+    ran: Vec<&'static str>,
+}
+
+impl Render for WithAppMenu {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let save = std::rc::Rc::new(cx.listener(|this: &mut Self, _, _, cx| {
+            this.ran.push("save");
+            cx.notify();
+        }));
+        div().size_full().child(
+            Ribbon::new("ribbon")
+                .tab(RibbonTab::app("file", "文件"))
+                .tab(RibbonTab::new("home", "开始"))
+                .selected("home")
+                .app_menu(move |menu, _, _| {
+                    let save = save.clone();
+                    menu.accessibility_label("文件")
+                        .item(
+                            MenuItem::new("保存")
+                                .on_click(move |event, window, cx| save(event, window, cx)),
+                        )
+                        .separator()
+                        .item(MenuItem::new("关闭").disabled(true))
+                })
+                .group(RibbonGroup::new("pages", "页面").child(div().w(px(40.)).h(px(20.)))),
+        )
+    }
+}
+
+#[gpui_kit::test]
+async fn the_application_tab_drops_its_menu_whose_commands_run(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| WithAppMenu { ran: Vec::new() });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(400.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("ribbon-tab-file", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let menus = window.find_all_by_role(gpui_kit::Role::Menu);
+        assert_eq!(menus.len(), 1, "the tab dropped its menu");
+        assert_eq!(menus[0].label().as_deref(), Some("文件"));
+        let close = window
+            .find_all_by_label("关闭")
+            .into_iter()
+            .find(|found| found.role() == Some(gpui_kit::Role::MenuItem));
+        assert!(close.is_some(), "the menu holds every item");
+        window.within("popup-menu").click(0usize, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.find_all_by_role(gpui_kit::Role::Menu).is_empty());
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        assert_eq!(view.read(cx).ran, ["save"]);
+    });
+}

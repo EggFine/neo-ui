@@ -26,7 +26,7 @@ use gpui_kit::component::menu::{
     ContextMenu, ContextMenuExt as KitContextMenuExt, DropdownMenu as KitDropdownMenu, PopupMenu,
     PopupMenuItem,
 };
-use gpui_kit::component::{ActiveTheme as _, Icon, Side, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Side, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::CAPTION;
@@ -403,9 +403,10 @@ fn command_row(
         })
 }
 
-/// An element that drops a [`Menu`] when pressed: a [`Button`], or anything
-/// else that shows when it is open.
-pub trait DropdownMenu: KitDropdownMenu {
+/// An element that drops a [`Menu`] when pressed: a [`Button`], a
+/// [`crate::ribbon::RibbonButton`], or anything else that is styled, takes
+/// presses and shows when it is open ([`Selectable`]).
+pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {
     /// Drops the menu `builder` fills, under the trigger and lined up on its
     /// left.
     fn dropdown_menu(
@@ -432,18 +433,18 @@ pub trait DropdownMenu: KitDropdownMenu {
     }
 }
 
-impl<T: KitDropdownMenu> DropdownMenu for T {}
+impl<T: Styled + Selectable + InteractiveElement + IntoElement + 'static> DropdownMenu for T {}
 
 /// A trigger with the menu it drops; see [`DropdownMenu`].
 #[derive(IntoElement)]
-pub struct DropdownMenuPopover<T: KitDropdownMenu> {
+pub struct DropdownMenuPopover<T: DropdownMenu> {
     trigger: T,
     anchor: Anchor,
     builder: Builder,
     on_open_change: Option<OpenChange>,
 }
 
-impl<T: KitDropdownMenu> DropdownMenuPopover<T> {
+impl<T: DropdownMenu> DropdownMenuPopover<T> {
     /// Which corner of the menu meets the trigger.
     pub fn anchor(mut self, anchor: impl Into<Anchor>) -> Self {
         self.anchor = anchor.into();
@@ -461,11 +462,11 @@ impl<T: KitDropdownMenu> DropdownMenuPopover<T> {
     }
 }
 
-impl<T: KitDropdownMenu> RenderOnce for DropdownMenuPopover<T> {
+impl<T: DropdownMenu> RenderOnce for DropdownMenuPopover<T> {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let builder = self.builder;
         let dropdown = KitDropdownMenu::dropdown_menu_with_anchor(
-            self.trigger,
+            Trigger(self.trigger),
             self.anchor,
             move |popup, window, cx| {
                 let cx: &mut App = cx;
@@ -480,6 +481,60 @@ impl<T: KitDropdownMenu> RenderOnce for DropdownMenuPopover<T> {
         }
     }
 }
+
+/// A trigger as the kit's dropdown takes it: the kit drops its menu only
+/// from what has the kit's own trait, which neo-ui's triggers do not, so
+/// that the kit's `dropdown_menu` and neo-ui's never meet on one of them.
+/// Everything is the trigger's own, handed on as it is.
+struct Trigger<T>(T);
+
+impl<T: IntoElement> IntoElement for Trigger<T> {
+    type Element = T::Element;
+
+    fn into_element(self) -> Self::Element {
+        self.0.into_element()
+    }
+}
+
+impl<T: Styled> Styled for Trigger<T> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.0.style()
+    }
+}
+
+impl<T: InteractiveElement> InteractiveElement for Trigger<T> {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.0.interactivity()
+    }
+}
+
+impl<T: Selectable> Selectable for Trigger<T> {
+    fn selected(self, selected: bool) -> Self {
+        Self(self.0.selected(selected))
+    }
+
+    fn is_selected(&self) -> bool {
+        self.0.is_selected()
+    }
+
+    fn secondary_selected(self, selected: bool) -> Self {
+        Self(self.0.secondary_selected(selected))
+    }
+
+    fn selected_neighbors(self, previous: bool, next: bool) -> Self {
+        Self(self.0.selected_neighbors(previous, next))
+    }
+
+    fn open(self, open: bool) -> Self {
+        Self(self.0.open(open))
+    }
+
+    fn is_open(&self) -> bool {
+        self.0.is_open()
+    }
+}
+
+impl<T: DropdownMenu> KitDropdownMenu for Trigger<T> {}
 
 /// An element that opens a [`Menu`] where it is right-clicked, or under its
 /// corner on Shift+F10 while the focus is in it.

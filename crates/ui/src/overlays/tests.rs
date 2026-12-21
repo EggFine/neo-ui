@@ -670,3 +670,160 @@ async fn escape_closes_a_point_menu_and_tells_its_owner(cx: &mut TestAppContext)
         assert!(owner.menu.is_none());
     });
 }
+
+/// A trigger of an application's own, whose being selected (the current
+/// view) and being open (its menu showing) are two things, as a sidebar row
+/// has them.
+#[derive(IntoElement)]
+struct OwnTrigger {
+    base: gpui_kit::Stateful<gpui_kit::Div>,
+    selected: bool,
+    open: bool,
+}
+
+impl OwnTrigger {
+    fn new(id: &'static str) -> Self {
+        Self {
+            base: div().id(id),
+            selected: false,
+            open: false,
+        }
+    }
+}
+
+impl gpui_kit::component::Selectable for OwnTrigger {
+    fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+
+    fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    fn is_open(&self) -> bool {
+        self.open
+    }
+}
+
+impl Styled for OwnTrigger {
+    fn style(&mut self) -> &mut gpui_kit::StyleRefinement {
+        self.base.style()
+    }
+}
+
+impl InteractiveElement for OwnTrigger {
+    fn interactivity(&mut self) -> &mut gpui_kit::Interactivity {
+        self.base.interactivity()
+    }
+}
+
+impl gpui_kit::RenderOnce for OwnTrigger {
+    fn render(self, _: &mut Window, _: &mut gpui_kit::App) -> impl IntoElement {
+        use gpui_kit::prelude::FluentBuilder as _;
+        self.base
+            .w(px(120.))
+            .h(px(24.))
+            .child("自己的")
+            .when(self.open, |this| {
+                this.child(div().id("own-open").test_support().size(px(4.)))
+            })
+            .when(self.selected, |this| {
+                this.child(div().id("own-selected").test_support().size(px(4.)))
+            })
+            .test_support()
+    }
+}
+
+struct OwnHarness {
+    ran: usize,
+}
+
+impl Render for OwnHarness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.weak_entity();
+        div()
+            .size_full()
+            .p_4()
+            .child(OwnTrigger::new("own").dropdown_menu(move |menu, _, _| {
+                let view = view.clone();
+                menu.item(MenuItem::new("打开").on_click(move |_, _, cx| {
+                    view.update(cx, |this, cx| {
+                        this.ran += 1;
+                        cx.notify();
+                    })
+                    .ok();
+                }))
+            }))
+    }
+}
+
+#[gpui_kit::test]
+async fn any_trigger_drops_a_menu_and_is_told_it_is_open(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| OwnHarness { ran: 0 });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(320.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("own-open").is_none());
+        window.click("own", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(menu_is_open(window));
+        assert!(window.try_find("own-open").is_some(), "told it is open");
+        assert!(
+            window.try_find("own-selected").is_none(),
+            "being open is not being selected"
+        );
+    })
+    .expect("window is open");
+    choose(window, 0, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(!menu_is_open(window));
+        assert!(window.try_find("own-open").is_none());
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(view.read(cx).ran, 1));
+}
+
+/// With the kit's menu trait in scope as well, a neo-ui button's
+/// `dropdown_menu` is neo-ui's alone: the button no longer has the kit's, so
+/// the call is not ambiguous (E0034) and takes a [`Menu`].
+#[::core::prelude::v1::test]
+fn the_kits_menu_trait_in_scope_leaves_dropdown_menu_neo_uis() {
+    #[allow(unused_imports)]
+    use gpui_kit::component::menu::DropdownMenu as _;
+
+    let _dropdown: super::DropdownMenuPopover<Button> = Button::new("both")
+        .label("两个")
+        .dropdown_menu(|menu: Menu, _, _| menu.item("一"));
+    let _ribbon: super::DropdownMenuPopover<crate::ribbon::RibbonButton> =
+        crate::ribbon::RibbonButton::new("both-ribbon", IconName::Square, "两个")
+            .dropdown_menu(|menu: Menu, _, _| menu.item("一"));
+}

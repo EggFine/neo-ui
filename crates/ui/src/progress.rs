@@ -54,9 +54,14 @@ impl Progress {
         self
     }
 
-    /// How far, out of a hundred.
+    /// How far, out of a hundred. A value that is not a number (a division
+    /// by zero upstream, say) counts as none of the way.
     pub fn value(mut self, value: f32) -> Self {
-        self.value = value.clamp(0., 100.);
+        self.value = if value.is_nan() {
+            0.
+        } else {
+            value.clamp(0., 100.)
+        };
         self
     }
 
@@ -140,6 +145,19 @@ impl RenderOnce for Progress {
             });
         bar.style().refine(&self.style);
         bar
+    }
+}
+
+#[cfg(test)]
+mod value {
+    use super::Progress;
+
+    #[::core::prelude::v1::test]
+    fn a_value_that_is_not_a_number_is_none_of_the_way() {
+        assert_eq!(Progress::new("p").value(f32::NAN).value, 0.);
+        assert_eq!(Progress::new("p").value(f32::INFINITY).value, 100.);
+        assert_eq!(Progress::new("p").value(-3.).value, 0.);
+        assert_eq!(Progress::new("p").value(42.5).value, 42.5);
     }
 }
 

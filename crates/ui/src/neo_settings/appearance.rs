@@ -153,6 +153,11 @@ pub fn click_reveal_origin(click: &ClickEvent) -> Option<Point<Pixels>> {
 /// Resolves the circular theme reveal origin from the current pointer position
 /// when inside the window viewport, or `None` for keyboard activations.
 pub fn pointer_reveal_origin(window: &Window) -> Option<Point<Pixels>> {
+    // A change made from the keyboard starts in the middle, not wherever the
+    // pointer was last left.
+    if window.last_input_was_keyboard() {
+        return None;
+    }
     let pos = window.mouse_position();
     let vp = window.viewport_size();
     let inside = pos.x >= px(0.)
@@ -1073,7 +1078,8 @@ pub fn render_neo_appearance(
         BackdropKind::Acrylic if state.mica_supported && state.win11_22h2_supported => {
             Some(neo_i18n::text("common.appearance.backdrop.acrylic_note"))
         }
-        _ if !state.mica_supported => {
+        // Only an older Windows lacks them; macOS and Linux never offer them.
+        _ if !state.mica_supported && cfg!(target_os = "windows") => {
             Some(neo_i18n::text("common.appearance.backdrop.mica_unsupported"))
         }
         _ => None,
@@ -1420,5 +1426,52 @@ mod tests {
         let direct_custom = sketch(&custom);
         assert_eq!(cached_sketch_for_look(&custom), direct_custom);
         assert_eq!(cached_sketch_for_look(&custom), direct_custom);
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod reveal {
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, Modifiers, Render, Styled, TestAppContext,
+        VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px, size,
+    };
+
+    use super::pointer_reveal_origin;
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full()
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_change_from_the_keyboard_is_revealed_from_no_pointer_spot(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(400.), px(300.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page),
+                )
+            })
+            .await
+            .expect("open test window");
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let spot = point(px(120.), px(80.));
+        visual.simulate_mouse_move(spot, None, Modifiers::default());
+        visual.update(|window, _| assert_eq!(pointer_reveal_origin(window), Some(spot)));
+        visual.simulate_keystrokes("tab");
+        visual.update(|window, _| assert_eq!(pointer_reveal_origin(window), None));
     }
 }

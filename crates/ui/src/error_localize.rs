@@ -117,7 +117,16 @@ fn match_known_error_key(lower: &str, code_upper: &str) -> Option<&'static str> 
     {
         return Some("errors.dns");
     }
-    if lower.contains("certificate")
+    // Phrases a TLS library uses, not the bare word: "certificate.pem: no
+    // such file" is a missing file.
+    if lower.contains("certificate verify")
+        || lower.contains("certificate has expired")
+        || lower.contains("certificate expired")
+        || lower.contains("bad certificate")
+        || lower.contains("self signed certificate")
+        || lower.contains("self-signed certificate")
+        || lower.contains("certificate is not valid")
+        || lower.contains("certificate not valid")
         || lower.contains("tls handshake")
         || lower.contains("ssl error")
         || lower.contains("invalid peer certificate")
@@ -159,7 +168,7 @@ fn match_known_error_key(lower: &str, code_upper: &str) -> Option<&'static str> 
     if lower.contains("401 unauthorized")
         || lower.contains("http 401")
         || lower.contains("status 401")
-        || lower.contains("unauthorized")
+        || lower.trim() == "unauthorized"
         || code_upper == "HTTP_401"
     {
         return Some("errors.unauthorized");
@@ -167,7 +176,7 @@ fn match_known_error_key(lower: &str, code_upper: &str) -> Option<&'static str> 
     if lower.contains("403 forbidden")
         || lower.contains("http 403")
         || lower.contains("status 403")
-        || lower.contains("forbidden")
+        || lower.trim() == "forbidden"
         || code_upper == "HTTP_403"
     {
         return Some("errors.forbidden");
@@ -324,6 +333,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[::core::prelude::v1::test]
+    fn ordinary_words_in_a_message_are_not_mistaken_for_server_errors() {
+        let _locale = crate::test_locale("en");
+        for message in [
+            "Forbidden character in name",
+            "Unauthorized changes were kept",
+            "Failed to read certificate.pem",
+        ] {
+            assert_eq!(localize_backend_error(message).as_ref(), message);
+        }
+        assert_eq!(
+            localize_backend_error("invalid peer certificate: UnknownIssuer").as_ref(),
+            t!("errors.tls").as_ref()
+        );
+        assert_eq!(
+            localize_backend_error("certificate has expired").as_ref(),
+            t!("errors.tls").as_ref()
+        );
+        for forbidden in ["Forbidden", "HTTP status client error (403 Forbidden)"] {
+            assert_eq!(
+                localize_backend_error(forbidden).as_ref(),
+                t!("errors.forbidden").as_ref(),
+                "{forbidden}"
+            );
+        }
+        assert_eq!(
+            localize_backend_error("Unauthorized").as_ref(),
+            t!("errors.unauthorized").as_ref()
+        );
     }
 
     #[::core::prelude::v1::test]

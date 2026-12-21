@@ -51,6 +51,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   that draws its own title bar, in place of the kit's
   `TitleBar::window_options()` and `TitleBar::title_bar_options()` (the
   same options).
+- `Button::caret()`, the arrow that says a button opens a menu or a
+  popover, and `CopyButton::new(id, value)`, which copies `value` and shows
+  "Copied" for a moment, as the About page's copy buttons do (they share
+  that code now). The gallery's button page shows both.
 
 ### Changed
 

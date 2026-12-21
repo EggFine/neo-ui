@@ -16,7 +16,6 @@
 
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
@@ -24,10 +23,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, radius_xl};
 
+use crate::copy::{CopyFlash, copy_and_flash};
 use crate::{Button, Tag, field_set, separator};
-
-/// Duration a copy button shows its transient `已复制` / `Copied` confirmation.
-const COPIED_FLASH_DURATION: Duration = crate::FEEDBACK_DEBOUNCE;
 
 /// Zero-argument UI action callback for About action buttons.
 pub type NeoAboutActionCallback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -298,49 +295,20 @@ impl NeoAboutActions {
     }
 }
 
-#[derive(Clone, Default)]
-struct CopyFlashState {
-    key: Option<&'static str>,
-    generation: u64,
-}
-
+/// Copies `payload`, confirms it under `key` for a moment, and tells the
+/// app's observer.
 fn trigger_copy_flash(
-    state: &Entity<CopyFlashState>,
+    state: &Entity<CopyFlash<&'static str>>,
     key: &'static str,
     payload: &str,
     observer: Option<&NeoAboutCopyObserver>,
     window: &mut Window,
     cx: &mut App,
 ) {
-    cx.write_to_clipboard(ClipboardItem::new_string(payload.to_string()));
-    let next_gen = state.update(cx, |st, _| {
-        st.generation = st.generation.wrapping_add(1);
-        st.key = Some(key);
-        st.generation
-    });
+    copy_and_flash(state, key, payload, window, cx);
     if let Some(cb) = observer {
         cb(key, payload, window, cx);
     }
-    let clear_state = state.clone();
-    window
-        .spawn(cx, async move |cx| {
-            cx.background_executor().timer(COPIED_FLASH_DURATION).await;
-            let _ = cx.update(|window, cx| {
-                let changed = clear_state.update(cx, |st, _| {
-                    if st.generation == next_gen && st.key == Some(key) {
-                        st.key = None;
-                        true
-                    } else {
-                        false
-                    }
-                });
-                if changed {
-                    window.refresh();
-                }
-            });
-        })
-        .detach();
-    window.refresh();
 }
 
 /// Renders the shared open-editorial About section with zero outer bordered
@@ -352,8 +320,8 @@ pub fn render_neo_about(
     cx: &mut App,
 ) -> Div {
     let copied_state =
-        window.use_keyed_state("neo-about-copied-flash", cx, |_, _| CopyFlashState::default());
-    let active_copied = copied_state.read(cx).key;
+        window.use_keyed_state("neo-about-copied-flash", cx, |_, _| CopyFlash::<&'static str>::default());
+    let active_copied = copied_state.read(cx).key().copied();
 
     let theme = cx.theme();
     let (quiet, strong, primary, mono_font) = (

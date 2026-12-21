@@ -38,6 +38,7 @@ fn the_prelude_brings_neo_uis_own_controls() {
         type_name::<CollapsibleSection>(),
         type_name::<ColourPicker>(),
         type_name::<Confirm>(),
+        type_name::<CopyButton>(),
         type_name::<Dialog>(),
         type_name::<DialogFooter>(),
         type_name::<EmptyState>(),

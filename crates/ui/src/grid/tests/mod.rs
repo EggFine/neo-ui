@@ -6,3 +6,5 @@
 
 mod axis;
 mod logic;
+mod parts;
+mod window;

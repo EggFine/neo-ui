@@ -226,6 +226,89 @@ zoom:
     en: "Zoom to %{percent}%"
     zh-CN: "缩放到 %{percent}%"
 
+colour:
+  plane:
+    en: Saturation and brightness
+    zh-CN: 饱和度和亮度
+  plane_value:
+    en: "Saturation %{saturation}%, brightness %{brightness}%"
+    zh-CN: "饱和度 %{saturation}%，亮度 %{brightness}%"
+  hue:
+    en: Hue
+    zh-CN: 色相
+  hue_value:
+    en: "%{degrees}°"
+    zh-CN: "%{degrees}°"
+  alpha:
+    en: Opacity
+    zh-CN: 不透明度
+  alpha_value:
+    en: "%{percent}%"
+    zh-CN: "%{percent}%"
+  alpha_field:
+    en: Opacity (%)
+    zh-CN: 不透明度（%）
+  swatches:
+    en: Colours
+    zh-CN: 颜色
+  menu:
+    en: Colours
+    zh-CN: 颜色
+  automatic:
+    en: Automatic
+    zh-CN: 自动
+  none:
+    en: No Colour
+    zh-CN: 无颜色
+  more:
+    en: More Colours…
+    zh-CN: 其他颜色…
+  theme:
+    en: Theme Colours
+    zh-CN: 主题颜色
+  standard:
+    en: Standard Colours
+    zh-CN: 标准色
+  recent:
+    en: Recent Colours
+    zh-CN: 最近使用的颜色
+  apply:
+    en: OK
+    zh-CN: 确定
+  cancel:
+    en: Cancel
+    zh-CN: 取消
+  dark_red:
+    en: Dark Red
+    zh-CN: 深红
+  red:
+    en: Red
+    zh-CN: 红色
+  orange:
+    en: Orange
+    zh-CN: 橙色
+  yellow:
+    en: Yellow
+    zh-CN: 黄色
+  light_green:
+    en: Light Green
+    zh-CN: 浅绿
+  green:
+    en: Green
+    zh-CN: 绿色
+  light_blue:
+    en: Light Blue
+    zh-CN: 浅蓝
+  blue:
+    en: Blue
+    zh-CN: 蓝色
+  dark_blue:
+    en: Dark Blue
+    zh-CN: 深蓝
+  purple:
+    en: Purple
+    zh-CN: 紫色
+
 select:
   search:
     en: Search

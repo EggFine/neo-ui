@@ -268,6 +268,13 @@ page:
     summary:
       en: "The row of a workbook's sheets: open, add, rename in place, drag or move from the keys, delete; scrolled when there are too many, with a menu of all."
       zh-CN: 工作簿底部的一排工作表：切换、新建、就地重命名、拖动或用键盘移动、删除；放不下时可以滚动，还有列出全部工作表的菜单。
+  grid:
+    title:
+      en: Grid
+      zh-CN: 表格
+    summary:
+      en: "A spreadsheet's cells as Excel draws them, a million rows by sixteen thousand columns, painted by one element that asks only for the cells in view: frozen panes, merges, styles, Excel's keys and a screen reader's grid."
+      zh-CN: 像 Excel 那样画出的电子表格单元格，一百多万行、一万六千多列，由一个元素画出，只读取看得见的单元格：冻结窗格、合并单元格、样式、Excel 的快捷键，读屏软件听到的是一个表格。
   thumbnails:
     title:
       en: Thumbnails
@@ -502,6 +509,13 @@ sample:
     note:
       en: The same list running across, as a viewer's strip of pages; Left and Right move along it.
       zh-CN: 同样的列表横向排列，像阅读器的页面条；左右方向键沿着它移动。
+  grid_sheet:
+    title:
+      en: A budget on a sheet of Excel's size
+      zh-CN: Excel 大小的工作表上的一份预算
+    note:
+      en: "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; Ctrl+wheel zooms; Shift+F10 asks for the menu."
+      zh-CN: 前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；Ctrl+滚轮缩放；Shift+F10 打开菜单。
   sheet_tabs_workbook:
     title:
       en: A workbook

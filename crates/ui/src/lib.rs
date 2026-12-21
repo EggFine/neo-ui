@@ -7,15 +7,16 @@
 //! Each control is one of the kit's unstyled controls (`gpui_kit::base`),
 //! which owns how it behaves, dressed here in neo-ui's own styling: heights,
 //! paddings, radii, states and motion all come from `neo_look`, so they follow
-//! the chosen `Look`. The shell pieces ([`chrome`], `neo_settings`) and the
+//! the chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the
 //! shell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)
 //! are built from the same parts.
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
 //! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
-//! [`select`](mod@select), [`slider`](mod@slider) and [`chrome`] (the window
-//! chrome, with the options a window drawing its own title bar opens with).
+//! [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window
+//! chrome, with the options a window drawing its own title bar opens with)
+//! and [`settings`] (the settings pages and their parts).
 //! Everything that was at the root before these modules came stays there
 //! too; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.
 
@@ -37,6 +38,10 @@ mod kbd;
 pub mod motion;
 #[deprecated(since = "0.2.0", note = "use `neo_ui::chrome`, whose items lost the `Neo` prefix")]
 pub mod neo_chrome;
+#[deprecated(
+    since = "0.2.0",
+    note = "use `neo_ui::settings`, whose items lost the `Neo` prefix"
+)]
 pub mod neo_settings;
 mod overlay_motion;
 mod overlays;
@@ -70,6 +75,7 @@ pub mod focus;
 pub mod icon;
 pub mod menu;
 pub mod prelude;
+pub mod settings;
 pub mod shortcut;
 
 neo_i18n::define_crate_text_macro!(ui_text);
@@ -81,7 +87,7 @@ pub use colour::{
     AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades,
 };
 pub use confirm::Confirm;
-pub use copy::CopyButton;
+pub use copy::{Copied, CopyButton};
 pub use error_localize::localize_backend_error;
 pub use field::{Field, FieldSet, field, field_grid, field_set, fields};
 pub use input::{Input, Textarea};

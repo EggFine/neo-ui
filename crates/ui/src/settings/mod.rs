@@ -2,24 +2,20 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Shared Neo Settings UI Kit (`chrome`, `about`, `appearance`) built on top of
-//! `neo-i18n` and `neo-look`.
-//!
-//! Provides pixel-identical Settings navigation chrome, open editorial About
-//! pages, and the complete Appearance page (8 visual theme preview cards,
-//! Light/Dark/Black mode, Follow System, Accent swatches, Surface Tone pills,
-//! OS-gated Window Background with Tone-blend harmony caption, Scale, Language,
-//! and Motion) for every app built on neo-ui.
+//! The settings pages every app built on neo-ui shares, built on top of
+//! `neo-i18n` and `neo-look`: the settings sidebar and header, the
+//! open-editorial [`About`] page, and the complete Appearance page (theme
+//! preview cards, Light/Dark/Black mode, Follow System, Accent swatches,
+//! Surface Tone pills, the OS-gated window background with its tone-blend
+//! caption, Scale, Language and Motion), with the setting rows they are
+//! made of.
 
-pub mod about;
-pub mod appearance;
-pub mod chrome;
+pub(crate) mod about;
+pub(crate) mod appearance;
+pub(crate) mod chrome;
 
-pub use about::{
-    NeoAboutActionCallback, NeoAboutActions, NeoAboutChannelStyle, NeoAboutCopyObserver,
-    NeoAboutIcon, NeoAboutLink, NeoAboutProduct, NeoAboutSectionWrapper, NeoContact,
-    fallback_os_summary, render_neo_about, website_host,
-};
+pub use crate::copy::Copied;
+pub use about::{About, AboutIcon, AboutLink, ChannelStyle, Contact, os_summary};
 pub use appearance::{
     NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID, NeoAccentSelectCallback,
     NeoAppearanceActionCallback, NeoAppearanceCallbacks, NeoAppearanceGroupWrapper,

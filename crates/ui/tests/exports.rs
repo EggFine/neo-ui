@@ -229,7 +229,7 @@ fn each_module_names_the_roots_items() {
 #[::core::prelude::v1::test]
 #[allow(deprecated)]
 fn the_0_1_paths_name_the_new_modules_items() {
-    use neo_ui::{chrome, neo_chrome};
+    use neo_ui::{chrome, neo_chrome, neo_settings, settings};
 
     let same = [
         (
@@ -243,6 +243,14 @@ fn the_0_1_paths_name_the_new_modules_items() {
         (
             type_name::<chrome::TitlebarHistory>(),
             type_name::<neo_chrome::titlebar::NeoTitlebarHistory>(),
+        ),
+        (
+            type_name::<settings::AboutIcon>(),
+            type_name::<neo_settings::NeoAboutIcon>(),
+        ),
+        (
+            type_name::<settings::ChannelStyle>(),
+            type_name::<neo_settings::about::NeoAboutChannelStyle>(),
         ),
     ];
     for (module, old) in same {
@@ -265,6 +273,7 @@ mod named {
     use neo_ui::scroll::{
         SmoothScrollExt, SmoothScrollable, SmoothUniformListExt, observe_scroll_wheel,
     };
+    use neo_ui::settings::{About, AboutLink, Contact, Copied, os_summary};
     use neo_ui::shortcut::{
         format_shortcut_chord, format_shortcut_chord_for, kbd, primary_shortcut, with_shortcut,
         with_shortcut_for,

@@ -217,7 +217,7 @@ impl Page {
                 "use neo_ui::neo_settings::{\n    NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance,\n};"
             }
             Page::About => {
-                "use neo_ui::neo_settings::{\n    NeoAboutActions, NeoAboutIcon, NeoAboutProduct, render_neo_about,\n};"
+                "use neo_ui::settings::{About, AboutLink, Contact, Copied};"
             }
             Page::Tokens => "use neo_look::{BODY, CAPTION, CONTROL, FAST, radius_lg};",
             Page::Motion => {

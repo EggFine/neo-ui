@@ -15,9 +15,7 @@ use neo_ui::neo_chrome::{
     render_neo_entity_header, render_neo_hero_banner, render_neo_task_row,
     render_open_section_header, render_sparkline,
 };
-use neo_ui::neo_settings::{
-    NeoAboutActions, NeoAboutIcon, NeoAboutLink, NeoAboutProduct, render_neo_about,
-};
+use neo_ui::settings::{About, AboutLink};
 
 use crate::app_icon;
 use crate::gallery::Gallery;
@@ -64,11 +62,7 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn about_samples(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<Sample> {
+    pub(super) fn about_samples(&mut self) -> Vec<Sample> {
         vec![Sample::new(
             "about_page",
             include_str!("samples/about_page.rs"),

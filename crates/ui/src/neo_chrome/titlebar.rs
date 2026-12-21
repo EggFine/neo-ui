@@ -289,18 +289,17 @@ impl NeoTitlebarCallbacks {
 /// One of the window's buttons. With no `on_click` and `system_hit_test`
 /// (Windows), the system answers the pointer from its own hit test of the
 /// window, and the button answers only `Enter` and `Space`.
-#[allow(clippy::too_many_arguments)]
 fn render_caption_button(
     id: &'static str,
     icon: Lucide,
     area: WindowControlArea,
-    closes: bool,
     on_click: Option<NeoChromeCallback>,
     system_hit_test: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let elem_id = ElementId::Name(id.into());
+    let closes = matches!(area, WindowControlArea::Close);
     // A stop for `Tab` like any button, at the end of the bar. A press of
     // the pointer leaves the focus where it was, as the system's own
     // window buttons do: it stays in what the window was being used for.
@@ -668,7 +667,6 @@ pub fn render_neo_titlebar(
                 "neo-titlebar-minimize",
                 Lucide::Minus,
                 WindowControlArea::Min,
-                false,
                 callbacks.on_minimize,
                 system_hit_test,
                 window,
@@ -682,7 +680,6 @@ pub fn render_neo_titlebar(
                     Lucide::Square
                 },
                 WindowControlArea::Max,
-                false,
                 callbacks.on_maximize,
                 system_hit_test,
                 window,
@@ -692,7 +689,6 @@ pub fn render_neo_titlebar(
                 "neo-titlebar-close",
                 Lucide::X,
                 WindowControlArea::Close,
-                true,
                 callbacks.on_close,
                 system_hit_test,
                 window,
@@ -1221,7 +1217,6 @@ mod keys {
                     "neo-titlebar-maximize",
                     Lucide::Square,
                     WindowControlArea::Max,
-                    false,
                     None,
                     true,
                     window,

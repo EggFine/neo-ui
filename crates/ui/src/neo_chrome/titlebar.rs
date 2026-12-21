@@ -23,7 +23,7 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
-use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::base::{InteractiveElementExt as _, TestSupportExt as _};
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -218,10 +218,13 @@ pub type NeoToggleDarkCallback = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &
 
 /// Interactive callbacks wired into [`render_neo_titlebar`].
 ///
-/// Leaving `on_minimize`, `on_maximize`, or `on_close` as `None` delegates the
-/// button directly to native OS `WindowControlArea::{Min, Max, Close}` hit
-/// testing (preserving Windows 11 Snap Layouts); providing `Some(cb)` invokes
-/// `cb` explicitly on click (e.g. for custom quit confirmation or tray rules).
+/// Leaving `on_minimize`, `on_maximize`, or `on_close` as `None` leaves the
+/// button to the system. On Windows that is native `WindowControlArea::{Min,
+/// Max, Close}` hit testing (which keeps Windows 11 Snap Layouts); on Linux
+/// the button minimizes, zooms or removes the window itself, and a window
+/// removed that way asks no `on_window_should_close` first. Providing
+/// `Some(cb)` invokes `cb` explicitly on click (e.g. for custom quit
+/// confirmation or tray rules).
 #[derive(Default)]
 pub struct NeoTitlebarCallbacks {
     pub on_toggle_sidebar: Option<NeoChromeCallback>,
@@ -330,7 +333,18 @@ fn render_caption_button(
         Some(cb) => keeps_the_press(btn)
             .cursor_pointer()
             .on_click(move |_, window, cx| cb(window, cx)),
-        None => btn.window_control_area(area),
+        // Windows answers these from its own hit test of the window.
+        None if cfg!(target_os = "windows") => btn.window_control_area(area),
+        // Elsewhere nothing asks the window what lies under the pointer, so
+        // the button does its work itself (macOS draws its own buttons and
+        // never gets here).
+        None => keeps_the_press(btn)
+            .cursor_pointer()
+            .on_click(move |_, window, _| match area {
+                WindowControlArea::Min => window.minimize_window(),
+                WindowControlArea::Max => window.zoom_window(),
+                _ => window.remove_window(),
+            }),
     };
 
     track_hover(interactive, hovered).into_any_element()
@@ -663,17 +677,68 @@ pub fn render_neo_titlebar(
         .flex_shrink_0()
         .text_color(sidebar_fg)
         .child(
-            h_flex()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .gap_3()
-                .window_control_area(WindowControlArea::Drag)
-                .child(left)
-                .child(middle)
-                .child(right),
+            moves_the_window(
+                h_flex()
+                    .id("neo-titlebar-drag")
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .gap_3()
+                    .window_control_area(WindowControlArea::Drag),
+                window,
+                cx,
+            )
+            .test_support()
+            .child(left)
+            .child(middle)
+            .child(right),
         )
         .children(caption_buttons)
+}
+
+/// Lets the empty part of the bar move the window, and a double click on it
+/// maximize the window or put it back. Windows does both itself, from the
+/// bar's [`WindowControlArea::Drag`]; Linux and macOS (with the app owning
+/// the title bar, as `TitleBar::window_options` asks) leave it to the app.
+/// A press that a control in the bar keeps ([`keeps_the_press`]) or whose
+/// default it prevents does not move the window.
+fn moves_the_window(strip: Stateful<Div>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    if cfg!(target_os = "windows") {
+        return strip;
+    }
+    let pressed = window.use_keyed_state("neo-titlebar-pressed", cx, |_, _| false);
+    let (down, up, out, moved) = (
+        pressed.clone(),
+        pressed.clone(),
+        pressed.clone(),
+        pressed.clone(),
+    );
+    strip
+        .on_double_click(|_, window, _| {
+            if cfg!(target_os = "macos") {
+                // What the system settings ask for: zoom, minimize or nothing.
+                window.titlebar_double_click();
+            } else {
+                window.zoom_window();
+            }
+        })
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            let free = !window.default_prevented();
+            down.update(cx, |pressed, _| *pressed = free);
+        })
+        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+            up.update(cx, |pressed, _| *pressed = false);
+        })
+        .on_mouse_down_out(move |_, _, cx| {
+            out.update(cx, |pressed, _| *pressed = false);
+        })
+        .on_mouse_move(move |event: &MouseMoveEvent, window, cx| {
+            let held = event.pressed_button == Some(MouseButton::Left) && *moved.read(cx);
+            moved.update(cx, |pressed, _| *pressed = false);
+            if held {
+                window.start_window_move();
+            }
+        })
 }
 
 #[cfg(test)]
@@ -750,9 +815,10 @@ mod tests {
 mod shape {
     use gpui_kit::test::{TestSupportExt, TestWindowExt};
     use gpui_kit::{
-        AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement,
-        ParentElement, Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div,
-        px, size,
+        AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement, Modifiers,
+        MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Styled,
+        TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px,
+        size,
     };
     use neo_look::{Look, Motion};
 
@@ -900,6 +966,117 @@ mod shape {
             assert!(window.viewport_size().width >= search.right());
         })
         .expect("window is open");
+    }
+
+    /// Presses at `at`, moves a pixel with the button still down, and lets go:
+    /// the smallest drag there is.
+    fn press_and_drift(window: AnyWindowHandle, at: Point<Pixels>, cx: &mut TestAppContext) {
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let drift = point(at.x + px(1.), at.y);
+        visual.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+        visual.simulate_mouse_move(drift, Some(MouseButton::Left), Modifiers::default());
+        visual.simulate_mouse_up(drift, MouseButton::Left, Modifiers::default());
+    }
+
+    /// A point on the bar with nothing on it: the right of a document bar,
+    /// short of its window buttons.
+    fn empty_part(window: AnyWindowHandle, cx: &mut TestAppContext) -> Point<Pixels> {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let strip = window.find("neo-titlebar-drag").bounds();
+            point(strip.right() - px(30.), strip.center().y)
+        })
+        .expect("window is open")
+    }
+
+    // The test platform's `start_window_move`, `minimize` and `zoom` are
+    // `unimplemented!()`, so reaching one shows up as this panic.
+
+    #[cfg(not(target_os = "windows"))]
+    #[gpui_kit::test]
+    #[should_panic(expected = "not implemented")]
+    async fn a_drag_on_the_empty_bar_moves_the_window(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        let at = empty_part(window, cx);
+        press_and_drift(window, at, cx);
+    }
+
+    #[gpui_kit::test]
+    async fn a_drag_that_starts_on_a_button_does_not_move_the_window(cx: &mut TestAppContext) {
+        let window = open(false, cx).await;
+        let at = cx
+            .update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.find("neo-titlebar-go-back").bounds().center()
+            })
+            .expect("window is open");
+        press_and_drift(window, at, cx);
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("the window is still there, unmoved");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[gpui_kit::test]
+    #[should_panic(expected = "not implemented")]
+    async fn a_double_click_on_the_empty_bar_zooms_the_window(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        let at = empty_part(window, cx);
+        let mut visual = VisualTestContext::from_window(window, cx);
+        for count in [1, 2] {
+            visual.simulate_event(MouseDownEvent {
+                position: at,
+                button: MouseButton::Left,
+                modifiers: Modifiers::default(),
+                click_count: count,
+                first_mouse: false,
+            });
+            visual.simulate_event(MouseUpEvent {
+                position: at,
+                button: MouseButton::Left,
+                modifiers: Modifiers::default(),
+                click_count: count,
+            });
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui_kit::test]
+    #[should_panic(expected = "not implemented")]
+    async fn the_minimize_button_minimizes_by_itself_on_linux(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("neo-titlebar-minimize", cx);
+        })
+        .expect("window is open");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui_kit::test]
+    #[should_panic(expected = "not implemented")]
+    async fn the_maximize_button_zooms_by_itself_on_linux(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("neo-titlebar-maximize", cx);
+        })
+        .expect("window is open");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui_kit::test]
+    async fn the_close_button_closes_by_itself_on_linux(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("neo-titlebar-close", cx);
+        })
+        .expect("window is open");
+        cx.run_until_parked();
+        assert!(
+            cx.update_window(window, |_, _, _| ()).is_err(),
+            "the window is gone"
+        );
     }
 
     #[gpui_kit::test]

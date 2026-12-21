@@ -16,18 +16,21 @@ pub use crate::chrome::hero::{
     NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoStatusIndicator,
     render_neo_entity_header, render_neo_hero_banner,
 };
+pub use crate::chrome::layout::{NeoKpiItem, render_kpi_strip, render_open_section_header};
+pub use crate::chrome::metrics::{
+    NeoTaskRowProps, NeoTaskStatus, SparklineProps, build_neo_task_progress, render_neo_task_row,
+    render_neo_task_status_icon, render_sparkline,
+};
 pub use crate::chrome::titlebar::{
     NEO_TITLEBAR_CAPTION_WIDTH, NEO_TITLEBAR_CAPTIONS_WIDTH, NEO_TITLEBAR_HEIGHT,
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
-pub use crate::chrome::{
-    ChannelPill, NeoChromeCallback, NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,
-    build_neo_task_progress, monogram_initials, normalize_sparkline_samples, render_kpi_strip,
-    render_neo_task_row, render_neo_task_status_icon, render_open_section_header, render_sparkline,
-    sparkline_points,
-};
+pub use crate::chrome::{ChannelPill, NeoChromeCallback, monogram_initials};
 
-use gpui_kit::{App, ElementId, Entity, InteractiveElement, StatefulInteractiveElement, Window};
+use gpui_kit::{
+    App, Bounds, ElementId, Entity, InteractiveElement, Pixels, Point, StatefulInteractiveElement,
+    Window,
+};
 
 /// Occludes native window drag hit-testing and keeps a left press from
 /// reaching the title bar under `holder`.
@@ -56,6 +59,28 @@ pub fn hover_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32
 )]
 pub fn track_hover<E: StatefulInteractiveElement>(element: E, hovered: Entity<bool>) -> E {
     crate::chrome::track_hover(element, hovered)
+}
+
+/// Normalizes `samples` into `[0.0, 1.0]`, as a sparkline draws them.
+#[deprecated(
+    since = "0.2.0",
+    note = "neo-ui's own helper: it leaves the API in 0.3"
+)]
+pub fn normalize_sparkline_samples(samples: &[f32], max_value: Option<f32>) -> Vec<f32> {
+    crate::chrome::metrics::normalize_sparkline_samples(samples, max_value)
+}
+
+/// Projects normalized sparkline values into points inside `bounds`.
+#[deprecated(
+    since = "0.2.0",
+    note = "neo-ui's own helper: it leaves the API in 0.3"
+)]
+pub fn sparkline_points(
+    normalized: &[f32],
+    bounds: Bounds<Pixels>,
+    stroke_pad_px: f32,
+) -> Vec<Point<Pixels>> {
+    crate::chrome::metrics::sparkline_points(normalized, bounds, stroke_pad_px)
 }
 
 /// The 0.1 path of the title bar.
@@ -87,9 +112,9 @@ pub mod layout {
 
 /// The 0.1 path of the sparkline and the task rows.
 pub mod metrics {
+    pub use super::{normalize_sparkline_samples, sparkline_points};
     pub use crate::chrome::metrics::{
         NeoTaskRowProps, NeoTaskStatus, SparklineProps, build_neo_task_progress,
-        normalize_sparkline_samples, render_neo_task_row, render_neo_task_status_icon,
-        render_sparkline, sparkline_points,
+        render_neo_task_row, render_neo_task_status_icon, render_sparkline,
     };
 }

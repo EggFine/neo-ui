@@ -254,7 +254,7 @@ impl Page {
             }
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
             Page::Headers => {
-                "use neo_ui::chrome::{\n    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, StatusIndicator,\n};\nuse neo_ui::neo_chrome::render_open_section_header;"
+                "use neo_ui::chrome::{\n    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, SectionHeader,\n    StatusIndicator,\n};"
             }
             Page::Ribbon => {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"
@@ -264,7 +264,7 @@ impl Page {
                 "use neo_ui::{\n    ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList,\n};"
             }
             Page::Metrics => {
-                "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"
+                "use neo_ui::chrome::{Kpi, KpiStrip, Sparkline, TaskRow, TaskStatus};"
             }
 
             Page::Toast => "use neo_ui::Toast;",

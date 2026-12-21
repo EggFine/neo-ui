@@ -48,7 +48,7 @@ use gpui_kit::*;
 use neo_look::{BODY, CONTROL_XS, FAST, RIBBON_BODY, RIBBON_LABEL, RIBBON_TAB, radius_md};
 
 use crate::motion::transition_color;
-use crate::{Button, ui_text};
+use crate::{Button, keyboard_focus, ui_text};
 use fit::{SharedFit, Widths};
 
 type TabHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -357,85 +357,124 @@ impl Ribbon {
                 }
             });
 
-        let tabs = listed.into_iter().enumerate().map(|(ix, tab)| {
-            let selected = self.selected.as_ref() == Some(&tab.id);
-            let element_id = self.tab_id(&tab.id);
-            let hovered = window.use_keyed_state((element_id.clone(), "hover"), cx, |_, _| false);
-            let look = tab_look(tab.kind, selected, *hovered.read(cx), cx);
-            let text = transition_color((element_id.clone(), "fg"), look.text, FAST, window, cx);
-            let pill = transition_color((element_id.clone(), "pill"), look.pill, FAST, window, cx);
-            let click = Self::tab_click(
-                tab.id.clone(),
-                self.collapsed,
-                peek.clone(),
-                self.content_focus.clone(),
-                self.on_select.clone(),
-                self.on_collapse.clone(),
-            );
-            BaseTab::new(element_id)
-                .selected(selected)
-                .set_position(ix + 1, count)
-                .accessibility_label(tab.label.clone())
-                .relative()
-                .h_full()
-                .px_2p5()
-                .flex_shrink_0()
-                .whitespace_nowrap()
-                .text_size(BODY)
-                .line_height(relative(1.45))
-                .font_weight(if selected {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
-                .text_color(text)
-                .on_hover(move |over, _, cx| {
-                    hovered.update(cx, |hovered, cx| {
-                        if *hovered != *over {
-                            *hovered = *over;
-                            cx.notify();
-                        }
+        // Each tab sits in a slot whose focus holds the tab's, so that the tab
+        // the keyboard has moved to can be told and scrolled into view: the
+        // tabs scroll sideways when the window is too narrow for them.
+        let slots: Vec<FocusHandle> = listed
+            .iter()
+            .map(|tab| {
+                let slot = ElementId::from((self.tab_id(&tab.id), "slot"));
+                keyboard_focus(&slot, window, cx).0.tab_stop(false)
+            })
+            .collect();
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "tab-scroll"), cx, |_, _| {
+                ScrollHandle::new()
+            })
+            .read(cx)
+            .clone();
+        let reached = slots
+            .iter()
+            .position(|slot| slot.contains_focused(window, cx));
+        let shown = window.use_keyed_state((self.id.clone(), "tab-reached"), cx, |_, _| None);
+        if *shown.read(cx) != reached {
+            shown.update(cx, |shown, _| *shown = reached);
+            if let Some(ix) = reached
+                && window.last_input_was_keyboard()
+            {
+                scroll.scroll_to_item(ix);
+            }
+        }
+        let tabs = listed
+            .into_iter()
+            .zip(slots)
+            .enumerate()
+            .map(|(ix, (tab, slot))| {
+                let selected = self.selected.as_ref() == Some(&tab.id);
+                let element_id = self.tab_id(&tab.id);
+                let hovered =
+                    window.use_keyed_state((element_id.clone(), "hover"), cx, |_, _| false);
+                let look = tab_look(tab.kind, selected, *hovered.read(cx), cx);
+                let text =
+                    transition_color((element_id.clone(), "fg"), look.text, FAST, window, cx);
+                let pill =
+                    transition_color((element_id.clone(), "pill"), look.pill, FAST, window, cx);
+                let click = Self::tab_click(
+                    tab.id.clone(),
+                    self.collapsed,
+                    peek.clone(),
+                    self.content_focus.clone(),
+                    self.on_select.clone(),
+                    self.on_collapse.clone(),
+                );
+                let tab = BaseTab::new(element_id)
+                    .selected(selected)
+                    .set_position(ix + 1, count)
+                    .accessibility_label(tab.label.clone())
+                    .relative()
+                    .h_full()
+                    .px_2p5()
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
+                    .text_size(BODY)
+                    .line_height(relative(1.45))
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
                     })
-                })
-                .on_click(click)
-                .child(
-                    div()
-                        .absolute()
-                        .left_1()
-                        .right_1()
-                        .top_1()
-                        .bottom_1()
-                        .rounded(radius)
-                        .bg(pill),
-                )
-                .child(div().relative().child(tab.label.clone()))
-                .when_some(look.underline, |tab, colour| {
-                    tab.child(
+                    .text_color(text)
+                    .on_hover(move |over, _, cx| {
+                        hovered.update(cx, |hovered, cx| {
+                            if *hovered != *over {
+                                *hovered = *over;
+                                cx.notify();
+                            }
+                        })
+                    })
+                    .on_click(click)
+                    .child(
                         div()
                             .absolute()
-                            .bottom_0()
-                            .left_2()
-                            .right_2()
-                            .h(px(2.))
-                            .rounded_full()
-                            .bg(colour),
+                            .left_1()
+                            .right_1()
+                            .top_1()
+                            .bottom_1()
+                            .rounded(radius)
+                            .bg(pill),
                     )
-                })
-                .focus_visible(move |style| {
-                    style.shadow(vec![BoxShadow {
-                        color: ring,
-                        offset: point(px(0.), px(0.)),
-                        blur_radius: px(0.),
-                        spread_radius: px(2.),
-                        inset: true,
-                    }])
-                })
-        });
+                    .child(div().relative().child(tab.label.clone()))
+                    .when_some(look.underline, |tab, colour| {
+                        tab.child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .left_2()
+                                .right_2()
+                                .h(px(2.))
+                                .rounded_full()
+                                .bg(colour),
+                        )
+                    })
+                    .focus_visible(move |style| {
+                        style.shadow(vec![BoxShadow {
+                            color: ring,
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(0.),
+                            spread_radius: px(2.),
+                            inset: true,
+                        }])
+                    });
+                div().h_full().flex_shrink_0().track_focus(&slot).child(tab)
+            });
         let list = BaseTabs::new((self.id.clone(), "tabs"))
             .h_full()
+            .min_w_0()
             .flex()
             .flex_row()
             .items_center()
+            .overflow_x_scroll()
+            .track_scroll(&scroll)
             .children(tabs)
             .into_any_element();
         (app, list)

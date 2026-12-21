@@ -6,6 +6,7 @@
 //! rows ([`render_neo_task_row`]) matching NCL's `crates/tasks` visual craft.
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tooltip::Tooltip;
@@ -495,7 +496,9 @@ pub fn render_neo_task_row(props: NeoTaskRowProps, cx: &App) -> Div {
         ElementId::Name(format!("neo-task-bar-{}", props.id).into()),
         props.status,
         sanitized_pct,
-    );
+    )
+    // The bar says how far; the task's title says what of.
+    .accessibility_label(props.title.clone());
 
     let mut left_metrics: Vec<SharedString> = Vec::new();
     if let Some(pct) = sanitized_pct {
@@ -519,7 +522,11 @@ pub fn render_neo_task_row(props: NeoTaskRowProps, cx: &App) -> Div {
             .flex_shrink_0()
             .child(render_sparkline(spark_id, spark));
         let spark_el = match props.sparkline_tooltip {
+            // A picture of the rate, named by what its tooltip says of it.
             Some(tip) => spark_wrap
+                .role(Role::Image)
+                .aria_label(tip.clone())
+                .test_support()
                 .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                 .into_any_element(),
             None => spark_wrap.into_any_element(),
@@ -748,5 +755,68 @@ mod tests {
         assert_eq!(multi[0], point(px(10.0), px(58.0)));
         assert_eq!(multi[1], point(px(60.0), px(40.0)));
         assert_eq!(multi[2], point(px(110.0), px(22.0)));
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, hsla, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoTaskRowProps, NeoTaskStatus, SparklineProps, render_neo_task_row};
+
+    struct Rows;
+
+    impl Render for Rows {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let row = NeoTaskRowProps::new("pack", NeoTaskStatus::Running, "下载安装包")
+                .progress(Some(41.))
+                .sparkline(SparklineProps::new(
+                    vec![1., 3., 2., 4.],
+                    hsla(0.5, 0.6, 0.5, 1.),
+                ))
+                .sparkline_tooltip("近一分钟的下载速度");
+            div().w(px(480.)).child(render_neo_task_row(row, cx))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_task_bar_is_named_by_its_task(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Rows),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let bar = window.find("neo-task-bar-pack");
+            assert_eq!(bar.label(), Some("下载安装包"));
+            assert_eq!(bar.numeric_value(), Some(41.));
+            let spark = window.find("neo-task-spark-wrap-pack");
+            assert_eq!(spark.role(), Some(Role::Image));
+            assert_eq!(spark.label(), Some("近一分钟的下载速度"));
+        })
+        .expect("window is open");
     }
 }

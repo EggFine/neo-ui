@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
@@ -345,6 +346,20 @@ impl NeoStatusIndicator {
     }
 }
 
+/// The status dot, with what its tooltip says as its name: the colour alone
+/// says nothing to a reader. A dot without a tooltip is left unsaid.
+fn status_with_name(dot: Stateful<Div>, tooltip: Option<SharedString>) -> AnyElement {
+    match tooltip {
+        Some(tip) => dot
+            .role(Role::Image)
+            .aria_label(tip.clone())
+            .test_support()
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            .into_any_element(),
+        None => dot.into_any_element(),
+    }
+}
+
 /// Spatial entity header matching NCL's `InstanceHeader` aesthetic for
 /// Clusters, Nodes, and Instances, sitting flush above [`crate::PageTabs`].
 #[derive(IntoElement)]
@@ -588,6 +603,9 @@ pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
             let segment: AnyElement = match crumb.on_click {
                 Some(cb) => div()
                     .id(ElementId::Name(format!("neo-entity-crumb-{idx}").into()))
+                    .role(Role::Button)
+                    .aria_label(crumb.label.clone())
+                    .test_support()
                     .min_w_0()
                     .truncate()
                     .cursor_pointer()
@@ -625,12 +643,7 @@ pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
             .rounded_full()
             .bg(status.color.opacity(0.20))
             .child(div().size(rems(0.4375)).rounded_full().bg(status.color));
-        match status.tooltip {
-            Some(tip) => dot
-                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-                .into_any_element(),
-            None => dot.into_any_element(),
-        }
+        status_with_name(dot, status.tooltip)
     });
 
     let core_chip = header.core_tag.map(|tag| Tag::chip().small().child(tag));
@@ -817,6 +830,9 @@ fn render_compact_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
                 .id(ElementId::Name(
                     format!("neo-entity-compact-crumb-{idx}").into(),
                 ))
+                .role(Role::Button)
+                .aria_label(crumb.label.clone())
+                .test_support()
                 .min_w_0()
                 .truncate()
                 .cursor_pointer()
@@ -845,12 +861,7 @@ fn render_compact_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
             .rounded_full()
             .bg(status.color.opacity(0.20))
             .child(div().size(rems(0.375)).rounded_full().bg(status.color));
-        match status.tooltip {
-            Some(tip) => dot
-                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-                .into_any_element(),
-            None => dot.into_any_element(),
-        }
+        status_with_name(dot, status.tooltip)
     });
 
     let core_chip = header
@@ -939,5 +950,81 @@ mod tests {
         assert_eq!(monogram_initials("Velocity Proxy"), "VP");
         assert_eq!(monogram_initials("生存主服"), "生");
         assert_eq!(monogram_initials("主服 一区"), "主一");
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod names {
+    use gpui_kit::assets::IconName as Lucide;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, hsla, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoStatusIndicator};
+
+    struct Headers;
+
+    impl Render for Headers {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let green = hsla(0.4, 0.6, 0.45, 1.);
+            let header = |compact: bool| {
+                NeoEntityHeader::new("构建服务器", NeoEntityIcon::icon(Lucide::Server, green))
+                    .breadcrumb(NeoBreadcrumbItem::clickable("全部服务器", |_, _| {}))
+                    .breadcrumb(NeoBreadcrumbItem::label_only("构建服务器"))
+                    .status(NeoStatusIndicator::new(green).tooltip("运行中"))
+                    .compact(compact)
+            };
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(header(false))
+                .child(header(true))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_crumb_that_leads_back_and_the_status_are_named(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(960.), px(400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Headers),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for crumb in ["neo-entity-crumb-0", "neo-entity-compact-crumb-0"] {
+                let crumb = window.find(crumb);
+                assert_eq!(crumb.role(), Some(Role::Button));
+                assert_eq!(crumb.label(), Some("全部服务器"));
+            }
+            // Where it stands now leads nowhere, and is left as text.
+            assert!(window.try_find("neo-entity-crumb-1").is_none());
+            for dot in ["neo-entity-status-dot", "neo-entity-compact-status-dot"] {
+                let dot = window.find(dot);
+                assert_eq!(dot.role(), Some(Role::Image));
+                assert_eq!(dot.label(), Some("运行中"));
+            }
+        })
+        .expect("window is open");
     }
 }

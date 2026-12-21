@@ -525,8 +525,15 @@ pub fn render_neo_titlebar(
     };
     let show_shortcut = search_width >= rem * 12. && !effective_shortcut.trim().is_empty();
 
+    let search_said = props.search_placeholder.clone();
     let search = track_hover(
         keeps_the_press(h_flex().id(search_id))
+            // It opens the search, so it is a button, named by what it shows.
+            .role(Role::Button)
+            .aria_label(search_said)
+            .when(show_shortcut, |el| el.aria_keyshortcuts(effective_shortcut.clone()))
+            .aria_disabled(controls_disabled)
+            .test_support()
             .h(rems(1.875))
             .w(search_width)
             .flex_shrink_0()
@@ -895,6 +902,21 @@ mod shape {
             assert!(name.right() <= search.left());
             assert!(search.size.width > px(0.));
             assert!(window.viewport_size().width >= search.right());
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn the_search_opener_is_a_named_button(cx: &mut TestAppContext) {
+        let window = open(false, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let search = window.find("neo-titlebar-search");
+            assert_eq!(search.role(), Some(gpui_kit::Role::Button));
+            assert_eq!(
+                search.label(),
+                Some(rust_i18n::t!("neo_chrome.titlebar.search_placeholder").as_ref())
+            );
         })
         .expect("window is open");
     }

@@ -133,6 +133,18 @@ impl Question {
         let buttons: Vec<_> = (0..self.answers.len())
             .map(|index| Rc::new(answer(index)))
             .collect();
+        // The answer `Enter` gives when the question opens: the suggested one,
+        // else the first plain one, never one that loses something. The kit
+        // would start on the first answer, whatever its weight.
+        let opens_on = self
+            .answers
+            .iter()
+            .position(|(_, weight)| *weight == Weight::Primary)
+            .or_else(|| {
+                self.answers
+                    .iter()
+                    .position(|(_, weight)| *weight == Weight::Plain)
+            });
         window.open_alert_dialog(cx, move |alert, window, cx| {
             let answers = self.answers.iter().zip(&buttons).enumerate().map(
                 |(index, ((label, weight), give))| {
@@ -141,6 +153,7 @@ impl Question {
                         index as u64,
                     ))
                     .label(label.clone())
+                    .autofocus(opens_on == Some(index))
                     .min_w(ANSWER_MIN_WIDTH);
                     let button = match weight {
                         Weight::Primary => button.primary(),
@@ -297,6 +310,54 @@ mod tests {
             .expect("window is open");
             assert_eq!(*given.borrow(), [index], "{label} gave its place, once");
         }
+    }
+
+    #[gpui_kit::test]
+    async fn it_opens_on_the_suggested_answer_and_never_on_one_that_loses_something(
+        cx: &mut TestAppContext,
+    ) {
+        let window = open(cx).await;
+        let focused = |place: u64, cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, _| {
+                window.find(answer_id(place)).focused() == Some(true)
+            })
+            .expect("window is open")
+        };
+        // The suggested answer, though it stands second.
+        cx.update_window(window, |_, window, cx| {
+            Question::new("保存吗？")
+                .answer("取消")
+                .primary("保存")
+                .ask(window, cx, |_, _, _| {});
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert!(focused(1, cx), "opens on 保存");
+        cx.update_window(window, |_, window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.close_dialog(cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+
+        // No suggestion: the first plain answer, not the one that deletes.
+        let given = Rc::new(RefCell::new(Vec::new()));
+        let kept = given.clone();
+        cx.update_window(window, |_, window, cx| {
+            Question::new("删除“笔记”吗？")
+                .danger("删除")
+                .answer("取消")
+                .ask(window, cx, move |answer, _, _| {
+                    kept.borrow_mut().push(answer)
+                });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        assert!(focused(1, cx), "opens on 取消");
+        cx.update_window(window, |_, window, cx| window.press("enter", cx))
+            .expect("window is open");
+        settle(window, cx);
+        assert_eq!(*given.borrow(), [1], "Enter said 取消");
     }
 
     #[gpui_kit::test]

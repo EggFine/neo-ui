@@ -42,7 +42,7 @@ macro_rules! define_crate_text_macro {
         $crate::define_crate_text_macro!(@impl $name, $);
     };
     (@impl $name:ident, $d:tt) => {
-        mod __neocraft_i18n_text_macro {
+        mod __neo_i18n_text_macro {
             #[allow(unused_macros)]
             macro_rules! $name {
                 ($key:expr) => {{
@@ -70,7 +70,7 @@ macro_rules! define_crate_text_macro {
             pub(super) use $name;
         }
         #[allow(unused_imports)]
-        pub(crate) use __neocraft_i18n_text_macro::$name;
+        pub(crate) use __neo_i18n_text_macro::$name;
     };
 }
 

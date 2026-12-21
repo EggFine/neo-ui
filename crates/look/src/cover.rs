@@ -5,7 +5,7 @@
 //! Cover-derived accent colours (`src/features/instances/cover-accent.ts`) and
 //! deterministic cover seed / dominant-tint helpers matching `generated-cover.ts`.
 //!
-//! Pixel-landscape rasterization & caching lives in `neocraft-library::cover`.
+//! Rasterizing and caching the cover pictures themselves is left to the app.
 
 use std::path::Path;
 

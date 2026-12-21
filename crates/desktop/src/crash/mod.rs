@@ -352,17 +352,17 @@ mod tests {
     use super::*;
 
     const ID: AppIdentity = AppIdentity {
-        app_id: "dev.neomc.neocraft",
-        slug: "neocraft",
-        display_name: "NeoCraft Launcher",
-        short_name: "NeoCraft",
-        data_dir_name: "NeoCraft",
-        window_class_prefix: "NeoCraft",
-        single_instance_mutex: "Local\\NeoCraftDesktopLauncherSingleInstance",
-        ipc_socket_name: "neocraft.sock",
+        app_id: "com.example.notes",
+        slug: "notes",
+        display_name: "Example Notes",
+        short_name: "Notes",
+        data_dir_name: "Example Notes",
+        window_class_prefix: "ExampleNotes",
+        single_instance_mutex: "Local\\ExampleNotesSingleInstance",
+        ipc_socket_name: "notes.sock",
         data_dir_ipc_socket_name: None,
-        protocol_scheme: Some("neocraft"),
-        tray_tooltip: "NeoCraft",
+        protocol_scheme: Some("notes"),
+        tray_tooltip: "Notes",
         icon_png_bytes: &[],
         icon_ico_bytes: &[],
     };
@@ -371,14 +371,14 @@ mod tests {
     fn crash_log_formatting_and_rotation_work_cleanly() {
         let entry = format_crash_log_entry(&CrashLogEntry {
             timestamp_utc: "2026-11-20T04:00:00Z",
-            brand_full_name: "NeoCraft Launcher",
+            brand_full_name: "Example Notes",
             version: "0.1.1",
             kind: "STARTUP_PANIC",
             message: "GPU lost\0tail",
             location: Some("main.rs:10:5"),
             backtrace: "0: main\n",
         });
-        assert!(entry.contains("Version: NeoCraft Launcher 0.1.1"));
+        assert!(entry.contains("Version: Example Notes 0.1.1"));
         assert!(entry.contains("Message: GPU losttail"));
         assert!(!entry.contains('\0'));
 

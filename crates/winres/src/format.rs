@@ -9,7 +9,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-use crate::{DEFAULT_CHANNEL_ENV_VAR, WinResConfig};
+use crate::{DEFAULT_CHANNEL_ENV_VAR, LEGACY_CHANNEL_ENV_VAR, WinResConfig};
 
 /// Parses a SemVer string into a 4-component Windows resource version tuple
 /// `(major, minor, patch, build)` (e.g. `"0.1.1"` -> `(0, 1, 1, 0)`).
@@ -85,18 +85,50 @@ pub fn format_product_version_from_env(
     channel_env_var: &str,
     default_channel: Option<&str>,
 ) -> String {
-    let runtime = if channel_env_var.trim().is_empty() {
-        None
-    } else {
-        env::var(channel_env_var).ok()
-    };
+    let (runtime, _) = runtime_channel(channel_env_var, |name| env::var(name).ok());
     let compile_time_fallback = if channel_env_var == DEFAULT_CHANNEL_ENV_VAR {
-        option_env!("NEOCRAFT_RELEASE_CHANNEL")
+        option_env!("NEO_RELEASE_CHANNEL").or(option_env!("NEOCRAFT_RELEASE_CHANNEL"))
     } else {
         None
     };
     let effective_default = compile_time_fallback.or(default_channel);
     format_product_version(version, runtime.as_deref(), effective_default)
+}
+
+/// Reads the release channel named by `channel_env_var` through `var`; when
+/// that is [`DEFAULT_CHANNEL_ENV_VAR`] and it is unset or blank, reads
+/// [`LEGACY_CHANNEL_ENV_VAR`] instead. Also says whether the value came from
+/// the legacy name, so the build can warn about it.
+pub(crate) fn runtime_channel(
+    channel_env_var: &str,
+    var: impl Fn(&str) -> Option<String>,
+) -> (Option<String>, bool) {
+    if channel_env_var.trim().is_empty() {
+        return (None, false);
+    }
+    let own = var(channel_env_var);
+    if channel_env_var != DEFAULT_CHANNEL_ENV_VAR
+        || own.as_deref().is_some_and(|v| !v.trim().is_empty())
+    {
+        return (own, false);
+    }
+    match var(LEGACY_CHANNEL_ENV_VAR).filter(|v| !v.trim().is_empty()) {
+        Some(legacy) => (Some(legacy), true),
+        None => (own, false),
+    }
+}
+
+/// The names in Cargo's `CARGO_PKG_AUTHORS` (authors separated by `:`), each
+/// without its `<email>`, joined with `", "`.
+pub(crate) fn authors_display(raw: &str) -> String {
+    raw.split(':')
+        .map(|author| match author.split_once('<') {
+            Some((name, _)) => name.trim(),
+            None => author.trim(),
+        })
+        .filter(|name| !name.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Escapes XML special characters for safe embedding inside SxS manifests.

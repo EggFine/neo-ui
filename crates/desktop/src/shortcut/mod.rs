@@ -3,8 +3,7 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! Unified cross-platform desktop shortcut creator and custom URL protocol
-//! registration shared by NCL (`neocraft-app` / `neocraft-backend`) and NSL
-//! (`neocraft-server-app`):
+//! registration:
 //! - Windows: `.lnk` via safe `windows = "0.62"` `IShellLinkW` + `IPersistFile`
 //!   + multi-size `.ico` via `image::codecs::ico::IcoEncoder` + `HKCU` protocol registry.
 //! - Linux: FreeDesktop `.desktop` launcher (`0o755`) with spec-compliant
@@ -29,7 +28,8 @@ pub use ico::{
     load_image_file_as_rgba,
 };
 pub use protocol::{
-    build_linux_protocol_desktop_entry, ensure_url_protocol_registered,
+    build_linux_protocol_desktop_entry, build_linux_protocol_desktop_entry_with_categories,
+    ensure_url_protocol_registered, ensure_url_protocol_registered_with_categories,
     format_windows_protocol_command, resolve_linux_applications_dir,
 };
 pub use unix_format::{
@@ -66,7 +66,7 @@ pub struct DesktopShortcutSpec {
     pub args: Vec<String>,
     /// Optional working directory (defaults to `exe_path.parent()`).
     pub working_dir: Option<PathBuf>,
-    /// FreeDesktop `Categories=` value (defaults to `"Game;"`).
+    /// FreeDesktop `Categories=` value (such as `"Office;"`); empty leaves the key out.
     pub categories: String,
     /// Optional raw RGBA8 icon pixels `(width, height, bytes)` encoded to `.ico` / `.png`.
     pub icon_rgba: Option<(u32, u32, Vec<u8>)>,
@@ -380,18 +380,15 @@ mod tests {
     #[test]
     fn sanitize_shortcut_filename_handles_cjk_reserved_and_forbidden_chars() {
         assert_eq!(
-            sanitize_shortcut_filename("我的存档 1.21 测试服", "NeoCraft Instance"),
-            "我的存档 1.21 测试服"
+            sanitize_shortcut_filename("我的笔记 2.1 草稿", "Shortcut"),
+            "我的笔记 2.1 草稿"
         );
-        assert_eq!(sanitize_shortcut_filename("CON", "NeoCraft Instance"), "_CON");
+        assert_eq!(sanitize_shortcut_filename("CON", "Shortcut"), "_CON");
         assert_eq!(
-            sanitize_shortcut_filename("lpt9.lnk", "NeoCraft Instance"),
+            sanitize_shortcut_filename("lpt9.lnk", "Shortcut"),
             "_lpt9.lnk"
         );
-        assert_eq!(
-            sanitize_shortcut_filename(":::...", "NeoCraft Instance"),
-            "NeoCraft Instance"
-        );
+        assert_eq!(sanitize_shortcut_filename(":::...", "Shortcut"), "Shortcut");
     }
 
     #[test]
@@ -401,29 +398,58 @@ mod tests {
             r#""--launch=100%% \\"Pro\\" \\$HOME \\`id\\` a\\\\b""#
         );
         let mac = format_macos_command_script(
-            Path::new("/Applications/NeoCraft.app/Contents/MacOS/neocraft"),
+            Path::new("/Applications/Notes.app/Contents/MacOS/notes"),
             &["--launch=my'pack".to_string()],
         )
         .expect("macos script");
         assert!(mac.contains("'--launch=my'\\''pack'"));
 
-        let plist = format_macos_app_bundle_plist("dev.neomc.app", "Pack <A&B>", "launcher");
+        let plist = format_macos_app_bundle_plist("com.example.app", "Pack <A&B>", "launcher");
         assert!(plist.contains("<string>Pack &lt;A&amp;B&gt;</string>"));
 
-        let inetloc = format_macos_inetloc_plist("neoserver", "open/lobby 1").expect("inetloc");
-        assert!(inetloc.contains("neoserver://open%2Flobby%201"));
+        let inetloc = format_macos_inetloc_plist("notes", "open/lobby 1").expect("inetloc");
+        assert!(inetloc.contains("notes://open%2Flobby%201"));
 
         let tmp = tempfile::tempdir().expect("tempdir");
         let bundle = write_macos_app_bundle(
             &tmp.path().join("MyPack.app"),
-            "dev.neomc.mypack",
+            "com.example.mypack",
             "MyPack",
-            Path::new("/usr/local/bin/neocraft"),
+            Path::new("/usr/local/bin/notes"),
             &["--launch=mypack".to_string()],
         )
         .expect("write app bundle");
         assert!(bundle.join("Contents/Info.plist").is_file());
         assert!(bundle.join("Contents/MacOS/launcher").is_file());
+    }
+
+    #[test]
+    fn a_linux_shortcut_names_only_the_categories_it_is_given() {
+        let mut spec = DesktopShortcutSpec {
+            id: "doc-1".to_string(),
+            display_name: "Report".to_string(),
+            description: "Open Report".to_string(),
+            exe_path: PathBuf::from("/usr/bin/notes"),
+            args: vec!["--open=doc-1".to_string()],
+            working_dir: None,
+            categories: String::new(),
+            icon_rgba: None,
+            icon_path_override: None,
+            icon_cache_dir: None,
+            fallback_stem: "Shortcut".to_string(),
+            macos_bundle_id_prefix: "com.example.shortcut".to_string(),
+            macos_kind: MacOsShortcutKind::CommandScript,
+        };
+        let plain = format_linux_desktop_entry(&spec, None).expect("entry");
+        assert!(!plain.contains("Categories="), "{plain}");
+        assert!(plain.ends_with("Terminal=false\n"), "{plain}");
+
+        spec.categories = "Office;".to_string();
+        let office = format_linux_desktop_entry(&spec, None).expect("entry");
+        assert!(
+            office.ends_with("Terminal=false\nCategories=Office;\n"),
+            "{office}"
+        );
     }
 
     #[cfg(windows)]
@@ -437,17 +463,17 @@ mod tests {
 
         let spec = DesktopShortcutSpec {
             id: "inst-cjk-1".to_string(),
-            display_name: "我的生存服 1.21.4 (Fabric)".to_string(),
-            description: "Launch 我的生存服 1.21.4 (Fabric) with NeoCraft".to_string(),
+            display_name: "我的笔记 2.1 (草稿)".to_string(),
+            description: "Open 我的笔记 2.1 (草稿) with Notes".to_string(),
             exe_path: exe.clone(),
             args: vec!["--launch=inst-cjk-1".to_string()],
             working_dir: None,
-            categories: "Game;".to_string(),
+            categories: "Office;".to_string(),
             icon_rgba: Some((4, 4, rgba)),
             icon_path_override: None,
             icon_cache_dir: Some(cache),
-            fallback_stem: "NeoCraft Instance".to_string(),
-            macos_bundle_id_prefix: "dev.neomc.shortcut".to_string(),
+            fallback_stem: "Shortcut".to_string(),
+            macos_bundle_id_prefix: "com.example.shortcut".to_string(),
             macos_kind: MacOsShortcutKind::CommandScript,
         };
 

@@ -776,7 +776,7 @@ mod tests {
 
     #[test]
     fn proxy_reconfigure_swaps_client_and_clears_negative_cache() {
-        let cache = HttpImageCache::with_default_client("NeoCraftTest/1.0", Default::default())
+        let cache = HttpImageCache::with_default_client("NeoUiTest/1.0", Default::default())
             .expect("build default cache");
         let url = "https://cdn.example.com/data/retry/icon.png";
         let t0 = Instant::now();
@@ -803,7 +803,7 @@ mod tests {
             max_icon_entries: 1,
             ..HttpImageCacheConfig::default()
         };
-        let cache = HttpImageCache::with_default_client("NeoCraftTest/1.0", cfg).expect("cache");
+        let cache = HttpImageCache::with_default_client("NeoUiTest/1.0", cfg).expect("cache");
         let img1 = Arc::new(RenderImage::new(Vec::new()));
         let img2 = Arc::new(RenderImage::new(Vec::new()));
         let external_hold = Arc::clone(&img1);

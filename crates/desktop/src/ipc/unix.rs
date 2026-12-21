@@ -43,7 +43,7 @@ fn fits_sun_path(path: &Path) -> bool {
 /// Parameters controlling Unix domain socket path resolution.
 #[derive(Clone, Copy, Debug)]
 pub struct UnixSocketPathQuery<'a> {
-    /// Primary socket filename inside `$XDG_RUNTIME_DIR` or `$TMPDIR` (e.g. `"neocraft.sock"`).
+    /// Primary socket filename inside `$XDG_RUNTIME_DIR` or `$TMPDIR` (e.g. `"notes.sock"`).
     pub socket_name: &'a str,
     /// Stem used for per-UID fallback (`"<slug>-<uid>.sock"`).
     pub slug: &'a str,
@@ -348,26 +348,26 @@ mod tests {
         let fallback = Path::new("/tmp");
 
         let from_data = resolve_socket_path_from(&UnixSocketPathQuery {
-            socket_name: "neoserver.sock",
-            slug: "neoserver",
-            data_dir_override: Some((Path::new("/tmp/nsl"), "neoserver-ipc.sock")),
+            socket_name: "other.sock",
+            slug: "other",
+            data_dir_override: Some((Path::new("/tmp/other"), "other-ipc.sock")),
             xdg_runtime_dir: Some(OsStr::new("/run/user/1000")),
             tmpdir: None,
             uid: Some(1000),
             fallback_temp: fallback,
         });
-        assert_eq!(from_data, PathBuf::from("/tmp/nsl/neoserver-ipc.sock"));
+        assert_eq!(from_data, PathBuf::from("/tmp/other/other-ipc.sock"));
 
         let from_xdg = resolve_socket_path_from(&UnixSocketPathQuery {
-            socket_name: "neocraft.sock",
-            slug: "neocraft",
+            socket_name: "notes.sock",
+            slug: "notes",
             data_dir_override: None,
             xdg_runtime_dir: Some(OsStr::new("/run/user/1000")),
             tmpdir: Some(OsStr::new("/var/folders/ab/cd/T")),
             uid: Some(1000),
             fallback_temp: fallback,
         });
-        assert_eq!(from_xdg, PathBuf::from("/run/user/1000/neocraft.sock"));
+        assert_eq!(from_xdg, PathBuf::from("/run/user/1000/notes.sock"));
 
         let oversized = format!("/run/{}", "a".repeat(120));
         for bad in [
@@ -377,15 +377,15 @@ mod tests {
             OsStr::new(&oversized),
         ] {
             let resolved = resolve_socket_path_from(&UnixSocketPathQuery {
-                socket_name: "neocraft.sock",
-                slug: "neocraft",
+                socket_name: "notes.sock",
+                slug: "notes",
                 data_dir_override: None,
                 xdg_runtime_dir: Some(bad),
                 tmpdir: Some(bad),
                 uid: Some(42),
                 fallback_temp: fallback,
             });
-            assert_eq!(resolved, PathBuf::from("/tmp/neocraft-42.sock"));
+            assert_eq!(resolved, PathBuf::from("/tmp/notes-42.sock"));
         }
     }
 
@@ -393,8 +393,8 @@ mod tests {
     fn raw_unix_line_parser_trims_crlf_and_rejects_control_or_nul() {
         assert_eq!(parse_raw_unix_line(b"ACTIVATE\n"), Some("ACTIVATE"));
         assert_eq!(
-            parse_raw_unix_line(b"JOIN neocraft://join/abc\r\n"),
-            Some("JOIN neocraft://join/abc")
+            parse_raw_unix_line(b"JOIN notes://join/abc\r\n"),
+            Some("JOIN notes://join/abc")
         );
         assert!(parse_raw_unix_line(b"").is_none());
         assert!(parse_raw_unix_line(b"\n").is_none());
@@ -412,7 +412,7 @@ mod tests {
         use crate::ipc::{IpcEvent, IpcPayload, attach_ipc_sender};
 
         const ID: AppIdentity = AppIdentity {
-            app_id: "dev.neomc.ipc.sockets",
+            app_id: "com.example.ipc.sockets",
             slug: "ipc-sockets",
             display_name: "IPC Sockets",
             short_name: "IPCSockets",

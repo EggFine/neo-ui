@@ -3,7 +3,7 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! Single-source numeric, byte-size, memory, download-count, and transfer-speed
-//! formatters shared across NeoCraft Launcher (NCL) and NeoServer Launcher (NSL).
+//! formatters shared by the apps built on neo-ui.
 
 const KIB: u64 = 1024;
 const MIB: u64 = 1024 * 1024;

@@ -16,8 +16,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{HEADING, chrome_hover, mix, radius_lg};
 
+use crate::arrows::{Along, move_focus};
 use crate::neo_chrome::{hover_progress, track_hover};
-use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _};
+use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _, keyboard_focus, ring_inside};
 
 /// Default width of the expanded Settings navigation sidebar (`16rem`),
 /// matching NCL's `SIDEBAR`.
@@ -190,11 +191,16 @@ pub fn render_settings_sidebar(
     );
     let text_opacity = props.text_opacity;
 
+    let ring = cx.theme().ring;
     let on_back = props.on_back;
-    let back_row = neo_chrome_row("neo-settings-back", false, window, cx)
+    let back_id = ElementId::Name("neo-settings-back".into());
+    let back_focus = keyboard_focus(&back_id, window, cx).0.tab_stop(true);
+    let back_row = neo_chrome_row(back_id, false, window, cx)
         .role(Role::Button)
         .aria_label(props.back_label.clone())
         .test_support()
+        .track_focus(&back_focus)
+        .focus_visible(ring_inside(ring))
         .mt(rems(0.125))
         .h(rems(2.125))
         .gap(rems(0.625))
@@ -218,11 +224,28 @@ pub fn render_settings_sidebar(
         Some(custom) => custom,
         None => {
             let on_select = props.on_select;
+            let ids: Vec<ElementId> = props
+                .items
+                .iter()
+                .map(|item| ElementId::Name(format!("neo-settings-nav-{}", item.id).into()))
+                .collect();
+            let focuses: Vec<FocusHandle> = ids
+                .iter()
+                .map(|id| keyboard_focus(id, window, cx).0)
+                .collect();
+            // One stop for the whole list, as for tabs: the row with the
+            // focus, or else the section shown, or else the first. The arrow
+            // keys move between the rows.
+            let stop = focuses
+                .iter()
+                .position(|focus| focus.is_focused(window))
+                .or_else(|| props.items.iter().position(|item| item.active))
+                .unwrap_or(0);
             let mut rows = Vec::with_capacity(props.items.len());
-            for item in props.items {
+            for (place, (item, elem_id)) in props.items.into_iter().zip(ids).enumerate() {
                 let item_id = item.id.clone();
                 let select_cb = on_select.clone();
-                let elem_id = ElementId::Name(format!("neo-settings-nav-{}", item.id).into());
+                let focus = focuses[place].clone().tab_stop(place == stop);
                 let row = neo_chrome_row(elem_id, item.active, window, cx)
                     // The sections are tabs of one list: the chosen one is
                     // the section shown.
@@ -236,6 +259,8 @@ pub fn render_settings_sidebar(
                         ))
                     })
                     .test_support()
+                    .track_focus(&focus)
+                    .focus_visible(ring_inside(ring))
                     .h(rems(2.125))
                     .gap(rems(0.625))
                     .px(rems(0.5625))
@@ -268,6 +293,9 @@ pub fn render_settings_sidebar(
                 .id("neo-settings-nav")
                 .role(Role::TabList)
                 .aria_orientation(Orientation::Vertical)
+                .on_key_down(move |event, window, cx| {
+                    move_focus(&focuses, Along::Column, event, window, cx);
+                })
                 .gap(px(1.))
                 .children(rows)
                 .into_any_element()
@@ -553,5 +581,133 @@ mod names {
             );
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gpui_kit::assets::IconName as Lucide;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoSettingsNavItem, NeoSettingsSidebar, render_settings_sidebar};
+    use crate::SmoothScroll;
+
+    /// A sidebar with three sections, the second shown, and what was pressed.
+    struct Sidebar {
+        scroll: SmoothScroll,
+        shown: &'static str,
+        pressed: Rc<RefCell<Vec<String>>>,
+    }
+
+    impl Render for Sidebar {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let items = ["general", "appearance", "network"]
+                .map(|id| {
+                    NeoSettingsNavItem::new(id, Lucide::Settings, id).active(id == self.shown)
+                })
+                .to_vec();
+            let (back, chose) = (self.pressed.clone(), self.pressed.clone());
+            let props = NeoSettingsSidebar::new(
+                "返回",
+                items,
+                &self.scroll,
+                move |_, _| back.borrow_mut().push("back".into()),
+                move |id, _, _| chose.borrow_mut().push(id.into()),
+            );
+            div()
+                .h_full()
+                .child(render_settings_sidebar(props, window, cx))
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let pressed = Rc::new(RefCell::new(Vec::new()));
+        let log = pressed.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| {
+                        cx.new(|_| Sidebar {
+                            scroll: SmoothScroll::new(),
+                            shown: "appearance",
+                            pressed: log,
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        (window, pressed)
+    }
+
+    fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+        cx.update_window(window, |_, window, cx| window.press(key, cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+
+    fn focused(id: &'static str, window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).focused() == Some(true)
+        })
+        .expect("window is open")
+    }
+
+    #[gpui_kit::test]
+    async fn the_keyboard_reaches_the_way_back_and_moves_through_the_sections(
+        cx: &mut TestAppContext,
+    ) {
+        let (window, pressed) = open(cx).await;
+        press("tab", window, cx);
+        assert!(
+            focused("neo-settings-back", window, cx),
+            "Tab starts on the way back"
+        );
+        press("tab", window, cx);
+        assert!(
+            focused("neo-settings-nav-appearance", window, cx),
+            "the list is entered on the section shown"
+        );
+        press("down", window, cx);
+        assert!(focused("neo-settings-nav-network", window, cx));
+        press("down", window, cx);
+        assert!(
+            focused("neo-settings-nav-general", window, cx),
+            "round from the end"
+        );
+        press("end", window, cx);
+        assert!(focused("neo-settings-nav-network", window, cx));
+        assert!(pressed.borrow().is_empty(), "moving chooses nothing");
+        press("enter", window, cx);
+        press("home", window, cx);
+        press("space", window, cx);
+        assert_eq!(*pressed.borrow(), ["network", "general"]);
+        // The list is one stop: Shift+Tab leaves it for the way back.
+        press("shift-tab", window, cx);
+        assert!(focused("neo-settings-back", window, cx));
+        press("enter", window, cx);
+        assert_eq!(pressed.borrow().last().map(String::as_str), Some("back"));
     }
 }

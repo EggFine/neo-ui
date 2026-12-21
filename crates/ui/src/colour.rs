@@ -16,13 +16,15 @@ use std::rc::Rc;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::input::{InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, Hex, hue_stops, mark_on, picked, picker_inks, quick_picks, radius_lg};
 use rust_i18n::t;
 
 use crate::Input;
+use crate::arrows::{Along, move_focus};
+use crate::keyboard_focus;
 
 /// The colour was changed, to this.
 pub struct ColourPicked(pub Hex);
@@ -50,6 +52,11 @@ pub struct ColourPicker {
 }
 
 impl EventEmitter<ColourPicked> for ColourPicker {}
+
+/// The id a ready pick goes by.
+fn pick_id(pick: Hex) -> ElementId {
+    ElementId::Name(format!("pick-{}", pick.text()).into())
+}
 
 fn digits(colour: Hex) -> String {
     colour.text().trim_start_matches('#').to_uppercase()
@@ -264,7 +271,7 @@ fn knob(fill: Hsla, across: f32, down: f32) -> Div {
 }
 
 impl Render for ColourPicker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (edge, strong, mono) = (
             theme.foreground.opacity(0.12),
@@ -346,18 +353,35 @@ impl Render for ColourPicker {
         let colour = self.colour;
         let picks = quick_picks();
         let count = picks.len();
+        // The ready picks are one stop for Tab, entered on the colour there
+        // is, or else on the first; the arrow keys move between them, and
+        // Enter or Space picks one.
+        let pick_focus: Vec<(FocusHandle, bool)> = picks
+            .iter()
+            .map(|pick| keyboard_focus(&pick_id(*pick), window, cx))
+            .collect();
+        let stop = pick_focus
+            .iter()
+            .position(|(focus, _)| focus.is_focused(window))
+            .or_else(|| picks.iter().position(|pick| *pick == colour))
+            .unwrap_or(0);
+        let handles: Vec<FocusHandle> = pick_focus.iter().map(|(focus, _)| focus.clone()).collect();
         let ready = div()
             .id("quick-picks")
             .role(Role::RadioGroup)
             .aria_label(SharedString::from(t!("a11y.quick_colours").into_owned()))
+            .on_key_down(move |event, window, cx| {
+                move_focus(&handles, Along::Both, event, window, cx);
+            })
             .grid()
             .grid_cols(10)
             .gap(rems(0.375))
             .pt(rems(0.125))
             .children(picks.into_iter().enumerate().map(|(place, pick)| {
                 let chosen = pick == colour;
+                let (focus, ringed) = &pick_focus[place];
                 div()
-                    .id(ElementId::Name(format!("pick-{}", pick.text()).into()))
+                    .id(pick_id(pick))
                     // One of a set, the chosen one said both ways, as the
                     // kit's own swatches are: readers read one or the other.
                     .role(Role::RadioButton)
@@ -367,6 +391,8 @@ impl Render for ColourPicker {
                     .aria_position_in_set(place + 1)
                     .aria_size_of_set(count)
                     .test_support()
+                    .track_focus(&focus.clone().tab_stop(place == stop))
+                    .when(*ringed, |this| this.focus_ring_style(window, cx))
                     .aspect_square()
                     .w_full()
                     .flex()
@@ -495,6 +521,55 @@ mod names {
                 written.as_ref(),
                 chosen.text().trim_start_matches('#').to_uppercase()
             );
+        })
+        .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{AppContext, Bounds, TestAppContext, WindowBounds, WindowOptions, px, size};
+    use neo_look::{Look, Motion, quick_picks};
+
+    use super::{ColourPicker, pick_id};
+
+    #[gpui_kit::test]
+    async fn a_ready_colour_is_picked_from_the_keyboard(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let picks = quick_picks();
+        let (window, picker) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(360.), px(520.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |window, cx| cx.new(|cx| ColourPicker::new(picks[3], window, cx)),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.press("tab", cx);
+            assert_eq!(
+                window.find(pick_id(picks[3])).focused(),
+                Some(true),
+                "Tab starts on the colour there is"
+            );
+            window.press("right", cx);
+            assert_eq!(window.find(pick_id(picks[4])).focused(), Some(true));
+            assert_eq!(picker.read(cx).colour(), picks[3], "moving picks nothing");
+            window.press("enter", cx);
+            assert_eq!(picker.read(cx).colour(), picks[4]);
         })
         .expect("window is open");
     }

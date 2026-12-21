@@ -12,13 +12,13 @@ use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CAPTION, TypeScale as _, card, mix, radius_md, radius_xl};
+use neo_look::{BODY, CAPTION, TypeScale as _, card, mix, radius_md, radius_sm, radius_xl};
 
 use super::NeoChromeCallback;
-use crate::Tag;
+use crate::{Tag, keyboard_focus};
 
 /// Extracts crisp 1-2 character uppercase monogram initials from a cluster,
 /// node, or instance name (handling ASCII, CJK, and whitespace safely without
@@ -270,6 +270,39 @@ impl NeoBreadcrumbItem {
             label: label.into(),
             on_click: Some(std::rc::Rc::new(on_click)),
         }
+    }
+}
+
+/// A crumb that leads back: a button, named by its label, that `Tab`
+/// reaches and `Enter` or `Space` presses.
+#[derive(IntoElement)]
+struct Crumb {
+    id: ElementId,
+    label: SharedString,
+    /// Its text colour under the pointer.
+    hover: Hsla,
+    on_click: NeoChromeCallback,
+}
+
+impl RenderOnce for Crumb {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (focus, ringed) = keyboard_focus(&self.id, window, cx);
+        let (hover, on_click) = (self.hover, self.on_click);
+        div()
+            .id(self.id)
+            .role(Role::Button)
+            .aria_label(self.label.clone())
+            .test_support()
+            .track_focus(&focus.tab_stop(true))
+            .min_w_0()
+            .rounded(radius_sm(cx))
+            .cursor_pointer()
+            .hover(move |s| s.text_color(hover))
+            .on_click(move |_, window, cx| on_click(window, cx))
+            // The text truncates inside, so that the ring round the crumb is
+            // not cut off with it.
+            .when(ringed, |this| this.focus_ring_style(window, cx))
+            .child(div().truncate().child(self.label))
     }
 }
 
@@ -590,18 +623,13 @@ pub fn render_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
         for (idx, crumb) in header.breadcrumbs.into_iter().enumerate() {
             let is_last = idx == last_idx;
             let segment: AnyElement = match crumb.on_click {
-                Some(cb) => div()
-                    .id(ElementId::Name(format!("neo-entity-crumb-{idx}").into()))
-                    .role(Role::Button)
-                    .aria_label(crumb.label.clone())
-                    .test_support()
-                    .min_w_0()
-                    .truncate()
-                    .cursor_pointer()
-                    .hover(move |s| s.text_color(fg))
-                    .on_click(move |_, window, cx| cb(window, cx))
-                    .child(crumb.label)
-                    .into_any_element(),
+                Some(cb) => Crumb {
+                    id: ElementId::Name(format!("neo-entity-crumb-{idx}").into()),
+                    label: crumb.label,
+                    hover: fg,
+                    on_click: cb,
+                }
+                .into_any_element(),
                 None => div()
                     .min_w_0()
                     .truncate()
@@ -815,20 +843,13 @@ fn render_compact_neo_entity_header(header: NeoEntityHeader, cx: &App) -> Div {
         .text_color(muted);
     for (idx, crumb) in header.breadcrumbs.into_iter().enumerate() {
         let segment: AnyElement = match crumb.on_click {
-            Some(cb) => div()
-                .id(ElementId::Name(
-                    format!("neo-entity-compact-crumb-{idx}").into(),
-                ))
-                .role(Role::Button)
-                .aria_label(crumb.label.clone())
-                .test_support()
-                .min_w_0()
-                .truncate()
-                .cursor_pointer()
-                .hover(move |s| s.text_color(fg))
-                .on_click(move |_, window, cx| cb(window, cx))
-                .child(crumb.label)
-                .into_any_element(),
+            Some(cb) => Crumb {
+                id: ElementId::Name(format!("neo-entity-compact-crumb-{idx}").into()),
+                label: crumb.label,
+                hover: fg,
+                on_click: cb,
+            }
+            .into_any_element(),
             None => div()
                 .min_w_0()
                 .truncate()
@@ -1024,5 +1045,96 @@ mod names {
             }
         })
         .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod keys {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui_kit::assets::IconName as Lucide;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, hsla, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon};
+
+    /// Both headers, each with a crumb back, counting the times it led back.
+    struct Headers {
+        back: Rc<Cell<usize>>,
+    }
+
+    impl Render for Headers {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let header = |compact: bool| {
+                let back = self.back.clone();
+                let icon = NeoEntityIcon::icon(Lucide::Server, hsla(0.4, 0.6, 0.45, 1.));
+                NeoEntityHeader::new("构建服务器", icon)
+                    .breadcrumb(NeoBreadcrumbItem::clickable(
+                        "全部服务器",
+                        move |_, _| back.set(back.get() + 1),
+                    ))
+                    .breadcrumb(NeoBreadcrumbItem::label_only("构建服务器"))
+                    .compact(compact)
+            };
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(header(false))
+                .child(header(true))
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<Cell<usize>>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let back = Rc::new(Cell::new(0));
+        let count = back.clone();
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(960.), px(400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Headers { back: count }),
+                )
+            })
+            .await
+            .expect("open test window");
+        (window, back)
+    }
+
+    #[gpui_kit::test]
+    async fn tab_reaches_each_crumb_that_leads_back_and_enter_follows_it(cx: &mut TestAppContext) {
+        let (window, back) = open(cx).await;
+        for (crumb, key) in [
+            ("neo-entity-crumb-0", "enter"),
+            ("neo-entity-compact-crumb-0", "space"),
+        ] {
+            cx.update_window(window, |_, window, cx| {
+                window.press("tab", cx);
+                assert_eq!(
+                    window.find(crumb).focused(),
+                    Some(true),
+                    "Tab reaches {crumb}"
+                );
+                window.press(key, cx);
+            })
+            .expect("window is open");
+        }
+        assert_eq!(back.get(), 2);
     }
 }

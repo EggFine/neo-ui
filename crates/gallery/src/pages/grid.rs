@@ -15,8 +15,8 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::grid::{
     AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook,
-    CellVAlign, CellView, DataGrid, Direction, EditMode, GridCell, GridDelegate, GridEvent,
-    GridRange, GridSelection, a1_cell, tsv,
+    CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate,
+    GridEvent, GridRange, GridSelection, a1_cell, tsv,
 };
 
 use crate::gallery::Gallery;
@@ -33,12 +33,18 @@ pub(crate) struct Ledger {
     typed: HashMap<GridCell, String>,
     /// What was last cut, to empty once it is pasted.
     cut_from: Option<GridRange>,
+    functions: Vec<SharedString>,
     pub(crate) said: SharedString,
 }
 
 /// The most cells one edit, copy or paste touches here: a whole column
 /// selected is a million.
 const MOST_CELLS: u64 = 10_000;
+
+/// The functions a formula here may name, offered as one is typed.
+const FUNCTIONS: [&str; 8] = [
+    "AVERAGE", "COUNT", "IF", "MAX", "MIN", "ROUND", "SUM", "SUMIF",
+];
 
 /// The months of the budget, and what each item costs in them.
 const MONTHS: [&str; 3] = ["一月", "二月", "三月"];
@@ -65,6 +71,7 @@ impl Ledger {
             by_row: BTreeMap::new(),
             typed: HashMap::new(),
             cut_from: None,
+            functions: FUNCTIONS.into_iter().map(SharedString::from).collect(),
             said: "—".into(),
         };
         let title = Arc::new(CellLook {
@@ -431,6 +438,45 @@ impl GridDelegate for Ledger {
                 self.keep(at, &value);
             }
         }
+    }
+
+    fn function_names(&self) -> &[SharedString] {
+        &self.functions
+    }
+
+    /// Each "B3" or "B3:D7" in the formula, as a rough scanner finds them.
+    fn formula_references(&self, text: &str, _: &App) -> Vec<FormulaReference> {
+        let mut found = Vec::new();
+        let bytes = text.as_bytes();
+        let mut at = 0;
+        while at < bytes.len() {
+            let starts = bytes[at].is_ascii_alphabetic()
+                && (at == 0 || !bytes[at - 1].is_ascii_alphanumeric());
+            if !starts {
+                at += 1;
+                continue;
+            }
+            let end = (at..bytes.len())
+                .find(|ix| !(bytes[*ix].is_ascii_alphanumeric() || bytes[*ix] == b':'))
+                .unwrap_or(bytes.len());
+            let token = &text[at..end];
+            let mut ends = token.split(':').map(parse_a1);
+            let range = match (ends.next().flatten(), ends.next(), ends.next()) {
+                (Some(start), None, None) => Some(GridRange::cell(start)),
+                (Some(start), Some(Some(last)), None) => Some(GridRange::new(start, last)),
+                _ => None,
+            };
+            // A name followed by "(" is a function's, not a cell's.
+            if let Some(range) = range.filter(|_| bytes.get(end) != Some(&b'(')) {
+                found.push(FormulaReference {
+                    span: at..end,
+                    range,
+                    this_sheet: true,
+                });
+            }
+            at = end;
+        }
+        found
     }
 
     fn clear(

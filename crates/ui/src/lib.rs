@@ -73,7 +73,9 @@ neo_i18n::define_crate_text_macro!(ui_text);
 pub use button::Button;
 pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
-pub use colour::{AlphaPicked, ColourPicked, ColourPicker};
+pub use colour::{
+    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades,
+};
 pub use confirm::Confirm;
 pub use copy::CopyButton;
 pub use error_localize::localize_backend_error;

@@ -272,7 +272,9 @@ fn the_0_1_paths_name_the_new_modules_items() {
 #[allow(dead_code, unused_imports)]
 mod named {
     use neo_ui::Selectable;
-    use neo_ui::chrome::{Titlebar, TitlebarHistory, titlebar_options, window_options};
+    use neo_ui::chrome::{
+        ChannelPill, ChannelPopover, Titlebar, TitlebarHistory, titlebar_options, window_options,
+    };
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};
     use neo_ui::motion::{Interpolate, transition_color};

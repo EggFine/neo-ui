@@ -27,10 +27,9 @@ pub(crate) mod layout;
 pub(crate) mod metrics;
 pub(crate) mod titlebar;
 
-pub use channel_pill::{
-    ChannelPill, ChannelPopoverProps, NeoChannelFooterBuilder, NeoChannelOpenChangeCallback,
-    render_channel_popover,
-};
+pub use crate::copy::Copied;
+pub use crate::settings::Contact;
+pub use channel_pill::{ChannelPill, ChannelPopover};
 pub use hero::{
     NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoStatusIndicator,
     monogram_initials, render_neo_entity_header, render_neo_hero_banner,

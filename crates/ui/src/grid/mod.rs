@@ -44,6 +44,7 @@ mod paint;
 mod scroll;
 mod selection;
 mod text;
+pub mod tsv;
 mod types;
 
 #[cfg(test)]

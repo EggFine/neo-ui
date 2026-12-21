@@ -18,7 +18,7 @@ use neo_look::{HEADING, chrome_hover, mix, radius_lg};
 
 use crate::arrows::{Along, move_focus};
 use crate::neo_chrome::{hover_progress, track_hover};
-use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _, keyboard_focus};
+use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _, keyboard_focus, ring_inside};
 
 /// Default width of the expanded Settings navigation sidebar (`16rem`),
 /// matching NCL's `SIDEBAR`.
@@ -170,20 +170,6 @@ pub fn neo_chrome_row_state(
             .active(move |s| s.bg(fill).text_color(plain))
     };
     (track_hover(styled, hovered), is_hovered, hover_t)
-}
-
-/// The ring a chrome row wears when the keyboard brings it the focus, drawn
-/// inside its edge: the sidebar's scroll area cuts off what lies outside.
-fn ring_inside(ring: Hsla) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
-    move |style| {
-        style.shadow(vec![BoxShadow {
-            color: ring,
-            offset: point(px(0.), px(0.)),
-            blur_radius: px(0.),
-            spread_radius: px(2.),
-            inset: true,
-        }])
-    }
 }
 
 /// Renders NCL's Settings left sidebar:

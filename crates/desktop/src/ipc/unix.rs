@@ -151,10 +151,23 @@ mod imp {
         }
     }
 
+    /// The uid this process runs as where the system shows it (`/proc/self`
+    /// on Linux), else the owner of the home folder.
     fn current_uid_safe() -> Option<u32> {
-        dirs::home_dir()
-            .and_then(|home| fs::metadata(home).ok())
+        fs::metadata("/proc/self")
+            .ok()
+            .or_else(|| dirs::home_dir().and_then(|home| fs::metadata(home).ok()))
             .map(|meta| meta.uid())
+    }
+
+    /// Whether the file at `sock_path` is a socket (not a link to one) that
+    /// this user owns. In a shared folder such as `/tmp`, anyone can make the
+    /// path first; a socket that is not ours is never written to.
+    fn socket_is_ours(sock_path: &Path) -> bool {
+        let Ok(meta) = fs::symlink_metadata(sock_path) else {
+            return false;
+        };
+        meta.file_type().is_socket() && current_uid_safe().is_some_and(|uid| uid == meta.uid())
     }
 
     fn default_socket_path(identity: &AppIdentity, data_dir: Option<&Path>) -> PathBuf {
@@ -296,6 +309,14 @@ mod imp {
                     }));
                 }
                 Err(err) if err.kind() == ErrorKind::AddrInUse => {
+                    if !socket_is_ours(&sock_path) {
+                        tracing::warn!(
+                            path = %sock_path.display(),
+                            "the single-instance path is not this user's own socket; \
+                             starting without single-instance protection"
+                        );
+                        break;
+                    }
                     match try_forward_to_existing(&sock_path, payload) {
                         ForwardOutcome::Delivered => return UnixClaimResult::AlreadyRunning,
                         ForwardOutcome::StaleSocket => remove_stale_socket_if_safe(&sock_path),
@@ -379,5 +400,70 @@ mod tests {
         assert!(parse_raw_unix_line(b"\n").is_none());
         assert!(parse_raw_unix_line(b"BAD\0NUL\n").is_none());
         assert!(parse_raw_unix_line(b"BAD\x1bESC\n").is_none());
+    }
+
+    #[cfg(unix)]
+    mod sockets {
+        use std::os::unix::net::UnixListener;
+        use std::path::Path;
+
+        use super::super::{UnixClaimResult, claim_single_instance};
+        use crate::identity::AppIdentity;
+        use crate::ipc::{IpcEvent, IpcPayload, attach_ipc_sender};
+
+        const ID: AppIdentity = AppIdentity {
+            app_id: "dev.neomc.ipc.sockets",
+            slug: "ipc-sockets",
+            display_name: "IPC Sockets",
+            short_name: "IPCSockets",
+            data_dir_name: "IPCSockets",
+            window_class_prefix: "IPCSockets",
+            single_instance_mutex: "Local\\NeoDesktopIpcSocketsTest",
+            ipc_socket_name: "ipc-sockets.sock",
+            data_dir_ipc_socket_name: Some("app.sock"),
+            protocol_scheme: None,
+            tray_tooltip: "IPC Sockets",
+            icon_png_bytes: &[],
+            icon_ico_bytes: &[],
+        };
+
+        fn claim(dir: &Path, payload: Option<&IpcPayload>) -> UnixClaimResult {
+            claim_single_instance(&ID, Some(dir), payload)
+        }
+
+        #[test]
+        fn a_running_instance_of_ours_gets_the_payload() {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let (tx, mut rx) = futures::channel::mpsc::unbounded();
+            attach_ipc_sender(tx);
+            let UnixClaimResult::Proceed(Some(_guard)) = claim(dir.path(), None) else {
+                panic!("the first instance holds the socket");
+            };
+            let payload = IpcPayload::new(1, "JOIN demo://abc").expect("payload");
+            assert!(matches!(
+                claim(dir.path(), Some(&payload)),
+                UnixClaimResult::AlreadyRunning
+            ));
+            let got = rx.try_recv().expect("an event");
+            assert_eq!(got, IpcEvent::UnixLine(b"JOIN demo://abc".to_vec()));
+        }
+
+        #[test]
+        fn a_socket_that_is_not_ours_is_neither_trusted_nor_written_to() {
+            let dir = tempfile::tempdir().expect("temp dir");
+            // Someone else's listener, which the expected path only points at.
+            let theirs = UnixListener::bind(dir.path().join("theirs.sock")).expect("bind");
+            theirs.set_nonblocking(true).expect("nonblocking");
+            std::os::unix::fs::symlink(dir.path().join("theirs.sock"), dir.path().join("app.sock"))
+                .expect("symlink");
+            assert!(
+                matches!(claim(dir.path(), None), UnixClaimResult::Proceed(None)),
+                "starts on its own instead of exiting as already running"
+            );
+            assert!(
+                matches!(theirs.accept(), Err(err) if err.kind() == std::io::ErrorKind::WouldBlock),
+                "nothing was sent to the other socket"
+            );
+        }
     }
 }

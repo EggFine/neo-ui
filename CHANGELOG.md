@@ -92,6 +92,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
   and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
   the second.
+- `scripts/check-guardrails.py --strict-en-style` (part of `--all-strict`):
+  the English of every locale file is in British spelling, and a label in
+  sentence case, but for names, keys and products.
 - `scripts/check-guardrails.py --strict-no-kit-in-api` (part of
   `--all-strict`): a new public item of neo-ui names none of the kit's
   component state or event types (`SelectState`, `SliderValue`,

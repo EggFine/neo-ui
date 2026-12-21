@@ -309,6 +309,29 @@ colour:
     en: Purple
     zh-CN: 紫色
 
+sheet_tabs:
+  tabs:
+    en: Sheets
+    zh-CN: 工作表
+  add:
+    en: New Sheet
+    zh-CN: 新工作表
+  previous:
+    en: Scroll Tabs Left
+    zh-CN: 向左滚动工作表标签
+  next:
+    en: Scroll Tabs Right
+    zh-CN: 向右滚动工作表标签
+  all:
+    en: All Sheets
+    zh-CN: 所有工作表
+  name:
+    en: Sheet Name
+    zh-CN: 工作表名称
+  moved:
+    en: "%{name}: %{position} of %{count}"
+    zh-CN: "%{name}：第 %{position} 个，共 %{count} 个"
+
 select:
   search:
     en: Search

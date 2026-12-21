@@ -98,6 +98,11 @@ pub const LIST_MENU_MAX: Rems = Rems(20.);
 pub const SWATCH: Rems = Rems(1.125);
 pub const SWATCH_GAP: Rems = Rems(0.25);
 
+/// How tall the row of a workbook's sheet tabs is, at the foot of its
+/// window, and how narrow a tab gets.
+pub const SHEET_TAB: Rems = Rems(1.75);
+pub const SHEET_TAB_MIN: Rems = Rems(3.5);
+
 /// One square of the chequered ground an opacity is shown over.
 pub const CHECKER: Rems = Rems(0.25);
 

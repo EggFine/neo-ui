@@ -48,6 +48,7 @@ pub mod scroll;
 mod search_field;
 mod segmented;
 mod select;
+mod sheet_tabs;
 mod sidebar_fold;
 mod slider;
 mod states;
@@ -110,6 +111,7 @@ pub use segmented::{Choice, Segmented};
 pub use select::{
     ComboBox, ComboFilter, Select, SelectOption, SelectSize, select, select_compact, select_small,
 };
+pub use sheet_tabs::{SheetTab, SheetTabs};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::slider;
 pub use states::{

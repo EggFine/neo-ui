@@ -16,7 +16,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::TypeScale as _;
 
-use super::{NeoChromeCallback, hover_progress, track_hover};
+use super::{Press, hover_progress, track_hover};
 use crate::copy::{CopyFlash, copy_and_flash};
 use crate::settings::Contact;
 use crate::{Button, Copied, Popover, Tooltip, separator};
@@ -493,7 +493,7 @@ pub struct ChannelPopoverProps {
     pub open: Option<bool>,
     pub on_open_change: Option<NeoChannelOpenChangeCallback>,
     pub show_copied_label: bool,
-    pub on_copy_notify: Option<NeoChromeCallback>,
+    pub on_copy_notify: Option<Press>,
     pub footer: Option<NeoChannelFooterBuilder>,
     /// Contacts listed with copy buttons under the description.
     pub contacts: Vec<crate::settings::about::NeoContact>,

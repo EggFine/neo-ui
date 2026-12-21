@@ -36,7 +36,10 @@ pub mod format;
 pub mod input;
 mod kbd;
 pub mod motion;
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome`, whose items lost the `Neo` prefix")]
+#[deprecated(
+    since = "0.2.0",
+    note = "use `neo_ui::chrome`, whose items lost the `Neo` prefix"
+)]
 pub mod neo_chrome;
 #[deprecated(
     since = "0.2.0",
@@ -94,9 +97,11 @@ pub use input::{Input, Textarea};
 pub use kbd::{
     format_shortcut_chord, format_shortcut_chord_for, kbd, with_shortcut, with_shortcut_for,
 };
+#[doc(hidden)]
+pub use motion::MotionStageElement;
 pub use motion::{
-    MotionDirection, MotionStage, MotionStageElement, RAPID_KEY_CHANGE_WINDOW, SmoothColor,
-    TAB_STAGE_DISTANCE, transition_color,
+    MotionDirection, MotionStage, RAPID_KEY_CHANGE_WINDOW, SmoothColor, TAB_STAGE_DISTANCE,
+    transition_color,
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use overlays::{
@@ -107,9 +112,11 @@ pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
 pub use question::Question;
 pub use reveal::{
-    BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha, reveal_centre,
-    reveal_clip_bounds, reveal_should_run,
+    BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha,
+    reveal_should_run,
 };
+#[allow(deprecated)]
+pub use reveal::{reveal_centre, reveal_clip_bounds};
 pub use save_bar::SaveBar;
 pub use scroll::{
     ScrollWheelObserver, SmoothScroll, SmoothScrollExt, SmoothScrollable, SmoothUniformListExt,
@@ -125,9 +132,9 @@ pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::Slider;
 #[allow(deprecated)]
 pub use slider::slider;
-pub use states::{
-    ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,
-};
+#[allow(deprecated)]
+pub use states::LoadErrorState;
+pub use states::{ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, StateVariant};
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;

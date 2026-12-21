@@ -25,12 +25,21 @@ pub use crate::chrome::titlebar::{
     NEO_TITLEBAR_CAPTION_WIDTH, NEO_TITLEBAR_CAPTIONS_WIDTH, NEO_TITLEBAR_HEIGHT,
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
-pub use crate::chrome::{ChannelPill, NeoChromeCallback, monogram_initials};
+pub use crate::chrome::{ChannelPill, monogram_initials};
+
+use std::rc::Rc;
 
 use gpui_kit::{
     App, Bounds, ElementId, Entity, InteractiveElement, Pixels, Point, StatefulInteractiveElement,
     Window,
 };
+
+/// Zero-argument UI callback shared across the chrome's controls.
+#[deprecated(
+    since = "0.2.0",
+    note = "the chrome's setters take `impl Fn(&mut Window, &mut App)`"
+)]
+pub type NeoChromeCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Occludes native window drag hit-testing and keeps a left press from
 /// reaching the title bar under `holder`.

@@ -101,7 +101,7 @@ pub fn reveal_should_run(was: &Look, next: &Look, origin: RevealOrigin, motion: 
 }
 
 /// The centre of the circle for `origin`, kept inside the window.
-pub fn reveal_centre(
+pub(crate) fn centre_for(
     origin: RevealOrigin,
     viewport: Size<Pixels>,
     rem: Pixels,
@@ -121,7 +121,7 @@ pub fn reveal_centre(
 
 /// The square the circle fills at `progress` (`0..=1`, eased out): at `1`
 /// it reaches every corner of the window.
-pub fn reveal_clip_bounds(
+pub(crate) fn clip_bounds(
     centre: Point<Pixels>,
     viewport: Size<Pixels>,
     progress: f32,
@@ -155,6 +155,32 @@ pub fn reveal_backdrop_alpha(
         return (1.0 + (target - 1.0) * t).clamp(0.0, 1.0);
     }
     target
+}
+
+/// The centre of the circle for `origin`, kept inside the window.
+#[deprecated(
+    since = "0.2.0",
+    note = "neo-ui's own helper: it leaves the API in 0.3"
+)]
+pub fn reveal_centre(
+    origin: RevealOrigin,
+    viewport: Size<Pixels>,
+    rem: Pixels,
+) -> Option<Point<Pixels>> {
+    centre_for(origin, viewport, rem)
+}
+
+/// The square the circle fills at `progress`.
+#[deprecated(
+    since = "0.2.0",
+    note = "neo-ui's own helper: it leaves the API in 0.3"
+)]
+pub fn reveal_clip_bounds(
+    centre: Point<Pixels>,
+    viewport: Size<Pixels>,
+    progress: f32,
+) -> Bounds<Pixels> {
+    clip_bounds(centre, viewport, progress)
 }
 
 struct Active {
@@ -222,7 +248,7 @@ impl ThemeReveal {
         window: &mut Window,
     ) -> bool {
         self.clear(window);
-        let Some(centre) = reveal_centre(origin, window.viewport_size(), window.rem_size()) else {
+        let Some(centre) = centre_for(origin, window.viewport_size(), window.rem_size()) else {
             window.remove_dynamic_texture(still);
             return false;
         };
@@ -321,7 +347,7 @@ impl ThemeReveal {
                 .min(1.);
                 window.request_animation_frame();
                 (
-                    Some(reveal_clip_bounds(active.centre, viewport, progress)),
+                    Some(clip_bounds(active.centre, viewport, progress)),
                     Some(active.still),
                 )
             }
@@ -417,7 +443,7 @@ mod tests {
         let viewport = size(px(1200.), px(800.));
         let rem = px(16.);
         assert_eq!(
-            reveal_centre(
+            centre_for(
                 RevealOrigin::From(point(px(1500.), px(-20.))),
                 viewport,
                 rem
@@ -425,20 +451,36 @@ mod tests {
             Some(point(px(1200.), px(0.)))
         );
         assert_eq!(
-            reveal_centre(RevealOrigin::FromCorner, viewport, rem),
+            centre_for(RevealOrigin::FromCorner, viewport, rem),
             Some(point(px(1104.), px(16.)))
         );
-        assert_eq!(reveal_centre(RevealOrigin::None, viewport, rem), None);
+        assert_eq!(centre_for(RevealOrigin::None, viewport, rem), None);
         assert_eq!(RevealOrigin::from_point(None), RevealOrigin::FromCorner);
+    }
+
+    #[::core::prelude::v1::test]
+    #[allow(deprecated)]
+    fn the_0_1_geometry_functions_forward() {
+        let viewport = size(px(1200.), px(800.));
+        let (rem, origin) = (px(16.), RevealOrigin::FromCorner);
+        assert_eq!(
+            reveal_centre(origin, viewport, rem),
+            centre_for(origin, viewport, rem)
+        );
+        let centre = point(px(300.), px(200.));
+        assert_eq!(
+            reveal_clip_bounds(centre, viewport, 0.5),
+            clip_bounds(centre, viewport, 0.5)
+        );
     }
 
     #[::core::prelude::v1::test]
     fn the_circle_starts_empty_and_ends_past_every_corner() {
         let viewport = size(px(1320.), px(840.));
         let centre = point(px(300.), px(200.));
-        let start = reveal_clip_bounds(centre, viewport, 0.0);
+        let start = clip_bounds(centre, viewport, 0.0);
         assert_eq!(start.size, size(px(0.), px(0.)));
-        let end = reveal_clip_bounds(centre, viewport, 1.0);
+        let end = clip_bounds(centre, viewport, 1.0);
         assert!(end.origin.x <= px(0.) && end.origin.y <= px(0.));
         assert!(end.origin.x + end.size.width >= viewport.width);
         assert!(end.origin.y + end.size.height >= viewport.height);

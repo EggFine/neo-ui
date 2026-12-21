@@ -47,8 +47,8 @@ use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use neo_look::{FAST, Motion, ease_out_quint, motion};
 
-/// Zero-argument UI callback shared across the chrome's controls.
-pub type NeoChromeCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+/// A press of one of the chrome's controls.
+pub(crate) type Press = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The system's title bar, as a window that draws its own wants it: none
 /// drawn, and on macOS the window buttons where the drawn bar keeps room

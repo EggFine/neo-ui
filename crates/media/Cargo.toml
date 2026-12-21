@@ -3,6 +3,7 @@ name = "neo-media"
 description = "Shared image decoding, Gaussian halo rasterization, bounded LRU cache, GPU drop queue, and SSRF-safe HTTP image cache"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 authors.workspace = true

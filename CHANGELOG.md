@@ -1,0 +1,99 @@
+# Changelog
+
+All notable changes to neo-ui are recorded here. The crates of the workspace
+share one version, the one in `Cargo.toml`. Releases are tagged
+`gallery-v<version>`, after the gallery they ship.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+(before 1.0, a minor version may break the API).
+
+## [Unreleased]
+
+### Added
+
+- A ribbon (`neo_ui::ribbon`): groups up to three rows high, split buttons,
+  a panel that closes after a command, a backstage for the File tab and a
+  slot for quick commands in the title bar.
+- A title bar for a window with no sidebar or history.
+- Controls of neo-ui's own: `Toast`, `Dialog`, `Spinner`, `Skeleton`, menus
+  (split-button menus and `PointMenu`, a menu at a point), tooltips,
+  popovers and `Question`; the gallery has a page for each.
+- Screen-reader names for the window chrome, page tabs, progress bars, text
+  fields, selects, sliders, settings tabs and the save bar;
+  `Button::accessibility_expanded` and `Button::autofocus`.
+- `SsrfResolver` in neo-media, for apps that build their own HTTP client.
+
+### Changed
+
+- GPUI Kit 1.1.0 and gpui-fast 0.1.24; the patched gpui-fast-windows copy is
+  gone.
+- neo-ui is dual-licensed: GPL-3.0-only or a commercial license.
+- A theme file with an unknown `mode` now opens as Light, the default, not
+  Dark.
+- `IpcPayload::new` and `IpcPayload::with_unix_line` refuse a line with a
+  line break or another control character in it (they return `None`).
+- The startup crash dialog speaks the app's language (`common.crash.*`)
+  instead of showing Chinese and English together.
+  `CrashConfig::for_identity` leaves `dialog_title` empty, which stands for
+  the localized title; a title an app sets is used for a failed start only.
+  On Windows the dialog runs on a thread of its own, so a panic on the UI
+  thread does not have its windows handle messages while the box is open.
+  A panic after startup is logged as `PANIC`, not `STARTUP_PANIC`.
+- The CI workflow builds with `--locked` and pins its actions to commit
+  SHAs; the workspace states `rust-version = "1.100"`, which the guardrails
+  check against `rust-toolchain.toml`.
+
+### Fixed
+
+- Enter answers yes to a plain `Confirm`, as documented; a `Question` opens
+  on its suggested answer, never on a dangerous one, and an autofocused
+  button takes the focus only once.
+- Dialogs run `on_close` however they close; a busy dialog ignores Enter; a
+  `Question` answered with Escape no longer closes the dialog its answer
+  opens.
+- The title bar moves, zooms and controls the window on Linux and macOS.
+- Byte sizes and download counts round into the next unit ("1.0 MB", not
+  "1024 KB"); a NaN progress value draws as 0; monogram initials skip
+  punctuation; ordinary words such as "Forbidden" are no longer taken for
+  server errors; the search field says "1 item" and groups large counts.
+- Shortcuts in tooltips use the platform's modifier names and the
+  language's own brackets; a split button's arrow has a name of its own.
+- Checkboxes and switches are named by their label.
+- Hand-edited theme files: a version that is not a whole number is refused,
+  ids are read whatever their case and spaces, and a suggested file name is
+  never hidden or a Windows device name.
+- Cover tints decode a chosen picture within size limits.
+- A second launch on Linux and macOS only hands its payload to a socket
+  this user owns.
+- On Windows, a second launch no longer starts a second instance when the
+  first one runs elevated: it brings that instance to the front (a deep link
+  it carries is not passed to the elevated instance), and an elevated tray
+  icon comes back after Explorer restarts.
+- The crash dialog says the app stopped unexpectedly, not that it failed to
+  start, when the crash comes after the first window opened.
+- Locale tests no longer fail at random when run in parallel; several tests
+  and guardrails that could not fail now can.
+
+### Security
+
+- neo-media's image cache checks the address of every connection, every
+  redirect hop and every DNS answer included, and refuses more IPv6 forms
+  that reach an internal address (6to4, NAT64, Teredo and others).
+
+## [0.1.1] - 2026-12-21
+
+### Added
+
+- Shell motion for apps: `MotionStage`, `SidebarFold`, `OverlayPhase` and
+  `OverlayMotion`, and `ThemeReveal` with `neo_desktop::still`.
+- Screen-reader names for buttons and segmented choices.
+- A Motion page in the gallery, which now moves the way the apps do.
+
+## [0.1.0] - 2026-12-20
+
+First release of the neo-ui Gallery.
+
+[Unreleased]: https://github.com/EggFine/neo-ui/compare/gallery-v0.1.1...HEAD
+[0.1.1]: https://github.com/EggFine/neo-ui/compare/gallery-v0.1.0...gallery-v0.1.1
+[0.1.0]: https://github.com/EggFine/neo-ui/releases/tag/gallery-v0.1.0

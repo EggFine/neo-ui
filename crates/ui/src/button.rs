@@ -9,7 +9,6 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::Button as BaseButton;
-use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Sizable as _, ThemeStyled as _};
@@ -269,9 +268,6 @@ impl InteractiveElement for Button {
 
 /// Its accessibility properties beyond its name, such as `aria_selected`.
 impl StatefulInteractiveElement for Button {}
-
-/// `.dropdown_menu(...)`: the kit's menu, opened by this button.
-impl DropdownMenu for Button {}
 
 impl ParentElement for Button {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {

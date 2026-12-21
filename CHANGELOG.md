@@ -192,7 +192,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   refuses stays in the field, its message said as an alert. The first
   character an input method composes starts editing and goes on in the
   field. A grid only read, and a cell `is_editable` refuses, are not
-  edited. `CellEdit` (with `EditMode`, `EditSurface`, `CellEditEvent`),
+  edited. In a formula, an arrow or a click after an operator points at a
+  cell and puts in its `reference_text` (Point mode; Shift and a drag
+  stretch it); the references `formula_references` finds are outlined on
+  the sheet in their colours; the `function_names` that start with the
+  word being typed are offered under the field (Up and Down, Tab to put
+  one in). `CellEdit` (with `EditMode`, `EditSurface`, `CellEditEvent`),
   `DataGrid::edit`, `begin_edit`, `cancel_edit`, `commit_edit`.
 - `neo_ui::grid::FormulaBar`, sharing a grid's `CellEdit`: the name box (a
   `ComboBox` showing "B3", "B3:D7" or "3R × 2C" while a range is dragged;

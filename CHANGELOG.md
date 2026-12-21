@@ -449,6 +449,10 @@ Deprecated items go in 0.3.
 - A `Question` with one line of detail gives that line to the dialog as
   its description, which a screen reader reads after the question; it
   looks as before.
+- `SidebarFold` jumps to where it goes when motion is reduced, as it does
+  with motion off, where it faded the labels for 180 ms; a fold under way
+  when motion is reduced or turned off ends at once. No frame is drawn in
+  between.
 
 ### Security
 

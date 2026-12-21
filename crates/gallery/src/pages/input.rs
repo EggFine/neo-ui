@@ -8,7 +8,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::{Button, Checkbox, Segmented, Switch, slider};
+use neo_ui::{Button, Checkbox, Segmented, Switch, ZoomControl, slider};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -99,8 +99,19 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn zoom_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {
-        Vec::new()
+    pub(super) fn zoom_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![
+            Sample::new(
+                "zoom_document",
+                include_str!("samples/zoom_document.rs"),
+                include!("samples/zoom_document.rs"),
+            ),
+            Sample::new(
+                "zoom_slides",
+                include_str!("samples/zoom_slides.rs"),
+                include!("samples/zoom_slides.rs"),
+            ),
+        ]
     }
 
     pub(super) fn colour_samples(&mut self, _: &mut Context<Self>) -> Vec<Sample> {

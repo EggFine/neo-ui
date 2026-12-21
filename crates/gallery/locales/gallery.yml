@@ -432,6 +432,20 @@ sample:
     note:
       en: The state's step snaps the thumb; here every quarter.
       zh-CN: 状态里的 step 会让滑块按档位停，这里是每 25 一档。
+  zoom_document:
+    title:
+      en: A document's zoom
+      zh-CN: 文档的缩放
+    note:
+      en: As in Word's status bar. The level drops the presets and the fits; a drag near the middle lands on 100%.
+      zh-CN: 和 Word 状态栏里的一样。缩放级别会弹出预设和适应选项；拖到中间附近会停在 100%。
+  zoom_slides:
+    title:
+      en: With a fit button
+      zh-CN: 带适应按钮
+    note:
+      en: As in PowerPoint, from 10% to 400%. The slider gives way when the window is narrow.
+      zh-CN: 和 PowerPoint 里的一样，范围是 10% 到 400%。窗口变窄时可以隐藏滑块。
   colour_picker:
     title:
       en: Colour picker

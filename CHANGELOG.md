@@ -37,6 +37,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `IndexPath`…); the signatures that still do are listed until the API
   unification takes them out.
 - neo-look: `ZOOM_SLIDER`, `LIST_MENU_MAX` and `TYPEAHEAD_RESET`.
+- `ZoomControl`, the zoom of a document window's status bar: minus, a
+  slider with 100% in its middle (`zoom_to_fraction`, `fraction_to_zoom`),
+  plus, and the level, which drops presets and fits; a fit button as in
+  PowerPoint; a drag near the middle lands on the centre. The slider says its
+  value as "120%" to a screen reader. On the gallery's Zoom page.
 
 ### Changed
 

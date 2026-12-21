@@ -437,6 +437,9 @@ Deprecated items go in 0.3.
 - Theme file errors and network error hints name no particular product.
 - Locale tests no longer fail at random when run in parallel; several tests
   and guardrails that could not fail now can.
+- A screen reader hears `ErrorState` as an alert, its title and then its
+  detail, as it does `InlineErrorAlert`; `ErrorState::id` names it where
+  two with the same title stand side by side.
 
 ### Security
 

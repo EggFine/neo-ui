@@ -7,7 +7,7 @@
 //! named groups.
 //!
 //! - The application tab (Word's "File") runs a command of its own, such as
-//!   opening a menu, and never shows a panel.
+//!   opening a menu or a [`Backstage`], and never shows a panel.
 //! - A contextual tab, in the accent colour, shows only while what it is for
 //!   is at hand, such as a table's tab while the cursor is in a table.
 //! - Folded (`collapsed`), only the tabs show; clicking one shows its panel
@@ -23,6 +23,7 @@
 //!
 //! The application builds only the selected tab's groups.
 
+mod backstage;
 mod button;
 mod fit;
 mod gallery;
@@ -30,6 +31,7 @@ mod group;
 #[cfg(test)]
 mod tests;
 
+pub use backstage::{Backstage, BackstageItem};
 pub use button::{RibbonButton, RibbonSplitButton};
 pub use gallery::{RibbonGallery, RibbonGalleryItem};
 pub use group::{RibbonGroup, ribbon_row, ribbon_rows};

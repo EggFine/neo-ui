@@ -80,6 +80,11 @@ pub const RIBBON_TILE: Rems = Rems(4.5);
 pub const RIBBON_ARROW: Rems = Rems(0.875);
 pub const RIBBON_LAUNCHER: Rems = Rems(1.);
 
+/// A backstage, the page a ribbon's application tab opens: how wide its
+/// column of commands is, and how large the name over the page it shows.
+pub const BACKSTAGE_NAV: Rems = Rems(10.);
+pub const PAGE_TITLE: Rems = Rems(1.75);
+
 /// The web interface's four speeds (`--motion-fast`, `--motion-base`,
 /// `--motion-slow`, `--motion-slower`): a colour under the pointer; something
 /// small that moves; something that slides in or fills; a large-surface moment.

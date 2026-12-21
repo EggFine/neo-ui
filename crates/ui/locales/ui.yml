@@ -148,3 +148,6 @@ ribbon:
   more:
     en: More
     zh-CN: 其他
+  back:
+    en: Back
+    zh-CN: 返回

@@ -99,6 +99,9 @@ pub struct Gallery {
     pub(crate) ribbon_in_table: bool,
     pub(crate) ribbon_said: SharedString,
     pub(crate) ribbon_style: SharedString,
+    pub(crate) backstage_open: bool,
+    pub(crate) backstage_page: SharedString,
+    pub(crate) backstage_focus: FocusHandle,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -208,6 +211,9 @@ impl Gallery {
             ribbon_in_table: false,
             ribbon_said: SharedString::default(),
             ribbon_style: "正文".into(),
+            backstage_open: true,
+            backstage_page: "open".into(),
+            backstage_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
     }

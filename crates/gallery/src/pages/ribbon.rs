@@ -2,15 +2,16 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! The ribbon: tabs and groups, folding to fit, its buttons and its gallery.
+//! The ribbon: tabs and groups, folding to fit, its buttons, its gallery and
+//! the backstage its File tab opens.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::ribbon::{
-    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup, RibbonSplitButton,
-    RibbonTab, ribbon_row, ribbon_rows,
+    Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,
+    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,
 };
 use neo_ui::{Button, Checkbox};
 
@@ -39,6 +40,11 @@ impl Gallery {
                 "ribbon_gallery",
                 include_str!("samples/ribbon_gallery.rs"),
                 include!("samples/ribbon_gallery.rs"),
+            ),
+            Sample::new(
+                "ribbon_backstage",
+                include_str!("samples/ribbon_backstage.rs"),
+                include!("samples/ribbon_backstage.rs"),
             ),
         ]
     }

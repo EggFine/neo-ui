@@ -586,6 +586,13 @@ sample:
     note:
       en: A row of choices with the current one marked; the button at its end shows them all.
       zh-CN: 一排可选的块，当前的那个有标记；末端的按钮展开全部。
+  ribbon_backstage:
+    title:
+      en: Backstage
+      zh-CN: 后台视图
+    note:
+      en: What the File tab opens. A page item shows its page under its name; a command runs at once. The back arrow and Escape go back to the document.
+      zh-CN: “文件”选项卡打开的整页视图。页面项显示自己的页面，上方是页面名称；命令项直接执行。返回箭头和 Esc 回到文档。
   hero_banner:
     title:
       en: Hero banner

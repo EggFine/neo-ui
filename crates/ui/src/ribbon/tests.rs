@@ -6,7 +6,7 @@
 //! folding, groups folding on a narrow window, launchers and names.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::test::{TestSupportExt, TestWindowExt};
+use gpui_kit::test::{TestEventExt, TestSupportExt, TestWindowExt};
 use gpui_kit::{
     AnyWindowHandle, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, Pixels, Render, SharedString, Styled, TestAppContext, Window,
@@ -15,8 +15,8 @@ use gpui_kit::{
 use neo_look::{Look, Motion};
 
 use super::{
-    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup, RibbonSplitButton,
-    RibbonTab, ribbon_row, ribbon_rows,
+    Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,
+    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,
 };
 use crate::Button;
 
@@ -626,4 +626,173 @@ async fn a_group_stacks_three_rows_beside_a_large_button(cx: &mut TestAppContext
         );
     })
     .expect("window is open");
+}
+
+// ----- The backstage ----------------------------------------------------------
+
+/// A window that shows a backstage over its document, and what it did.
+struct Backstaged {
+    document: FocusHandle,
+    backstage: FocusHandle,
+    open: bool,
+    page: SharedString,
+    ran: Vec<&'static str>,
+}
+
+impl Render for Backstaged {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity().downgrade();
+        let _ = window;
+        let mut root = div().id("window").size_full().track_focus(&self.document);
+        if self.open {
+            root = root.child(
+                Backstage::new("backstage")
+                    .focus(&self.backstage)
+                    .item(BackstageItem::page("open", "打开").icon(IconName::FolderOpen))
+                    .item(BackstageItem::page("info", "信息"))
+                    .item(BackstageItem::command(
+                        "save",
+                        "保存",
+                        cx.listener(|this, _, _, cx| {
+                            this.ran.push("save");
+                            cx.notify();
+                        }),
+                    ))
+                    .separator()
+                    .item(BackstageItem::page("export", "导出").disabled(true))
+                    .selected(self.page.clone())
+                    .on_select(cx.listener(|this, page: &SharedString, _, cx| {
+                        this.page = page.clone();
+                        cx.notify();
+                    }))
+                    .on_back(move |window, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.open = false;
+                            window.focus(&this.document, cx);
+                            cx.notify();
+                        });
+                    })
+                    .child(div().id("page-content").test_support().child("内容")),
+            );
+        }
+        root
+    }
+}
+
+async fn open_backstage(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Backstaged>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|cx| Backstaged {
+        document: cx.focus_handle(),
+        backstage: cx.focus_handle(),
+        open: true,
+        page: "open".into(),
+        ran: Vec::new(),
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(600.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    // As an application does on opening it.
+    cx.update_window(window, |_, window, cx| {
+        let focus = view.read(cx).backstage.clone();
+        window.focus(&focus, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    (window, view)
+}
+
+#[gpui_kit::test]
+async fn the_backstage_shows_the_chosen_page_and_runs_commands_at_once(cx: &mut TestAppContext) {
+    let (window, view) = open_backstage(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("backstage-open").selected(), Some(true));
+        assert_eq!(window.find("backstage-info").selected(), Some(false));
+        assert!(window.try_find("page-content").is_some());
+        window.click("backstage-info", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).page.as_ref(), "info"));
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("backstage-info").selected(), Some(true));
+        // A command runs, and the page stays.
+        window.click("backstage-save", cx);
+        // A disabled page cannot be chosen.
+        window.click("backstage-export", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| {
+        assert_eq!(view.read(cx).ran, ["save"]);
+        assert_eq!(view.read(cx).page.as_ref(), "info");
+    });
+}
+
+#[gpui_kit::test]
+async fn escape_and_the_back_arrow_go_back_to_the_document(cx: &mut TestAppContext) {
+    let (window, view) = open_backstage(cx).await;
+    cx.update_window(window, |_, window, cx| window.press("escape", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(!view.read(cx).open, "Escape went back");
+        assert!(view.read(cx).document.is_focused(window), "to the document");
+        assert!(window.try_find("backstage").is_none());
+    })
+    .expect("window is open");
+
+    cx.update(|cx| {
+        view.update(cx, |view, cx| {
+            view.open = true;
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let back = window.find("backstage-back");
+        assert!(
+            back.label()
+                .is_some_and(|label| label.contains("返回") || label.contains("Back"))
+        );
+        window.click("backstage-back", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(!view.read(cx).open, "the arrow went back"));
+}
+
+#[gpui_kit::test]
+async fn a_click_on_the_page_keeps_escape_working(cx: &mut TestAppContext) {
+    let (window, view) = open_backstage(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        // Nothing has the focus, as after a click elsewhere.
+        window.blur(cx);
+        let page = window.find("backstage-page").bounds();
+        let at = gpui_kit::point(page.right() - px(20.), page.bottom() - px(20.));
+        window.pointer_down(at, gpui_kit::MouseButton::Left, cx);
+        window.pointer_up(at, gpui_kit::MouseButton::Left, cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.press("escape", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(!view.read(cx).open));
 }

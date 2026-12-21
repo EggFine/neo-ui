@@ -102,6 +102,23 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   selects the text on focus and steps the suggestions with Up and Down, for
   a font size box. On the gallery's new Combo box page; the Select page
   shows `Select<V>` too.
+- `ColourPicker::with_alpha(alpha)`: a strip for how opaque the colour is,
+  over a chequered ground, and a field for it in per cent; the hex field
+  takes eight digits (`RRGGBBAA`). `alpha()`, `show_alpha` and the
+  `AlphaPicked` event. The plane and the strips take the keys as sliders
+  do (arrows, Shift for ten, Page Up and Page Down, Home and End) and say
+  their values to a screen reader ("Saturation 75%, brightness 80%").
+- `ColourSwatches`, a grid of ready colours: one stop for Tab, the arrow
+  keys in two directions, Enter or Space to pick; a radio group to a
+  screen reader, each swatch called by its name.
+- `ColourMenu`, what an Office colour button drops: automatic, the theme's
+  colours and their shades (`theme_shades`, Office's rule), the standard
+  colours, those used lately (`ColourMenu::remember`), none, and "More
+  Colours…", a picker in a popover with OK and Cancel. The arrow keys go on
+  from one part to the next in the same column.
+- neo-look: `SWATCH`, `SWATCH_GAP`, `CHECKER`, `checker_inks`,
+  `standard_colours` and `theme_colours` (Office's standard colours and
+  default theme).
 
 ### Changed
 

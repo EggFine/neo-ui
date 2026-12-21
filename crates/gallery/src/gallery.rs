@@ -20,15 +20,15 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{Hex, Look, Mode, SLOW};
+use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::neo_chrome::{
     NeoTitlebarCallbacks, NeoTitlebarHistory, NeoTitlebarProps, render_neo_titlebar,
 };
 use neo_ui::neo_settings::neo_chrome_row;
 use neo_ui::{
-    ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu, RevealOrigin,
-    SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, primary_shortcut,
-    reveal_should_run,
+    AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
+    RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
+    primary_shortcut, reveal_should_run,
 };
 
 use crate::nav::{GROUPS, Page, group_title};
@@ -124,6 +124,12 @@ pub struct Gallery {
     pub(crate) backstage_open: bool,
     pub(crate) backstage_page: SharedString,
     pub(crate) backstage_focus: FocusHandle,
+    pub(crate) see_through: Entity<ColourPicker>,
+    pub(crate) see_through_alpha: f32,
+    pub(crate) swatch: Option<Hex>,
+    pub(crate) fill: Option<Hex>,
+    pub(crate) fill_recent: Vec<Hex>,
+    pub(crate) fill_open: bool,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -169,7 +175,8 @@ impl Gallery {
             SelectState::new(items, Some(IndexPath::new(1)), window, cx)
         });
 
-        let subscriptions = vec![
+        let see_through = cx.new(|cx| ColourPicker::new(picked, window, cx).with_alpha(0.6));
+        let mut subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.nav_scroll.set_offset(point(px(0.), px(0.)));
@@ -188,6 +195,15 @@ impl Gallery {
                 cx.notify();
             }),
         ];
+
+        subscriptions.push(cx.subscribe(
+            &see_through,
+            |this, _, AlphaPicked(alpha): &AlphaPicked, cx| {
+                this.see_through_alpha = *alpha;
+                cx.notify();
+            },
+        ));
+        subscriptions.push(cx.observe(&see_through, |_, _, cx| cx.notify()));
 
         Self {
             page,
@@ -301,6 +317,12 @@ impl Gallery {
             backstage_open: true,
             backstage_page: "open".into(),
             backstage_focus: cx.focus_handle(),
+            see_through,
+            see_through_alpha: 0.6,
+            swatch: Some(standard_colours()[5]),
+            fill: None,
+            fill_recent: Vec::new(),
+            fill_open: false,
 
             undone: 0,
             album: "春游".into(),

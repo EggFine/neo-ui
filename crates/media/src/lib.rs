@@ -22,8 +22,8 @@ pub mod raster;
 pub mod stale;
 
 pub use http_cache::{
-    HttpImageCache, HttpImageCacheConfig, MAX_REMOTE_IMAGE_URL_LEN, ReadBoundedError, UrlPolicy,
-    UrlValidationError, build_http_client, is_forbidden_ip, read_stream_bounded,
+    HttpImageCache, HttpImageCacheConfig, MAX_REMOTE_IMAGE_URL_LEN, ReadBoundedError, SsrfResolver,
+    UrlPolicy, UrlValidationError, build_http_client, is_forbidden_ip, read_stream_bounded,
     ssrf_redirect_policy, validate_remote_image_url, validate_remote_image_url_with_policy,
     validate_resolved_host,
 };

@@ -30,9 +30,9 @@ use crate::raster::{
 use crate::stale::{DEFAULT_STALE_QUEUE_CAP, StaleImageQueue};
 
 pub use ssrf::{
-    MAX_REMOTE_IMAGE_URL_LEN, ReadBoundedError, UrlPolicy, UrlValidationError, build_http_client,
-    is_forbidden_ip, read_stream_bounded, ssrf_redirect_policy, validate_remote_image_url,
-    validate_remote_image_url_with_policy, validate_resolved_host,
+    MAX_REMOTE_IMAGE_URL_LEN, ReadBoundedError, SsrfResolver, UrlPolicy, UrlValidationError,
+    build_http_client, is_forbidden_ip, read_stream_bounded, ssrf_redirect_policy,
+    validate_remote_image_url, validate_remote_image_url_with_policy, validate_resolved_host,
 };
 
 /// Configuration for [`HttpImageCache`].

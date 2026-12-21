@@ -3,8 +3,8 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! Shared parameterized release-channel capsule pill (`ChannelPill`) and
-//! informational community-notice popover (`render_channel_popover`) shared
-//! between NeoCraft Launcher (`Beta` / `内测`) and NeoServer Launcher (`Canary`).
+//! informational community-notice popover (`render_channel_popover`), for a
+//! channel such as `Beta` / `内测` or `Canary`.
 
 use std::rc::Rc;
 

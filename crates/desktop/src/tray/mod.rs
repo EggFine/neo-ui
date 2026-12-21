@@ -53,7 +53,7 @@ impl TrayMenuEntry {
         }
     }
 
-    /// Convenience builder for the bold default action (e.g. "Open NeoCraft").
+    /// Convenience builder for the bold default action (e.g. "Open Notes").
     pub fn default_action(id: impl Into<String>, label: impl Into<String>) -> Self {
         Self::Action {
             id: id.into(),

@@ -12,6 +12,7 @@ fn main() {
         "neo-ui Gallery",
     )
     .with_company_name("EggFine")
+    .with_legal_copyright("Copyright (C) 2026 EggFine")
     .with_icon_path("assets/icon.ico");
 
     emit_windows_resources(&config);

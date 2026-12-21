@@ -90,11 +90,11 @@ errors:
     en: Secure connection (TLS/SSL) failed. Check your system clock, network proxy, or antivirus HTTPS scanning.
     zh-CN: 安全连接（TLS/SSL）握手失败，请检查系统时间、代理设置或安全软件的 HTTPS 拦截。
   proxy:
-    en: Proxy connection failed. Check your proxy host, port, and credentials in Settings.
-    zh-CN: 代理服务器连接失败，请在设置中检查代理地址、端口与认证信息。
+    en: Proxy connection failed. Check the proxy address, port, and credentials.
+    zh-CN: 代理服务器连接失败，请检查代理地址、端口与认证信息。
   network_unreachable:
-    en: Unable to reach the server. Check your network connection or try switching download mirror.
-    zh-CN: 无法连接到服务器，请检查网络连接或尝试切换下载源。
+    en: Unable to reach the server. Check your network connection and try again.
+    zh-CN: 无法连接到服务器，请检查网络连接后重试。
   rate_limited:
     en: Too many requests. Please wait a moment and try again.
     zh-CN: 请求过于频繁，请稍候再试。

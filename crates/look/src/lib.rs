@@ -431,7 +431,7 @@ pub fn mix(of: Hsla, amount: f32, over: Hsla) -> Hsla {
     .into()
 }
 
-/// Puts NeoCraft's look into whichever theme is active. Call it after the
+/// Puts the chosen [`Look`] into whichever theme is active. Call it after the
 /// kit is initialised and after every change of mode, since a change loads
 /// that mode's theme afresh.
 pub fn apply(cx: &mut App) {

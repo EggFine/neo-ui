@@ -29,9 +29,11 @@ pub const THEME_PRESET_NIGHT_FLIGHT: &str = "night-flight";
 /// Canonical preset identifier for a custom theme combination.
 pub const THEME_PRESET_CUSTOM: &str = "custom";
 
-/// File extension for portable NeoCraft / NeoServer theme files.
+/// File extension for portable theme files.
 pub const NEOTHEME_FILE_EXTENSION: &str = ".neotheme.json";
-/// Wire `format` discriminator inside `.neotheme.json`.
+/// Wire `format` discriminator inside `.neotheme.json`. The value is the one the
+/// first theme files were written with; it stays as it is so that those files,
+/// and the apps that read them, keep working.
 pub const NEOTHEME_FORMAT_ID: &str = "neocraft-theme";
 /// Wire schema version supported for `.neotheme.json`.
 pub const NEOTHEME_FORMAT_VERSION: u64 = 1;
@@ -409,13 +411,11 @@ pub enum ThemeFileError {
 impl fmt::Display for ThemeFileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidFormat => {
-                f.write_str("file is not a valid NeoCraft theme (expected format = 'neocraft-theme')")
-            }
+            Self::InvalidFormat => f.write_str("file is not a valid .neotheme.json theme"),
             Self::NewerVersion(v) => {
                 write!(
                     f,
-                    "theme file schema version {v} was created by a newer version of NeoCraft / NeoServer"
+                    "theme file schema version {v} was made by a newer version of this app"
                 )
             }
         }
@@ -580,6 +580,32 @@ mod tests {
         );
         assert_eq!(suggested_neotheme_filename("夜航 / 2"), "夜航  2.neotheme.json");
         assert_eq!(suggested_neotheme_filename("???"), "theme.neotheme.json");
+    }
+
+    #[test]
+    fn theme_files_keep_their_format_id_and_errors_name_no_product() {
+        // The id older versions read, so a file written now opens in them too.
+        let spec = ThemeSpec::from_look(&Look::default());
+        let written = serialize_neotheme_json("Dusk", &spec).expect("serialize");
+        assert!(
+            written.contains(r#""format": "neocraft-theme""#),
+            "{written}"
+        );
+        assert!(parse_neotheme_json(&written).is_ok());
+
+        for error in [
+            ThemeFileError::InvalidFormat,
+            ThemeFileError::NewerVersion(2),
+        ] {
+            let message = error.to_string().to_lowercase();
+            for product in ["neocraft", "neoserver", "neomc"] {
+                assert!(!message.contains(product), "{message}");
+            }
+        }
+        assert_eq!(
+            ThemeFileError::InvalidFormat.to_string(),
+            "file is not a valid .neotheme.json theme"
+        );
     }
 
     #[test]

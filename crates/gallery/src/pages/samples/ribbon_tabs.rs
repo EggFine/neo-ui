@@ -28,7 +28,7 @@ v_flex()
                         .icon(IconName::Clipboard)
                         .child(
                             RibbonButton::new("demo-paste", IconName::ClipboardPaste, "粘贴")
-                                .tooltip("粘贴 (Ctrl+V)")
+                                .tooltip(with_shortcut("粘贴", "Ctrl+V"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.ribbon_said = "粘贴".into();
                                     cx.notify();

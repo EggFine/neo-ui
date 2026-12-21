@@ -29,6 +29,21 @@ pub fn format_shortcut_chord_for(raw: &str, is_macos: bool) -> SharedString {
     )
 }
 
+/// `label` with its shortcut after it, the way a tooltip shows it: "Save (Ctrl+S)",
+/// "保存（⌘S）". The chord is written as [`format_shortcut_chord`] takes it, and comes
+/// out for the host platform; the brackets follow the language.
+pub fn with_shortcut(label: impl AsRef<str>, chord: &str) -> SharedString {
+    with_shortcut_for(label.as_ref(), chord, cfg!(target_os = "macos"))
+}
+
+/// [`with_shortcut`] for a given platform.
+pub fn with_shortcut_for(label: &str, chord: &str, is_macos: bool) -> SharedString {
+    let keys = format_shortcut_chord_for(chord, is_macos);
+    SharedString::from(
+        rust_i18n::t!("shortcut.with_label", label = label, keys = keys.as_ref()).into_owned(),
+    )
+}
+
 /// A key cap saying `keys`: "Ctrl+K", "Esc", "↑".
 pub fn kbd(keys: impl Into<SharedString>, cx: &App) -> Div {
     let theme = cx.theme();
@@ -64,6 +79,28 @@ mod tests {
         assert_eq!(
             format_shortcut_chord_for("Ctrl+Shift+Tab", true).as_ref(),
             "⌃⇧Tab"
+        );
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_label_with_its_shortcut_follows_the_language_and_the_platform() {
+        let locale = crate::test_locale("en");
+        assert_eq!(
+            with_shortcut_for("Save", "Ctrl+S", false).as_ref(),
+            "Save (Ctrl+S)"
+        );
+        assert_eq!(
+            with_shortcut_for("Save", "Ctrl+S", true).as_ref(),
+            "Save (⌘S)"
+        );
+        locale.set("zh-CN");
+        assert_eq!(
+            with_shortcut_for("保存", "Ctrl+S", false).as_ref(),
+            "保存（Ctrl+S）"
+        );
+        assert_eq!(
+            with_shortcut_for("返回", "Esc", true).as_ref(),
+            "返回（Esc）"
         );
     }
 }

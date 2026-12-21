@@ -21,7 +21,7 @@ div()
                     }),
                 )
                 .icon(IconName::Save)
-                .tooltip("保存 (Ctrl+S)"),
+                .tooltip(with_shortcut("保存", "Ctrl+S")),
             )
             .separator()
             .item(BackstageItem::page("export", "导出").icon(IconName::FileOutput))

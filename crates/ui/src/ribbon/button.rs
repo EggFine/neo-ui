@@ -205,7 +205,8 @@ impl RibbonSplitButton {
         self
     }
 
-    /// The arrow's name and tooltip; by default the command's label.
+    /// The arrow's name and tooltip; by default "<label> options", so a screen
+    /// reader can tell the two halves apart.
     pub fn arrow_label(mut self, label: impl Into<SharedString>) -> Self {
         self.arrow_label = Some(label.into());
         self
@@ -253,7 +254,9 @@ impl RibbonSplitButton {
 
 impl RenderOnce for RibbonSplitButton {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let arrow_label = self.arrow_label.unwrap_or_else(|| self.label.clone());
+        let arrow_label = self
+            .arrow_label
+            .unwrap_or_else(|| split_arrow_label(&self.label));
         let body_id = ElementId::Name(self.id.clone());
         let arrow_id = ElementId::Name(format!("{}-arrow", self.id).into());
         let disabled = self.disabled;
@@ -317,5 +320,26 @@ impl RenderOnce for RibbonSplitButton {
             .when(!self.large, |split| split.flex_row().h(RIBBON_ROW))
             .child(body)
             .child(arrow)
+    }
+}
+
+/// The name a split button's arrow gets when the app gives it none.
+fn split_arrow_label(label: &str) -> SharedString {
+    SharedString::from(rust_i18n::t!("ribbon.split_options", label = label).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn the_arrow_of_a_split_button_has_a_name_of_its_own() {
+        let locale = crate::test_locale("en");
+        assert_eq!(
+            split_arrow_label("Font Color").as_ref(),
+            "Font Color options"
+        );
+        locale.set("zh-CN");
+        assert_eq!(split_arrow_label("字体颜色").as_ref(), "字体颜色选项");
     }
 }

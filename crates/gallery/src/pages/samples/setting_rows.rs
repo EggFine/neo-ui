@@ -5,6 +5,7 @@ v_flex()
         "自动检查更新".into(),
         Some("有新版本时在后台下载，下次启动时安装。".into()),
         Switch::new("auto-update")
+            .accessibility_label("自动检查更新")
             .checked(self.wifi)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.wifi = *on;

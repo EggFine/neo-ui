@@ -1,4 +1,5 @@
 Input::new(&self.site)
+    .accessibility_label("网址")
     .prefix(Icon::new(IconName::Globe).xsmall())
     .suffix(
         div()

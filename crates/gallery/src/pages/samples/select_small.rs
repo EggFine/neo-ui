@@ -1,1 +1,3 @@
-select_small(&self.sort, cx).w(rems(10.))
+select_small(&self.sort, cx)
+    .accessibility_label("排序")
+    .w(rems(10.))

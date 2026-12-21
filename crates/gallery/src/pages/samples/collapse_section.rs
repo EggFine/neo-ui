@@ -1,4 +1,5 @@
 CollapsibleSection::new("advanced", self.advanced_open)
+    .accessibility_label("高级选项")
     .w_full()
     .header(
         Button::new("advanced-toggle")
@@ -10,6 +11,7 @@ CollapsibleSection::new("advanced", self.advanced_open)
                 IconName::ChevronRight
             })
             .label("高级选项")
+            .accessibility_expanded(self.advanced_open)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.advanced_open = !this.advanced_open;
                 cx.notify();

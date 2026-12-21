@@ -1,5 +1,5 @@
 field()
     .label("显示名称")
     .description("别人看到的名字，随时可以改。")
-    .child(Input::new(&self.name))
+    .child(Input::new(&self.name).accessibility_label("显示名称"))
     .w(rems(24.))

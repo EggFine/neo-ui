@@ -1,1 +1,3 @@
-Textarea::new(&self.notes).w(rems(26.))
+Textarea::new(&self.notes)
+    .accessibility_label("备注")
+    .w(rems(26.))

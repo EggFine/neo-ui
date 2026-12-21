@@ -190,6 +190,11 @@ impl<D: GridDelegate> DataGrid<D> {
             geometry.header.width = row_header_width;
             self.fit_scroll(&mut geometry, reveal, false);
         }
+        // Not laid out yet: what was to be seen waits for a view.
+        let (view_x, view_y) = geometry.free_view();
+        if view_x <= 0. || view_y <= 0. {
+            self.reveal = self.reveal.or(reveal);
+        }
         self.keep_geometry(&geometry, used.map(|used| used.end));
         let panes = geometry.panes(&self.rows, &self.cols);
 

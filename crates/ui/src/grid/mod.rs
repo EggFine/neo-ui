@@ -187,7 +187,9 @@ impl<D: GridDelegate> Focusable for DataGrid<D> {
 
 impl<D: GridDelegate> DataGrid<D> {
     /// A grid of Excel's size (1,048,576 rows of 20 px, 16,384 columns of
-    /// 64 px) showing what `delegate` says, with A1 selected.
+    /// 64 px) showing what `delegate` says, with A1 selected. The first grid
+    /// binds Tab and Shift+Tab in the grid's key context (`DataGrid`), where
+    /// they move the active cell rather than the focus, as in Excel.
     pub fn new(delegate: D, _: &mut Window, cx: &mut Context<Self>) -> Self {
         bind_keys(cx);
         Self {

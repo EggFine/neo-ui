@@ -322,3 +322,38 @@ mod named {
         with_shortcut_for,
     };
 }
+
+/// What a downstream app's 0.1 title bar writes (Kernova's, as of its
+/// `feat/sheets-and-slides`) still builds through the deprecated forwarders,
+/// with the types it had.
+#[allow(dead_code, deprecated)]
+mod a_0_1_title_bar {
+    use gpui_kit::*;
+    use neo_ui::Button;
+    use neo_ui::neo_chrome::{NeoTitlebarCallbacks, NeoTitlebarProps, render_neo_titlebar};
+
+    fn title_bar(dark: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+        let props = NeoTitlebarProps::new("App", div())
+            .navigation(false)
+            .mode_toggle(false)
+            .is_dark(dark)
+            .push_left(Button::new("quick-save").ghost())
+            .center(div().id("document-title"))
+            .push_right(Button::new("find").ghost());
+        render_neo_titlebar(props, window_buttons(), window, cx)
+    }
+
+    fn window_buttons() -> NeoTitlebarCallbacks {
+        NeoTitlebarCallbacks::new()
+            .on_minimize(|window, _| window.minimize_window())
+            .on_maximize(|window, _| window.zoom_window())
+            .on_close(move |window, _| window.remove_window())
+    }
+
+    fn titlebar_options() -> TitlebarOptions {
+        TitlebarOptions {
+            title: Some("App".into()),
+            ..neo_ui::chrome::titlebar_options()
+        }
+    }
+}

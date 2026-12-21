@@ -457,14 +457,10 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn settings_chrome_i18n_strings_and_nav_items_resolve_cleanly() {
-        let _guard = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-
-        neo_i18n::set_locale("zh-CN");
+        let locale = crate::test_locale("zh-CN");
         assert_eq!(settings_search_placeholder(), "搜索设置");
 
-        neo_i18n::set_locale("en");
+        locale.set("en");
         assert_eq!(settings_search_placeholder(), "Search settings");
 
         let item = NeoSettingsNavItem::new("appearance", Lucide::Palette, "外观")
@@ -511,6 +507,7 @@ mod names {
 
     #[gpui_kit::test]
     async fn the_way_back_and_every_section_are_named(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -535,9 +532,6 @@ mod names {
             })
             .await
             .expect("open test window");
-        let _locale = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             let back = window.find("neo-settings-back");

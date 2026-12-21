@@ -193,6 +193,7 @@ mod tests {
 
     #[gpui_kit::test]
     async fn a_spinner_is_progress_named_by_its_label_or_as_loading(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         let window = open(cx).await;
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);

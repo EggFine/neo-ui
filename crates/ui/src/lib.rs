@@ -127,9 +127,52 @@ pub fn primary_shortcut<A: Action>(
     KeyBinding::new(if cx.platform_info().is_mac() { mac } else { other }, action, context)
 }
 
-/// Shared mutex serializing tests in `neo-ui` that mutate process-global `rust_i18n::set_locale`.
+/// Serializes the tests that set or read the locale. `rust_i18n` and the kit
+/// each keep one locale for the whole process, and `cargo test` runs this
+/// crate's tests on several threads of that one process.
 #[cfg(test)]
-pub(crate) static TEST_LOCALE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static TEST_LOCALE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The locale a test runs in, held until it is dropped: [`test_locale`].
+#[cfg(test)]
+pub(crate) struct TestLocale {
+    previous: String,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl TestLocale {
+    /// Switches to another locale partway through the test, still holding it.
+    pub(crate) fn set(&self, locale: &str) {
+        neo_i18n::set_locale(locale);
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestLocale {
+    fn drop(&mut self) {
+        // Runs before the lock is let go, so the next test starts from the
+        // locale this one found.
+        neo_i18n::set_locale(&self.previous);
+    }
+}
+
+/// Runs the rest of a test in `locale`, for `rust_i18n` and the kit alike.
+/// Every test that draws text and checks it, or sets a locale, takes this
+/// first: another test changing the locale in between would otherwise make
+/// the text drawn and the text expected come from two locales.
+#[cfg(test)]
+pub(crate) fn test_locale(locale: &str) -> TestLocale {
+    let lock = TEST_LOCALE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let previous = neo_i18n::current_locale();
+    neo_i18n::set_locale(locale);
+    TestLocale {
+        previous,
+        _lock: lock,
+    }
+}
 
 /// One colour laid over another at a part of its strength: what the web's
 /// `color-mix` does.

@@ -1326,9 +1326,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn neo_theme_presets_expose_all_eight_cards_with_valid_i18n_and_matching() {
-        let _guard = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let locale = crate::test_locale("en");
 
         let presets = neo_theme_presets();
         assert_eq!(
@@ -1338,8 +1336,8 @@ mod tests {
         assert!(!presets[0].is_custom);
         assert!(presets[presets.len() - 1].is_custom);
 
-        for locale in ["zh-CN", "en"] {
-            neo_i18n::set_locale(locale);
+        for code in ["zh-CN", "en"] {
+            locale.set(code);
             for preset in &presets {
                 let label = neo_theme_preset_label(preset);
                 assert!(!label.is_empty() && label.as_ref() != preset.i18n_key);

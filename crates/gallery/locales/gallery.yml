@@ -37,18 +37,17 @@ nav:
       en: Menus and popovers
       zh-CN: 菜单与浮层
     status:
-      en: Status and feedback
-      zh-CN: 状态与反馈
+      en: Status
+      zh-CN: 状态
+    feedback:
+      en: Feedback
+      zh-CN: 反馈
     layout:
       en: Layout
       zh-CN: 布局
     shell:
       en: App shell
       zh-CN: 应用外壳
-
-    feedback:
-      en: Feedback
-      zh-CN: 反馈
 
 home:
   intro:

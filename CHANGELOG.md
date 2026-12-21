@@ -55,6 +55,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   popover, and `CopyButton::new(id, value)`, which copies `value` and shows
   "Copied" for a moment, as the About page's copy buttons do (they share
   that code now). The gallery's button page shows both.
+- `Field::control(control)`: the control the field's label is for, which a
+  screen reader then calls by the label unless it has a name of its own
+  (the first of two, as on the web); it looks as `child` does. Neo-ui's
+  `Input`, `Textarea`, `SearchField`, `Select`, `ComboBox`, `Slider`,
+  `Switch` and `Checkbox` take it (`FieldControl`). The gallery's field
+  samples use it in place of a second `accessibility_label`.
 - `Field::new()`, `FieldSet::new(legend)` and `Tag::new()` (a secondary
   tag), beside `field()`, `field_set(legend)` and `Tag::secondary()`; and
   `Input::plain()`, a field with no frame of its own that takes its text

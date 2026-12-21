@@ -229,7 +229,7 @@ EN_AMERICAN_SPELLINGS = re.compile(
 # Words a label may capitalise after its first: names of keys, systems and products.
 EN_LABEL_CAPITALS = {
     "Alt", "Ctrl", "Shift", "Cmd", "Esc", "Escape", "Enter", "Tab", "Space", "Home", "End", "Page",
-    "Up", "Down", "Left", "Right", "Delete", "F2", "F10", "S",
+    "Up", "Down", "Left", "Right", "Delete", "F2", "F10", "S", "R", "C",
     "Windows", "Explorer", "Finder", "Mac", "macOS", "Linux", "Excel", "PowerPoint", "Word", "Office",
     "Mica", "Acrylic", "DirectX", "Metal", "Vulkan", "Wayland", "X11", "UTF-8", "SHA-256", "Black",
 }

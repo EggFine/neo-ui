@@ -25,13 +25,16 @@ mod kbd;
 mod motion;
 pub mod neo_chrome;
 pub mod neo_settings;
+mod overlay_motion;
 mod page_tabs;
 mod progress;
+mod reveal;
 mod save_bar;
 mod scroll;
 mod search_field;
 mod segmented;
 mod select;
+mod sidebar_fold;
 mod slider;
 mod states;
 mod surface;
@@ -53,8 +56,13 @@ pub use motion::{
     MotionDirection, MotionStage, MotionStageElement, RAPID_KEY_CHANGE_WINDOW, SmoothColor,
     TAB_STAGE_DISTANCE, transition_color,
 };
+pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
+pub use reveal::{
+    BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha, reveal_centre,
+    reveal_clip_bounds, reveal_should_run,
+};
 pub use save_bar::SaveBar;
 pub use scroll::{
     ScrollWheelObserver, SmoothScroll, SmoothScrollExt, SmoothScrollable, SmoothUniformListExt,
@@ -63,6 +71,7 @@ pub use scroll::{
 pub use search_field::SearchField;
 pub use segmented::{Choice, Segmented};
 pub use select::{select, select_small};
+pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::slider;
 pub use states::{
     ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,

@@ -46,7 +46,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 - **An app shell, ready made.** A title bar, a settings sidebar and header, the appearance settings panel, an About page, entity headers, a welcome banner, figure strips, sparklines and task rows.
 - **Desktop integration.** Single instance with IPC, a tray icon, window effects such as Mica, shortcuts, a crash dialog, and Windows resources (icon, version info, manifest) from `build.rs`.
 - **Chinese and English.** All shared wording comes in both, and sizes, speeds and download counts are written the way each language writes them.
-- **Motion with restraint.** Hover, press, open and scroll all ease, and `Motion` turns it down or off for the whole app.
+- **Motion with restraint.** Pages that settle in, a sidebar that folds to a rail, a theme that opens in a circle from the click, overlays that ease in and out; hover, press, open and scroll ease too. `Motion` turns it down or off for the whole app.
 
 ## Gallery
 

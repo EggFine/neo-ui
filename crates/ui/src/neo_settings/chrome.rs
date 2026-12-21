@@ -10,14 +10,12 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::InputState;
-use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{
-    FAST, HEADING, Motion, chrome_hover, ease_out_quint, mix, motion, radius_lg,
-};
+use neo_look::{HEADING, chrome_hover, mix, radius_lg};
 
+use crate::neo_chrome::{hover_progress, track_hover};
 use crate::{Button, Input, SmoothScroll, SmoothScrollExt as _};
 
 /// Default width of the expanded Settings navigation sidebar (`16rem`),
@@ -47,11 +45,7 @@ pub struct NeoSettingsNavItem {
 }
 
 impl NeoSettingsNavItem {
-    pub fn new(
-        id: impl Into<SharedString>,
-        icon: Lucide,
-        label: impl Into<SharedString>,
-    ) -> Self {
+    pub fn new(id: impl Into<SharedString>, icon: Lucide, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
             icon,
@@ -135,22 +129,21 @@ pub fn neo_chrome_row(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
+    neo_chrome_row_state(id, active, window, cx).0
+}
+
+/// [`neo_chrome_row`], also saying whether the pointer is over it and how far
+/// its hover has eased in (`0..=1`), for a row that shows more on hover
+/// without a second `on_hover` of its own.
+pub fn neo_chrome_row_state(
+    id: impl Into<ElementId>,
+    active: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Stateful<Div>, bool, f32) {
     let id = id.into();
-    let hovered = window.use_keyed_state((id.clone(), "neo-chrome-hover"), cx, |_, _| false);
+    let (hover_t, hovered) = hover_progress(&id, window, cx);
     let is_hovered = *hovered.read(cx);
-    let target = if is_hovered { 1.0_f32 } else { 0.0_f32 };
-    let hover_t = if motion(cx) == Motion::Full {
-        transition(
-            (id.clone(), "neo-chrome-hover-t"),
-            target,
-            Transition::new(FAST).ease(ease_out_quint),
-            window,
-            cx,
-        )
-        .clamp(0.0, 1.0)
-    } else {
-        target
-    };
 
     let theme = cx.theme();
     let hover = chrome_hover(cx);
@@ -174,14 +167,7 @@ pub fn neo_chrome_row(
             .when(hover_t > 0.001, |d| d.bg(hover.opacity(hover_t)))
             .active(move |s| s.bg(fill).text_color(plain))
     };
-    styled.on_hover(move |over: &bool, _, cx| {
-        if *hovered.read(cx) != *over {
-            hovered.update(cx, |s, cx| {
-                *s = *over;
-                cx.notify();
-            });
-        }
-    })
+    (track_hover(styled, hovered), is_hovered, hover_t)
 }
 
 /// Renders NCL's Settings left sidebar:
@@ -209,7 +195,11 @@ pub fn render_settings_sidebar(
         .h(rems(2.125))
         .gap(rems(0.625))
         .px(rems(0.5625))
-        .child(Icon::new(Lucide::ArrowLeft).size(rems(1.125)).text_color(muted))
+        .child(
+            Icon::new(Lucide::ArrowLeft)
+                .size(rems(1.125))
+                .text_color(muted),
+        )
         .child(
             div()
                 .flex_1()
@@ -358,12 +348,7 @@ impl NeoSettingsHeader {
 /// ghost buttons on the right.
 pub fn render_settings_header(props: NeoSettingsHeader, cx: &App) -> Div {
     let theme = cx.theme();
-    let (edge, fg, primary, danger) = (
-        theme.border,
-        theme.foreground,
-        theme.primary,
-        theme.danger,
-    );
+    let (edge, fg, primary, danger) = (theme.border, theme.foreground, theme.primary, theme.danger);
 
     let reload_btn = props.on_reload.map(|on_reload| {
         let icon = if props.just_reloaded {
@@ -417,24 +402,30 @@ pub fn render_settings_header(props: NeoSettingsHeader, cx: &App) -> Div {
         .border_color(edge)
         .when_some(props.background, |d, bg| d.bg(bg))
         .child(
-            div().mx_auto().w_full().max_w(rems(48.)).px_6().h_full().child(
-                h_flex()
-                    .h_full()
-                    .items_center()
-                    .justify_between()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(HEADING)
-                            .font_semibold()
-                            .text_color(fg)
-                            .child(props.title),
-                    )
-                    .children(header_actions),
-            ),
+            div()
+                .mx_auto()
+                .w_full()
+                .max_w(rems(48.))
+                .px_6()
+                .h_full()
+                .child(
+                    h_flex()
+                        .h_full()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(HEADING)
+                                .font_semibold()
+                                .text_color(fg)
+                                .child(props.title),
+                        )
+                        .children(header_actions),
+                ),
         )
 }
 

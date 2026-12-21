@@ -33,7 +33,7 @@ pub use appearance::{
 };
 pub use chrome::{
     NEO_SETTINGS_SIDEBAR_WIDTH, NeoClickCallback, NeoNavSelectCallback, NeoSettingsHeader,
-    NeoSettingsNavItem, NeoSettingsSidebar, neo_chrome_row, render_settings_header,
+    NeoSettingsNavItem, NeoSettingsSidebar, neo_chrome_row, neo_chrome_row_state, render_settings_header,
     render_settings_sidebar, settings_search_placeholder,
 };
 

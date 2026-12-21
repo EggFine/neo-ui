@@ -1246,9 +1246,11 @@ mod window_tests {
         panic!("Tab never reached the list");
     }
 
-    fn ctrl() -> Modifiers {
+    /// The platform's secondary key, Ctrl or Cmd, as `Modifiers::secondary` reads it.
+    fn secondary() -> Modifiers {
         Modifiers {
-            control: true,
+            control: !cfg!(target_os = "macos"),
+            platform: cfg!(target_os = "macos"),
             ..Default::default()
         }
     }
@@ -1300,7 +1302,7 @@ mod window_tests {
         assert_eq!(selection(&harness, cx), (vec![8], Some(8)));
         press("home", window, cx);
         assert_eq!(selection(&harness, cx), (vec![1], Some(1)));
-        press("ctrl-a", window, cx);
+        press("secondary-a", window, cx);
         assert_eq!(selection(&harness, cx).0.len(), 8);
         press("home enter", window, cx);
         assert_eq!(
@@ -1324,7 +1326,7 @@ mod window_tests {
         let (window, harness, _) = open(5, cx).await;
         focus_list(window, cx);
         press("down down", window, cx);
-        press("ctrl-down", window, cx);
+        press("secondary-down", window, cx);
         assert_eq!(
             heard(&harness, cx),
             [ThumbnailEvent::Reorder {
@@ -1338,11 +1340,11 @@ mod window_tests {
             (vec![2], Some(2)),
             "by key, where it went"
         );
-        press("ctrl-shift-up", window, cx);
+        press("secondary-shift-up", window, cx);
         assert_eq!(order(&harness, cx), [2, 1, 3, 4, 5]);
-        press("ctrl-up", window, cx);
+        press("secondary-up", window, cx);
         assert!(heard(&harness, cx).len() == 1, "at the start: nothing more");
-        press("ctrl-shift-down", window, cx);
+        press("secondary-shift-down", window, cx);
         assert_eq!(order(&harness, cx), [1, 3, 4, 5, 2]);
         with_window(window, cx, |window, _| {
             let options = window.find_all_by_role(Role::ListBoxOption);
@@ -1356,9 +1358,9 @@ mod window_tests {
         let (window, harness, _) = open(6, cx).await;
         click(2, Modifiers::default(), window, cx);
         assert_eq!(selection(&harness, cx), (vec![2], Some(2)));
-        click(4, ctrl(), window, cx);
+        click(4, secondary(), window, cx);
         assert_eq!(selection(&harness, cx), (vec![2, 4], Some(4)));
-        click(2, ctrl(), window, cx);
+        click(2, secondary(), window, cx);
         assert_eq!(selection(&harness, cx), (vec![4], Some(2)), "taken away");
         click(1, Modifiers::default(), window, cx);
         click(3, shift(), window, cx);

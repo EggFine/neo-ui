@@ -31,6 +31,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `Choice::on_click`.
 - `build_linux_protocol_desktop_entry_with_categories` and
   `ensure_url_protocol_registered_with_categories` in neo-desktop.
+- `scripts/check-guardrails.py --strict-no-kit-in-api` (part of
+  `--all-strict`): a new public item of neo-ui names none of the kit's
+  component state or event types (`SelectState`, `SliderValue`,
+  `IndexPath`…); the signatures that still do are listed until the API
+  unification takes them out.
+- neo-look: `ZOOM_SLIDER`, `LIST_MENU_MAX` and `TYPEAHEAD_RESET`.
 
 ### Changed
 

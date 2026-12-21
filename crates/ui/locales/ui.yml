@@ -202,3 +202,18 @@ toast:
   said:
     en: "%{title}: %{message}"
     zh-CN: "%{title}：%{message}"
+
+zoom:
+  group:
+    en: Zoom
+    zh-CN: 缩放
+
+select:
+  search:
+    en: Search
+    zh-CN: 搜索
+
+combobox:
+  suggestions:
+    en: Suggestions
+    zh-CN: 建议

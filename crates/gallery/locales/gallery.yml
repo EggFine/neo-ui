@@ -135,6 +135,13 @@ page:
     summary:
       en: A value in a range, where the feel of it matters more than the exact number.
       zh-CN: 在一个范围里取值，适合手感比精确数字更重要的场合。
+  zoom:
+    title:
+      en: Zoom
+      zh-CN: 缩放
+    summary:
+      en: "How large a document is shown: minus and plus, a slider with 100% in the middle, and the level, which opens presets and fits."
+      zh-CN: 文档显示得多大：缩小和放大按钮、100% 居中的滑块，以及打开预设和适应选项的缩放级别。
   colour:
     title:
       en: Colour picker
@@ -163,6 +170,13 @@ page:
     summary:
       en: One of many options in a list that drops down, searchable from the keyboard.
       zh-CN: 从下拉列表的众多选项里选一个，可以用键盘搜索。
+  combobox:
+    title:
+      en: Combo box
+      zh-CN: 组合框
+    summary:
+      en: Type a value of your own or pick a suggestion, as in a font size box or a name box.
+      zh-CN: 可以自己输入值，也可以从建议里选，比如字号框和名称框。
   tabs:
     title:
       en: Page tabs

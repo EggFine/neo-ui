@@ -27,19 +27,21 @@ use windows::Win32::UI::Shell::{
     NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GWLP_USERDATA, GetCursorPos, GetMessageW, GetSystemMetrics,
-    GetWindowLongPtrW, IsWindow, MF_CHECKED, MF_DISABLED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG,
-    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON,
-    SM_CYSMICON, SetForegroundWindow, SetMenuDefaultItem, SetWindowLongPtrW, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, UnregisterClassW,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_COPYDATA, WM_DESTROY,
-    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NCDESTROY, WM_NULL, WM_RBUTTONUP, WNDCLASSEXW,
+    AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+    DestroyMenu, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetCursorPos, GetMessageW,
+    GetSystemMetrics, GetWindowLongPtrW, IsWindow, MF_CHECKED, MF_DISABLED, MF_GRAYED,
+    MF_SEPARATOR, MF_STRING, MSG, MSGFLT_ALLOW, PostMessageW, PostQuitMessage, RegisterClassExW,
+    RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, SetMenuDefaultItem,
+    SetWindowLongPtrW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, UnregisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE,
+    WM_CONTEXTMENU, WM_COPYDATA, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NCDESTROY, WM_NULL,
+    WM_RBUTTONUP, WNDCLASSEXW,
 };
 use windows::core::{HSTRING, PCWSTR};
 
 use super::{TrayEvent, TrayMenuEntry, TrayMenuSpec, escape_win32_menu_label};
 use crate::identity::AppIdentity;
+use crate::ipc::win_claim::messages_from_less_privileged;
 use crate::ipc::{IpcEvent, MAX_IPC_PAYLOAD_BYTES, WM_DESKTOP_ACTIVATE};
 use crate::win_icon::{AppIcon, load_app_icon};
 
@@ -383,6 +385,15 @@ fn run_tray_message_loop(
     let taskbar_msg_name = HSTRING::from("TaskbarCreated");
     // SAFETY: Valid UTF-16 broadcast message name.
     let taskbar_created_msg = unsafe { RegisterWindowMessageW(&taskbar_msg_name) };
+    // When this instance runs elevated, let a launch without its rights still bring it
+    // forward, and Explorer still announce a new taskbar; `WM_COPYDATA` stays filtered.
+    for message in messages_from_less_privileged(taskbar_created_msg) {
+        // SAFETY: `hwnd` is our own live window; this only lets `message` reach it.
+        let allowed = unsafe { ChangeWindowMessageFilterEx(hwnd, message, MSGFLT_ALLOW, None) };
+        if let Err(err) = allowed {
+            tracing::debug!(%err, msg = message, "could not let a message through the UIPI filter");
+        }
+    }
 
     // SAFETY: `GetSystemMetrics` queries DPI-scaled tray small icon dimensions.
     let (sm_w, sm_h) = unsafe {

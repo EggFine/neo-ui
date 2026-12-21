@@ -18,8 +18,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
+use super::win_claim::{self, MutexClaim, classify_mutex_create, win32_error_of};
 use super::{IpcPayload, WM_DESKTOP_ACTIVATE};
 use crate::identity::AppIdentity;
+
+const _: () = assert!(
+    win_claim::ERROR_ACCESS_DENIED == windows::Win32::Foundation::ERROR_ACCESS_DENIED.0
+        && win_claim::ERROR_ALREADY_EXISTS == ERROR_ALREADY_EXISTS.0
+);
 
 pub(crate) enum WinClaimResult {
     Proceed(Option<WinMutexGuard>),
@@ -49,25 +55,39 @@ pub(crate) fn claim_single_instance(
 ) -> WinClaimResult {
     let mutex_name = HSTRING::from(identity.single_instance_mutex);
     // SAFETY: `mutex_name` is a valid NUL-terminated UTF-16 `HSTRING`.
-    let Ok(handle) = (unsafe { CreateMutexW(None, false, &mutex_name) }) else {
-        return WinClaimResult::Proceed(None);
+    let (handle, outcome) = match unsafe { CreateMutexW(None, false, &mutex_name) } {
+        // SAFETY: `GetLastError()` reads the calling thread's last-error slot immediately
+        // after `CreateMutexW`, which sets `ERROR_ALREADY_EXISTS` when the mutex was there.
+        Ok(handle) if !handle.is_invalid() => (Some(handle), Ok(unsafe { GetLastError() }.0)),
+        Ok(_) => (None, Err(0)),
+        // Refused (`ERROR_ACCESS_DENIED`) when an instance with more rights made it.
+        Err(err) => (None, Err(win32_error_of(err.code().0))),
     };
-    if handle.is_invalid() {
-        return WinClaimResult::Proceed(None);
+
+    match (classify_mutex_create(outcome), handle) {
+        (MutexClaim::First, Some(handle)) => WinClaimResult::Proceed(Some(WinMutexGuard(handle))),
+        (MutexClaim::AnotherRuns, handle) => {
+            // Another instance owns the mutex: wake its tray/IPC window (or its main window).
+            forward_to_existing_instance(identity, payload);
+            if let Some(handle) = handle {
+                // SAFETY: We hold a duplicate handle to the existing mutex; close it before exiting.
+                let _ = unsafe { CloseHandle(handle) };
+            }
+            WinClaimResult::AlreadyRunning
+        }
+        (claim, handle) => {
+            if let Some(handle) = handle {
+                // SAFETY: Our own handle from `CreateMutexW`, not kept.
+                let _ = unsafe { CloseHandle(handle) };
+            }
+            tracing::warn!(
+                ?claim,
+                ?outcome,
+                "could not claim the single-instance mutex; starting without single-instance protection"
+            );
+            WinClaimResult::Proceed(None)
+        }
     }
-
-    // SAFETY: `GetLastError()` reads the calling thread's last-error slot immediately after `CreateMutexW`.
-    let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-    if !already_exists {
-        return WinClaimResult::Proceed(Some(WinMutexGuard(handle)));
-    }
-
-    // Another instance owns the mutex: wake its hidden tray/IPC window (and fallback main window).
-    forward_to_existing_instance(identity, payload);
-
-    // SAFETY: We hold a duplicate handle to the existing mutex; close it before exiting.
-    let _ = unsafe { CloseHandle(handle) };
-    WinClaimResult::AlreadyRunning
 }
 
 fn forward_to_existing_instance(identity: &AppIdentity, payload: Option<&IpcPayload>) {
@@ -122,6 +142,11 @@ fn forward_to_existing_instance(identity: &AppIdentity, payload: Option<&IpcPayl
         }
 
         if !sent_copydata {
+            if payload.is_some_and(|p| p.copydata_tag != 0) {
+                // A running instance with more rights than this launch takes no data from
+                // it (see `win_claim`); it is still brought to the front.
+                tracing::info!("the running instance did not take the payload; activating it");
+            }
             // SAFETY: Posting custom `WM_DESKTOP_ACTIVATE` to the live IPC host HWND.
             let _ = unsafe { PostMessageW(Some(host_hwnd), WM_DESKTOP_ACTIVATE, WPARAM(0), LPARAM(0)) };
         }

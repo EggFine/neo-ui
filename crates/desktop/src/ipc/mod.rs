@@ -12,6 +12,8 @@
 pub mod unix;
 #[cfg(windows)]
 mod win32;
+#[cfg(any(windows, test))]
+pub(crate) mod win_claim;
 
 use std::collections::VecDeque;
 use std::path::Path;

@@ -36,8 +36,8 @@ use neo_look::{
 use super::{neo_setting_named, neo_setting_row, neo_setting_stacked};
 use crate::arrows::{Along, move_focus};
 use crate::{
-    Button, Choice, CollapsibleSection, Segmented, Switch, fields, keyboard_focus, separator,
-    slider,
+    Button, Choice, CollapsibleSection, RevealOrigin, Segmented, Switch, fields, keyboard_focus,
+    separator, slider,
 };
 
 /// Minimum measured content width (in rems) where setting labels and controls
@@ -148,30 +148,16 @@ pub fn neo_available_backdrop_kinds(
 
 /// Extracts the circular theme reveal origin from a [`ClickEvent`]. Returns
 /// `None` for keyboard activations so callers fall back to their default origin.
+/// [`RevealOrigin::from_click`] gives the origin itself.
 pub fn click_reveal_origin(click: &ClickEvent) -> Option<Point<Pixels>> {
-    if click.is_keyboard() {
-        None
-    } else {
-        Some(click.position())
-    }
+    RevealOrigin::from_click(click).point()
 }
 
 /// Resolves the circular theme reveal origin from the current pointer position
 /// when inside the window viewport, or `None` for keyboard activations.
+/// [`RevealOrigin::from_pointer`] gives the origin itself.
 pub fn pointer_reveal_origin(window: &Window) -> Option<Point<Pixels>> {
-    // A change made from the keyboard starts in the middle, not wherever the
-    // pointer was last left.
-    if window.last_input_was_keyboard() {
-        return None;
-    }
-    let pos = window.mouse_position();
-    let vp = window.viewport_size();
-    let inside = pos.x >= px(0.)
-        && pos.y >= px(0.)
-        && pos.x <= vp.width
-        && pos.y <= vp.height
-        && (pos.x > px(0.) || pos.y > px(0.));
-    inside.then_some(pos)
+    RevealOrigin::from_pointer(window).point()
 }
 
 /// Draws the miniature window preview of `look` using [`neo_look::sketch`],

@@ -59,6 +59,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   tag), beside `field()`, `field_set(legend)` and `Tag::secondary()`; and
   `Input::plain()`, a field with no frame of its own that takes its text
   style from what holds it, for text edited in place.
+- `RevealOrigin::from_click(&ClickEvent)` and
+  `RevealOrigin::from_pointer(&Window)`: the origin itself, where
+  `click_reveal_origin` and `pointer_reveal_origin` give its point (they
+  stay, and now call these).
 
 ### Changed
 

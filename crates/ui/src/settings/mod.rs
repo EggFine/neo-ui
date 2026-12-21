@@ -17,14 +17,7 @@ pub(crate) mod chrome;
 pub use crate::copy::Copied;
 pub use about::{About, AboutIcon, AboutLink, ChannelStyle, Contact, os_summary};
 pub use appearance::{
-    NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID, NeoAccentSelectCallback,
-    NeoAppearanceActionCallback, NeoAppearanceCallbacks, NeoAppearanceGroupWrapper,
-    NeoAppearanceState, NeoBackdropKindCallback, NeoLocaleSelectCallback, NeoModeSelectCallback,
-    NeoMotionSelectCallback, NeoScaleSelectCallback, NeoThemePreset, NeoThemeSelectCallback,
-    NeoToggleCallback, NeoToneSelectCallback, active_neo_theme_preset_id, click_reveal_origin,
-    find_neo_theme_preset, neo_available_backdrop_kinds, neo_theme_grid_columns,
-    neo_theme_preset_label, neo_theme_presets, neo_theme_presets_slice, pointer_reveal_origin,
-    render_neo_appearance, render_theme_sketch_preview,
+    Appearance, Picked, ThemeSketch, WIDE_REMS, backdrop_kinds, theme_label,
 };
 pub use chrome::{
     NEO_SETTINGS_SIDEBAR_WIDTH, NeoClickCallback, NeoNavSelectCallback, NeoSettingsHeader,

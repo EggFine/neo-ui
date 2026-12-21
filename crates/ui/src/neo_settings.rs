@@ -13,19 +13,21 @@ pub use crate::settings::about::{
     NeoAboutIcon, NeoAboutLink, NeoAboutProduct, NeoAboutSectionWrapper, NeoContact,
     fallback_os_summary, render_neo_about,
 };
+pub use crate::settings::appearance::compat::{
+    NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID, NeoAccentSelectCallback,
+    NeoAppearanceActionCallback, NeoAppearanceCallbacks, NeoAppearanceGroupWrapper,
+    NeoAppearanceState, NeoBackdropKindCallback, NeoLocaleSelectCallback, NeoModeSelectCallback,
+    NeoMotionSelectCallback, NeoScaleSelectCallback, NeoThemePreset, NeoThemeSelectCallback,
+    NeoToggleCallback, NeoToneSelectCallback, active_neo_theme_preset_id, click_reveal_origin,
+    find_neo_theme_preset, neo_available_backdrop_kinds, neo_theme_grid_columns,
+    neo_theme_preset_label, neo_theme_presets, neo_theme_presets_slice, pointer_reveal_origin,
+    render_neo_appearance, render_theme_sketch_preview,
+};
 pub use crate::settings::{
-    NEO_SETTINGS_SIDEBAR_WIDTH, NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID,
-    NeoAccentSelectCallback, NeoAppearanceActionCallback, NeoAppearanceCallbacks,
-    NeoAppearanceGroupWrapper, NeoAppearanceState, NeoBackdropKindCallback, NeoClickCallback,
-    NeoLocaleSelectCallback, NeoModeSelectCallback, NeoMotionSelectCallback, NeoNavSelectCallback,
-    NeoScaleSelectCallback, NeoSettingsHeader, NeoSettingsNavItem, NeoSettingsSidebar,
-    NeoThemePreset, NeoThemeSelectCallback, NeoToggleCallback, NeoToneSelectCallback,
-    active_neo_theme_preset_id, click_reveal_origin, find_neo_theme_preset,
-    neo_available_backdrop_kinds, neo_chrome_row, neo_chrome_row_state, neo_setting_named,
-    neo_setting_row, neo_setting_stacked, neo_theme_grid_columns, neo_theme_preset_label,
-    neo_theme_presets, neo_theme_presets_slice, pointer_reveal_origin, render_neo_appearance,
-    render_settings_header, render_settings_sidebar, render_theme_sketch_preview,
-    settings_search_placeholder,
+    NEO_SETTINGS_SIDEBAR_WIDTH, NeoClickCallback, NeoNavSelectCallback, NeoSettingsHeader,
+    NeoSettingsNavItem, NeoSettingsSidebar, neo_chrome_row, neo_chrome_row_state,
+    neo_setting_named, neo_setting_row, neo_setting_stacked, render_settings_header,
+    render_settings_sidebar, settings_search_placeholder,
 };
 
 use gpui_kit::SharedString;
@@ -52,7 +54,7 @@ pub mod about {
 
 /// The 0.1 path of the Appearance page.
 pub mod appearance {
-    pub use crate::settings::appearance::{
+    pub use crate::settings::appearance::compat::{
         NEO_SETTINGS_WIDE_REMS, NEO_THEME_CUSTOM_ID, NeoAccentSelectCallback,
         NeoAppearanceActionCallback, NeoAppearanceCallbacks, NeoAppearanceGroupWrapper,
         NeoAppearanceState, NeoBackdropKindCallback, NeoLocaleSelectCallback,

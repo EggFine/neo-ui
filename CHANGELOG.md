@@ -113,9 +113,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `PopoverPanel`, handed to `Popover::content`: `dismiss(window, cx)` closes
   the panel as Escape does.
 - `ContextMenuArea`, what `context_menu` returns (see Changed).
-- `NeoAppearanceCallbacks::on_backdrop_strength_change` and
-  `on_backdrop_blur_change` (`&u8`): the appearance page draws the backdrop
-  sliders itself, at the strength and blur its state holds.
+- `on_backdrop_strength_change` and `on_backdrop_blur_change` (`&u8`) on
+  the Appearance page: it draws the backdrop sliders itself, at the
+  strength and blur it is given.
 - `ColourPicker::with_alpha(alpha)`: a strip for how opaque the colour is,
   over a chequered ground, and a field for it in per cent; the hex field
   takes eight digits (`RRGGBBAA`). `alpha()`, `show_alpha` and the
@@ -219,6 +219,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     url)` take any `SharedString` id, not only a `&'static str`; the icon is
     any `Into<AboutIcon>` (an `Arc<Image>` as it is). `AboutIcon`,
     `ChannelStyle` and `os_summary()`.
+  - `settings::Appearance::new(look)`, with a setter for each field of
+    `NeoAppearanceState` and each callback of `NeoAppearanceCallbacks`.
+    The theme, mode, accent and tone are handed `&Picked<T> { value,
+    origin }`, the origin a `RevealOrigin` (the theme by its id as a
+    `SharedString`); the backdrop kind, scale and motion `&T`, the language
+    `&SharedString` and following the system `&bool`. `wrap_group` is
+    `wrap_section`, as on `About`. `ThemeSketch::new(&look)` draws a theme
+    card's miniature window; `WIDE_REMS`, `backdrop_kinds` and
+    `theme_label` take the `Neo` names' places.
 - `Button`, `SearchField`, the channel pill, the hero banner and the
   metrics show neo-ui's `Tooltip`, which comes in as neo-ui's tooltips do;
   `Button` and `SearchField` turn neo-ui's `Spinner` at work, which a screen
@@ -245,14 +254,25 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `NeoAboutChannelStyle`, `fallback_os_summary` (`os_summary`), and the
   callback aliases `NeoAboutActionCallback`, `NeoAboutCopyObserver` and
   `NeoAboutSectionWrapper`; `website_host` is neo-ui's own.
+  `NeoAppearanceState`, `NeoAppearanceCallbacks` and `render_neo_appearance`
+  (`Appearance`), their callback aliases (`NeoThemeSelectCallback`…),
+  `render_theme_sketch_preview` (`ThemeSketch`), `NEO_SETTINGS_WIDE_REMS`,
+  `neo_available_backdrop_kinds` and `neo_theme_preset_label`. The theme
+  catalog's re-wraps give way to neo-look's own: `NeoThemePreset`,
+  `NEO_THEME_CUSTOM_ID`, `neo_theme_presets`, `neo_theme_presets_slice`,
+  `find_neo_theme_preset` and `active_neo_theme_preset_id` (`ThemePreset`,
+  `THEME_PRESET_CUSTOM`, `theme_presets`, `find_theme_preset`,
+  `active_theme_preset_id`). `click_reveal_origin` and
+  `pointer_reveal_origin` give way to `RevealOrigin::from_click` and
+  `from_pointer`; `neo_theme_grid_columns` is neo-ui's own.
 - `select`, `select_small` and `select_compact`, over the kit's
   `SelectState`: use `Select::new(id, options)`, with
   `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`.
 - `slider`, over the kit's `SliderState`: use `Slider::new(id, value)`, or
   `ZoomControl` for a zoom.
 - `NeoAppearanceState::backdrop_strength_slider` and `backdrop_blur_slider`,
-  and their fields: use `NeoAppearanceCallbacks::on_backdrop_strength_change`
-  and `on_backdrop_blur_change`.
+  and their fields: use `Appearance::on_backdrop_strength_change` and
+  `on_backdrop_blur_change`.
 
 Deprecated items go in 0.3.
 
@@ -313,7 +333,7 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `Popover::content(\|state: &mut PopoverState, window, cx\| .. state.dismiss(window, cx) ..)` | `Popover::content(\|panel: &PopoverPanel, window, cx\| { let panel = panel.clone(); .. panel.dismiss(window, cx) .. })` |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (deprecated) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`; `placeholder`, `searchable`, `menu_width`, `disabled` and `accessibility_label` as before |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (deprecated) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)`; a zoom slider with 100% in its middle is `ZoomControl` |
-| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `NeoAppearanceCallbacks::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
+| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `Appearance::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
 | `neo_chrome::render_neo_titlebar(NeoTitlebarProps::new(name, icon).is_dark(dark)…, NeoTitlebarCallbacks::new().on_back(f)…, window, cx)` (deprecated) | `chrome::Titlebar::new(name, icon)….on_back(f)…`, an element: `.child(Titlebar::new(..))`; drop `.is_dark(..)`, which the bar reads from the theme |
 | `NeoTitlebarCallbacks::on_toggle_dark(\|at: Option<Point<Pixels>>, window, cx\| ..)` (deprecated) | `Titlebar::on_toggle_dark(\|origin: &RevealOrigin, window, cx\| ..)`; `RevealOrigin::from_point(at)` was the usual first line |
 | `.channel_badge(Some(badge))`, `.channel_element(element)`, `.extra_right(vec![a, b])` | `.channel_badge(badge)`, `.channel(element)`, `.push_right(a).push_right(b)` |
@@ -324,6 +344,13 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `NeoAboutActions::on_copy(\|id: &str, value: &str, window, cx\| ..)` | `About::on_copied(\|copied: &Copied, window, cx\| ..)`, with `copied.id` and `copied.value` |
 | `NeoContact::new(id, label, value)`, `NeoAboutLink::new(id, label, url)`, `NeoContact { id: "copy-chat", .. }` | `settings::Contact::new(id, label, value)`, `settings::AboutLink::new(id, label, url)`; their fields are neo-ui's own now |
 | `NeoAboutIcon`, `NeoAboutChannelStyle`, `fallback_os_summary()` | `settings::AboutIcon`, `settings::ChannelStyle`, `settings::os_summary()` |
+| `neo_settings::render_neo_appearance(NeoAppearanceState::new(look)…, NeoAppearanceCallbacks::new()…, window, cx)` (deprecated) | `settings::Appearance::new(look)…`, an element, with the callbacks' setters on it |
+| `.on_select_theme(\|id: &str, at: Option<Point<Pixels>>, window, cx\| ..)`, and the same `(value, at)` for `on_select_mode`, `on_select_accent`, `on_select_tone` | `.on_select_theme(\|picked: &Picked<SharedString>, window, cx\| ..)` with `picked.value` and `picked.origin` (a `RevealOrigin`: `RevealOrigin::from_point(at)` was the usual first line); `Picked<Mode>`, `Picked<Accent>`, `Picked<Tone>` |
+| `.on_select_backdrop_kind(\|kind: BackdropKind, ..\|)`, `on_select_scale(Scale)`, `on_select_motion(Motion)`, `on_toggle_follow_system(bool)`, `on_select_locale(\|tag: &'static str, ..\|)` | the same names, handed `&BackdropKind`, `&Scale`, `&Motion`, `&bool` and `&SharedString` |
+| `NeoAppearanceCallbacks::wrap_group(f)` | `Appearance::wrap_section(f)` |
+| `render_theme_sketch_preview(&look)` | `settings::ThemeSketch::new(&look)`, an element |
+| `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`, `neo_theme_presets()`, `neo_theme_presets_slice()`, `find_neo_theme_preset(id)`, `active_neo_theme_preset_id(&look)`, `neo_theme_preset_label(&preset)` | `neo_look::ThemePreset`, `neo_look::THEME_PRESET_CUSTOM`, `neo_look::theme_presets().to_vec()`, `neo_look::theme_presets()`, `neo_look::find_theme_preset(id).copied()`, `neo_look::active_theme_preset_id(&look)`, `settings::theme_label(&preset)` |
+| `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds(..)`, `click_reveal_origin(click)`, `pointer_reveal_origin(window)` | `settings::WIDE_REMS`, `settings::backdrop_kinds(..)`, `RevealOrigin::from_click(click)`, `RevealOrigin::from_pointer(window)` (the origin, not its point) |
 
 ## [0.1.1] - 2026-12-21
 

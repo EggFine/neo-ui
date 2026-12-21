@@ -346,13 +346,13 @@ grid:
     en: "%{rows}R × %{cols}C"
     zh-CN: "%{rows} 行 × %{cols} 列"
   formula_bar:
-    en: Cell Contents
+    en: Cell contents
     zh-CN: 单元格内容
   name_box:
-    en: Name Box
+    en: Name box
     zh-CN: 名称框
   formula:
-    en: Formula Bar
+    en: Formula bar
     zh-CN: 编辑栏
   cancel:
     en: Cancel
@@ -361,7 +361,7 @@ grid:
     en: Enter
     zh-CN: 输入
   insert_function:
-    en: Insert Function
+    en: Insert function
     zh-CN: 插入函数
   expand:
     en: Expand Formula Bar

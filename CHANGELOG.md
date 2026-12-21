@@ -75,6 +75,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` and
   `ThemePreset::custom(id, i18n_key)`, both `const fn`, for an app's own
   theme catalog; `DEFAULT_THEME_PRESETS` is built with them.
+- Setters for the configuration that had none: `UrlPolicy::with_allow_http`,
+  `with_allow_non_standard_ports`, `with_allow_public_ip_literals` and
+  `with_max_url_len`; `ImageDecodeLimits::with_max_input_bytes`,
+  `with_max_width`, `with_max_height` and `with_max_alloc_bytes` (all
+  `const fn`); `EventBatch::new(events)` and `with_dropped_since_last(n)`,
+  to hand a batch handler a batch in a test; `NeoThemeDocument::new(name,
+  spec)`; and `IpcPayload::copydata_tag()`, `copydata_bytes()` and
+  `unix_line()`.
 - `NeoContact::new(id, label, value)`, with `copy_tip` ("Copy" until set),
   and `NeoAboutLink::new(id, label, url)`; the gallery's About sample uses
   the second.
@@ -301,7 +309,33 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `--strict-no-kit-in-api` lets a signature name a kit type neo-ui
   re-exports under a path of its own (such as `neo_ui::input::InputState`),
   also checks for `PopupMenu`, `PopupMenuItem`, `ContextMenu`, `DialogId`
-  and `Notification`, and allows only deprecated shims on its list.
+  and `Notification`, and allows only deprecated shims on its list. It
+  reads the `pub` fields of public structs, the variants of public enums,
+  the items of public traits and `pub type`, `const` and `static` too, and
+  knows a kit type by the name a file imports it as (the kit's `Button` as
+  `BaseButton`) or by its path; neo-ui may not re-export the kit's menus,
+  dialog ids, popover state or notifications.
+- **Breaking:** the configuration, error and event types of the other
+  crates are `#[non_exhaustive]`, so a field or variant added later breaks
+  nothing (see Migrating to 0.2). Outside their crate they are built with
+  their constructors and setters, no longer with a struct literal or
+  `..Default::default()`; their fields are still read and set, and a
+  `match` over one of the enums needs a `_` arm:
+  - neo-desktop: `AppIdentity`, `CrashConfig`, `DesktopShortcutSpec`,
+    `DesktopShortcutReport`, `TrayMenuSpec` and `WindowPlacement`;
+    `IpcEvent`, `TrayEvent` and `MacOsShortcutKind`. `IpcPayload`'s fields
+    are private, read with `copydata_tag()`, `copydata_bytes()` and
+    `unix_line()`, so that no payload skips the checks of `new` and
+    `with_unix_line`. `ipc::unix::UnixSocketPathQuery` and
+    `resolve_socket_path_from` are no longer public.
+  - neo-winres: `WinResConfig`.
+  - neo-media: `HttpImageCacheConfig`, `UrlPolicy` and `ImageDecodeLimits`;
+    `UrlValidationError`, `ImageDecodeError` and `ReadBoundedError`.
+  - neo-runtime: `EventPumpConfig` and `EventBatch`; `PushError`.
+  - neo-look: `ThemePreset`, `ThemeSpec` and `NeoThemeDocument`;
+    `ThemeFileError`. The choice enums (`Mode`, `Accent`, `Tone`…) stay
+    exhaustive.
+  - neo-ui: `StateVariant`, `PageTabsVariant` and `ChannelStyle`.
 
 ### Deprecated
 
@@ -462,6 +496,18 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `.with_variant(PageTabsVariant::Compact)`, `EmptyState::with_variant(..)`, `ErrorState::with_variant(..)` (deprecated) | `.variant(PageTabsVariant::Compact)`, `.variant(..)` |
 | `PageTabs::on_select(\|ix: usize, window, cx\| ..)` (deprecated) | `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
 | `LoadErrorState::new(title)`, `Dialog::width(w)` (deprecated) | `ErrorState::new(title)`, `Dialog::w(w)` |
+| `AppIdentity { app_id: "com.example.notes", slug: "notes", display_name: "Example Notes", short_name: "Notes", .. }` | `AppIdentity::new("com.example.notes", "notes", "Example Notes").with_short_name("Notes")…`, all `const fn`; an empty mutex or socket name is made from the identity |
+| `CrashConfig { short_name, full_name, version, dialog_title, log_path }` | `CrashConfig::for_identity(&identity, version).with_dialog_title(title).with_log_path(path)`; set another field on what it returns |
+| `DesktopShortcutSpec { id, display_name, exe_path, args, .. }` | `DesktopShortcutSpec::new(id, display_name, exe_path).with_args(args)…`, a `with_*` setter for each field |
+| `TrayMenuSpec { tooltip, entries }` | `TrayMenuSpec::new(tooltip, entries)` |
+| `WindowPlacement { width: 900.0, ..Default::default() }`, `HttpImageCacheConfig { disk_cache_dir: Some(dir), ..Default::default() }` | `let mut placement = WindowPlacement::default(); placement.width = 900.0;`, and the same for `HttpImageCacheConfig` |
+| `payload.copydata_tag`, `payload.copydata_bytes`, `payload.unix_line` (`IpcPayload`) | `payload.copydata_tag()`, `payload.copydata_bytes()`, `payload.unix_line()` (a slice) |
+| `neo_desktop::ipc::unix::UnixSocketPathQuery`, `resolve_socket_path_from(&query)` | none: `claim_single_instance` finds the socket from the `AppIdentity` |
+| `WinResConfig { bin_name, assembly_name, .. }` | `WinResConfig::new(bin_name, assembly_name, product_name, file_description).with_icon_path(path)…`; set `internal_name` or `original_filename` on what it returns |
+| `UrlPolicy { allow_http: false, ..UrlPolicy::standard() }`, `ImageDecodeLimits { max_width: 512, ..ImageDecodeLimits::icon() }` | `UrlPolicy::standard().with_allow_http(false)`, `ImageDecodeLimits::icon().with_max_width(512)`, `const fn` both |
+| `EventPumpConfig { capacity, max_batch }`, `EventBatch { events, dropped_since_last }` | `EventPumpConfig::new(capacity, max_batch)`, `EventBatch::new(events).with_dropped_since_last(dropped)` |
+| `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
+| a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
 
 ## [0.1.1] - 2026-12-21
 

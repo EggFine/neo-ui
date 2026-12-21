@@ -4566,6 +4566,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "image",
+ "neo-i18n",
  "neo-runtime",
  "parking_lot",
  "raw-window-handle",

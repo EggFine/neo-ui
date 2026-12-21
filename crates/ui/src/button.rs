@@ -214,6 +214,9 @@ impl InteractiveElement for Button {
     }
 }
 
+/// Its accessibility properties beyond its name, such as `aria_selected`.
+impl StatefulInteractiveElement for Button {}
+
 /// `.dropdown_menu(...)`: the kit's menu, opened by this button.
 impl DropdownMenu for Button {}
 

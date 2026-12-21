@@ -94,6 +94,11 @@ pub struct Gallery {
     pub(crate) warm: bool,
     pub(crate) demo_fold: SidebarFold,
     pub(crate) demo_folded: bool,
+    pub(crate) ribbon_tab: SharedString,
+    pub(crate) ribbon_folded: bool,
+    pub(crate) ribbon_in_table: bool,
+    pub(crate) ribbon_said: SharedString,
+    pub(crate) ribbon_style: SharedString,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -198,6 +203,11 @@ impl Gallery {
             warm: false,
             demo_fold: SidebarFold::new(rems(9.), rems(2.75)),
             demo_folded: false,
+            ribbon_tab: "home".into(),
+            ribbon_folded: false,
+            ribbon_in_table: false,
+            ribbon_said: SharedString::default(),
+            ribbon_style: "正文".into(),
             _subscriptions: subscriptions,
         }
     }

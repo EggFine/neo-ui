@@ -15,7 +15,10 @@
 //! editor's, leaves out the fold and history buttons
 //! ([`NeoTitlebarProps::navigation`]), shows what it is about in the middle
 //! instead of the search pill ([`NeoTitlebarProps::center`]), and may leave
-//! out the light/dark button ([`NeoTitlebarProps::mode_toggle`]).
+//! out the light/dark button ([`NeoTitlebarProps::mode_toggle`]). Such a
+//! window may put its quick commands after its name
+//! ([`NeoTitlebarProps::push_left`]), as Word puts save, undo and redo; the
+//! name in the middle then gives up room before they do.
 
 use std::rc::Rc;
 
@@ -94,6 +97,8 @@ pub struct NeoTitlebarProps {
     pub controls_disabled: bool,
     pub history: NeoTitlebarHistory,
     pub is_dark: bool,
+    /// Quick commands after the app's name, such as save, undo and redo.
+    pub extra_left: Vec<AnyElement>,
     pub extra_right: Vec<AnyElement>,
     /// Whether the sidebar fold and the back and forward buttons show.
     pub navigation: bool,
@@ -116,6 +121,7 @@ impl NeoTitlebarProps {
             controls_disabled: false,
             history: NeoTitlebarHistory::default(),
             is_dark: false,
+            extra_left: Vec::new(),
             extra_right: Vec::new(),
             navigation: true,
             center: None,
@@ -162,6 +168,13 @@ impl NeoTitlebarProps {
 
     pub fn is_dark(mut self, is_dark: bool) -> Self {
         self.is_dark = is_dark;
+        self
+    }
+
+    /// Puts `element` after the app's name (and its channel), before the
+    /// sidebar and history buttons: a quick command such as save or undo.
+    pub fn push_left(mut self, element: impl IntoElement) -> Self {
+        self.extra_left.push(element.into_any_element());
         self
     }
 
@@ -434,12 +447,22 @@ pub fn render_neo_titlebar(
         });
 
     let is_mac = cx.platform_info().is_mac();
+    // A document window's name in the middle shrinks, and truncates, before
+    // the commands at either side are cut off.
+    let document = props.center.is_some();
+    let quick = (!props.extra_left.is_empty()).then(|| {
+        keeps_the_press(h_flex())
+            .flex_shrink_0()
+            .items_center()
+            .gap(rems(0.125))
+            .children(props.extra_left)
+    });
 
     let left = h_flex()
         .flex_1()
         .flex_basis(if is_mac { rems(4.5) } else { NEO_TITLEBAR_CAPTIONS_WIDTH })
         .h_full()
-        .min_w_0()
+        .when(!document, |row| row.min_w_0())
         .items_center()
         .gap_1()
         .map(|row| {
@@ -470,6 +493,7 @@ pub fn render_neo_titlebar(
             )
         })
         .children(channel_pill)
+        .children(quick)
         .when(navigation, |row| {
             row.child(
                 keeps_the_press(h_flex())
@@ -545,7 +569,7 @@ pub fn render_neo_titlebar(
     let middle = match props.center {
         Some(center) => h_flex()
             .w(search_width)
-            .flex_shrink_0()
+            .flex_shrink(1.)
             .min_w_0()
             .justify_center()
             .child(center)
@@ -575,7 +599,7 @@ pub fn render_neo_titlebar(
 
     let right = h_flex()
         .flex_1()
-        .min_w_0()
+        .when(!document, |row| row.min_w_0())
         .h_full()
         .justify_end()
         .child(
@@ -736,6 +760,31 @@ mod shape {
         document: bool,
     }
 
+    /// A document window's title bar with quick commands after its name.
+    struct QuickBar;
+
+    impl Render for QuickBar {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let props = NeoTitlebarProps::new("App", div().size_4())
+                .navigation(false)
+                .mode_toggle(false)
+                .center(
+                    div()
+                        .id("document-name")
+                        .test_support()
+                        .min_w_0()
+                        .truncate()
+                        .child("一份名字很长很长很长很长很长很长的报告.docx"),
+                )
+                .push_left(crate::Button::new("quick-save").ghost().label("保存"))
+                .push_left(crate::Button::new("quick-undo").ghost().label("撤销"))
+                .push_right(crate::Button::new("search").ghost().label("搜索"));
+            div()
+                .w_full()
+                .child(render_neo_titlebar(props, NeoTitlebarCallbacks::new(), window, cx))
+        }
+    }
+
     impl Render for Bar {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let props = NeoTitlebarProps::new("App", div().size_4());
@@ -808,6 +857,44 @@ mod shape {
                 assert!(window.try_find(id).is_none(), "{id} is left out");
             }
             assert!(window.try_find("document-name").is_some());
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn quick_commands_keep_their_room_when_the_window_narrows(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(120.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| QuickBar),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let save = window.find("quick-save").bounds();
+            let undo = window.find("quick-undo").bounds();
+            let search = window.find("search").bounds();
+            let name = window.find("document-name").bounds();
+            // In order, none cut off: the name gave up its room instead.
+            assert!(save.right() <= undo.left());
+            assert!(undo.right() <= name.left());
+            assert!(name.right() <= search.left());
+            assert!(search.size.width > px(0.));
+            assert!(window.viewport_size().width >= search.right());
         })
         .expect("window is open");
     }

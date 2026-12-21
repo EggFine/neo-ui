@@ -32,6 +32,7 @@ pub enum Page {
     Form,
     Containers,
     Headers,
+    Ribbon,
     Metrics,
     About,
 }
@@ -76,7 +77,7 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "shell",
-        pages: &[Page::Headers, Page::Metrics, Page::About],
+        pages: &[Page::Headers, Page::Ribbon, Page::Metrics, Page::About],
     },
 ];
 
@@ -109,6 +110,7 @@ impl Page {
             Page::Form => "form",
             Page::Containers => "containers",
             Page::Headers => "headers",
+            Page::Ribbon => "ribbon",
             Page::Metrics => "metrics",
             Page::About => "about",
         }
@@ -140,6 +142,7 @@ impl Page {
             Page::Form => Lucide::ListChecks,
             Page::Containers => Lucide::Boxes,
             Page::Headers => Lucide::LayoutGrid,
+            Page::Ribbon => Lucide::PanelTop,
             Page::Metrics => Lucide::Activity,
             Page::About => Lucide::Info,
         }
@@ -195,6 +198,9 @@ impl Page {
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
             Page::Headers => {
                 "use neo_ui::neo_chrome::{\n    NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,\n    render_neo_entity_header, render_neo_hero_banner, render_open_section_header,\n};"
+            }
+            Page::Ribbon => {
+                "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};"
             }
             Page::Metrics => {
                 "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"

@@ -213,6 +213,13 @@ page:
     summary:
       en: The top of a detail page, a welcome banner and the heading over a section.
       zh-CN: 详情页的页头、欢迎横幅和区块标题。
+  ribbon:
+    title:
+      en: Ribbon
+      zh-CN: 功能区
+    summary:
+      en: A document window's commands in tabs and named groups, as Word has them, folding to fit a narrow window.
+      zh-CN: 文档窗口的命令，像 Word 那样分在选项卡和带名字的分组里；窗口变窄时分组折叠起来。
   metrics:
     title:
       en: Metrics and tasks
@@ -551,6 +558,34 @@ sample:
     note:
       en: The top of a detail page, with its status, version and actions.
       zh-CN: 详情页顶部，带状态、版本和操作按钮。
+  ribbon_tabs:
+    title:
+      en: Tabs, groups and folding
+      zh-CN: 选项卡、分组和折叠
+    note:
+      en: The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+      zh-CN: “文件”执行自己的命令；上下文选项卡只在用得上时出现，用强调色。双击选项卡把功能区折叠到只剩选项卡，再单击一个就临时显示它的命令。
+  ribbon_narrow:
+    title:
+      en: In a narrow window
+      zh-CN: 窗口变窄时
+    note:
+      en: Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
+      zh-CN: 放不下的分组折叠成以组名命名的按钮，从最后一组开始；点开按钮，里面是同样的命令。
+  ribbon_buttons:
+    title:
+      en: Large and split buttons
+      zh-CN: 大按钮和拆分按钮
+    note:
+      en: A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+      zh-CN: 大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。
+  ribbon_gallery:
+    title:
+      en: Gallery
+      zh-CN: 样式库
+    note:
+      en: A row of choices with the current one marked; the button at its end shows them all.
+      zh-CN: 一排可选的块，当前的那个有标记；末端的按钮展开全部。
   hero_banner:
     title:
       en: Hero banner

@@ -137,3 +137,14 @@ neo_chrome:
       en: Close
       zh-CN: 关闭
 
+
+ribbon:
+  collapse:
+    en: Collapse the ribbon
+    zh-CN: 折叠功能区
+  pin:
+    en: Pin the ribbon
+    zh-CN: 固定功能区
+  more:
+    en: More
+    zh-CN: 其他

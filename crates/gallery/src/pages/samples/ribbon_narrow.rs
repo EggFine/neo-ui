@@ -1,0 +1,27 @@
+div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
+    Ribbon::new("narrow-ribbon")
+        .tab(RibbonTab::new("home", "开始"))
+        .selected("home")
+        .group(
+            RibbonGroup::new("clipboard", "剪贴板")
+                .icon(IconName::Clipboard)
+                .child(RibbonButton::new("narrow-paste", IconName::ClipboardPaste, "粘贴")),
+        )
+        .group(
+            RibbonGroup::new("font", "字体").icon(IconName::Type).child(
+                ribbon_rows()
+                    .child(ribbon_row().child(div().w(rems(9.)).child(neo_ui::select_small(&self.fruit, cx))))
+                    .child(
+                        ribbon_row()
+                            .child(Button::new("narrow-bold").ghost().xsmall().icon(IconName::Bold).tooltip("加粗"))
+                            .child(Button::new("narrow-italic").ghost().xsmall().icon(IconName::Italic).tooltip("倾斜")),
+                    ),
+            ),
+        )
+        .group(
+            RibbonGroup::new("editing", "编辑")
+                .icon(IconName::Search)
+                .child(RibbonButton::new("narrow-find", IconName::Search, "查找"))
+                .child(RibbonButton::new("narrow-replace", IconName::Replace, "替换")),
+        ),
+)

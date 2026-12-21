@@ -59,6 +59,25 @@ pub const CONTROL_SM: Rems = Rems(2.);
 pub const CONTROL: Rems = Rems(2.25);
 pub const CONTROL_LG: Rems = Rems(2.5);
 
+/// A ribbon, the band of commands across the top of a document window: its
+/// row of tabs; one row of a group's small controls (an `xs` control's
+/// height) and the gap between two rows; a group's body, two rows high,
+/// which a large button fills; the line under it that names the group.
+pub const RIBBON_TAB: Rems = Rems(2.);
+pub const RIBBON_ROW: Rems = CONTROL_XS;
+pub const RIBBON_ROW_GAP: Rems = Rems(0.25);
+pub const RIBBON_BODY: Rems = Rems(3.75);
+pub const RIBBON_LABEL: Rems = Rems(1.25);
+/// A large ribbon button's icon, and how narrow such a button gets.
+pub const RIBBON_ICON: Rems = Rems(1.5);
+pub const RIBBON_LARGE_MIN: Rems = Rems(3.);
+/// How wide one choice of a ribbon gallery is.
+pub const RIBBON_TILE: Rems = Rems(4.5);
+/// How wide an arrow beside a button is (a split button's, a gallery's
+/// "more"), and how large the launcher at the end of a group's name is.
+pub const RIBBON_ARROW: Rems = Rems(0.875);
+pub const RIBBON_LAUNCHER: Rems = Rems(1.);
+
 /// The web interface's four speeds (`--motion-fast`, `--motion-base`,
 /// `--motion-slow`, `--motion-slower`): a colour under the pointer; something
 /// small that moves; something that slides in or fills; a large-surface moment.

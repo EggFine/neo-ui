@@ -29,6 +29,7 @@ mod overlay_motion;
 mod page_tabs;
 mod progress;
 mod reveal;
+pub mod ribbon;
 mod save_bar;
 mod scroll;
 mod search_field;

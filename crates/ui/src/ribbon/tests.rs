@@ -1,0 +1,531 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The ribbon driven as a person drives it: tabs, the application tab,
+//! folding, groups folding on a narrow window, launchers and names.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Pixels,
+    Render, SharedString, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px,
+    size,
+};
+use neo_look::{Look, Motion};
+
+use super::{
+    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup, RibbonSplitButton,
+    RibbonTab, ribbon_row, ribbon_rows,
+};
+use crate::Button;
+
+/// A window with a ribbon, and what its commands did.
+struct Harness {
+    tab: SharedString,
+    collapsed: bool,
+    in_table: bool,
+    app_clicks: usize,
+    launched: usize,
+    style: SharedString,
+    ran: Vec<&'static str>,
+}
+
+impl Harness {
+    fn new() -> Self {
+        Harness {
+            tab: "home".into(),
+            collapsed: false,
+            in_table: false,
+            app_clicks: 0,
+            launched: 0,
+            style: "normal".into(),
+            ran: Vec::new(),
+        }
+    }
+}
+
+fn command(
+    id: &'static str,
+    cx: &mut Context<Harness>,
+) -> impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut gpui_kit::App) + 'static {
+    cx.listener(move |this, _, _, cx| {
+        this.ran.push(id);
+        cx.notify();
+    })
+}
+
+fn small(id: &'static str, label: &'static str, cx: &mut Context<Harness>) -> Button {
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .icon(IconName::Square)
+        .accessibility_label(label)
+        .tooltip(label)
+        .on_click(command(id, cx))
+}
+
+impl Harness {
+    fn home(&self, cx: &mut Context<Self>) -> Vec<RibbonGroup> {
+        let styles = [
+            "normal", "title", "heading1", "heading2", "heading3", "quote",
+        ];
+        vec![
+            RibbonGroup::new("clipboard", "剪贴板")
+                .icon(IconName::Clipboard)
+                .child(
+                    RibbonButton::new("paste", IconName::Clipboard, "粘贴")
+                        .on_click(command("paste", cx)),
+                )
+                .child(
+                    ribbon_rows()
+                        .child(ribbon_row().child(small("cut", "剪切", cx)))
+                        .child(ribbon_row().child(small("copy", "复制", cx))),
+                ),
+            RibbonGroup::new("font", "字体").icon(IconName::Type).child(
+                ribbon_rows()
+                    .child(ribbon_row().child(div().w(px(180.)).h(px(20.))))
+                    .child(
+                        ribbon_row()
+                            .child(small("bold", "加粗", cx))
+                            .child(small("italic", "倾斜", cx))
+                            .child(
+                                RibbonSplitButton::new("color", IconName::Baseline, "字体颜色")
+                                    .arrow_label("字体颜色选项")
+                                    .on_click(command("color", cx))
+                                    .menu(|menu, _, _| menu.label("红色")),
+                            ),
+                    ),
+            ),
+            RibbonGroup::new("paragraph", "段落")
+                .icon(IconName::Pilcrow)
+                .launcher(
+                    "段落设置",
+                    cx.listener(|this, _, _, cx| {
+                        this.launched += 1;
+                        cx.notify();
+                    }),
+                )
+                .child(
+                    ribbon_rows()
+                        .child(ribbon_row().child(small("bullets", "项目符号", cx)))
+                        .child(ribbon_row().child(small("align-left", "左对齐", cx))),
+                ),
+            RibbonGroup::new("styles", "样式")
+                .icon(IconName::Palette)
+                .child(
+                    RibbonGallery::new("styles-gallery", "样式")
+                        .visible(3)
+                        .items(styles.map(|id| RibbonGalleryItem::new(id, id)))
+                        .selected(Some(self.style.clone()))
+                        .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                            this.style = id.clone();
+                            cx.notify();
+                        })),
+                ),
+            RibbonGroup::new("editing", "编辑")
+                .icon(IconName::Search)
+                .child(
+                    RibbonButton::new("find", IconName::Search, "查找")
+                        .on_click(command("find", cx)),
+                ),
+        ]
+    }
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let groups = match self.tab.as_ref() {
+            "home" => self.home(cx),
+            "insert" => vec![
+                RibbonGroup::new("pages", "页面").child(
+                    RibbonButton::new("page-break", IconName::File, "分页")
+                        .on_click(command("page-break", cx)),
+                ),
+            ],
+            _ => vec![
+                RibbonGroup::new("rows", "行和列").child(
+                    RibbonButton::new("insert-above", IconName::ArrowUp, "在上方插入")
+                        .on_click(command("insert-above", cx)),
+                ),
+            ],
+        };
+        div().size_full().child(
+            Ribbon::new("ribbon")
+                .tab(RibbonTab::app("file", "文件"))
+                .tab(RibbonTab::new("home", "开始"))
+                .tab(RibbonTab::new("insert", "插入"))
+                .tab(
+                    RibbonTab::new("table", "表布局")
+                        .contextual()
+                        .hidden(!self.in_table),
+                )
+                .selected(self.tab.clone())
+                .collapsed(self.collapsed)
+                .collapse_shortcut("Ctrl+F1")
+                .groups(groups)
+                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                    this.tab = id.clone();
+                    cx.notify();
+                }))
+                .on_app(cx.listener(|this, _, _, cx| {
+                    this.app_clicks += 1;
+                    cx.notify();
+                }))
+                .on_collapse(cx.listener(|this, collapsed: &bool, _, cx| {
+                    this.collapsed = *collapsed;
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+async fn open(width: f32, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let harness = cx.new(|_| Harness::new());
+    let view = harness.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(width), px(400.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| view,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, harness)
+}
+
+/// Draws until the ribbon has measured its groups and folded what it must.
+fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for _ in 0..6 {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+}
+
+const GROUPS: [&str; 5] = ["clipboard", "font", "paragraph", "styles", "editing"];
+
+fn open_groups(window: &Window) -> Vec<&'static str> {
+    GROUPS
+        .into_iter()
+        .filter(|id| window.try_find(format!("ribbon-group-{id}")).is_some())
+        .collect()
+}
+
+fn folded_groups(window: &Window) -> Vec<&'static str> {
+    GROUPS
+        .into_iter()
+        .filter(|id| window.try_find(format!("ribbon-group-{id}-fold")).is_some())
+        .collect()
+}
+
+#[gpui_kit::test]
+async fn clicking_a_tab_shows_its_groups(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("ribbon-tab-home").selected(), Some(true));
+        assert!(window.try_find("ribbon-group-clipboard").is_some());
+        window.click("ribbon-tab-insert", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("ribbon-tab-insert").selected(), Some(true));
+        assert!(window.try_find("ribbon-group-clipboard").is_none());
+        window.click("page-break", cx);
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["page-break"]));
+}
+
+#[gpui_kit::test]
+async fn the_application_tab_runs_its_command_and_selects_nothing(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| window.click("ribbon-tab-file", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| {
+        assert_eq!(harness.read(cx).app_clicks, 1);
+        assert_eq!(harness.read(cx).tab.as_ref(), "home");
+    });
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("ribbon-group-clipboard").is_some());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn a_contextual_tab_comes_and_goes_without_taking_the_selection(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("ribbon-tab-table").is_none());
+    })
+    .expect("window is open");
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.in_table = true;
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let tab = window.find("ribbon-tab-table");
+        assert_eq!(tab.label(), Some("表布局"));
+        assert_eq!(tab.selected(), Some(false));
+        assert_eq!(window.find("ribbon-tab-home").selected(), Some(true));
+        window.click("ribbon-tab-table", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        window.click("insert-above", cx);
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["insert-above"]));
+}
+
+#[gpui_kit::test]
+async fn folding_leaves_the_tabs_and_a_click_shows_the_panel_over_the_page(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(1100., cx).await;
+    // Double-clicking a tab folds the ribbon.
+    cx.update_window(window, |_, window, cx| {
+        window.double_click("ribbon-tab-home", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(harness.read(cx).collapsed));
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-panel").is_none());
+        assert!(window.try_find("ribbon-tab-insert").is_some());
+        // A click on a tab shows its panel for the moment, and runs commands.
+        window.click("ribbon-tab-home", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-panel").is_some());
+        window.click("cut", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| {
+        assert_eq!(harness.read(cx).ran, ["cut"]);
+        assert!(harness.read(cx).collapsed, "a command does not unfold it");
+    });
+    // Its pin unfolds the ribbon for good.
+    cx.update_window(window, |_, window, cx| {
+        let pin = crate::ui_text!("ribbon.pin");
+        assert_eq!(window.find("ribbon-pin").label(), Some(pin.as_ref()));
+        window.click("ribbon-pin", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(!harness.read(cx).collapsed));
+    // The fold button folds it again, and a double-click unfolds it.
+    cx.update_window(window, |_, window, cx| window.click("ribbon-collapse", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(harness.read(cx).collapsed));
+    cx.update_window(window, |_, window, cx| {
+        window.double_click("ribbon-tab-insert", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert!(!harness.read(cx).collapsed));
+}
+
+#[gpui_kit::test]
+async fn a_narrow_window_folds_groups_from_the_right_and_keeps_their_commands(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(open_groups(window), GROUPS);
+        assert!(folded_groups(window).is_empty());
+    })
+    .expect("window is open");
+
+    cx.simulate_window_resize(window, size(px(480.), px(400.)));
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let folded = folded_groups(window);
+        assert!(
+            folded.contains(&"editing"),
+            "the last group folds first: {folded:?}"
+        );
+        assert!(!folded.contains(&"clipboard") || folded.len() == GROUPS.len());
+        // Nothing reaches past the panel.
+        let panel = window.find("ribbon-panel").bounds();
+        for id in folded {
+            let bounds = window.find(format!("ribbon-group-{id}-fold")).bounds();
+            assert!(bounds.right() <= panel.right() + px(0.5), "{id} is cut off");
+            assert!(bounds.size.width > px(0.));
+        }
+        // The folded group opens its commands, which still work.
+        window.click("ribbon-group-editing-fold", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert!(window.try_find("ribbon-group-editing").is_some());
+        window.click("find", cx);
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["find"]));
+
+    // Widening the window unfolds them again.
+    cx.simulate_window_resize(window, size(px(1100.), px(400.)));
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert!(
+            folded_groups(window).is_empty(),
+            "{:?}",
+            folded_groups(window)
+        );
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn groups_fit_at_every_width_between(cx: &mut TestAppContext) {
+    let (window, _) = open(1100., cx).await;
+    let mut width = 1100.;
+    while width >= 480. {
+        cx.simulate_window_resize(window, size(px(width), px(400.)));
+        settle(window, cx);
+        cx.update_window(window, |_, window, _| {
+            let panel = window.find("ribbon-panel").bounds();
+            let mut right_edge = Pixels::ZERO;
+            for id in GROUPS {
+                for part in ["", "-folded"] {
+                    if let Some(group) = window.try_find(format!("ribbon-group-{id}{part}")) {
+                        right_edge = right_edge.max(group.bounds().right());
+                    }
+                }
+            }
+            assert!(
+                right_edge <= panel.right() + px(0.5),
+                "at {width}px the groups reach {right_edge:?}, past {:?}",
+                panel.right()
+            );
+        })
+        .expect("window is open");
+        width -= 40.;
+    }
+}
+
+#[gpui_kit::test]
+async fn the_launcher_opens_its_dialog(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| {
+        let launcher = window.find("ribbon-group-paragraph-launcher");
+        assert_eq!(launcher.label(), Some("段落设置"));
+        window.click("ribbon-group-paragraph-launcher", cx);
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).launched, 1));
+}
+
+#[gpui_kit::test]
+async fn the_gallery_marks_and_picks_a_choice(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("styles-gallery-normal").selected(), Some(true));
+        // Three show; the rest are under "more".
+        assert!(window.try_find("styles-gallery-heading2").is_none());
+        let more = crate::ui_text!("ribbon.more");
+        assert_eq!(
+            window.find("styles-gallery-more").label(),
+            Some(more.as_ref())
+        );
+        window.click("styles-gallery-title", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).style.as_ref(), "title"));
+    cx.update_window(window, |_, window, cx| {
+        window.click("styles-gallery-more", cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(
+            window.find("styles-gallery-all-title").selected(),
+            Some(true)
+        );
+        window.click("styles-gallery-all-quote", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).style.as_ref(), "quote"));
+    cx.update_window(window, |_, window, _| {
+        assert!(
+            window.try_find("styles-gallery-all-quote").is_none(),
+            "picking closes it"
+        );
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn every_part_is_named(cx: &mut TestAppContext) {
+    let (window, _) = open(1100., cx).await;
+    cx.update_window(window, |_, window, _| {
+        let named = |id: &'static str| window.find(id).label().map(str::to_owned);
+        assert_eq!(named("ribbon-tab-file").as_deref(), Some("文件"));
+        assert_eq!(named("ribbon-tab-home").as_deref(), Some("开始"));
+        assert_eq!(named("ribbon-group-font").as_deref(), Some("字体"));
+        assert_eq!(named("ribbon-group-styles").as_deref(), Some("样式"));
+        assert_eq!(named("paste").as_deref(), Some("粘贴"));
+        assert_eq!(named("cut").as_deref(), Some("剪切"));
+        assert_eq!(named("color").as_deref(), Some("字体颜色"));
+        assert_eq!(named("color-arrow").as_deref(), Some("字体颜色选项"));
+        assert_eq!(named("styles-gallery").as_deref(), Some("样式"));
+        assert!(named("ribbon-collapse").is_some_and(|name| !name.is_empty()));
+    })
+    .expect("window is open");
+    cx.simulate_window_resize(window, size(px(480.), px(400.)));
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(
+            window.find("ribbon-group-editing-fold").label(),
+            Some("编辑")
+        );
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn the_split_buttons_parts_do_their_own_things(cx: &mut TestAppContext) {
+    let (window, harness) = open(1100., cx).await;
+    cx.update_window(window, |_, window, cx| {
+        window.click("color", cx);
+    })
+    .expect("window is open");
+    cx.update(|cx| assert_eq!(harness.read(cx).ran, ["color"]));
+    cx.update_window(window, |_, window, cx| window.click("color-arrow", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| {
+        assert_eq!(
+            harness.read(cx).ran,
+            ["color"],
+            "the arrow only opens its menu"
+        )
+    });
+}

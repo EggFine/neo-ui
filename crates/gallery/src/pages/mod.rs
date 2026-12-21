@@ -9,6 +9,7 @@
 mod input;
 mod layout;
 mod motion;
+mod ribbon;
 mod shell;
 mod start;
 mod status;
@@ -48,6 +49,7 @@ pub fn render(
         Page::Form => gallery.form_samples(cx),
         Page::Containers => gallery.container_samples(cx),
         Page::Headers => gallery.header_samples(cx),
+        Page::Ribbon => gallery.ribbon_samples(cx),
         Page::Metrics => gallery.metric_samples(cx),
         Page::About => gallery.about_samples(window, cx),
     };

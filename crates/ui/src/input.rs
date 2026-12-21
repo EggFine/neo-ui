@@ -337,6 +337,7 @@ mod names {
 
     #[gpui_kit::test]
     async fn a_field_says_what_it_is_for_and_what_it_holds(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -357,9 +358,6 @@ mod names {
             })
             .await
             .expect("open test window");
-        let _locale = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             let (name, secret, site, notes) = {

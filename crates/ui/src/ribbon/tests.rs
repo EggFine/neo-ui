@@ -327,6 +327,7 @@ async fn a_contextual_tab_comes_and_goes_without_taking_the_selection(cx: &mut T
 async fn folding_leaves_the_tabs_and_a_click_shows_the_panel_over_the_page(
     cx: &mut TestAppContext,
 ) {
+    let _locale = crate::test_locale("en");
     let (window, harness) = open(1100., cx).await;
     // Double-clicking a tab folds the ribbon.
     cx.update_window(window, |_, window, cx| {
@@ -476,6 +477,7 @@ async fn the_launcher_opens_its_dialog(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn the_gallery_marks_and_picks_a_choice(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
     let (window, harness) = open(1100., cx).await;
     cx.update_window(window, |_, window, cx| {
         assert_eq!(window.find("styles-gallery-normal").selected(), Some(true));

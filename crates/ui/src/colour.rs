@@ -456,6 +456,7 @@ mod names {
 
     #[gpui_kit::test]
     async fn the_ready_colours_are_one_choice_and_the_field_is_named(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -477,9 +478,6 @@ mod names {
             })
             .await
             .expect("open test window");
-        let _locale = crate::TEST_LOCALE_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             let swatches = window.find_all_by_role(Role::RadioButton);

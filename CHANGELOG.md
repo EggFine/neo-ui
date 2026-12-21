@@ -333,6 +333,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and their fields: use `Appearance::on_backdrop_strength_change` and
   `on_backdrop_blur_change`.
 
+- `with_variant` on `PageTabs`, `EmptyState` and `ErrorState`: use
+  `variant`, the bare setter name the rest of neo-ui has.
+  `PageTabs::on_select(usize)`: use `on_click(&usize)`, as `Segmented` and
+  `Switch` hand their values. `LoadErrorState`: use `ErrorState`.
+  `Dialog::width`: use `w`. `neo_chrome::NeoChromeCallback`: the chrome's
+  setters take `impl Fn(&mut Window, &mut App)`. `reveal_centre` and
+  `reveal_clip_bounds` are neo-ui's own (`reveal_backdrop_alpha` stays, for
+  an app easing its surfaces after `ThemeReveal::settle`), and
+  `MotionStageElement`, the element a `MotionStage` becomes, is hidden from
+  the documentation.
+
 Deprecated items go in 0.3.
 
 ### Fixed
@@ -422,6 +433,9 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `render_open_section_header(title, Some(subtitle), vec![action.into_any_element()], cx)` (deprecated) | `chrome::SectionHeader::new(title).subtitle(subtitle).action(action)`, an element |
 | `render_neo_task_row(NeoTaskRowProps::new(id, NeoTaskStatus::Running, title)….sparkline(SparklineProps::new(..)), cx)` (deprecated) | `chrome::TaskRow::new(id, TaskStatus::Running, title)….sparkline(Sparkline::new(spark_id, ..))`, an element |
 | `render_neo_task_status_icon(status, cx)`, `build_neo_task_progress(id, status, value)` (deprecated) | `chrome::TaskStatusIcon::new(id, status)`, `status.progress(id, value)` |
+| `.with_variant(PageTabsVariant::Compact)`, `EmptyState::with_variant(..)`, `ErrorState::with_variant(..)` (deprecated) | `.variant(PageTabsVariant::Compact)`, `.variant(..)` |
+| `PageTabs::on_select(\|ix: usize, window, cx\| ..)` (deprecated) | `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
+| `LoadErrorState::new(title)`, `Dialog::width(w)` (deprecated) | `ErrorState::new(title)`, `Dialog::w(w)` |
 
 ## [0.1.1] - 2026-12-21
 

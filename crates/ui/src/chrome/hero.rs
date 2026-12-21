@@ -16,7 +16,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, TypeScale as _, card, mix, radius_md, radius_sm, radius_xl};
 
-use super::NeoChromeCallback;
+use super::Press;
 use crate::{Tag, Tooltip, keyboard_focus};
 
 /// Extracts crisp 1-2 character uppercase monogram initials from a cluster,
@@ -259,7 +259,7 @@ impl HeroBanner {
 /// stands, or, given [`Self::on_click`], a button that leads back there.
 pub struct Breadcrumb {
     label: SharedString,
-    on_click: Option<NeoChromeCallback>,
+    on_click: Option<Press>,
 }
 
 impl Breadcrumb {
@@ -304,7 +304,7 @@ struct Crumb {
     label: SharedString,
     /// Its text colour under the pointer.
     hover: Hsla,
-    on_click: NeoChromeCallback,
+    on_click: Press,
 }
 
 impl RenderOnce for Crumb {

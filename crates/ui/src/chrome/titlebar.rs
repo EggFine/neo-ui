@@ -30,7 +30,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{TITLE_BAR, TypeScale as _, chrome_hover, mix, radius_lg, radius_sm};
 
-use super::{NeoChromeCallback, hover_progress, keeps_the_press, track_hover};
+use super::{Press, hover_progress, keeps_the_press, track_hover};
 use crate::{Button, RevealOrigin, keyboard_focus, ring_inside};
 
 fn to_shared(s: std::borrow::Cow<'_, str>) -> SharedString {
@@ -123,14 +123,14 @@ pub struct Titlebar {
     navigation: bool,
     center: Option<AnyElement>,
     mode_toggle: bool,
-    on_toggle_sidebar: Option<NeoChromeCallback>,
-    on_back: Option<NeoChromeCallback>,
-    on_forward: Option<NeoChromeCallback>,
-    on_open_search: Option<NeoChromeCallback>,
+    on_toggle_sidebar: Option<Press>,
+    on_back: Option<Press>,
+    on_forward: Option<Press>,
+    on_open_search: Option<Press>,
     on_toggle_dark: Option<ToggleDark>,
-    on_minimize: Option<NeoChromeCallback>,
-    on_maximize: Option<NeoChromeCallback>,
-    on_close: Option<NeoChromeCallback>,
+    on_minimize: Option<Press>,
+    on_maximize: Option<Press>,
+    on_close: Option<Press>,
     style: StyleRefinement,
 }
 
@@ -336,7 +336,7 @@ fn render_caption_button(
     id: &'static str,
     icon: Lucide,
     area: WindowControlArea,
-    on_click: Option<NeoChromeCallback>,
+    on_click: Option<Press>,
     system_hit_test: bool,
     window: &mut Window,
     cx: &mut App,
@@ -953,14 +953,14 @@ pub type NeoToggleDarkCallback = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &
 #[allow(deprecated)]
 #[derive(Default)]
 pub struct NeoTitlebarCallbacks {
-    pub on_toggle_sidebar: Option<NeoChromeCallback>,
-    pub on_back: Option<NeoChromeCallback>,
-    pub on_forward: Option<NeoChromeCallback>,
-    pub on_open_search: Option<NeoChromeCallback>,
+    pub on_toggle_sidebar: Option<Press>,
+    pub on_back: Option<Press>,
+    pub on_forward: Option<Press>,
+    pub on_open_search: Option<Press>,
     pub on_toggle_dark: Option<NeoToggleDarkCallback>,
-    pub on_minimize: Option<NeoChromeCallback>,
-    pub on_maximize: Option<NeoChromeCallback>,
-    pub on_close: Option<NeoChromeCallback>,
+    pub on_minimize: Option<Press>,
+    pub on_maximize: Option<Press>,
+    pub on_close: Option<Press>,
 }
 
 #[allow(deprecated)]

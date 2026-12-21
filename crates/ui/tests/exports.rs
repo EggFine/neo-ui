@@ -288,6 +288,13 @@ fn the_0_1_paths_name_the_new_modules_items() {
     );
 }
 
+/// The 0.1 functions that neo-ui keeps for itself from 0.3, by name.
+#[allow(dead_code, unused_imports, deprecated)]
+mod named_until_0_3 {
+    use neo_ui::reveal::{reveal_centre, reveal_clip_bounds};
+    use neo_ui::{reveal_centre as _, reveal_clip_bounds as _};
+}
+
 /// The functions and traits the modules hold, by name.
 #[allow(dead_code, unused_imports)]
 mod named {
@@ -301,9 +308,7 @@ mod named {
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};
     use neo_ui::motion::{Interpolate, transition_color};
-    use neo_ui::reveal::{
-        reveal_backdrop_alpha, reveal_centre, reveal_clip_bounds, reveal_should_run,
-    };
+    use neo_ui::reveal::{reveal_backdrop_alpha, reveal_should_run};
     use neo_ui::scroll::{
         SmoothScrollExt, SmoothScrollable, SmoothUniformListExt, observe_scroll_wheel,
     };

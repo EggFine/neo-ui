@@ -4,20 +4,24 @@
 
 //! A spreadsheet's grid: a sheet of Excel's size, 1,048,576 rows by 16,384
 //! columns, of which a budget at the top and a few cells far down hold
-//! anything; with styles, merges and frozen panes.
+//! anything; with styles, merges and frozen panes, cells that can be
+//! edited in place or in the formula bar over them, and the clipboard.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::grid::{
-    AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellKind, CellLook, CellVAlign,
-    CellView, DataGrid, Direction, GridCell, GridDelegate, GridEvent, GridRange, a1_cell,
+    AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook,
+    CellVAlign, CellView, DataGrid, Direction, EditMode, GridCell, GridDelegate, GridEvent,
+    GridRange, GridSelection, a1_cell, tsv,
 };
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::ui_text;
 
 /// A sparse sheet as a workbook keeps one: its cells by place, and indexes
 /// by column and row, so that Ctrl+arrows find the data's edges at once.
@@ -25,8 +29,16 @@ pub(crate) struct Ledger {
     cells: HashMap<GridCell, CellView>,
     by_col: BTreeMap<u32, BTreeSet<u32>>,
     by_row: BTreeMap<u32, BTreeSet<u32>>,
+    /// What was typed into cells, as it was typed.
+    typed: HashMap<GridCell, String>,
+    /// What was last cut, to empty once it is pasted.
+    cut_from: Option<GridRange>,
     pub(crate) said: SharedString,
 }
+
+/// The most cells one edit, copy or paste touches here: a whole column
+/// selected is a million.
+const MOST_CELLS: u64 = 10_000;
 
 /// The months of the budget, and what each item costs in them.
 const MONTHS: [&str; 3] = ["一月", "二月", "三月"];
@@ -51,6 +63,8 @@ impl Ledger {
             cells: HashMap::new(),
             by_col: BTreeMap::new(),
             by_row: BTreeMap::new(),
+            typed: HashMap::new(),
+            cut_from: None,
             said: "—".into(),
         };
         let title = Arc::new(CellLook {
@@ -171,6 +185,83 @@ impl Ledger {
         self.by_row.entry(row).or_default().insert(col);
     }
 
+    /// Keeps `text` as typed into `at`, in the look the cell had: a number
+    /// when it reads as one, nothing when it is empty.
+    fn keep(&mut self, at: GridCell, text: &str) {
+        let look = self.cells.get(&at).and_then(|view| view.look.clone());
+        if text.is_empty() && look.is_none() {
+            self.cells.remove(&at);
+            self.typed.remove(&at);
+            if let Some(rows) = self.by_col.get_mut(&at.col) {
+                rows.remove(&at.row);
+            }
+            if let Some(cols) = self.by_row.get_mut(&at.row) {
+                cols.remove(&at.col);
+            }
+            return;
+        }
+        let mut view = if text.trim().parse::<f64>().is_ok() {
+            CellView::number(text.to_owned())
+        } else {
+            CellView::text(text.to_owned())
+        };
+        view.look = look;
+        self.typed.insert(at, text.to_owned());
+        self.put(at.row, at.col, view);
+    }
+
+    /// The cells of `ranges`, at most [`MOST_CELLS`] of them.
+    fn cells_of(ranges: &[GridRange]) -> impl Iterator<Item = GridCell> + '_ {
+        ranges
+            .iter()
+            .flat_map(|range| {
+                range
+                    .rows()
+                    .flat_map(move |row| range.cols().map(move |col| GridCell::new(row, col)))
+            })
+            .take(MOST_CELLS as usize)
+    }
+
+    /// Whether `at` holds one of the budget's amounts, which must be
+    /// numbers.
+    fn is_amount(at: GridCell) -> bool {
+        (1..=3).contains(&at.col) && (2..ITEMS.len() as u32 + 2).contains(&at.row)
+    }
+
+    /// The defined names the name box offers.
+    pub(crate) fn names() -> Rc<[SharedString]> {
+        Rc::from(vec![SharedString::from("预算"), "合计".into()])
+    }
+
+    /// What the name box goes to: a defined name, a cell ("B3") or a range
+    /// ("B3:D7").
+    pub(crate) fn go_to(
+        grid: &mut DataGrid<Self>,
+        name: &str,
+        cx: &mut Context<DataGrid<Self>>,
+    ) -> Result<(), SharedString> {
+        let last = ITEMS.len() as u32 + 2;
+        let range = match name.trim() {
+            "预算" => GridRange::new(GridCell::new(1, 0), GridCell::new(last, 5)),
+            "合计" => GridRange::new(GridCell::new(last, 1), GridCell::new(last, 4)),
+            name => {
+                let mut ends = name.split(':').map(parse_a1);
+                match (ends.next().flatten(), ends.next(), ends.next()) {
+                    (Some(start), None, None) => GridRange::cell(start),
+                    (Some(start), Some(Some(end)), None) => GridRange::new(start, end),
+                    _ => {
+                        return Err(ui_text!(
+                            "sample.grid_sheet.no_name",
+                            name = name.to_owned()
+                        ));
+                    }
+                }
+            }
+        };
+        grid.set_selection(GridSelection::range(range.start, range.end), cx);
+        Ok(())
+    }
+
     /// The sizes, merges and frozen panes the sheet is shown with.
     pub(crate) fn shape(grid: &mut DataGrid<Self>, cx: &mut Context<DataGrid<Self>>) {
         grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(0, 36.)]), cx);
@@ -224,6 +315,23 @@ impl Ledger {
     }
 }
 
+/// A cell named as A1 names it, "XFD1048576" at most.
+fn parse_a1(name: &str) -> Option<GridCell> {
+    let name = name.trim().to_ascii_uppercase();
+    let digits = name.find(|ch: char| ch.is_ascii_digit())?;
+    let (letters, number) = name.split_at(digits);
+    if letters.is_empty() || letters.len() > 3 || !letters.chars().all(|ch| ch.is_ascii_uppercase())
+    {
+        return None;
+    }
+    let col = letters
+        .bytes()
+        .fold(0u32, |col, letter| col * 26 + u32::from(letter - b'A') + 1)
+        - 1;
+    let row = number.parse::<u32>().ok()?.checked_sub(1)?;
+    (col < 1 << 14 && row < 1 << 20).then_some(GridCell::new(row, col))
+}
+
 /// `n` with a comma every three digits: "12,345".
 fn thousands(n: u64) -> String {
     let digits = n.to_string();
@@ -240,6 +348,101 @@ fn thousands(n: u64) -> String {
 impl GridDelegate for Ledger {
     fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {
         self.cells.get(&at).cloned()
+    }
+
+    fn edit_text(&self, at: GridCell, _: &App) -> SharedString {
+        if let Some(typed) = self.typed.get(&at) {
+            return typed.clone().into();
+        }
+        match self.cells.get(&at) {
+            // A number is edited without its commas.
+            Some(view) if view.kind == CellKind::Number => view.text.replace(',', "").into(),
+            Some(view) => view.text.clone(),
+            None => SharedString::default(),
+        }
+    }
+
+    fn commit(
+        &mut self,
+        commit: CellCommit,
+        _: &mut Window,
+        _: &mut Context<DataGrid<Self>>,
+    ) -> Result<(), SharedString> {
+        let cells: Vec<GridCell> = if commit.to_selection {
+            Self::cells_of(&commit.ranges).collect()
+        } else {
+            vec![commit.cell]
+        };
+        let number = commit.text.trim().is_empty() || commit.text.trim().parse::<f64>().is_ok();
+        if !number && cells.iter().any(|at| Self::is_amount(*at)) {
+            return Err(ui_text!("sample.grid_sheet.amount_only"));
+        }
+        for at in cells {
+            self.keep(at, &commit.text);
+        }
+        Ok(())
+    }
+
+    fn copy(
+        &mut self,
+        selection: &GridSelection,
+        cut: bool,
+        _: &mut Window,
+        cx: &mut Context<DataGrid<Self>>,
+    ) {
+        let range = selection.last();
+        if u64::from(range.end.row - range.start.row + 1)
+            * u64::from(range.end.col - range.start.col + 1)
+            > MOST_CELLS
+        {
+            return;
+        }
+        let rows: Vec<Vec<String>> = range
+            .rows()
+            .map(|row| {
+                range
+                    .cols()
+                    .map(|col| self.edit_text(GridCell::new(row, col), cx).to_string())
+                    .collect()
+            })
+            .collect();
+        cx.write_to_clipboard(ClipboardItem::new_string(tsv::encode(&rows)));
+        self.cut_from = cut.then_some(range);
+    }
+
+    fn paste(
+        &mut self,
+        selection: &GridSelection,
+        _: &mut Window,
+        cx: &mut Context<DataGrid<Self>>,
+    ) {
+        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+            return;
+        };
+        if let Some(cut) = self.cut_from.take() {
+            for at in Self::cells_of(&[cut]) {
+                self.keep(at, "");
+            }
+        }
+        let start = selection.last().start;
+        for (r, row) in tsv::decode(&text).into_iter().enumerate() {
+            for (c, value) in row.into_iter().enumerate() {
+                let at = GridCell::new(start.row + r as u32, start.col + c as u32);
+                self.keep(at, &value);
+            }
+        }
+    }
+
+    fn clear(
+        &mut self,
+        selection: &GridSelection,
+        _: &mut Window,
+        _: &mut Context<DataGrid<Self>>,
+    ) {
+        let cells: Vec<GridCell> = Self::cells_of(selection.ranges()).collect();
+        for at in cells {
+            self.keep(at, "");
+        }
     }
 
     fn used_range(&self, _: &App) -> Option<GridRange> {
@@ -318,6 +521,16 @@ impl GridDelegate for Ledger {
             })
             .fold(0., f32::max);
         Some(px((widest + 12.).clamp(24., 600.)))
+    }
+}
+
+/// What a status bar says of the editing: Ready, Enter, Edit or Point.
+fn edit_mode(mode: Option<EditMode>) -> SharedString {
+    match mode {
+        None => ui_text!("sample.grid_sheet.ready"),
+        Some(EditMode::Enter) => ui_text!("sample.grid_sheet.enter"),
+        Some(EditMode::Edit) => ui_text!("sample.grid_sheet.edit"),
+        Some(_) => ui_text!("sample.grid_sheet.point"),
     }
 }
 

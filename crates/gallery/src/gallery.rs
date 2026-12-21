@@ -135,6 +135,7 @@ pub struct Gallery {
     pub(crate) deck: Entity<ThumbnailList<Deck>>,
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
     pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
+    pub(crate) ledger_bar_expanded: bool,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -338,6 +339,7 @@ impl Gallery {
             deck,
             strip,
             ledger,
+            ledger_bar_expanded: false,
 
             undone: 0,
             album: "春游".into(),

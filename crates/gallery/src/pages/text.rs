@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::{
     ComboBox, ComboFilter, Input, PageTab, PageTabs, PageTabsVariant, SearchField, Select,
-    SelectSize, Switch, Textarea, select, select_small,
+    SelectSize, Switch, Textarea,
 };
 
 use crate::gallery::Gallery;

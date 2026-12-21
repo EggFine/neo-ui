@@ -3,8 +3,9 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! The kit's own select, given neo-ui's sizes (`select.tsx`), for an owner
-//! that keeps the kit's `SelectState`; [`Select`](super::Select) is neo-ui's
-//! own, for one that keeps only the value.
+//! that keeps the kit's `SelectState`. Deprecated: [`Select`](super::Select)
+//! is neo-ui's own, kept by the value alone, in the same three sizes
+//! ([`SelectSize`](super::SelectSize)).
 //!
 //! The list, the search in it and the keyboard are the kit's own select: it
 //! already takes its outline, its corners and its focus ring from the theme.
@@ -19,6 +20,7 @@ use gpui_kit::*;
 use neo_look::{BODY, CONTROL, CONTROL_2XS, CONTROL_SM, radius_control_sm, radius_control_xs};
 
 /// A select as tall as a field: for a form.
+#[deprecated(since = "0.2.0", note = "use neo_ui::Select::new(id, options)")]
 pub fn select<D>(state: &Entity<SelectState<D>>) -> Select<D>
 where
     D: SelectDelegate + 'static,
@@ -33,6 +35,10 @@ where
 }
 
 /// A select as tall as the small controls: for a toolbar.
+#[deprecated(
+    since = "0.2.0",
+    note = "use neo_ui::Select::new(id, options).size(SelectSize::Small)"
+)]
 pub fn select_small<D>(state: &Entity<SelectState<D>>, cx: &App) -> Select<D>
 where
     D: SelectDelegate + 'static,
@@ -49,6 +55,10 @@ where
 
 /// A select as tall as a ribbon's row of compact controls, such as Word's
 /// font and font size lists.
+#[deprecated(
+    since = "0.2.0",
+    note = "use neo_ui::Select::new(id, options).size(SelectSize::Compact)"
+)]
 pub fn select_compact<D>(state: &Entity<SelectState<D>>, cx: &App) -> Select<D>
 where
     D: SelectDelegate + 'static,
@@ -64,28 +74,38 @@ where
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod names {
     use gpui_kit::component::IndexPath;
     use gpui_kit::component::select::SelectState;
     use gpui_kit::test::{TestQueryExt, TestWindowExt};
     use gpui_kit::{
         AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Role,
-        SharedString, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+        SharedString, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
     };
-    use neo_look::{Look, Motion};
+    use neo_look::{CONTROL, CONTROL_2XS, CONTROL_SM, Look, Motion};
 
-    use super::select;
+    use super::{select, select_compact, select_small};
 
     struct Fruit {
         fruit: Entity<SelectState<Vec<SharedString>>>,
+        small: Entity<SelectState<Vec<SharedString>>>,
+        compact: Entity<SelectState<Vec<SharedString>>>,
     }
 
     impl Render for Fruit {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().child(select(&self.fruit).accessibility_label("水果"))
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .child(select(&self.fruit).accessibility_label("水果"))
+                .child(select_small(&self.small, cx).accessibility_label("小的"))
+                .child(select_compact(&self.compact, cx).accessibility_label("紧凑的"))
         }
     }
 
+    /// The deprecated selects still draw the kit's select, in their sizes.
     #[gpui_kit::test]
     async fn a_select_is_named_by_what_it_is_given(cx: &mut TestAppContext) {
         cx.update(|cx| {
@@ -104,11 +124,17 @@ mod names {
                     },
                     cx,
                     |window, cx| {
-                        cx.new(|cx| Fruit {
-                            fruit: cx.new(|cx| {
+                        let mut fruit = || {
+                            cx.new(|cx| {
                                 let items: Vec<SharedString> = vec!["苹果".into(), "香蕉".into()];
                                 SelectState::new(items, Some(IndexPath::new(0)), window, cx)
-                            }),
+                            })
+                        };
+                        let (fruit, small, compact) = (fruit(), fruit(), fruit());
+                        cx.new(|_| Fruit {
+                            fruit,
+                            small,
+                            compact,
                         })
                     },
                 )
@@ -121,6 +147,21 @@ mod names {
             assert_eq!(fruit.role(), Some(Role::ComboBox));
             // The name says what it is of; the choice made is its value.
             assert_eq!(fruit.value(), Some("苹果"));
+            let rem = window.rem_size();
+            for (said, height) in [
+                ("水果", CONTROL),
+                ("小的", CONTROL_SM),
+                ("紧凑的", CONTROL_2XS),
+            ] {
+                let found = window.find_by_label(said);
+                assert_eq!(found.role(), Some(Role::ComboBox), "{said}");
+                // As tall as its size, to the pixel it is drawn on.
+                let (drawn, sized) = (found.bounds().size.height, height.to_pixels(rem));
+                assert!(
+                    (drawn - sized).abs() < px(1.),
+                    "{said}: {drawn:?}, not {sized:?}"
+                );
+            }
         })
         .expect("window is open");
     }

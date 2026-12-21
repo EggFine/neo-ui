@@ -10,11 +10,9 @@ use neo_look::{
     BASE, BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, HEADING, Look, SLOW,
     SLOWER, card, radius_lg, radius_md, radius_sm, radius_xl,
 };
+use neo_look::{Accent, Mode, Motion, Scale, Tone};
 use neo_ui::RevealOrigin;
-use neo_ui::neo_settings::{
-    NEO_THEME_CUSTOM_ID, NeoAppearanceCallbacks, NeoAppearanceState, active_neo_theme_preset_id,
-    find_neo_theme_preset, render_neo_appearance,
-};
+use neo_ui::settings::{Appearance, Picked};
 
 use crate::code::code_block;
 use crate::gallery::Gallery;
@@ -146,13 +144,8 @@ impl Gallery {
             .into_any_element()
     }
 
-    pub(super) fn appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn appearance(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let look = neo_look::chosen(cx);
-        let state = NeoAppearanceState::new(look.clone())
-            .active_theme_id(active_neo_theme_preset_id(&look))
-            .locale(neo_i18n::current_locale())
-            .os_capabilities(false, false)
-            .supports_picture_backdrop(false);
         // A change of theme opens in a circle from where it was clicked; one of
         // size or motion shows at once.
         let gallery = cx.weak_entity();
@@ -168,68 +161,72 @@ impl Gallery {
             put_on.clone(),
             put_on,
         );
-        let callbacks = NeoAppearanceCallbacks::new()
-            .on_select_theme(move |id, at, window, cx| {
-                if id == NEO_THEME_CUSTOM_ID {
+        let page = Appearance::new(look.clone())
+            .active_theme_id(neo_look::active_theme_preset_id(&look))
+            .locale(neo_i18n::current_locale())
+            .os_capabilities(false, false)
+            .supports_picture_backdrop(false)
+            .on_select_theme(move |picked: &Picked<SharedString>, window, cx| {
+                if picked.value.as_ref() == neo_look::THEME_PRESET_CUSTOM {
                     return;
                 }
-                if let Some(preset) = find_neo_theme_preset(id) {
+                if let Some(preset) = neo_look::find_theme_preset(&picked.value) {
                     theme(
                         preset.apply_to(neo_look::chosen(cx)),
-                        RevealOrigin::from_point(at),
+                        picked.origin,
                         window,
                         cx,
                     );
                 }
             })
-            .on_select_mode(move |choice, at, window, cx| {
+            .on_select_mode(move |picked: &Picked<Mode>, window, cx| {
                 mode(
-                    neo_look::chosen(cx).with_mode(choice),
-                    RevealOrigin::from_point(at),
+                    neo_look::chosen(cx).with_mode(picked.value),
+                    picked.origin,
                     window,
                     cx,
                 )
             })
-            .on_select_accent(move |choice, at, window, cx| {
+            .on_select_accent(move |picked: &Picked<Accent>, window, cx| {
                 accent(
-                    neo_look::chosen(cx).with_accent(choice),
-                    RevealOrigin::from_point(at),
+                    neo_look::chosen(cx).with_accent(picked.value),
+                    picked.origin,
                     window,
                     cx,
                 )
             })
-            .on_select_tone(move |choice, at, window, cx| {
+            .on_select_tone(move |picked: &Picked<Tone>, window, cx| {
                 tone(
-                    neo_look::chosen(cx).with_tone(choice),
-                    RevealOrigin::from_point(at),
+                    neo_look::chosen(cx).with_tone(picked.value),
+                    picked.origin,
                     window,
                     cx,
                 )
             })
-            .on_select_scale(move |choice, window, cx| {
+            .on_select_scale(move |choice: &Scale, window, cx| {
                 scale(
-                    neo_look::chosen(cx).with_scale(choice),
+                    neo_look::chosen(cx).with_scale(*choice),
                     RevealOrigin::None,
                     window,
                     cx,
                 )
             })
-            .on_select_motion(move |choice, window, cx| {
+            .on_select_motion(move |choice: &Motion, window, cx| {
                 motion(
-                    neo_look::chosen(cx).with_motion(choice),
+                    neo_look::chosen(cx).with_motion(*choice),
                     RevealOrigin::None,
                     window,
                     cx,
                 )
             })
-            .on_select_locale(move |id, window, cx| {
+            .on_select_locale(move |id: &SharedString, window, cx| {
                 let _ = locale.update(cx, |this, cx| this.set_locale(id, window, cx));
             });
 
         v_flex()
             .gap_6()
             .child(code_block("appearance-code", LOOK, cx))
-            .child(render_neo_appearance(state, callbacks, window, cx))
+            .child(page)
             .into_any_element()
     }
 

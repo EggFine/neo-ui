@@ -146,6 +146,7 @@ impl Dialog {
     }
 
     /// The same as [`Self::w`].
+    #[deprecated(since = "0.2.0", note = "use `Dialog::w`")]
     pub fn width(self, width: impl Into<AbsoluteLength>) -> Self {
         self.w(width)
     }
@@ -812,5 +813,26 @@ mod tests {
         };
         assert!(has("Dialog", "重命名“生存”"), "{tree}");
         assert!(has("Label", "新名字会显示在列表里。"), "{tree}");
+    }
+}
+
+#[cfg(test)]
+mod widths {
+    use gpui_kit::rems;
+
+    use super::{Dialog, Width};
+
+    #[::core::prelude::v1::test]
+    #[allow(deprecated)]
+    fn the_0_1_width_sets_what_w_sets() {
+        let fixed = |dialog: Dialog| match dialog.width {
+            Some(Width::Fixed(width)) => Some(width),
+            _ => None,
+        };
+        assert_eq!(
+            fixed(Dialog::new().width(rems(30.))),
+            Some(rems(30.).into())
+        );
+        assert_eq!(fixed(Dialog::new().w(rems(30.))), Some(rems(30.).into()));
     }
 }

@@ -214,10 +214,10 @@ impl Page {
         Some(match self {
             Page::Home => return None,
             Page::Appearance => {
-                "use neo_ui::neo_settings::{\n    NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance,\n};"
+                "use neo_ui::settings::{Appearance, Picked, ThemeSketch};"
             }
             Page::About => {
-                "use neo_ui::neo_settings::{\n    NeoAboutActions, NeoAboutIcon, NeoAboutProduct, render_neo_about,\n};"
+                "use neo_ui::settings::{About, AboutLink, Contact, Copied};"
             }
             Page::Tokens => "use neo_look::{BODY, CAPTION, CONTROL, FAST, radius_lg};",
             Page::Motion => {
@@ -250,11 +250,11 @@ impl Page {
             }
             Page::Saving => "use neo_ui::{Confirm, Question, SaveBar};",
             Page::Form => {
-                "use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};\nuse neo_ui::{field, field_set, fields};"
+                "use neo_ui::settings::SettingRow;\nuse neo_ui::{field, field_set, fields};"
             }
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
             Page::Headers => {
-                "use neo_ui::neo_chrome::{\n    NeoEntityHeader, NeoEntityIcon, NeoHeroBanner,\n    render_neo_entity_header, render_neo_hero_banner, render_open_section_header,\n};"
+                "use neo_ui::chrome::{\n    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, SectionHeader,\n    StatusIndicator,\n};"
             }
             Page::Ribbon => {
                 "use neo_ui::ribbon::{\n    Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup,\n    RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows,\n};\nuse neo_ui::{DropdownMenu as _, Select, SelectSize};"
@@ -264,7 +264,7 @@ impl Page {
                 "use neo_ui::{\n    ThumbnailAxis, ThumbnailDelegate, ThumbnailEvent, ThumbnailList,\n};"
             }
             Page::Metrics => {
-                "use neo_ui::neo_chrome::{\n    NeoKpiItem, NeoTaskRowProps, NeoTaskStatus, SparklineProps,\n    render_kpi_strip, render_neo_task_row, render_sparkline,\n};"
+                "use neo_ui::chrome::{Kpi, KpiStrip, Sparkline, TaskRow, TaskStatus};"
             }
 
             Page::Toast => "use neo_ui::Toast;",

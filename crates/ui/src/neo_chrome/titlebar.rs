@@ -10,10 +10,17 @@
 //!   smooth border/surface/icon hover transitions
 //! - Right cluster: `extra_right` slots, dark/light circular-reveal toggle
 //!   (passing click `Option<Point<Pixels>>`), and native OS window controls.
+//!
+//! A window with no sidebar or pages to go back through, such as a document
+//! editor's, leaves out the fold and history buttons
+//! ([`NeoTitlebarProps::navigation`]), shows what it is about in the middle
+//! instead of the search pill ([`NeoTitlebarProps::center`]), and may leave
+//! out the light/dark button ([`NeoTitlebarProps::mode_toggle`]).
 
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -88,6 +95,12 @@ pub struct NeoTitlebarProps {
     pub history: NeoTitlebarHistory,
     pub is_dark: bool,
     pub extra_right: Vec<AnyElement>,
+    /// Whether the sidebar fold and the back and forward buttons show.
+    pub navigation: bool,
+    /// What stands in the middle in place of the search pill.
+    pub center: Option<AnyElement>,
+    /// Whether the light/dark button shows.
+    pub mode_toggle: bool,
 }
 
 impl NeoTitlebarProps {
@@ -104,6 +117,9 @@ impl NeoTitlebarProps {
             history: NeoTitlebarHistory::default(),
             is_dark: false,
             extra_right: Vec::new(),
+            navigation: true,
+            center: None,
+            mode_toggle: true,
         }
     }
 
@@ -156,6 +172,29 @@ impl NeoTitlebarProps {
 
     pub fn push_right(mut self, element: impl IntoElement) -> Self {
         self.extra_right.push(element.into_any_element());
+        self
+    }
+
+    /// Shows or leaves out the sidebar fold and the back and forward buttons:
+    /// out for a window with neither a sidebar nor pages to go back through.
+    pub fn navigation(mut self, shown: bool) -> Self {
+        self.navigation = shown;
+        self
+    }
+
+    /// Puts `center` in the middle in place of the search pill, such as the
+    /// name of the document the window shows. It gets the pill's width, so
+    /// the bar keeps its balance: truncate what may be longer. It is part of
+    /// the drag area unless it takes the press itself.
+    pub fn center(mut self, center: impl IntoElement) -> Self {
+        self.center = Some(center.into_any_element());
+        self
+    }
+
+    /// Shows or leaves out the light/dark button: out for an app whose look
+    /// follows the system, or is chosen elsewhere.
+    pub fn mode_toggle(mut self, shown: bool) -> Self {
+        self.mode_toggle = shown;
         self
     }
 }
@@ -241,6 +280,14 @@ fn render_caption_button(
     cx: &mut App,
 ) -> AnyElement {
     let elem_id = ElementId::Name(id.into());
+    let said = match area {
+        WindowControlArea::Min => rust_i18n::t!("neo_chrome.titlebar.minimize"),
+        WindowControlArea::Max if window.is_maximized() => {
+            rust_i18n::t!("neo_chrome.titlebar.restore")
+        }
+        WindowControlArea::Max => rust_i18n::t!("neo_chrome.titlebar.maximize"),
+        _ => rust_i18n::t!("neo_chrome.titlebar.close"),
+    };
     let (hover_t, hovered) = hover_progress(&elem_id, window, cx);
     let theme = cx.theme();
     let rest_fg = theme.muted_foreground;
@@ -253,6 +300,9 @@ fn render_caption_button(
 
     let btn = div()
         .id(elem_id)
+        .role(Role::Button)
+        .aria_label(to_shared(said))
+        .test_support()
         .h_full()
         .w(NEO_TITLEBAR_CAPTION_WIDTH)
         .flex()
@@ -347,6 +397,7 @@ pub fn render_neo_titlebar(
     let on_forward = callbacks.on_forward;
 
     let controls_disabled = props.controls_disabled;
+    let (navigation, mode_toggle) = (props.navigation, props.mode_toggle);
     let fold_btn = Button::new("neo-titlebar-fold-sidebar")
         .ghost()
         .disabled(controls_disabled)
@@ -419,13 +470,15 @@ pub fn render_neo_titlebar(
             )
         })
         .children(channel_pill)
-        .child(
-            keeps_the_press(h_flex())
-                .gap_1()
-                .child(fold_btn)
-                .child(back_btn)
-                .child(forward_btn),
-        );
+        .when(navigation, |row| {
+            row.child(
+                keeps_the_press(h_flex())
+                    .gap_1()
+                    .child(fold_btn)
+                    .child(back_btn)
+                    .child(forward_btn),
+            )
+        });
 
     // Center search pill with NCL's exact 120ms hover transitions.
     let search_id = ElementId::Name("neo-titlebar-search".into());
@@ -489,6 +542,17 @@ pub fn render_neo_titlebar(
         search_hovered,
     );
 
+    let middle = match props.center {
+        Some(center) => h_flex()
+            .w(search_width)
+            .flex_shrink_0()
+            .min_w_0()
+            .justify_center()
+            .child(center)
+            .into_any_element(),
+        None => search.into_any_element(),
+    };
+
     let on_toggle_dark = callbacks.on_toggle_dark;
     let dark_btn = Button::new("neo-titlebar-mode-toggle")
         .ghost()
@@ -520,7 +584,7 @@ pub fn render_neo_titlebar(
                 .gap(rems(0.125))
                 .mr(if is_mac { rems(0.75) } else { rems(0.375) })
                 .children(props.extra_right)
-                .child(dark_btn),
+                .when(mode_toggle, |row| row.child(dark_btn)),
         );
 
     let caption_buttons = if is_mac {
@@ -575,7 +639,7 @@ pub fn render_neo_titlebar(
                 .gap_3()
                 .window_control_area(WindowControlArea::Drag)
                 .child(left)
-                .child(search)
+                .child(middle)
                 .child(right),
         )
         .children(caption_buttons)
@@ -650,5 +714,127 @@ mod tests {
         assert!(!en_props.controls_disabled);
         assert_eq!(rust_i18n::t!("neo_chrome.titlebar.fold_sidebar"), "Fold sidebar");
         assert_eq!(rust_i18n::t!("neo_chrome.titlebar.to_dark"), "Switch to dark mode");
+    }
+}
+
+// Kept apart from `tests`: its glob import brings in GPUI's `test` attribute,
+// so the `#[test]` that `#[gpui_kit::test]` expands to would expand again.
+#[cfg(test)]
+mod shape {
+    use gpui_kit::test::{TestSupportExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, InteractiveElement, IntoElement,
+        ParentElement, Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div,
+        px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{NeoTitlebarCallbacks, NeoTitlebarProps, render_neo_titlebar};
+
+    /// A title bar as a launcher has it, or as a document window does.
+    struct Bar {
+        document: bool,
+    }
+
+    impl Render for Bar {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let props = NeoTitlebarProps::new("App", div().size_4());
+            let props = if self.document {
+                props
+                    .navigation(false)
+                    .mode_toggle(false)
+                    .center(div().id("document-name").test_support().child("报告.docx"))
+            } else {
+                props
+            };
+            let callbacks = NeoTitlebarCallbacks::new();
+            div()
+                .w_full()
+                .child(render_neo_titlebar(props, callbacks, window, cx))
+        }
+    }
+
+    async fn open(document: bool, cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(1100.), px(200.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Bar { document }),
+                )
+            })
+            .await
+            .expect("open test window");
+        window
+    }
+
+    #[gpui_kit::test]
+    async fn a_launcher_keeps_every_control(cx: &mut TestAppContext) {
+        let window = open(false, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for id in [
+                "neo-titlebar-fold-sidebar",
+                "neo-titlebar-go-back",
+                "neo-titlebar-mode-toggle",
+            ] {
+                assert!(window.try_find(id).is_some(), "{id} shows");
+            }
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn a_document_window_shows_its_name_in_place_of_navigation(cx: &mut TestAppContext) {
+        let window = open(true, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for id in [
+                "neo-titlebar-fold-sidebar",
+                "neo-titlebar-go-back",
+                "neo-titlebar-go-forward",
+                "neo-titlebar-mode-toggle",
+            ] {
+                assert!(window.try_find(id).is_none(), "{id} is left out");
+            }
+            assert!(window.try_find("document-name").is_some());
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn the_window_buttons_are_named(cx: &mut TestAppContext) {
+        if cfg!(target_os = "macos") {
+            // The system's traffic lights stand in for them there.
+            return;
+        }
+        let window = open(true, cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let named = |id: &'static str| window.find(id).label().map(str::to_owned);
+            assert_eq!(
+                named("neo-titlebar-minimize").as_deref(),
+                Some(rust_i18n::t!("neo_chrome.titlebar.minimize").as_ref())
+            );
+            assert_eq!(
+                named("neo-titlebar-maximize").as_deref(),
+                Some(rust_i18n::t!("neo_chrome.titlebar.maximize").as_ref())
+            );
+            assert_eq!(
+                named("neo-titlebar-close").as_deref(),
+                Some(rust_i18n::t!("neo_chrome.titlebar.close").as_ref())
+            );
+        })
+        .expect("window is open");
     }
 }

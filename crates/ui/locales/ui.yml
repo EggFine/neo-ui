@@ -124,4 +124,16 @@ neo_chrome:
     to_dark:
       en: Switch to dark mode
       zh-CN: 切换到深色模式
+    minimize:
+      en: Minimize
+      zh-CN: 最小化
+    maximize:
+      en: Maximize
+      zh-CN: 最大化
+    restore:
+      en: Restore
+      zh-CN: 还原
+    close:
+      en: Close
+      zh-CN: 关闭
 

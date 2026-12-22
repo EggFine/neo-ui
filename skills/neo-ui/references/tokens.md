@@ -12,6 +12,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CONTROL` | `Rems` | `Rems(2.25)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_LG` | `Rems` | `Rems(2.5)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_2XS` | `Rems` | `Rems(1.5)` | A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons. |
+| `FIELD_ICON` | `Rems` | `Rems(0.9375)` | How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one. |
 | `RIBBON_TAB` | `Rems` | `Rems(2.)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_ROW` | `Rems` | `CONTROL_2XS` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_BODY` | `Rems` | `Rems(4.5)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |

@@ -434,6 +434,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::DEFAULT_THEME_PRESETS` (const) — The framework's default catalog in display order: `Neo Dawn`, `Neo Night`, `Graphite`, `Parchment`, `Night Flight`, then the `"custom"` card (always last).
 - `neo_look::Density` (enum) — How close the rows of a list are.
 - `neo_look::FAST` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
+- `neo_look::FIELD_ICON` (const) — How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one.
 - `neo_look::FOCUS_EDGE` (const) — How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that…
 - `neo_look::FORMULA_BAR_LINES` (const) — How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines.
 - `neo_look::GRID_HEADER` (const) — How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom.

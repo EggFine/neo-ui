@@ -3503,6 +3503,17 @@
       ]
     },
     {
+      "name": "FIELD_ICON",
+      "path": "neo_look::FIELD_ICON",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one.",
+      "signature": "pub const FIELD_ICON: Rems",
+      "value": "Rems(0.9375)"
+    },
+    {
       "name": "FOCUS_EDGE",
       "path": "neo_look::FOCUS_EDGE",
       "crate": "neo_look",
@@ -26363,6 +26374,14 @@
       "ty": "Rems",
       "value": "Rems(1.5)",
       "summary": "A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons."
+    },
+    {
+      "name": "FIELD_ICON",
+      "path": "neo_look::FIELD_ICON",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.9375)",
+      "summary": "How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one."
     },
     {
       "name": "RIBBON_TAB",

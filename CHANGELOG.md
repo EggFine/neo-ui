@@ -107,6 +107,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   table the kit draws) took the kit's neutral grey, darker than the rows
   in a dark look; it now takes the look's tint, as a list's header does
   (`table_head` is `muted`, its words `muted_foreground`).
+- A search box's magnifier had three sizes: a `SearchField`'s, the
+  settings sidebar's (smaller) and the title bar's. The settings sidebar
+  now draws the `SearchField`'s (`neo_look::FIELD_ICON`, new).
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

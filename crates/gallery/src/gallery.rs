@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
+use neo_look::{FIELD_ICON, Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::chrome::{Titlebar, TitlebarHistory};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::settings::nav_row;
@@ -638,7 +638,7 @@ impl Gallery {
                 Input::new(&self.search)
                     .small()
                     .cleanable(true)
-                    .prefix(Icon::new(Lucide::Search).xsmall().text_color(muted)),
+                    .prefix(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted)),
             )
             .child(
                 div()

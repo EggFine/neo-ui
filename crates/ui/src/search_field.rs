@@ -16,7 +16,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
-    BODY, CONTROL, CONTROL_SM, FAST, TypeScale as _, radius_control_sm, radius_lg, radius_sm,
+    BODY, CONTROL, CONTROL_SM, FAST, FIELD_ICON, TypeScale as _, radius_control_sm, radius_lg,
+    radius_sm,
 };
 use rust_i18n::t;
 
@@ -206,7 +207,7 @@ impl RenderOnce for SearchField {
                 .into_any_element()
         } else {
             Icon::new(IconName::Search)
-                .size(rems(0.9375))
+                .size(FIELD_ICON)
                 .text_color(quiet)
                 .into_any_element()
         };

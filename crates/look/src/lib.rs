@@ -68,6 +68,10 @@ pub const CONTROL_2XS: Rems = Rems(1.5);
 /// edge; controls without a border of their own (buttons, switches) do.
 pub const FOCUS_EDGE: Pixels = px(2.);
 
+/// How big the icon at the start of a field is, a search field's magnifier
+/// above all, so that every search box shows the same one.
+pub const FIELD_ICON: Rems = Rems(0.9375);
+
 /// A ribbon, the band of commands across the top of a document window: its
 /// row of tabs; one row of a group's small controls (a `2xs` control's
 /// height); a group's body, three such rows high, which a large button

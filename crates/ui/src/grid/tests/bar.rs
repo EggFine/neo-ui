@@ -435,3 +435,76 @@ async fn a_screen_reader_hears_the_bar_and_its_parts(cx: &mut TestAppContext) {
         assert_eq!(window.find(part("function")).label(), Some("插入函数"));
     });
 }
+
+/// The field's coloured runs: where each is, and its colour.
+fn coloured_runs(
+    harness: &gpui_kit::Entity<super::edit::Harness>,
+    cx: &mut TestAppContext,
+) -> Vec<(std::ops::Range<usize>, gpui_kit::Hsla)> {
+    let edit = edit(harness, cx);
+    cx.update(|cx| {
+        edit.read(cx)
+            .input()
+            .read(cx)
+            .decorations()
+            .iter()
+            .filter_map(|run| Some((run.range.clone(), run.style.color?)))
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+async fn a_formulas_references_take_their_boxes_colours_in_the_cell_and_the_bar(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx, true).await;
+    type_text("=A2+B3*2", window, cx);
+    let runs = coloured_runs(&harness, cx);
+    let spans: Vec<_> = runs.iter().map(|(span, _)| span.clone()).collect();
+    assert_eq!(
+        spans,
+        vec![1..3, 4..6],
+        "A2 and B3; the operators and 2 plain"
+    );
+    // Each in its box's colour on the sheet.
+    let grid = grid(&harness, cx);
+    let boxes = with_window(window, cx, |window, cx| {
+        let bounds = grid.read(cx).geometry.bounds;
+        let frame = grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx));
+        frame
+            .panes
+            .iter()
+            .flat_map(|pane| pane.references.iter().map(|(_, ink)| *ink))
+            .collect::<Vec<_>>()
+    });
+    for (_, colour) in &runs {
+        assert!(boxes.contains(colour), "{colour:?} is a box's: {boxes:?}");
+    }
+    assert_ne!(runs[0].1, runs[1].1);
+    // What shows the text in the bar is coloured too; moved there, the field
+    // keeps its colours, readable on the bar.
+    with_window(window, cx, |window, cx| {
+        window.click(part("formula-mirror"), cx)
+    });
+    settle(window, cx);
+    assert_eq!(state(&harness, cx).1, Some(EditSurface::Bar));
+    let in_bar = coloured_runs(&harness, cx);
+    assert_eq!(
+        in_bar
+            .iter()
+            .map(|(span, _)| span.clone())
+            .collect::<Vec<_>>(),
+        vec![1..3, 4..6]
+    );
+    // Typing on moves them with the text.
+    press("home right", window, cx);
+    type_text("(", window, cx);
+    let moved: Vec<_> = coloured_runs(&harness, cx)
+        .into_iter()
+        .map(|(span, _)| span)
+        .collect();
+    assert_eq!(moved, vec![2..4, 5..7]);
+    // Kept, nothing is coloured.
+    press("enter", window, cx);
+    assert_eq!(coloured_runs(&harness, cx), Vec::new());
+}

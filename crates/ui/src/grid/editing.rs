@@ -346,6 +346,9 @@ impl<D: GridDelegate> DataGrid<D> {
             EditSurface::Cell => {
                 self.edit
                     .update(cx, |edit, cx| edit.set_rows(1, MOST_ROWS, cx));
+                // The references in the colours of their boxes, readable on
+                // the cell.
+                CellEdit::colour_field(&self.edit, fill, ink, cx);
                 let focused = input.read(cx).focus_handle(cx).is_focused(window);
                 let said = a1_cell(cell);
                 input.update(cx, |state, _| {
@@ -377,7 +380,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 .test_support()
                 .cursor_text()
                 .whitespace_normal()
-                .child(text)
+                .child(self.edit.read(cx).mirror(fill, ink, cx))
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     cx.stop_propagation();
                     CellEdit::ask(&edit, EditAsk::Surface(EditSurface::Cell), window, cx);

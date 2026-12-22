@@ -87,6 +87,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   filtered) and Alt+Down: the active cell's description and key shortcut,
   and the other cells' nodes, which also say they open a menu. The
   gallery's budget has them on its header row, 超支's filter on.
+- A formula being typed into a `DataGrid` cell, or into its `FormulaBar`,
+  shows each reference on the sheet that
+  `GridDelegate::formula_references` finds in the colour of its box, as
+  Excel does: in the field, wherever it is, and in what shows its text on
+  the other surface. The rest of the text (operators, numbers, names)
+  keeps its colour. Each colour is taken towards the text's own as far as
+  it must be to read at 4.5:1 on what is behind it (the cell's fill or the
+  paper, the bar's background), in light and dark; the boxes take the same
+  colours on the paper, so on a theme's dark paper they are lighter than
+  before, and on white paper Excel's as before. Nothing is coloured once
+  the text is kept or let go of.
 
 ### Changed
 

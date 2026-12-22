@@ -136,18 +136,18 @@ impl Styled for FormulaBar {
 impl RenderOnce for FormulaBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let edit = self.edit.clone();
-        let (editing, surface, name, text, input) = {
+        let (editing, surface, name, input) = {
             let edit = edit.read(cx);
             (
                 edit.is_editing(),
                 edit.surface(),
                 edit.name(),
-                edit.text(cx),
                 edit.input().clone(),
             )
         };
         let theme = cx.theme();
         let (border, quiet, background) = (theme.border, theme.muted_foreground, theme.background);
+        let foreground = theme.foreground;
         let expanded = self.expanded;
         let lines = if expanded { FORMULA_BAR_LINES } else { 1 };
 
@@ -220,6 +220,9 @@ impl RenderOnce for FormulaBar {
                 edit.show_in_field(window, cx);
                 edit.set_rows(lines, lines, cx);
             });
+            // The references in the colours of their boxes, readable on the
+            // bar; none while nothing is edited.
+            CellEdit::colour_field(&edit, background, foreground, cx);
             let focused = input.read(cx).focus_handle(cx).is_focused(window);
             input.update(cx, |state, _| {
                 let accessibility = field_accessibility(
@@ -257,7 +260,7 @@ impl RenderOnce for FormulaBar {
                 .min_w_0()
                 .cursor_text()
                 .when(!expanded, |this| this.whitespace_nowrap().overflow_hidden())
-                .child(text)
+                .child(edit.read(cx).mirror(background, foreground, cx))
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     cx.stop_propagation();
                     CellEdit::ask(&to_bar, EditAsk::Surface(EditSurface::Bar), window, cx);

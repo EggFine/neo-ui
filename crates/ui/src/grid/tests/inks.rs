@@ -98,3 +98,47 @@ fn a_cells_button_shows_on_the_paper_in_every_look(cx: &mut TestAppContext) {
         }
     });
 }
+
+#[gpui_kit::test]
+fn a_formulas_references_read_on_the_cell_and_on_the_bar_in_every_look(cx: &mut TestAppContext) {
+    use super::super::frame::TEXT_CONTRAST;
+    use super::super::point::reference_ink;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let theme = gpui_kit::component::ActiveTheme::theme(cx);
+                    let bar = (theme.background, theme.foreground);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        for (on, ink, place) in
+                            [(inks.paper, inks.ink, "cell"), (bar.0, bar.1, "bar")]
+                        {
+                            for ix in 0..7 {
+                                let colour = reference_ink(ix, on, ink);
+                                let read = contrast(colour, on);
+                                assert!(
+                                    read >= TEXT_CONTRAST,
+                                    "reference {ix} in the {place} {read:.2}:1, \
+                                     {mode:?} {accent:?} {tone:?} {paper:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // On white paper they are Excel's own, and differ one from another.
+        let white = Hsla::from(gpui_kit::rgb(0xffffff));
+        let black = Hsla::from(gpui_kit::rgb(0x000000));
+        let blue = reference_ink(0, white, black);
+        assert_eq!(blue, Hsla::from(gpui_kit::rgb(0x1f6fd1)));
+        assert_ne!(reference_ink(1, white, black), blue);
+    });
+}

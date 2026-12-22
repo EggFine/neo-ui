@@ -23,13 +23,22 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui_kit::base::input::{InputEvent, TextareaState};
+use gpui_kit::base::input::{InputEvent, TextDecoration, TextareaState};
 use gpui_kit::*;
 
+use super::point::reference_runs;
 use super::types::{CommitMove, Direction, FormulaReference, GridCell};
 
 /// The key context the field is drawn in, over a cell or in the bar.
 pub(crate) const EDITOR_CONTEXT: &str = "CellEditor";
+
+/// Text in `colour`, as a reference of a formula is drawn.
+fn coloured(colour: Hsla) -> HighlightStyle {
+    HighlightStyle {
+        color: Some(colour),
+        ..HighlightStyle::default()
+    }
+}
 
 actions!(
     cell_edit,
@@ -463,11 +472,45 @@ impl CellEdit {
         cx.notify();
     }
 
+    /// Colours the references in the field as the grid outlines them, on
+    /// `background` with `ink` for the rest of the text: where the field is
+    /// drawn, over the cell or in the bar. Nothing is coloured while
+    /// nothing is edited.
+    pub(crate) fn colour_field(this: &Entity<Self>, background: Hsla, ink: Hsla, cx: &mut App) {
+        let (input, decorations) = {
+            let edit = this.read(cx);
+            let decorations: Vec<TextDecoration> = if edit.editing.is_some() {
+                let text = edit.input.read(cx).value();
+                reference_runs(&text, &edit.references, background, ink)
+                    .into_iter()
+                    .map(|(span, colour)| TextDecoration::new(span, coloured(colour)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (edit.input.clone(), decorations)
+        };
+        input.update(cx, |input, cx| input.set_decorations(decorations, cx));
+    }
+
+    /// The text being typed, its references coloured as in the field, for
+    /// the surface that only shows it.
+    pub(crate) fn mirror(&self, background: Hsla, ink: Hsla, cx: &App) -> StyledText {
+        let text = self.text(cx);
+        let runs: Vec<_> = reference_runs(&text, &self.references, background, ink)
+            .into_iter()
+            .map(|(span, colour)| (span, coloured(colour)))
+            .collect();
+        StyledText::new(text).with_highlights(runs)
+    }
+
     /// Ends editing: the text was kept or let go of.
     pub(crate) fn finish(&mut self, event: CellEditEvent, cx: &mut Context<Self>) {
         if self.editing.take().is_some() {
             self.error = None;
             self.references.clear();
+            self.input
+                .update(cx, |input, cx| input.set_decorations(Vec::new(), cx));
             self.pointing = None;
             self.completion = None;
             self.expected = 0;

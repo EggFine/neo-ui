@@ -27286,7 +27286,7 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 56
+      "uses": 58
     },
     {
       "name": "muted_foreground",
@@ -27306,7 +27306,7 @@
     },
     {
       "name": "background",
-      "uses": 20
+      "uses": 21
     },
     {
       "name": "input",

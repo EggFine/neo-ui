@@ -136,12 +136,21 @@ pub(crate) fn contrast(one: Hsla, other: Hsla) -> f32 {
 /// the parts of a control).
 pub(crate) const MARK_CONTRAST: f32 = 3.;
 
+/// What text needs against what is behind it (WCAG's 4.5:1).
+pub(crate) const TEXT_CONTRAST: f32 = 4.5;
+
 /// `accent`, taken towards `ink` until it stands out from `paper` as a line
 /// must; an accent that already does is kept as it is.
 fn readable_on(accent: Hsla, paper: Hsla, ink: Hsla) -> Hsla {
+    readable(accent, paper, ink, MARK_CONTRAST)
+}
+
+/// `accent`, taken towards `ink` until its contrast with `paper` is
+/// `least`; an accent that already has it is kept as it is.
+pub(crate) fn readable(accent: Hsla, paper: Hsla, ink: Hsla, least: f32) -> Hsla {
     let mut accent = Hsla { a: 1., ..accent };
     for step in 1..=10 {
-        if contrast(accent, paper) >= MARK_CONTRAST {
+        if contrast(accent, paper) >= least {
             break;
         }
         accent = crate::mixed(ink, step as f32 / 10., accent);

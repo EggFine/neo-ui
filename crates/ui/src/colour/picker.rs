@@ -29,7 +29,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
-    CAPTION, CHECKER, Hex, checker_inks, hue_stops, mark_on, picked, picker_inks, quick_picks,
+    CAPTION, CHECKER, COLOUR_PICKER_MIN, Hex, checker_inks, hue_stops, mark_on, picked, picker_inks, quick_picks,
     radius_lg,
 };
 use rust_i18n::t;
@@ -934,6 +934,9 @@ impl Render for ColourPicker {
             .flex()
             .flex_col()
             .gap_3()
+            // In a row that gives it no width it would shrink to its
+            // content, a sliver with its fields cut off.
+            .min_w(COLOUR_PICKER_MIN)
             .child(plane)
             .child(strip)
             .children(alpha_strip)
@@ -1118,6 +1121,75 @@ mod names {
             assert_eq!(
                 written.as_ref(),
                 chosen.text().trim_start_matches('#').to_uppercase()
+            );
+        })
+        .expect("window is open");
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod room {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{COLOUR_PICKER_MIN, Look, Motion, quick_picks};
+
+    use super::ColourPicker;
+
+    /// A picker in a row that gives it no width, beside what it picked, as
+    /// the gallery's first sample has it.
+    struct Row {
+        picker: Entity<ColourPicker>,
+    }
+
+    impl Render for Row {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .items_start()
+                .gap_6()
+                .child(self.picker.clone())
+                .child(div().child("#3dd5ff"))
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn a_picker_given_no_width_keeps_its_shape(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(520.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        cx.new(|cx| Row {
+                            picker: cx.new(|cx| ColourPicker::new(quick_picks()[0], window, cx)),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let least = COLOUR_PICKER_MIN.to_pixels(window.rem_size());
+            let plane = window.find("colour-plane").bounds();
+            assert!(
+                plane.size.width >= least,
+                "the plane is {:?} wide, under {least:?}",
+                plane.size.width
             );
         })
         .expect("window is open");

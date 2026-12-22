@@ -3310,6 +3310,17 @@
       "value": "Rems(0.25)"
     },
     {
+      "name": "COLOUR_PICKER_MIN",
+      "path": "neo_look::COLOUR_PICKER_MIN",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it.",
+      "signature": "pub const COLOUR_PICKER_MIN: Rems",
+      "value": "Rems(14.)"
+    },
+    {
       "name": "CONTROL",
       "path": "neo_look::CONTROL",
       "crate": "neo_look",
@@ -26474,6 +26485,14 @@
       "summary": "One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them."
     },
     {
+      "name": "COLOUR_PICKER_MIN",
+      "path": "neo_look::COLOUR_PICKER_MIN",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(14.)",
+      "summary": "How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it."
+    },
+    {
       "name": "SHEET_TAB",
       "path": "neo_look::SHEET_TAB",
       "group": "sizes",
@@ -27241,7 +27260,7 @@
     },
     {
       "name": "muted_foreground",
-      "uses": 48
+      "uses": 49
     },
     {
       "name": "primary",
@@ -27260,11 +27279,11 @@
       "uses": 21
     },
     {
-      "name": "input",
-      "uses": 16
+      "name": "muted",
+      "uses": 17
     },
     {
-      "name": "muted",
+      "name": "input",
       "uses": 16
     },
     {

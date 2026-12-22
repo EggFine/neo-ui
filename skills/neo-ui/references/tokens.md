@@ -27,6 +27,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `LIST_MENU_MAX` | `Rems` | `Rems(20.)` | How tall a list that drops down from a select or a combo box grows before it scrolls: about ten rows. |
 | `SWATCH` | `Rems` | `Rems(1.125)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
 | `SWATCH_GAP` | `Rems` | `Rems(0.25)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
+| `COLOUR_PICKER_MIN` | `Rems` | `Rems(14.)` | How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it. |
 | `SHEET_TAB` | `Rems` | `Rems(1.75)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
@@ -157,4 +158,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (48), `primary` (42), `border` (26), `danger` (25), `background` (21), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `popover` (5), `sidebar` (5), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (49), `primary` (42), `border` (26), `danger` (25), `background` (21), `muted` (17), `input` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `popover` (5), `sidebar` (5), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)

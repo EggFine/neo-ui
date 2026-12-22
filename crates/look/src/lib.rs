@@ -104,6 +104,11 @@ pub const LIST_MENU_MAX: Rems = Rems(20.);
 pub const SWATCH: Rems = Rems(1.125);
 pub const SWATCH_GAP: Rems = Rems(0.25);
 
+/// How narrow a colour picker gets: its plane, strips, swatches and fields
+/// keep their shape at this width however little room the row it sits in
+/// gives it.
+pub const COLOUR_PICKER_MIN: Rems = Rems(14.);
+
 /// How tall the row of a workbook's sheet tabs is, at the foot of its
 /// window, and how narrow a tab gets.
 pub const SHEET_TAB: Rems = Rems(1.75);

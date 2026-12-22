@@ -424,6 +424,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::BackdropKind` (enum) — What shows behind the window's chrome (title bar and sidebar).
 - `neo_look::CAPTION` (const) — The small type size (the web interface's `--text-xs`): second lines and counts.
 - `neo_look::CHECKER` (const) — One square of the chequered ground an opacity is shown over.
+- `neo_look::COLOUR_PICKER_MIN` (const) — How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it.
 - `neo_look::CONTROL` (const) — How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`.
 - `neo_look::CONTROL_2XS` (const) — A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons.
 - `neo_look::CONTROL_LG` (const) — How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`.

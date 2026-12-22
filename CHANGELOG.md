@@ -93,6 +93,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   page, a card and a popover in every look; a border the app coloured,
   such as a field's error, keeps its colour. Buttons, switches and the
   other controls without a border of their own keep their ring.
+- A `ColourPicker` in a row that gave it no width shrank to its content: a
+  sliver with a narrow plane, its ready colours squeezed to dots and its
+  hex field cut to "3DD5". It is now 14 rem wide at least
+  (`neo_look::COLOUR_PICKER_MIN`, new), whatever the row gives it.
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

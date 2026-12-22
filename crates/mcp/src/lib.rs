@@ -8,7 +8,9 @@
 //! ([`scan`]), the gallery's samples ([`gallery`]), neo-look's tokens, the
 //! guides ([`guides`]) and CHANGELOG's migration table ([`changelog`]) into
 //! one catalog ([`catalog`]), and writes it out as `ai/catalog.json`, the
-//! Agent Skill under `skills/neo-ui/` and `llms.txt`.
+//! Agent Skill under `skills/neo-ui/` and `llms.txt`. The MCP server
+//! ([`server`]) answers from the catalog the binary was built with: it reads
+//! no file and opens no connection.
 
 #![forbid(unsafe_code)]
 
@@ -19,3 +21,5 @@ pub mod generate;
 pub mod guides;
 pub mod render;
 pub mod scan;
+pub mod search;
+pub mod server;

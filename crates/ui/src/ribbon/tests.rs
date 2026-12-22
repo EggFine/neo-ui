@@ -1202,8 +1202,9 @@ fn icon_tile(
     (bounds, icon, label)
 }
 
-/// An icon centered over a name centered under it, in the row and among all
-/// the choices, at a large ribbon button's icon size.
+/// An icon centered over a name centered under it, the two centered as one
+/// top to bottom, in the row and among all the choices, at a large ribbon
+/// button's icon size in a tile as tall as the ribbon's body.
 fn assert_centered_icon_over_name(
     tile: &'static str,
     window: AnyWindowHandle,
@@ -1230,9 +1231,23 @@ fn assert_centered_icon_over_name(
         .expect("window is open");
     let side = neo_look::RIBBON_ICON.to_pixels(rem);
     assert_eq!(icon.size, size(side, side), "{tile}: a large button's icon");
+    assert_eq!(
+        bounds.size.height,
+        neo_look::RIBBON_BODY.to_pixels(rem),
+        "{tile}: as tall as the ribbon's body"
+    );
     assert!(
         icon.bottom() <= label.top(),
         "{tile}: the icon is over its name"
+    );
+    // The icon and its name, as one, sit in the middle of the tile top to
+    // bottom, with as much room over the icon as under the name.
+    let group = (icon.top() + label.bottom()) / 2.;
+    assert!(
+        (group - bounds.center().y).abs() <= px(0.5),
+        "{tile}: the icon and its name are centered top to bottom, from {:?} to {:?} in {bounds:?}",
+        icon.top(),
+        label.bottom()
     );
 }
 

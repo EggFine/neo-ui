@@ -44,8 +44,9 @@ impl RibbonGalleryItem {
     }
 
     /// An icon drawn over the label, both centered, at the size of a large
-    /// ribbon button's icon, as a slide transition's choices are. A screen
-    /// reader still says the label. When the item also has a
+    /// ribbon button's icon, as a slide transition's choices are; the two
+    /// are centered as one top to bottom in the tile. A screen reader still
+    /// says the label. When the item also has a
     /// [`preview`](Self::preview), the preview is drawn and the icon is not.
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
         self.icon = Some(icon.into());
@@ -157,9 +158,10 @@ fn tile(
         // A preview starts at the tile's leading edge, as Word's do, so that
         // one too wide for it is cut at its end rather than at both.
         .when(preview.is_some(), |tile| tile.items_start())
-        // An icon and its label sit where a large ribbon button's do, so that
-        // the icons of a gallery and of the buttons beside it line up.
-        .when(has_icon, |tile| tile.items_center().justify_start().pt_1().gap_1())
+        // An icon and its label, as one, are centered in the tile both ways,
+        // so that the room over the icon is the room under the name, also
+        // inside the mark of the current choice.
+        .when(has_icon, |tile| tile.items_center().gap_1())
         .children(icon.map(|icon| {
             let selector = selector.clone();
             div()

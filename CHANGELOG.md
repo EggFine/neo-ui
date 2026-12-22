@@ -244,6 +244,26 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   characters take their Chinese forms where the system's language is
   another and its own choice may be a Japanese font; an empty list leaves
   it to the system. neo-look had no such list for the interface before.
+- A row whose fill eases in under the pointer, for an app's own lists,
+  trees, rails, palettes and cards: `HoverRow::new(id, window, cx)`, a
+  flexible row as wide as its parent and rounded as neo-ui's rows are, to
+  which the app gives its height, padding and children. Its fill eases in
+  over `neo_look::FAST` and out again, at once when the look asks for less
+  motion, and `hover_state()` gives a `RowHover` (`hovered`, `progress`)
+  while the row is built, for what the row shows under the pointer. It
+  stands on a `RowSurface`: `Sidebar`, the settings sidebar's colours (as
+  `settings::nav_row`), or `Page`, the look's list colours, as a `Select`'s
+  rows have; `hover_fill` gives a fill of the app's own, and a background
+  the app gave the row stays under the fill. A press shows the selected
+  fill, `selected` keeps it, `disabled` quiets its words and takes no
+  clicks. `focusable` makes it a Tab stop of its own and `track_focus`
+  gives it a list's focus; while the keyboard put the focus there it
+  wears the one focus ring on its edge, and Enter and Space press it. A
+  screen reader hears one with `on_click` as a button unless `role` says
+  otherwise, and hears it selected or disabled; `on_hover` hears the
+  pointer too. It takes the place of the deprecated `hover_progress`,
+  `track_hover` and `neo_chrome_row_state` (see Migrating to 0.3). The
+  gallery's Sections and surfaces page has a list of recent files.
 
 ### Changed
 
@@ -451,6 +471,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   it is out of date, and so does the release before it packages. The macOS
   package also lacked `LICENSE` (it was left beside the app, outside the
   zip); both files are now inside the app, in `Contents/Resources`.
+
+### Migrating to 0.3
+
+What 0.2 code names (a deprecated item, or a helper that is deprecated with
+no replacement until now), and what takes its place. Code still on a 0.1
+name follows "Migrating to 0.2", under 0.2.0, first.
+
+| 0.2 | 0.3 |
+|---|---|
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 
 ## [0.2.0] - 2026-12-22
 

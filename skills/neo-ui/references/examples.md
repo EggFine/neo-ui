@@ -1092,12 +1092,13 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, radius_lg};
+use neo_look::{CAPTION, CONTROL, radius_lg};
 use neo_ui::settings::SettingRow;
 use neo_ui::split::Split;
-use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
+use neo_ui::{Button, Checkbox, CollapsibleSection, HoverRow, Input, RowSurface, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
 ### `collapse_section`: Collapsible section (page `containers`)
@@ -1185,6 +1186,49 @@ field_set("连接")
         fields()
             .child(field().label("地址").control(Input::new(&self.site)))
             .child(field().label("密码").control(Input::new(&self.password))),
+    )
+```
+
+### `hover_rows`: Hover rows (page `containers`)
+
+An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+State: `recent: usize`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_px()
+    .children(
+        ["周报.knd", "预算.kns", "发布会.knp"]
+            .into_iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                let row = HoverRow::new(("recent-file", ix), window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(self.recent == ix)
+                    .focusable()
+                    .aria_label(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.recent = ix;
+                        cx.notify();
+                    }));
+                // When it was changed shows while the pointer is over the row.
+                let hover = row.hover_state();
+                row.h(CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(Icon::new(IconName::FileText).size_4())
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_size(CAPTION)
+                                .opacity(hover.progress)
+                                .child("昨天修改"),
+                        )
+                    })
+            }),
     )
 ```
 

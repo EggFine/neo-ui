@@ -54,7 +54,7 @@ pub fn keeps_the_press<E: InteractiveElement>(holder: E) -> E {
 /// Samples a hover progress factor (`0.0..=1.0`) keyed to `id`.
 #[deprecated(
     since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
+    note = "use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover"
 )]
 pub fn hover_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32, Entity<bool>) {
     crate::chrome::hover_progress(id, window, cx)
@@ -64,7 +64,7 @@ pub fn hover_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32
 /// [`hover_progress`].
 #[deprecated(
     since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
+    note = "use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too"
 )]
 pub fn track_hover<E: StatefulInteractiveElement>(element: E, hovered: Entity<bool>) -> E {
     crate::chrome::track_hover(element, hovered)

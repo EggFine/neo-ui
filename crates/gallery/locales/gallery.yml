@@ -276,8 +276,8 @@ page:
       en: Sections and surfaces
       zh-CN: 折叠区与表面
     summary:
-      en: A section that folds away, and the surfaces that set content apart.
-      zh-CN: 可以收起的区块，以及把内容区分开的几种表面。
+      en: A section that folds away, rows that light up under the pointer, and the surfaces that set content apart.
+      zh-CN: 可以收起的区块，指针移上去会亮起的行，以及把内容区分开的几种表面。
   split:
     title:
       en: Split view
@@ -918,6 +918,13 @@ sample:
     note:
       en: The view keeps whether it is open; the section animates the height.
       zh-CN: 是否展开由视图保存，高度变化由折叠区负责动画。
+  hover_rows:
+    title:
+      en: Hover rows
+      zh-CN: 悬停行
+    note:
+      en: "An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it."
+      zh-CN: 应用自己的列表、树或窄栏：指针移上去，行的底色渐渐出现；选中的那行一直有底色；用 Tab 走到时出现焦点线。指针在行上时，行可以多显示一些东西。
   surfaces:
     title:
       en: Surfaces

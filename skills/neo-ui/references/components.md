@@ -44,6 +44,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::Field` (element) — A control with its label and what is said about it.
 - `neo_ui::FieldControl` (trait) — A control a field's label can name to a screen reader, as a label names the control in it on the web: neo-ui's [`crate::Input`], [`crate::Textarea`], [`crate::…
 - `neo_ui::FieldSet` (element) — Fields under one heading.
+- `neo_ui::HoverRow` (element) — A row whose background eases in under the pointer, made for an app's own lists: a sidebar or rail, a tree, a list of rows, a command palette, a card. It is a f…
 - `neo_ui::InlineErrorAlert` (element) — Inline destructive alert shown above preserved rows when a refresh fails (`InlineErrorAlert` in `src/components/states.tsx`).
 - `neo_ui::Input` (element) — A field for one line of text.
 - `neo_ui::LoadErrorState` (type) — Type alias matching the exact Web component name in `src/components/states.tsx`. **[deprecated since 0.2.0: use `ErrorState`]**
@@ -69,6 +70,8 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::Question` (struct) — What to ask, the lines under it and the answers, as [`Question::ask`] puts it up.
 - `neo_ui::RAPID_KEY_CHANGE_WINDOW` (const) — Rapid key-change window (`RAPID_KEY_CHANGE_MS` in `src/lib/motion.tsx`): key switches closer together than 250ms do not restart from `opacity: 0`.
 - `neo_ui::RevealOrigin` (enum) — Where the circle opens from.
+- `neo_ui::RowHover` (struct) — How far a [`HoverRow`]'s hover has come, read while the row is built ([`HoverRow::hover_state`]), so that it can show more of itself under the pointer: a butto…
+- `neo_ui::RowSurface` (enum) — What a [`HoverRow`] stands on, which chooses the fills it eases to.
 - `neo_ui::SaveBar` (element) — Floating bottom bar for pages with unsaved drafts (`settings`, `instance-settings`, `instance` notes, `accounts` wardrobe). Place inside a `.relative()` contai…
 - `neo_ui::ScrollWheelObserver` (element)
 - `neo_ui::SearchField` (element) — Shared search box for toolbars, lists, and filter panels (`SearchField` in `src/components/search-field.tsx`).
@@ -298,7 +301,7 @@ The 0.1 path of [`crate::chrome`], under the 0.1 names, for one release. Each re
 - `neo_ui::neo_chrome::NeoTitlebarProps` (struct) — Visual state and slots rendered by [`render_neo_titlebar`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field]**
 - `neo_ui::neo_chrome::SparklineProps` (struct) — Configuration for [`render_sparkline`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
 - `neo_ui::neo_chrome::build_neo_task_progress` (fn) — Builds a [`Progress`] bar styled for `status` and `progress`. **[deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`]**
-- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
 - `neo_ui::neo_chrome::keeps_the_press` (fn) — Occludes native window drag hit-testing and keeps a left press from reaching the title bar under `holder`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::neo_chrome::normalize_sparkline_samples` (fn) — Normalizes `samples` into `[0.0, 1.0]`, as a sparkline draws them. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::neo_chrome::render_channel_popover` (fn) — Renders the channel popover the props describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`]**
@@ -311,7 +314,7 @@ The 0.1 path of [`crate::chrome`], under the 0.1 names, for one release. Each re
 - `neo_ui::neo_chrome::render_open_section_header` (fn) — Renders an open-editorial section header. **[deprecated since 0.2.0: use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`]**
 - `neo_ui::neo_chrome::render_sparkline` (fn) — Renders a sparkline. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
 - `neo_ui::neo_chrome::sparkline_points` (fn) — Projects normalized sparkline values into points inside `bounds`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
 
 ### `neo_ui::neo_chrome::hero`
 
@@ -366,7 +369,7 @@ The 0.1 path of [`crate::settings`], under the 0.1 names, for one release. Each 
 - `neo_ui::neo_settings::find_neo_theme_preset` (fn) — Finds a canonical theme preset by `id`. **[deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`]**
 - `neo_ui::neo_settings::neo_available_backdrop_kinds` (fn) — Returns the ordered backdrop kinds available for the host OS and product. **[deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`]**
 - `neo_ui::neo_settings::neo_chrome_row` (fn) — Shared chrome navigation row. **[deprecated since 0.2.0: use `neo_ui::settings::nav_row`]**
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
 - `neo_ui::neo_settings::neo_setting_named` (fn) — Setting title and optional explanatory line underneath. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`]**
 - `neo_ui::neo_settings::neo_setting_row` (fn) — Responsive one-line setting row: label on the left aligned with the control on the right when `wide` is `true`, stacked vertically on narrow layouts. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`]**
 - `neo_ui::neo_settings::neo_setting_stacked` (fn) — Setting whose choices always stack cleanly underneath its title. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`]**

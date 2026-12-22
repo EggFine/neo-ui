@@ -2,18 +2,19 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! Layout: form fields, setting rows, collapsible sections, surfaces and
-//! split views.
+//! Layout: form fields, setting rows, collapsible sections, rows that light
+//! up under the pointer, surfaces and split views.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, radius_lg};
+use neo_look::{CAPTION, CONTROL, radius_lg};
 use neo_ui::settings::SettingRow;
 use neo_ui::split::Split;
 use neo_ui::{
-    Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields,
-    floating, inset, separator,
+    Button, Checkbox, CollapsibleSection, HoverRow, Input, RowSurface, Segmented, Switch, field,
+    field_set, fields, floating, inset, separator,
 };
 
 use crate::gallery::Gallery;
@@ -45,12 +46,21 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn container_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+    pub(super) fn container_samples(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Sample> {
         vec![
             Sample::new(
                 "collapse_section",
                 include_str!("samples/collapse_section.rs"),
                 include!("samples/collapse_section.rs"),
+            ),
+            Sample::new(
+                "hover_rows",
+                include_str!("samples/hover_rows.rs"),
+                include!("samples/hover_rows.rs"),
             ),
             Sample::new(
                 "surfaces",

@@ -169,6 +169,71 @@ impl RenderOnce for Disclosure {
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+## Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colours) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// A list of the app's own: each row's fill eases in under the pointer, the
+/// file that is open keeps it, Tab reaches every row and Enter opens one.
+pub struct RecentFiles {
+    files: Vec<SharedString>,
+    open: usize,
+}
+
+impl Render for RecentFiles {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows: Vec<_> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                // Its hover is kept under its id, so build the id from the
+                // row's own key.
+                let id = (ElementId::from("recent"), name.clone());
+                let row = HoverRow::new(id, window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(ix == self.open)
+                    .focusable()
+                    .aria_label(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open = ix;
+                        cx.notify();
+                    }));
+                // What the row shows only under the pointer.
+                let hover = row.hover_state();
+                row.h(neo_look::CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_color(quiet)
+                                .opacity(hover.progress)
+                                .child("Open"),
+                        )
+                    })
+            })
+            .collect();
+        v_flex().w_full().gap_px().children(rows)
+    }
+}
+```
+
 ## Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets

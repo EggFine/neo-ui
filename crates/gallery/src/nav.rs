@@ -288,7 +288,9 @@ impl Page {
             Page::Form => {
                 "use neo_ui::settings::SettingRow;\nuse neo_ui::{field, field_set, fields};"
             }
-            Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
+            Page::Containers => {
+                "use neo_ui::{\n    CollapsibleSection, HoverRow, RowSurface, floating, inset, separator,\n};"
+            }
             Page::Split => {
                 "use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};"
             }

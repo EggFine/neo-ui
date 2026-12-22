@@ -48,6 +48,21 @@ it (`cx.notify()` on the state) draws the view again.
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+## Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colours) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+<!-- snippet: rows.rs -->
+
 ## Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets

@@ -295,6 +295,71 @@ impl RenderOnce for Disclosure {
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+### Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colours) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// A list of the app's own: each row's fill eases in under the pointer, the
+/// file that is open keeps it, Tab reaches every row and Enter opens one.
+pub struct RecentFiles {
+    files: Vec<SharedString>,
+    open: usize,
+}
+
+impl Render for RecentFiles {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows: Vec<_> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                // Its hover is kept under its id, so build the id from the
+                // row's own key.
+                let id = (ElementId::from("recent"), name.clone());
+                let row = HoverRow::new(id, window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(ix == self.open)
+                    .focusable()
+                    .aria_label(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open = ix;
+                        cx.notify();
+                    }));
+                // What the row shows only under the pointer.
+                let hover = row.hover_state();
+                row.h(neo_look::CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_color(quiet)
+                                .opacity(hover.progress)
+                                .child("Open"),
+                        )
+                    })
+            })
+            .collect();
+        v_flex().w_full().gap_px().children(rows)
+    }
+}
+```
+
 ### Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets
@@ -2818,6 +2883,91 @@ pub struct FieldSet
 
 `ParentElement`, `RenderOnce`
 
+### `neo_ui::HoverRow`
+
+element builder · `crates/ui/src/hover_row.rs`
+
+A row whose background eases in under the pointer, made for an app's own lists: a sidebar or rail, a tree, a list of rows, a command palette, a card. It is a flexible row (`h_flex`, as wide as its parent), rounded as neo-ui's rows are; give it its height, padding and children.
+
+Import: `use neo_ui::HoverRow;` (also in `neo_ui::prelude`).
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct HoverRow
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self` — A row under `id`, which keeps its hover from frame to frame: give it the same id each time it is drawn, and one no other row has.
+
+#### Builder methods
+
+- `surface(mut self, surface: RowSurface) -> Self` — What it stands on ([`RowSurface::Sidebar`] until told otherwise).
+- `hover_fill(mut self, fill: impl Into<Hsla>) -> Self` — The fill it eases to under the pointer, in place of its surface's: for a card with a background of its own, say.
+- `selected(mut self, selected: bool) -> Self` — Whether it is the one chosen: it keeps the selected fill, shows no hover, and a screen reader hears it as selected.
+- `disabled(mut self, disabled: bool) -> Self` — Whether it is out of use: its words are quiet, it takes no clicks, shows no hover, leaves the Tab order and says it is disabled.
+- `focusable(mut self) -> Self` — Makes it a Tab stop of its own, which the keyboard rings and Enter or Space presses.
+- `track_focus(mut self, focus: &FocusHandle) -> Self` — Gives it `focus`, for a list that keeps one Tab stop and moves the focus along its rows with the arrow keys: the row wears the ring while the keyboard put that focus there.
+- `role(mut self, role: Role) -> Self` — What a screen reader hears it as: a button when it has [`HoverRow::on_click`] and nothing else is said.
+
+#### Callbacks
+
+- `on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self` — Called when it is clicked, or pressed with Enter or Space while it has the focus; never while it is disabled.
+- `on_hover(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self` — Called when the pointer comes onto it or leaves it, besides the row keeping its own hover.
+
+#### Methods
+
+- `hover_state(&self) -> RowHover` — How far its hover has come, for what it shows under the pointer.
+
+#### Implements
+
+`InteractiveElement`, `ParentElement`, `RenderOnce`, `Selectable`, `StatefulInteractiveElement`, `Styled`
+
+#### Examples
+
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+#### Documentation
+
+A row whose background eases in under the pointer, made for an app's own
+lists: a sidebar or rail, a tree, a list of rows, a command palette, a
+card. It is a flexible row (`h_flex`, as wide as its parent), rounded as
+neo-ui's rows are; give it its height, padding and children.
+
+- **Hover.** Its fill eases in over [`neo_look::FAST`] and out again, at
+  once when the look asks for less motion, and draws no frames at rest.
+  [`HoverRow::hover_state`] says how far it has come while the row is built.
+  A background the app gave it stays under the fill.
+- **Pressed, selected, disabled.** A press shows the selected fill while
+  the button is down; [`HoverRow::selected`] keeps it, and tells a
+  screen reader; [`HoverRow::disabled`] quiets its words, takes no
+  clicks, shows no hover and says so.
+- **Focus.** [`HoverRow::focusable`] makes it a Tab stop of its own, and
+  [`HoverRow::track_focus`] gives it the focus of a list that moves one
+  stop along its rows with the arrow keys. While the keyboard put the
+  focus there it wears the one focus ring, on its edge, as a row of a
+  list does; Enter and Space press it.
+- **Screen reader.** One with [`HoverRow::on_click`] is a button unless
+  [`HoverRow::role`] says otherwise (a tab, a tree item, a list item);
+  name it with `aria_label`.
+
+```ignore
+let row = HoverRow::new(("instance", ix), window, cx)
+    .surface(RowSurface::Page)
+    .selected(ix == chosen)
+    .focusable()
+    .on_click(move |_, window, cx| open(ix, window, cx));
+let hover = row.hover_state();
+row.h(rems(2.5))
+    .px_2()
+    .gap_2()
+    .aria_label(name.clone())
+    .child(div().flex_1().truncate().child(name))
+    // The row's own button shows while the pointer is over it.
+    .when(hover.hovered, |row| row.child(more_button(..)))
+```
+
 ### `neo_ui::InlineErrorAlert`
 
 element builder · `crates/ui/src/states.rs`
@@ -3805,6 +3955,44 @@ pub enum RevealOrigin
 #### Examples
 
 - `theme_reveal`: Circular theme reveal — The new look opens in a circle from the click. The title bar's toggle and the Appearance page do the same.
+
+### `neo_ui::RowHover`
+
+struct · `crates/ui/src/hover_row.rs`
+
+How far a [`HoverRow`]'s hover has come, read while the row is built ([`HoverRow::hover_state`]), so that it can show more of itself under the pointer: a button that appears, a line of text that brightens.
+
+Import: `use neo_ui::RowHover;`.
+
+```rust
+pub struct RowHover
+```
+
+#### Fields
+
+- `hovered: bool` — Whether the pointer is over the row.
+- `progress: f32` — How far its fill has eased in: 0 at rest, 1 under the pointer, in [`neo_look::FAST`] with `ease_out_quint`, and at once when the look asks for less motion. A selected or disabled row draws no hover fill, but still says how far the hover has come.
+
+### `neo_ui::RowSurface`
+
+enum · `crates/ui/src/hover_row.rs`
+
+What a [`HoverRow`] stands on, which chooses the fills it eases to.
+
+Import: `use neo_ui::RowSurface;` (also in `neo_ui::prelude`).
+
+```rust
+pub enum RowSurface
+```
+
+#### Variants
+
+- `Sidebar` — A sidebar, a rail or the title bar: the settings sidebar's colours ([`crate::settings::nav_row`]). Its words come up from a little quieter under the pointer, and a selected row is the sidebar's accent, its words heavier.
+- `Page` — The page, a card or a popover (a list, a tree, a command palette): the list colours of the look, as a [`crate::Select`]'s rows have, and a selected row in the accent.
+
+#### Examples
+
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 
 ### `neo_ui::SaveBar`
 
@@ -7935,7 +8123,7 @@ pub mod neo_ui::neo_chrome
 - `neo_ui::neo_chrome::build_neo_task_progress` (fn) — Builds a [`Progress`] bar styled for `status` and `progress`. **[deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`]**
 - `neo_ui::neo_chrome::channel_pill` (module) — The 0.1 path of the channel pill. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
 - `neo_ui::neo_chrome::hero` (module) — The 0.1 path of the hero banner and the entity header. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
 - `neo_ui::neo_chrome::keeps_the_press` (fn) — Occludes native window drag hit-testing and keeps a left press from reaching the title bar under `holder`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::neo_chrome::layout` (module) — The 0.1 path of the section header and the summary strip. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
 - `neo_ui::neo_chrome::metrics` (module) — The 0.1 path of the sparkline and the task rows. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
@@ -7951,7 +8139,7 @@ pub mod neo_ui::neo_chrome
 - `neo_ui::neo_chrome::render_sparkline` (fn) — Renders a sparkline. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
 - `neo_ui::neo_chrome::sparkline_points` (fn) — Projects normalized sparkline values into points inside `bounds`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::neo_chrome::titlebar` (module) — The 0.1 path of the title bar. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
 
 ### `neo_ui::neo_chrome::ChannelPopoverProps`
 
@@ -8478,7 +8666,7 @@ Value: `COMPACT_ICON_PX`
 
 function · `crates/ui/src/neo_chrome.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover.**
 
 Samples a hover progress factor (`0.0..=1.0`) keyed to `id`.
 
@@ -8720,7 +8908,7 @@ pub type NeoToggleDarkCallback = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &
 
 function · `crates/ui/src/neo_chrome.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too.**
 
 Connects hover state updates on `element` to the entity returned by [`hover_progress`].
 
@@ -8786,7 +8974,7 @@ pub mod neo_ui::neo_settings
 - `neo_ui::neo_settings::find_neo_theme_preset` (fn) — Finds a canonical theme preset by `id`. **[deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`]**
 - `neo_ui::neo_settings::neo_available_backdrop_kinds` (fn) — Returns the ordered backdrop kinds available for the host OS and product. **[deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`]**
 - `neo_ui::neo_settings::neo_chrome_row` (fn) — Shared chrome navigation row. **[deprecated since 0.2.0: use `neo_ui::settings::nav_row`]**
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
+- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
 - `neo_ui::neo_settings::neo_setting_named` (fn) — Setting title and optional explanatory line underneath. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`]**
 - `neo_ui::neo_settings::neo_setting_row` (fn) — Responsive one-line setting row: label on the left aligned with the control on the right when `wide` is `true`, stacked vertically on narrow layouts. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`]**
 - `neo_ui::neo_settings::neo_setting_stacked` (fn) — Setting whose choices always stack cleanly underneath its title. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`]**
@@ -9619,7 +9807,7 @@ pub fn neo_chrome_row(id: impl Into<ElementId>, active: bool, window: &mut Windo
 
 function · `crates/ui/src/settings/sidebar.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`.**
 
 [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in.
 
@@ -11766,6 +11954,7 @@ Value: `Rems(0.8125)`
 
 #### Examples
 
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 - `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `tokens_type`: Type sizes — In rem, so they grow with the interface size.
 - `tooltip_rich`: Richer — A few lines drawn of its own; give it the words a screen reader should read.
@@ -11828,6 +12017,7 @@ Value: `Rems(2.25)`
 
 #### Examples
 
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 - `tokens_controls`: Control heights — Buttons, fields and selects of one size stand level beside each other.
 
 ### `neo_look::CONTROL_2XS`
@@ -14901,70 +15091,18 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (62), `muted_foreground` (54), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (65), `muted_foreground` (56), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `secondary` (6), `transparent` (6), `accent_foreground` (5), `sidebar_foreground` (5), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `sidebar_accent` (3), `sidebar_accent_foreground` (3), `list_active` (2), `list_hover` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
-### Migrating to 0.2
+### Migrating to 0.3
 
-What 0.1 code names (a kit type, or a shell piece's 0.1 name), and what takes its place. The deprecated rows still build, with a warning, until 0.3.
+What 0.2 code names (a deprecated item, or a helper that is deprecated with no replacement until now), and what takes its place. Code still on a 0.1 name follows "Migrating to 0.2", under 0.2.0, first.
 
 | before | now |
 |---|---|
-| `Ribbon::app_menu(\|popup: PopupMenu, window, cx: &mut Context<PopupMenu>\| popup.item(PopupMenuItem::new("Open")))` | `Ribbon::app_menu(\|menu: Menu, window, cx: &mut App\| menu.item(MenuItem::new("Open")))` |
-| the kit's `dropdown_menu(\|popup: PopupMenu, ..\|)` on a neo-ui `Button` or `RibbonButton` | `neo_ui::DropdownMenu::dropdown_menu(\|menu: Menu, ..\|)` (`use neo_ui::prelude::*`) |
-| `ContextMenu<E>`, the type `context_menu` returned | `neo_ui::menu::ContextMenuArea<E>`; chained calls are unchanged |
-| `let id: DialogId = Dialog::open(..)`, then `window.close_dialog_by_id(id, cx)` | `let dialog: DialogHandle = Dialog::open(..)`, then `dialog.close(window, cx)` |
-| `window.close_dialog(cx)` | `Dialog::close(window, cx)` |
-| `window.push_notification(toast, cx)` | `toast.show(window, cx)`; `Toast::dismiss(key, window, cx)` |
-| `Popover::content(\|state: &mut PopoverState, window, cx\| .. state.dismiss(window, cx) ..)` | `Popover::content(\|panel: &PopoverPanel, window, cx\| { let panel = panel.clone(); .. panel.dismiss(window, cx) .. })` |
-| `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (deprecated) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)`; `placeholder`, `searchable`, `menu_width`, `disabled` and `accessibility_label` as before |
-| `slider(&state)` over `SliderState`, heard through `SliderEvent` (deprecated) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)`; a zoom slider with 100% in its middle is `ZoomControl` |
-| `NeoAppearanceState::backdrop_strength_slider(&state)`, `backdrop_blur_slider(&state)` (deprecated) | `Appearance::on_backdrop_strength_change(\|strength: &u8, ..\|)`, `on_backdrop_blur_change(\|blur: &u8, ..\|)`; the values come from `.backdrop(kind, strength)` and `.backdrop_image_state(.., blur)` |
-| `neo_chrome::render_neo_titlebar(NeoTitlebarProps::new(name, icon).is_dark(dark)…, NeoTitlebarCallbacks::new().on_back(f)…, window, cx)` (deprecated) | `chrome::Titlebar::new(name, icon)….on_back(f)…`, an element: `.child(Titlebar::new(..))`; drop `.is_dark(..)`, which the bar reads from the theme |
-| `NeoTitlebarCallbacks::on_toggle_dark(\|at: Option<Point<Pixels>>, window, cx\| ..)` (deprecated) | `Titlebar::on_toggle_dark(\|origin: &RevealOrigin, window, cx\| ..)`; `RevealOrigin::from_point(at)` was the usual first line |
-| `.channel_badge(Some(badge))`, `.channel_element(element)`, `.extra_right(vec![a, b])` | `.channel_badge(badge)`, `.channel(element)`, `.push_right(a).push_right(b)` |
-| `NeoTitlebarHistory`, `NEO_TITLEBAR_HEIGHT`, `NEO_TITLEBAR_CAPTION_WIDTH`, `NEO_TITLEBAR_CAPTIONS_WIDTH` (deprecated) | `chrome::TitlebarHistory`, `chrome::TITLEBAR_HEIGHT`, `CAPTION_WIDTH`, `CAPTIONS_WIDTH` |
-| the kit's `TitleBar::title_bar_options()`, `TitleBar::window_options()` | `neo_ui::chrome::titlebar_options()`, `neo_ui::chrome::window_options()` |
-| `neo_settings::render_neo_about(NeoAboutProduct::new(NeoAboutIcon::from_image(icon), name, version)…, NeoAboutActions::new()…, window, cx)` (deprecated) | `settings::About::new(icon, name, version)…`, an element, with the actions' setters on it |
-| `NeoAboutProduct::channel_badge(badge, style)`, `NeoAboutActions::on_export_diagnostics(exporting, f)` | `About::channel_badge(badge).channel_style(style)`, `About::on_export_diagnostics(f).exporting_diagnostics(exporting)` |
-| `NeoAboutActions::on_copy(\|id: &str, value: &str, window, cx\| ..)` | `About::on_copied(\|copied: &Copied, window, cx\| ..)`, with `copied.id` and `copied.value` |
-| `NeoContact::new(id, label, value)`, `NeoAboutLink::new(id, label, url)`, `NeoContact { id: "copy-chat", .. }` | `settings::Contact::new(id, label, value)`, `settings::AboutLink::new(id, label, url)`; their fields are neo-ui's own now |
-| `NeoAboutIcon`, `NeoAboutChannelStyle`, `fallback_os_summary()` | `settings::AboutIcon`, `settings::ChannelStyle`, `settings::os_summary()` |
-| `neo_settings::render_neo_appearance(NeoAppearanceState::new(look)…, NeoAppearanceCallbacks::new()…, window, cx)` (deprecated) | `settings::Appearance::new(look)…`, an element, with the callbacks' setters on it |
-| `.on_select_theme(\|id: &str, at: Option<Point<Pixels>>, window, cx\| ..)`, and the same `(value, at)` for `on_select_mode`, `on_select_accent`, `on_select_tone` | `.on_select_theme(\|picked: &Picked<SharedString>, window, cx\| ..)` with `picked.value` and `picked.origin` (a `RevealOrigin`: `RevealOrigin::from_point(at)` was the usual first line); `Picked<Mode>`, `Picked<Accent>`, `Picked<Tone>` |
-| `.on_select_backdrop_kind(\|kind: BackdropKind, ..\|)`, `on_select_scale(Scale)`, `on_select_motion(Motion)`, `on_toggle_follow_system(bool)`, `on_select_locale(\|tag: &'static str, ..\|)` | the same names, handed `&BackdropKind`, `&Scale`, `&Motion`, `&bool` and `&SharedString` |
-| `NeoAppearanceCallbacks::wrap_group(f)` | `Appearance::wrap_section(f)` |
-| `render_theme_sketch_preview(&look)` | `settings::ThemeSketch::new(&look)`, an element |
-| `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`, `neo_theme_presets()`, `neo_theme_presets_slice()`, `find_neo_theme_preset(id)`, `active_neo_theme_preset_id(&look)`, `neo_theme_preset_label(&preset)` | `neo_look::ThemePreset`, `neo_look::THEME_PRESET_CUSTOM`, `neo_look::theme_presets().to_vec()`, `neo_look::theme_presets()`, `neo_look::find_theme_preset(id).copied()`, `neo_look::active_theme_preset_id(&look)`, `settings::theme_label(&preset)` |
-| `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds(..)`, `click_reveal_origin(click)`, `pointer_reveal_origin(window)` | `settings::WIDE_REMS`, `settings::backdrop_kinds(..)`, `RevealOrigin::from_click(click)`, `RevealOrigin::from_pointer(window)` (the origin, not its point) |
-| `neo_settings::render_settings_sidebar(NeoSettingsSidebar::new(back_label, items, &scroll, on_back, \|id: &str, ..\| ..).search_input(&input), window, cx)` (deprecated) | `settings::Sidebar::new(&scroll).back(back_label, on_back).items(items).on_select(\|id: &SharedString, ..\| ..).search_input(&input)`, an element |
-| `NeoSettingsNavItem::new(id, icon, label)`, `NEO_SETTINGS_SIDEBAR_WIDTH`, `settings_search_placeholder()`, `neo_chrome_row(id, active, window, cx)` | `settings::NavItem::new(id, icon, label)`, `settings::SIDEBAR_WIDTH`, `settings::search_placeholder()`, `settings::nav_row(id, active, window, cx)` |
-| `render_settings_header(NeoSettingsHeader::new(title)…, cx)` (deprecated) | `settings::Header::new(title)…`, an element |
-| `neo_setting_named(label, note, cx)`, `neo_setting_row(label, note, control, wide, cx)`, `neo_setting_stacked(label, note, control, cx)` (deprecated) | `settings::SettingRow::new(label).note(note)`, `….control(control).wide(wide)`, `….control(control).stacked()`, an element (`note` takes the line itself; leave it out for none) |
-| `render_channel_popover(ChannelPopoverProps::new("beta", badge, aria_label, title, body).controlled_open(open, \|open: bool, ..\| ..).on_copy_notify(f).contacts(vec![NeoContact::new(..)]))` (deprecated) | `chrome::ChannelPopover::new("beta", badge).accessibility_label(aria_label).title(title).body(body).open(open).on_open_change(\|open: &bool, ..\| ..).on_copied(\|copied: &Copied, ..\| ..).contacts(vec![Contact::new(..)])`, an element |
-| `render_neo_hero_banner(NeoHeroBanner::new(headline)…, cx)`, `render_neo_entity_header(NeoEntityHeader::new(title, NeoEntityIcon::monogram(..))…, cx)` (deprecated) | `chrome::HeroBanner::new(headline)…`, `chrome::EntityHeader::new(title, EntityIcon::monogram(..))…`, as elements; reading their fields (`banner.headline`) is no longer possible |
-| `NeoBreadcrumbItem::label_only(label)`, `NeoBreadcrumbItem::clickable(label, f)`, `NeoStatusIndicator::new(color)` | `chrome::Breadcrumb::new(label)`, `Breadcrumb::new(label).on_click(f)`, `chrome::StatusIndicator::new(color)` |
-| `render_sparkline(id, SparklineProps::new(samples, color).height(h))` (deprecated) | `chrome::Sparkline::new(id, samples, color).height(h)`, an element |
-| `render_kpi_strip(vec![NeoKpiItem::new(id, label, value).sparkline(SparklineProps::new(samples, color))], cx)` (deprecated) | `chrome::KpiStrip::new(vec![Kpi::new(id, label, value).sparkline(Sparkline::new(spark_id, samples, color))])`, an element |
-| `render_open_section_header(title, Some(subtitle), vec![action.into_any_element()], cx)` (deprecated) | `chrome::SectionHeader::new(title).subtitle(subtitle).action(action)`, an element |
-| `render_neo_task_row(NeoTaskRowProps::new(id, NeoTaskStatus::Running, title)….sparkline(SparklineProps::new(..)), cx)` (deprecated) | `chrome::TaskRow::new(id, TaskStatus::Running, title)….sparkline(Sparkline::new(spark_id, ..))`, an element |
-| `render_neo_task_status_icon(status, cx)`, `build_neo_task_progress(id, status, value)` (deprecated) | `chrome::TaskStatusIcon::new(id, status)`, `status.progress(id, value)` |
-| `.with_variant(PageTabsVariant::Compact)`, `EmptyState::with_variant(..)`, `ErrorState::with_variant(..)` (deprecated) | `.variant(PageTabsVariant::Compact)`, `.variant(..)` |
-| `PageTabs::on_select(\|ix: usize, window, cx\| ..)` (deprecated) | `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
-| `LoadErrorState::new(title)`, `Dialog::width(w)` (deprecated) | `ErrorState::new(title)`, `Dialog::w(w)` |
-| `AppIdentity { app_id: "com.example.notes", slug: "notes", display_name: "Example Notes", short_name: "Notes", .. }` | `AppIdentity::new("com.example.notes", "notes", "Example Notes").with_short_name("Notes")…`, all `const fn`; an empty mutex or socket name is made from the identity |
-| `CrashConfig { short_name, full_name, version, dialog_title, log_path }` | `CrashConfig::for_identity(&identity, version).with_dialog_title(title).with_log_path(path)`; set another field on what it returns |
-| `DesktopShortcutSpec { id, display_name, exe_path, args, .. }` | `DesktopShortcutSpec::new(id, display_name, exe_path).with_args(args)…`, a `with_*` setter for each field |
-| `TrayMenuSpec { tooltip, entries }` | `TrayMenuSpec::new(tooltip, entries)` |
-| `WindowPlacement { width: 900.0, ..Default::default() }`, `HttpImageCacheConfig { disk_cache_dir: Some(dir), ..Default::default() }` | `let mut placement = WindowPlacement::default(); placement.width = 900.0;`, and the same for `HttpImageCacheConfig` |
-| `payload.copydata_tag`, `payload.copydata_bytes`, `payload.unix_line` (`IpcPayload`) | `payload.copydata_tag()`, `payload.copydata_bytes()`, `payload.unix_line()` (a slice) |
-| `neo_desktop::ipc::unix::UnixSocketPathQuery`, `resolve_socket_path_from(&query)` | none: `claim_single_instance` finds the socket from the `AppIdentity` |
-| `WinResConfig { bin_name, assembly_name, .. }` | `WinResConfig::new(bin_name, assembly_name, product_name, file_description).with_icon_path(path)…`; set `internal_name` or `original_filename` on what it returns |
-| `UrlPolicy { allow_http: false, ..UrlPolicy::standard() }`, `ImageDecodeLimits { max_width: 512, ..ImageDecodeLimits::icon() }` | `UrlPolicy::standard().with_allow_http(false)`, `ImageDecodeLimits::icon().with_max_width(512)`, `const fn` both |
-| `EventPumpConfig { capacity, max_batch }`, `EventBatch { events, dropped_since_last }` | `EventPumpConfig::new(capacity, max_batch)`, `EventBatch::new(events).with_dropped_since_last(dropped)` |
-| `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
-| a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 
 ### Deprecated in the source
 
@@ -15006,7 +15144,7 @@ They still build, with a warning; use what each note names instead.
 - `neo_ui::neo_chrome::channel_pill`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 - `neo_ui::neo_chrome::hero`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 - `neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX`: deprecated since 0.2.0: neo-ui's own: it leaves the API in 0.3
-- `neo_ui::neo_chrome::hover_progress`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
+- `neo_ui::neo_chrome::hover_progress`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover
 - `neo_ui::neo_chrome::keeps_the_press`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
 - `neo_ui::neo_chrome::layout`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 - `neo_ui::neo_chrome::metrics`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
@@ -15023,7 +15161,7 @@ They still build, with a warning; use what each note names instead.
 - `neo_ui::neo_chrome::sparkline_points`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
 - `neo_ui::neo_chrome::titlebar`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 - `neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback`: deprecated since 0.2.0: `Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`
-- `neo_ui::neo_chrome::track_hover`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
+- `neo_ui::neo_chrome::track_hover`: deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too
 - `neo_ui::neo_settings`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
 - `neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH`: deprecated since 0.2.0: use `neo_ui::settings::SIDEBAR_WIDTH`
 - `neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS`: deprecated since 0.2.0: use `neo_ui::settings::WIDE_REMS`
@@ -15067,7 +15205,7 @@ They still build, with a warning; use what each note names instead.
 - `neo_ui::neo_settings::find_neo_theme_preset`: deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`
 - `neo_ui::neo_settings::neo_available_backdrop_kinds`: deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`
 - `neo_ui::neo_settings::neo_chrome_row`: deprecated since 0.2.0: use `neo_ui::settings::nav_row`
-- `neo_ui::neo_settings::neo_chrome_row_state`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
+- `neo_ui::neo_settings::neo_chrome_row_state`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`
 - `neo_ui::neo_settings::neo_setting_named`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`
 - `neo_ui::neo_settings::neo_setting_row`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`
 - `neo_ui::neo_settings::neo_setting_stacked`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`
@@ -16184,12 +16322,13 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, radius_lg};
+use neo_look::{CAPTION, CONTROL, radius_lg};
 use neo_ui::settings::SettingRow;
 use neo_ui::split::Split;
-use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
+use neo_ui::{Button, Checkbox, CollapsibleSection, HoverRow, Input, RowSurface, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
 #### `collapse_section`: Collapsible section (page `containers`)
@@ -16277,6 +16416,49 @@ field_set("连接")
         fields()
             .child(field().label("地址").control(Input::new(&self.site)))
             .child(field().label("密码").control(Input::new(&self.password))),
+    )
+```
+
+#### `hover_rows`: Hover rows (page `containers`)
+
+An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+State: `recent: usize`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_px()
+    .children(
+        ["周报.knd", "预算.kns", "发布会.knp"]
+            .into_iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                let row = HoverRow::new(("recent-file", ix), window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(self.recent == ix)
+                    .focusable()
+                    .aria_label(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.recent = ix;
+                        cx.notify();
+                    }));
+                // When it was changed shows while the pointer is over the row.
+                let hover = row.hover_state();
+                row.h(CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(Icon::new(IconName::FileText).size_4())
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_size(CAPTION)
+                                .opacity(hover.progress)
+                                .child("昨天修改"),
+                        )
+                    })
+            }),
     )
 ```
 

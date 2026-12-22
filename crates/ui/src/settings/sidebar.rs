@@ -754,7 +754,7 @@ pub fn neo_chrome_row(
 /// hover has eased in.
 #[deprecated(
     since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
+    note = "use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`"
 )]
 pub fn neo_chrome_row_state(
     id: impl Into<ElementId>,

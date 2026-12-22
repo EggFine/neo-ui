@@ -82,14 +82,6 @@ impl RevealOrigin {
             Self::FromCorner
         }
     }
-
-    /// The point it opens from, when it is one.
-    pub(crate) fn point(self) -> Option<Point<Pixels>> {
-        match self {
-            Self::From(at) => Some(at),
-            Self::FromCorner | Self::None => None,
-        }
-    }
 }
 
 /// Whether changing from `was` to `next` plays the reveal: only under full
@@ -155,32 +147,6 @@ pub fn reveal_backdrop_alpha(
         return (1.0 + (target - 1.0) * t).clamp(0.0, 1.0);
     }
     target
-}
-
-/// The centre of the circle for `origin`, kept inside the window.
-#[deprecated(
-    since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
-)]
-pub fn reveal_centre(
-    origin: RevealOrigin,
-    viewport: Size<Pixels>,
-    rem: Pixels,
-) -> Option<Point<Pixels>> {
-    centre_for(origin, viewport, rem)
-}
-
-/// The square the circle fills at `progress`.
-#[deprecated(
-    since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
-)]
-pub fn reveal_clip_bounds(
-    centre: Point<Pixels>,
-    viewport: Size<Pixels>,
-    progress: f32,
-) -> Bounds<Pixels> {
-    clip_bounds(centre, viewport, progress)
 }
 
 struct Active {
@@ -462,22 +428,6 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_geometry_functions_forward() {
-        let viewport = size(px(1200.), px(800.));
-        let (rem, origin) = (px(16.), RevealOrigin::FromCorner);
-        assert_eq!(
-            reveal_centre(origin, viewport, rem),
-            centre_for(origin, viewport, rem)
-        );
-        let centre = point(px(300.), px(200.));
-        assert_eq!(
-            reveal_clip_bounds(centre, viewport, 0.5),
-            clip_bounds(centre, viewport, 0.5)
-        );
-    }
-
-    #[::core::prelude::v1::test]
     fn the_circle_starts_empty_and_ends_past_every_corner() {
         let viewport = size(px(1320.), px(840.));
         let centre = point(px(300.), px(200.));
@@ -553,9 +503,6 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(RevealOrigin::from_click(&key), RevealOrigin::FromCorner);
-        // What `click_reveal_origin` gives is its point.
-        assert_eq!(RevealOrigin::from_click(&mouse).point(), Some(at));
-        assert_eq!(RevealOrigin::from_click(&key).point(), None);
     }
 }
 

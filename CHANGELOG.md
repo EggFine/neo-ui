@@ -276,6 +276,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
+  and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
+  say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
+  where they said only that each would leave the API.
 - `CellView` has a fourth field, `decoration`: code that writes a
   `CellView { .. }` literal adds `decoration: None` (or
   `..CellView::default()`); `CellView::text`, `number` and the builders are
@@ -349,6 +353,58 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   when the keyboard put the focus there; the pale band that grew round the
   thumb under the pointer is gone. Dragging, the keys and what a screen
   reader hears are as before. The deprecated `slider()` is still the kit's.
+
+### Removed
+
+- **Breaking:** the items deprecated in 0.2.0 that no app still uses (see
+  Migrating to 0.2, under 0.2.0, for what takes each one's place):
+  - `neo_ui::neo_chrome`'s 0.1 names, its `titlebar`, `channel_pill`,
+    `hero`, `layout` and `metrics` paths and the re-exports in them:
+    `NeoTitlebarProps`, `NeoTitlebarCallbacks`, `render_neo_titlebar`,
+    `NeoTitlebarHistory`, `NeoToggleDarkCallback`, the `NEO_TITLEBAR_*`
+    sizes, `ChannelPopoverProps`, `render_channel_popover`,
+    `NeoChannelOpenChangeCallback`, `NeoChannelFooterBuilder`,
+    `NeoHeroBanner`, `NeoEntityHeader`, `NeoEntityIcon`,
+    `NeoStatusIndicator`, `NeoBreadcrumbItem`, `render_neo_hero_banner`,
+    `render_neo_entity_header`, `COMPACT_ENTITY_ICON_PX`,
+    `render_open_section_header`, `NeoKpiItem`, `render_kpi_strip`,
+    `SparklineProps`, `render_sparkline`, `NeoTaskRowProps`,
+    `render_neo_task_row`, `NeoTaskStatus`, `render_neo_task_status_icon`,
+    `build_neo_task_progress`, `NeoChromeCallback`, `keeps_the_press`,
+    `normalize_sparkline_samples` and `sparkline_points`.
+  - `neo_ui::neo_settings`'s 0.1 names, its `about` path and the rest of
+    its `appearance` and `chrome` paths: `NeoAboutProduct`,
+    `NeoAboutActions`, `render_neo_about`, `NeoContact`, `NeoAboutLink`,
+    `NeoAboutIcon`, `NeoAboutChannelStyle`, `NeoAboutActionCallback`,
+    `NeoAboutCopyObserver`, `NeoAboutSectionWrapper`,
+    `fallback_os_summary`, `website_host`, `NeoAppearanceState` (with its
+    `backdrop_strength_slider` and `backdrop_blur_slider`),
+    `NeoAppearanceCallbacks`, `render_neo_appearance` and its callback
+    aliases (`NeoThemeSelectCallback`…), `render_theme_sketch_preview`,
+    `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds`,
+    `neo_theme_preset_label`, `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`,
+    `neo_theme_presets`, `neo_theme_presets_slice`,
+    `find_neo_theme_preset`, `active_neo_theme_preset_id`,
+    `click_reveal_origin`, `pointer_reveal_origin`, `NeoSettingsSidebar`,
+    `render_settings_sidebar`, `NeoSettingsNavItem`, `NeoSettingsHeader`,
+    `render_settings_header`, `neo_setting_named`, `neo_setting_row`,
+    `neo_setting_stacked`, `neo_chrome_row`, `NEO_SETTINGS_SIDEBAR_WIDTH`,
+    `settings_search_placeholder`, `NeoClickCallback` and
+    `NeoNavSelectCallback`.
+  - `select`, `select_small` and `select_compact` over the kit's
+    `SelectState`, and `slider` over its `SliderState`: neo-ui's public
+    signatures name no kit type now, and the guardrails' list of shims
+    allowed to is empty.
+  - `Titlebar::is_dark`, `Dialog::width`, `PageTabs::with_variant` and
+    `on_select`, `EmptyState::with_variant`, `ErrorState::with_variant`,
+    `LoadErrorState`, and `reveal_centre` and `reveal_clip_bounds` (also at
+    `neo_ui::reveal`).
+
+  Four deprecated helpers stay until NeoCraft and NeoServer have moved off
+  them: `neo_chrome::hover_progress` and `track_hover`,
+  `neo_settings::neo_chrome_row_state` (also at `neo_settings::chrome`) and
+  `neo_settings::neo_theme_grid_columns` (also at
+  `neo_settings::appearance`). The modules hold nothing else.
 
 ### Fixed
 
@@ -492,6 +548,7 @@ name follows "Migrating to 0.2", under 0.2.0, first.
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 | `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| any other item deprecated in 0.2.0: a 0.1 name under `neo_chrome` or `neo_settings`, `select(&state)`, `select_small`, `select_compact`, `slider(&state)`, `.with_variant(..)`, `PageTabs::on_select`, `LoadErrorState`, `Dialog::width`, `Titlebar::is_dark`, `reveal_centre`, `reveal_clip_bounds` (removed) | what "Migrating to 0.2" gives for it, which builds on 0.2 as well; `Titlebar::is_dark(..)` is dropped, as the bar reads the theme |
 
 ## [0.2.0] - 2026-12-22
 

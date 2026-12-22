@@ -139,8 +139,7 @@ impl RenderOnce for HeroBanner {
 
 impl HeroBanner {
     /// The banner itself, with multi-stop luminous ambient washes derived from
-    /// `theme.primary` and `theme.sidebar`, as a [`Div`]: what the deprecated
-    /// [`render_neo_hero_banner`] returned.
+    /// `theme.primary` and `theme.sidebar`, as a [`Div`].
     fn into_banner(self, cx: &App) -> Div {
         let banner = self;
         let theme = cx.theme();
@@ -276,24 +275,6 @@ impl Breadcrumb {
     pub fn on_click(mut self, on_click: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(std::rc::Rc::new(on_click));
         self
-    }
-
-    /// A segment that only says `label`.
-    #[deprecated(since = "0.2.0", note = "use `Breadcrumb::new(label)`")]
-    pub fn label_only(label: impl Into<SharedString>) -> Self {
-        Self::new(label)
-    }
-
-    /// A segment that leads back, calling `on_click`.
-    #[deprecated(
-        since = "0.2.0",
-        note = "use `Breadcrumb::new(label).on_click(on_click)`"
-    )]
-    pub fn clickable(
-        label: impl Into<SharedString>,
-        on_click: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self::new(label).on_click(on_click)
     }
 }
 
@@ -538,7 +519,7 @@ impl RenderOnce for EntityHeader {
 
 impl EntityHeader {
     /// The header itself, sitting seamlessly flush above [`crate::PageTabs`],
-    /// as a [`Div`]: what the deprecated [`render_neo_entity_header`] returned.
+    /// as a [`Div`].
     fn into_header(self, cx: &App) -> Div {
         let header = self;
         if header.compact {
@@ -971,53 +952,6 @@ impl EntityHeader {
 /// Pixel size of the icon tile in [`EntityHeader::compact`] mode.
 pub(crate) const COMPACT_ICON_PX: f32 = 24.0;
 
-// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
-
-/// Pixel size of the icon tile in the entity header's compact mode.
-#[deprecated(since = "0.2.0", note = "neo-ui's own: it leaves the API in 0.3")]
-pub const COMPACT_ENTITY_ICON_PX: f32 = COMPACT_ICON_PX;
-
-/// Atmospheric overview hero banner.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::HeroBanner`")]
-pub type NeoHeroBanner = HeroBanner;
-
-/// One segment in the entity header's breadcrumb trail.
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back"
-)]
-pub type NeoBreadcrumbItem = Breadcrumb;
-
-/// Icon source rendered in the entity header's tile.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::EntityIcon`")]
-pub type NeoEntityIcon = EntityIcon;
-
-/// Status dot shown beside the entity header's title.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::StatusIndicator`")]
-pub type NeoStatusIndicator = StatusIndicator;
-
-/// Spatial entity header.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::EntityHeader`")]
-pub type NeoEntityHeader = EntityHeader;
-
-/// Renders a hero banner.
-#[deprecated(
-    since = "0.2.0",
-    note = "`HeroBanner` is an element: give it to `child` as it is"
-)]
-pub fn render_neo_hero_banner(banner: HeroBanner, cx: &App) -> Div {
-    banner.into_banner(cx)
-}
-
-/// Renders an entity header.
-#[deprecated(
-    since = "0.2.0",
-    note = "`EntityHeader` is an element: give it to `child` as it is"
-)]
-pub fn render_neo_entity_header(header: EntityHeader, cx: &App) -> Div {
-    header.into_header(cx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1050,22 +984,6 @@ mod tests {
         let dot = StatusIndicator::new(gpui_kit::black()).tooltip("运行中");
         assert_eq!(dot.tooltip.as_deref(), Some("运行中"));
         assert_eq!(dot.color, gpui_kit::black());
-    }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_names_are_the_elements() {
-        let crumb: NeoBreadcrumbItem = NeoBreadcrumbItem::clickable("全部", |_, _| {});
-        assert!(crumb.on_click.is_some());
-        assert!(NeoBreadcrumbItem::label_only("这里").on_click.is_none());
-        let header: NeoEntityHeader =
-            NeoEntityHeader::new("lobby", NeoEntityIcon::monogram("lobby", gpui_kit::black()))
-                .status(NeoStatusIndicator::new(gpui_kit::black()))
-                .compact(true);
-        assert!(header.compact && header.status.is_some());
-        let banner: NeoHeroBanner = NeoHeroBanner::new("欢迎").eyebrow("早上好");
-        assert_eq!(banner.eyebrow.as_deref(), Some("早上好"));
-        assert!((COMPACT_ENTITY_ICON_PX - COMPACT_ICON_PX).abs() < f32::EPSILON);
     }
 
     #[::core::prelude::v1::test]
@@ -1103,15 +1021,11 @@ mod names {
 
     use super::{Breadcrumb, EntityHeader, EntityIcon, StatusIndicator};
 
-    /// Both headers, as elements or, when `old`, drawn by the 0.1
-    /// `render_neo_entity_header`.
-    struct Headers {
-        old: bool,
-    }
+    /// Both headers.
+    struct Headers;
 
     impl Render for Headers {
-        #[allow(deprecated)]
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let green = hsla(0.4, 0.6, 0.45, 1.);
             let header = |compact: bool| {
                 EntityHeader::new("构建服务器", EntityIcon::icon(Lucide::Server, green))
@@ -1120,27 +1034,17 @@ mod names {
                     .status(StatusIndicator::new(green).tooltip("运行中"))
                     .compact(compact)
             };
-            let page = div().w_full().flex().flex_col();
-            if self.old {
-                page.child(super::render_neo_entity_header(header(false), cx))
-                    .child(super::render_neo_entity_header(header(true), cx))
-            } else {
-                page.child(header(false)).child(header(true))
-            }
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(header(false))
+                .child(header(true))
         }
     }
 
     #[gpui_kit::test]
     async fn a_crumb_that_leads_back_and_the_status_are_named(cx: &mut TestAppContext) {
-        names_are_given(false, cx).await;
-    }
-
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_same_names(cx: &mut TestAppContext) {
-        names_are_given(true, cx).await;
-    }
-
-    async fn names_are_given(old: bool, cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -1156,7 +1060,7 @@ mod names {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| cx.new(|_| Headers { old }),
+                    move |_, cx| cx.new(|_| Headers),
                 )
             })
             .await

@@ -13,11 +13,11 @@
 //!
 //! A window with no sidebar or pages to go back through, such as a document
 //! editor's, leaves out the fold and history buttons
-//! ([`NeoTitlebarProps::navigation`]), shows what it is about in the middle
-//! instead of the search pill ([`NeoTitlebarProps::center`]), and may leave
-//! out the light/dark button ([`NeoTitlebarProps::mode_toggle`]). Such a
+//! ([`Titlebar::navigation`]), shows what it is about in the middle
+//! instead of the search pill ([`Titlebar::center`]), and may leave
+//! out the light/dark button ([`Titlebar::mode_toggle`]). Such a
 //! window may put its quick commands after its name
-//! ([`NeoTitlebarProps::push_left`]), as Word puts save, undo and redo; the
+//! ([`Titlebar::push_left`]), as Word puts save, undo and redo; the
 //! name in the middle then gives up room before they do.
 
 use std::rc::Rc;
@@ -116,9 +116,6 @@ pub struct Titlebar {
     sidebar_folded: bool,
     controls_disabled: bool,
     history: TitlebarHistory,
-    /// Set only by the deprecated [`Titlebar::is_dark`]; the theme's
-    /// otherwise.
-    dark: Option<bool>,
     left: Vec<AnyElement>,
     right: Vec<AnyElement>,
     navigation: bool,
@@ -148,7 +145,6 @@ impl Titlebar {
             sidebar_folded: false,
             controls_disabled: false,
             history: TitlebarHistory::default(),
-            dark: None,
             left: Vec::new(),
             right: Vec::new(),
             navigation: true,
@@ -211,17 +207,6 @@ impl Titlebar {
     /// Which of the back and forward buttons can be pressed.
     pub fn history(mut self, history: TitlebarHistory) -> Self {
         self.history = history;
-        self
-    }
-
-    /// Which way the light/dark button points. It reads the theme
-    /// (`cx.theme().is_dark()`) by itself.
-    #[deprecated(
-        since = "0.2.0",
-        note = "the title bar reads `cx.theme().is_dark()` itself: drop the call"
-    )]
-    pub fn is_dark(mut self, is_dark: bool) -> Self {
-        self.dark = Some(is_dark);
         self
     }
 
@@ -410,8 +395,7 @@ fn render_caption_button(
 }
 
 impl Titlebar {
-    /// The bar itself, as a [`Stateful<Div>`]: what the deprecated
-    /// [`render_neo_titlebar`] returned.
+    /// The bar itself, as a [`Stateful<Div>`].
     fn into_bar(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         let viewport = window.viewport_size();
         let rem = window.rem_size();
@@ -664,7 +648,7 @@ impl Titlebar {
         };
 
         let on_toggle_dark = self.on_toggle_dark;
-        let is_dark = self.dark.unwrap_or_else(|| cx.theme().is_dark());
+        let is_dark = cx.theme().is_dark();
         let dark_btn = Button::new("neo-titlebar-mode-toggle")
             .ghost()
             .icon(if is_dark { Lucide::Moon } else { Lucide::Sun })
@@ -807,276 +791,6 @@ fn moves_the_window(strip: Stateful<Div>, window: &mut Window, cx: &mut App) -> 
         })
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
-
-/// The title bar's height.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::TITLEBAR_HEIGHT`")]
-pub const NEO_TITLEBAR_HEIGHT: Rems = TITLEBAR_HEIGHT;
-/// Width of each window button.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::CAPTION_WIDTH`")]
-pub const NEO_TITLEBAR_CAPTION_WIDTH: Rems = CAPTION_WIDTH;
-/// Combined width of the three window buttons.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::CAPTIONS_WIDTH`")]
-pub const NEO_TITLEBAR_CAPTIONS_WIDTH: Rems = CAPTIONS_WIDTH;
-
-/// Navigation history availability reflected in the titlebar's `<` and `>`
-/// buttons.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::TitlebarHistory`")]
-pub type NeoTitlebarHistory = TitlebarHistory;
-
-/// Visual state and slots rendered by [`render_neo_titlebar`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field"
-)]
-pub struct NeoTitlebarProps {
-    pub app_name: SharedString,
-    pub channel_badge: Option<SharedString>,
-    pub channel_element: Option<AnyElement>,
-    pub icon: AnyElement,
-    pub search_placeholder: SharedString,
-    pub shortcut_hint: SharedString,
-    pub sidebar_folded: bool,
-    pub controls_disabled: bool,
-    pub history: TitlebarHistory,
-    pub is_dark: bool,
-    /// Quick commands after the app's name, such as save, undo and redo.
-    pub extra_left: Vec<AnyElement>,
-    pub extra_right: Vec<AnyElement>,
-    /// Whether the sidebar fold and the back and forward buttons show.
-    pub navigation: bool,
-    /// What stands in the middle in place of the search pill.
-    pub center: Option<AnyElement>,
-    /// Whether the light/dark button shows.
-    pub mode_toggle: bool,
-}
-
-#[allow(deprecated)]
-impl NeoTitlebarProps {
-    pub fn new(app_name: impl Into<SharedString>, icon: impl IntoElement) -> Self {
-        Self {
-            app_name: app_name.into(),
-            channel_badge: None,
-            channel_element: None,
-            icon: icon.into_any_element(),
-            search_placeholder: to_shared(rust_i18n::t!("neo_chrome.titlebar.search_placeholder")),
-            shortcut_hint: SharedString::new_static("Ctrl+K"),
-            sidebar_folded: false,
-            controls_disabled: false,
-            history: TitlebarHistory::default(),
-            is_dark: false,
-            extra_left: Vec::new(),
-            extra_right: Vec::new(),
-            navigation: true,
-            center: None,
-            mode_toggle: true,
-        }
-    }
-
-    pub fn channel_badge(mut self, badge: Option<SharedString>) -> Self {
-        self.channel_badge = badge;
-        self
-    }
-
-    pub fn channel_element(mut self, el: AnyElement) -> Self {
-        self.channel_element = Some(el);
-        self
-    }
-
-    pub fn search_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.search_placeholder = placeholder.into();
-        self
-    }
-
-    pub fn shortcut_hint(mut self, hint: impl Into<SharedString>) -> Self {
-        self.shortcut_hint = hint.into();
-        self
-    }
-
-    pub fn sidebar_folded(mut self, folded: bool) -> Self {
-        self.sidebar_folded = folded;
-        self
-    }
-
-    pub fn controls_disabled(mut self, disabled: bool) -> Self {
-        self.controls_disabled = disabled;
-        self
-    }
-
-    pub fn history(mut self, history: TitlebarHistory) -> Self {
-        self.history = history;
-        self
-    }
-
-    pub fn is_dark(mut self, is_dark: bool) -> Self {
-        self.is_dark = is_dark;
-        self
-    }
-
-    pub fn push_left(mut self, element: impl IntoElement) -> Self {
-        self.extra_left.push(element.into_any_element());
-        self
-    }
-
-    pub fn extra_right(mut self, elements: Vec<AnyElement>) -> Self {
-        self.extra_right = elements;
-        self
-    }
-
-    pub fn push_right(mut self, element: impl IntoElement) -> Self {
-        self.extra_right.push(element.into_any_element());
-        self
-    }
-
-    pub fn navigation(mut self, shown: bool) -> Self {
-        self.navigation = shown;
-        self
-    }
-
-    pub fn center(mut self, center: impl IntoElement) -> Self {
-        self.center = Some(center.into_any_element());
-        self
-    }
-
-    pub fn mode_toggle(mut self, shown: bool) -> Self {
-        self.mode_toggle = shown;
-        self
-    }
-}
-
-/// Theme-mode toggle callback receiving optional pointer click coordinates.
-#[deprecated(
-    since = "0.2.0",
-    note = "`Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`"
-)]
-pub type NeoToggleDarkCallback = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &mut App)>;
-
-/// Interactive callbacks wired into [`render_neo_titlebar`].
-#[deprecated(
-    since = "0.2.0",
-    note = "set the callbacks on the element: `Titlebar::on_back`, `on_toggle_dark(&RevealOrigin)`, `on_close`…"
-)]
-#[allow(deprecated)]
-#[derive(Default)]
-pub struct NeoTitlebarCallbacks {
-    pub on_toggle_sidebar: Option<Press>,
-    pub on_back: Option<Press>,
-    pub on_forward: Option<Press>,
-    pub on_open_search: Option<Press>,
-    pub on_toggle_dark: Option<NeoToggleDarkCallback>,
-    pub on_minimize: Option<Press>,
-    pub on_maximize: Option<Press>,
-    pub on_close: Option<Press>,
-}
-
-#[allow(deprecated)]
-impl NeoTitlebarCallbacks {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn on_toggle_sidebar(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_toggle_sidebar = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_back(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_back = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_forward(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_forward = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_open_search(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_open_search = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_toggle_dark(
-        mut self,
-        f: impl Fn(Option<Point<Pixels>>, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_toggle_dark = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_minimize(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_minimize = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_maximize(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_maximize = Some(Rc::new(f));
-        self
-    }
-
-    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_close = Some(Rc::new(f));
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl Titlebar {
-    /// The element the 0.1 props and callbacks describe, the light/dark
-    /// button pointing as `props.is_dark` says.
-    fn from_props(props: NeoTitlebarProps, callbacks: NeoTitlebarCallbacks) -> Self {
-        let on_toggle_dark = callbacks.on_toggle_dark.map(|cb| -> ToggleDark {
-            Rc::new(
-                move |origin: &RevealOrigin, window: &mut Window, cx: &mut App| {
-                    let at = match origin {
-                        RevealOrigin::From(at) => Some(*at),
-                        RevealOrigin::FromCorner | RevealOrigin::None => None,
-                    };
-                    cb(at, window, cx);
-                },
-            )
-        });
-        Self {
-            channel_badge: props.channel_badge,
-            channel: props.channel_element,
-            search_placeholder: props.search_placeholder,
-            shortcut_hint: props.shortcut_hint,
-            sidebar_folded: props.sidebar_folded,
-            controls_disabled: props.controls_disabled,
-            history: props.history,
-            dark: Some(props.is_dark),
-            left: props.extra_left,
-            right: props.extra_right,
-            navigation: props.navigation,
-            center: props.center,
-            mode_toggle: props.mode_toggle,
-            on_toggle_sidebar: callbacks.on_toggle_sidebar,
-            on_back: callbacks.on_back,
-            on_forward: callbacks.on_forward,
-            on_open_search: callbacks.on_open_search,
-            on_toggle_dark,
-            on_minimize: callbacks.on_minimize,
-            on_maximize: callbacks.on_maximize,
-            on_close: callbacks.on_close,
-            ..Self::new(props.app_name, props.icon)
-        }
-    }
-}
-
-/// Renders the title bar the props and callbacks describe.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`: `.history(..).on_back(..).on_close(..)`"
-)]
-#[allow(deprecated)]
-pub fn render_neo_titlebar(
-    props: NeoTitlebarProps,
-    callbacks: NeoTitlebarCallbacks,
-    window: &mut Window,
-    cx: &mut App,
-) -> Stateful<Div> {
-    Titlebar::from_props(props, callbacks).into_bar(window, cx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1160,38 +874,6 @@ mod tests {
             rust_i18n::t!("neo_chrome.titlebar.to_dark"),
             "Switch to dark mode"
         );
-    }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_props_carry_over_to_the_element() {
-        let props = NeoTitlebarProps::new("App", div())
-            .channel_badge(Some(SharedString::new_static("Beta")))
-            .search_placeholder("Find")
-            .shortcut_hint("Ctrl+P")
-            .sidebar_folded(true)
-            .controls_disabled(true)
-            .history(NeoTitlebarHistory::new(true, false))
-            .is_dark(true)
-            .push_left(div())
-            .extra_right(vec![div().into_any_element(), div().into_any_element()])
-            .navigation(false)
-            .center(div())
-            .mode_toggle(false);
-        let bar = Titlebar::from_props(props, NeoTitlebarCallbacks::new().on_back(|_, _| {}));
-        assert_eq!(bar.app_name.as_ref(), "App");
-        assert_eq!(bar.channel_badge.as_deref(), Some("Beta"));
-        assert_eq!(bar.search_placeholder.as_ref(), "Find");
-        assert_eq!(bar.shortcut_hint.as_ref(), "Ctrl+P");
-        assert!(bar.sidebar_folded && bar.controls_disabled);
-        assert_eq!(bar.history, TitlebarHistory::new(true, false));
-        assert_eq!(bar.dark, Some(true));
-        assert_eq!((bar.left.len(), bar.right.len()), (1, 2));
-        assert!(!bar.navigation && !bar.mode_toggle && bar.center.is_some());
-        assert!(bar.on_back.is_some() && bar.on_forward.is_none());
-        assert_eq!(NEO_TITLEBAR_HEIGHT, TITLEBAR_HEIGHT);
-        assert_eq!(NEO_TITLEBAR_CAPTION_WIDTH, CAPTION_WIDTH);
-        assert_eq!(NEO_TITLEBAR_CAPTIONS_WIDTH, CAPTIONS_WIDTH);
     }
 }
 
@@ -1738,52 +1420,6 @@ mod keys {
                 [RevealOrigin::From(_), RevealOrigin::FromCorner]
             ),
             "a click opens from the button, a key from the corner: {origins:?}"
-        );
-    }
-
-    /// The 0.1 title bar, drawn by `render_neo_titlebar`.
-    struct OldBar {
-        pressed: Rc<RefCell<Vec<String>>>,
-    }
-
-    impl Render for OldBar {
-        #[allow(deprecated)]
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use super::{NeoTitlebarCallbacks, NeoTitlebarProps, render_neo_titlebar};
-
-            let (search, dark) = (self.pressed.clone(), self.pressed.clone());
-            let callbacks = NeoTitlebarCallbacks::new()
-                .on_open_search(move |_, _| search.borrow_mut().push("search".into()))
-                .on_toggle_dark(move |at, _, _| {
-                    dark.borrow_mut().push(format!("dark at {}", at.is_some()))
-                });
-            let props = NeoTitlebarProps::new("App", div().size_4()).is_dark(true);
-            div()
-                .size_full()
-                .child(render_neo_titlebar(props, callbacks, window, cx))
-        }
-    }
-
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_element_and_forwards_its_callbacks(
-        cx: &mut TestAppContext,
-    ) {
-        let _locale = crate::test_locale("en");
-        let pressed = Rc::new(RefCell::new(Vec::new()));
-        let log = pressed.clone();
-        let (window, _) = open(cx, move |_| OldBar { pressed: log }).await;
-        cx.update_window(window, |_, window, cx| {
-            window.render_frame(cx);
-            assert!(window.try_find("neo-titlebar-drag").is_some());
-            window.click("neo-titlebar-search", cx);
-            window.click("neo-titlebar-mode-toggle", cx);
-        })
-        .expect("window is open");
-        tab_to("neo-titlebar-mode-toggle", window, cx);
-        press("enter", window, cx);
-        assert_eq!(
-            *pressed.borrow(),
-            ["search", "dark at true", "dark at false"]
         );
     }
 }

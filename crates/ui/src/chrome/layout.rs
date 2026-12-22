@@ -15,8 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, HEADING, card, mix, radius_xl};
 
-#[allow(deprecated)]
-use super::metrics::{Sparkline, SparklineProps};
+use super::metrics::Sparkline;
 
 /// An open-editorial section header: the section's title in `HEADING`, an
 /// optional quiet subtitle under it, and ghost actions at the right, with
@@ -70,8 +69,7 @@ impl RenderOnce for SectionHeader {
 }
 
 impl SectionHeader {
-    /// The header itself, as a [`Div`]: what the deprecated
-    /// [`render_open_section_header`] returned.
+    /// The header itself, as a [`Div`].
     fn into_header(self, cx: &App) -> Div {
         let theme = cx.theme();
         let (fg, muted) = (theme.foreground, theme.muted_foreground);
@@ -206,8 +204,7 @@ impl RenderOnce for KpiStrip {
 }
 
 impl KpiStrip {
-    /// The strip itself, as a [`Div`]: what the deprecated
-    /// [`render_kpi_strip`] returned.
+    /// The strip itself, as a [`Div`].
     fn into_strip(self, cx: &App) -> Div {
         let items = self.items;
         if items.is_empty() {
@@ -297,109 +294,6 @@ impl KpiStrip {
     }
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
-
-/// Renders an open-editorial section header.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`"
-)]
-pub fn render_open_section_header(
-    title: impl Into<SharedString>,
-    subtitle: Option<SharedString>,
-    right_actions: Vec<AnyElement>,
-    cx: &App,
-) -> Div {
-    SectionHeader {
-        subtitle,
-        actions: right_actions,
-        ..SectionHeader::new(title)
-    }
-    .into_header(cx)
-}
-
-/// One summary metric cell inside [`render_kpi_strip`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::chrome::Kpi::new(id, label, value)`, in a `KpiStrip`"
-)]
-#[allow(deprecated)]
-#[derive(Clone, Debug, PartialEq)]
-pub struct NeoKpiItem {
-    pub id: SharedString,
-    pub label: SharedString,
-    pub value: SharedString,
-    pub subtext: Option<SharedString>,
-    pub accent: Option<Hsla>,
-    pub sparkline: Option<SparklineProps>,
-}
-
-#[allow(deprecated)]
-impl NeoKpiItem {
-    pub fn new(
-        id: impl Into<SharedString>,
-        label: impl Into<SharedString>,
-        value: impl Into<SharedString>,
-    ) -> Self {
-        Self {
-            id: id.into(),
-            label: label.into(),
-            value: value.into(),
-            subtext: None,
-            accent: None,
-            sparkline: None,
-        }
-    }
-
-    pub fn subtext(mut self, subtext: impl Into<SharedString>) -> Self {
-        let value: SharedString = subtext.into();
-        if !value.trim().is_empty() {
-            self.subtext = Some(value);
-        }
-        self
-    }
-
-    pub fn accent(mut self, color: Hsla) -> Self {
-        self.accent = Some(color);
-        self
-    }
-
-    pub fn sparkline(mut self, sparkline: SparklineProps) -> Self {
-        self.sparkline = Some(sparkline);
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl From<NeoKpiItem> for Kpi {
-    fn from(item: NeoKpiItem) -> Self {
-        let sparkline = item.sparkline.map(|spark| {
-            Sparkline::from_props(
-                ElementId::Name(format!("neo-kpi-spark-{}", item.id).into()),
-                spark,
-            )
-        });
-        Self {
-            id: item.id,
-            label: item.label,
-            value: item.value,
-            subtext: item.subtext,
-            accent: item.accent,
-            sparkline,
-        }
-    }
-}
-
-/// Renders a summary strip of the items.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::KpiStrip::new(items)`, of `Kpi`s"
-)]
-#[allow(deprecated)]
-pub fn render_kpi_strip(items: Vec<NeoKpiItem>, cx: &App) -> Div {
-    KpiStrip::new(items.into_iter().map(Kpi::from).collect()).into_strip(cx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,32 +320,6 @@ mod tests {
         assert_eq!(header.subtitle.as_deref(), Some("按打开时间排列"));
         assert_eq!(header.actions.len(), 1);
     }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn a_0_1_kpi_item_becomes_a_kpi_with_its_sparkline_called_as_it_was() {
-        let blank = NeoKpiItem::new("cpu", "CPU", "12%").subtext("   ");
-        assert!(blank.subtext.is_none());
-
-        let colour = hsla(0.5, 0.8, 0.5, 1.0);
-        let old = NeoKpiItem::new("ram", "RAM", "4.2 GB")
-            .subtext("of 16 GB")
-            .accent(colour)
-            .sparkline(SparklineProps::new(vec![10.0, 20.0, 15.0], colour));
-        let kpi = Kpi::from(old);
-        assert_eq!(kpi.label.as_ref(), "RAM");
-        assert_eq!(kpi.value.as_ref(), "4.2 GB");
-        assert_eq!(kpi.subtext.as_deref(), Some("of 16 GB"));
-        assert_eq!(kpi.accent, Some(colour));
-        assert_eq!(
-            kpi.sparkline,
-            Some(Sparkline::new(
-                "neo-kpi-spark-ram",
-                vec![10.0, 20.0, 15.0],
-                colour
-            ))
-        );
-    }
 }
 
 // Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
@@ -467,15 +335,11 @@ mod drawn {
     use super::{Kpi, KpiStrip, SectionHeader};
     use crate::chrome::Sparkline;
 
-    /// A section header over a strip of two figures, as elements and, under
-    /// them, as the 0.1 functions draw them.
+    /// A section header over a strip of two figures.
     struct Page;
 
     impl Render for Page {
-        #[allow(deprecated)]
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use super::{NeoKpiItem, render_kpi_strip, render_open_section_header};
-
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let colour = hsla(0.5, 0.8, 0.5, 1.0);
             let action = |id: &'static str| div().id(id).test_support().w(px(80.)).h(px(24.));
             div()
@@ -492,16 +356,6 @@ mod drawn {
                     Kpi::new("ram", "内存", "5 GB"),
                 ]))
                 .child(KpiStrip::new(Vec::new()))
-                .child(render_open_section_header(
-                    "最近",
-                    None,
-                    vec![action("old-see-all").into_any_element()],
-                    cx,
-                ))
-                .child(render_kpi_strip(
-                    vec![NeoKpiItem::new("cpu", "处理器", "23%")],
-                    cx,
-                ))
         }
     }
 
@@ -531,7 +385,6 @@ mod drawn {
             window.render_frame(cx);
             // At the right of the 600px header, its 80px.
             assert_eq!(window.find("see-all").bounds().left(), px(520.));
-            assert_eq!(window.find("old-see-all").bounds().left(), px(520.));
         })
         .expect("window is open");
     }

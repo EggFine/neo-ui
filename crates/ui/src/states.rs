@@ -84,12 +84,6 @@ impl EmptyState {
         self
     }
 
-    /// The same as [`Self::variant`].
-    #[deprecated(since = "0.2.0", note = "use `variant`")]
-    pub fn with_variant(self, variant: StateVariant) -> Self {
-        self.variant(variant)
-    }
-
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
         self.icon = Some(icon.into());
         self
@@ -265,10 +259,6 @@ pub struct ErrorState {
     style: StyleRefinement,
 }
 
-/// Type alias matching the exact Web component name in `src/components/states.tsx`.
-#[deprecated(since = "0.2.0", note = "use `ErrorState`")]
-pub type LoadErrorState = ErrorState;
-
 impl ErrorState {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
@@ -299,12 +289,6 @@ impl ErrorState {
     pub fn variant(mut self, variant: StateVariant) -> Self {
         self.variant = variant;
         self
-    }
-
-    /// The same as [`Self::variant`].
-    #[deprecated(since = "0.2.0", note = "use `variant`")]
-    pub fn with_variant(self, variant: StateVariant) -> Self {
-        self.variant(variant)
     }
 
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
@@ -743,17 +727,10 @@ mod variants {
     use super::{EmptyState, ErrorState, StateVariant};
 
     #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn variant_and_the_0_1_with_variant_set_the_same() {
+    fn variant_sets_the_variant() {
         assert_eq!(
             EmptyState::new("没有内容")
                 .variant(StateVariant::Inline)
-                .variant,
-            StateVariant::Inline
-        );
-        assert_eq!(
-            EmptyState::new("没有内容")
-                .with_variant(StateVariant::Inline)
                 .variant,
             StateVariant::Inline
         );
@@ -763,8 +740,5 @@ mod variants {
                 .variant,
             StateVariant::Inline
         );
-        let old: super::LoadErrorState =
-            super::LoadErrorState::new("加载失败").with_variant(StateVariant::Inline);
-        assert_eq!(old.variant, StateVariant::Inline);
     }
 }

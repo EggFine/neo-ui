@@ -208,12 +208,6 @@ impl PageTabs {
         self
     }
 
-    /// The same as [`Self::variant`].
-    #[deprecated(since = "0.2.0", note = "use `PageTabs::variant`")]
-    pub fn with_variant(self, variant: PageTabsVariant) -> Self {
-        self.variant(variant)
-    }
-
     /// When `true` (`icons="wide"` in `page-tabs.tsx`), shows tab icons only while
     /// the bar is at least `64rem` wide.
     pub fn icons_wide_only(mut self, wide_only: bool) -> Self {
@@ -253,15 +247,6 @@ impl PageTabs {
     pub fn on_click(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
         self
-    }
-
-    /// [`Self::on_click`], handed the index by value.
-    #[deprecated(
-        since = "0.2.0",
-        note = "use `PageTabs::on_click(|ix: &usize, window, cx| ..)`"
-    )]
-    pub fn on_select(self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
-        self.on_click(move |ix, window, cx| handler(*ix, window, cx))
     }
 }
 
@@ -661,19 +646,6 @@ mod tests {
     use super::*;
 
     #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_with_variant_sets_the_variant() {
-        let tabs = PageTabs::new("tabs").with_variant(PageTabsVariant::Compact);
-        assert_eq!(tabs.variant, PageTabsVariant::Compact);
-        assert_eq!(
-            PageTabs::new("tabs")
-                .variant(PageTabsVariant::Compact)
-                .variant,
-            PageTabsVariant::Compact
-        );
-    }
-
-    #[::core::prelude::v1::test]
     fn indicator_duration_keeps_sliding_across_frames_and_snaps_on_mount_or_resize() {
         // Initial mount: snap immediately without mount flash.
         assert_eq!(
@@ -907,32 +879,20 @@ mod clicks {
 
     use super::{PageTab, PageTabs};
 
-    /// Two bars of tabs, the second told through the 0.1 `on_select`.
+    /// A bar of tabs that keeps what it is told.
     struct Tabs {
         chose: Rc<RefCell<Vec<String>>>,
     }
 
     impl Render for Tabs {
-        #[allow(deprecated)]
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let (new, old) = (self.chose.clone(), self.chose.clone());
-            let bar = |id: &'static str| {
-                PageTabs::new(id)
+            let chose = self.chose.clone();
+            div().w_full().child(
+                PageTabs::new("new")
                     .tab(PageTab::new("overview", "概览"))
                     .tab(PageTab::new("content", "内容"))
-            };
-            div()
-                .w_full()
-                .child(
-                    bar("new").on_click(move |ix: &usize, _, _| {
-                        new.borrow_mut().push(format!("new {ix}"))
-                    }),
-                )
-                .child(
-                    bar("old").on_select(move |ix: usize, _, _| {
-                        old.borrow_mut().push(format!("old {ix}"))
-                    }),
-                )
+                    .on_click(move |ix: &usize, _, _| chose.borrow_mut().push(format!("new {ix}"))),
+            )
         }
     }
 
@@ -941,7 +901,7 @@ mod clicks {
     }
 
     #[gpui_kit::test]
-    async fn a_click_tells_its_index_to_on_click_and_to_the_0_1_on_select(cx: &mut TestAppContext) {
+    async fn a_click_tells_its_index_to_on_click(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -967,9 +927,8 @@ mod clicks {
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             window.click(tab("new", "content"), cx);
-            window.click(tab("old", "content"), cx);
         })
         .expect("window is open");
-        assert_eq!(*chose.borrow(), ["new 1", "old 1"]);
+        assert_eq!(*chose.borrow(), ["new 1"]);
     }
 }

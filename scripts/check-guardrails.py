@@ -46,8 +46,8 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      type that neo-ui re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`,
      such as `neo_ui::input::InputState`) is part of neo-ui's API and may be named, except the
      components and handles neo-ui wraps (`KIT_NEVER_REEXPORTED`), which may not be re-exported
-     either. `KIT_API_ALLOWED` lists the deprecated shims that still name one until they go in
-     0.3; each must be `#[deprecated]`.
+     either. `KIT_API_ALLOWED` lists the deprecated shims that may still name one until they
+     go (none since 0.3); each must be `#[deprecated]`.
  14. English UI text (`--strict-en-style`): the `en` strings of `crates/*/locales/*.yml` use
      British spelling, as neo-ui's API does (`ColourPicker`, `colour`): no `color`, `behavior`,
      `gray`, `center`, `favorite` or `-ize` forms (`EN_AMERICAN_SPELLINGS`); and a label (a
@@ -218,15 +218,10 @@ KIT_NEVER_REEXPORTED = (
 )
 RUST_IDENT_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*")
 # Deprecated shims that still name a kit type, by file and item (a struct or trait for what its
-# fields or items name): they go in 0.3, with the kit types they name. Each one must be
-# `#[deprecated]`; add none that is not.
-KIT_API_ALLOWED = {
-    "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
-    "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/settings/appearance/compat.rs": (
-        "backdrop_strength_slider", "backdrop_blur_slider", "NeoAppearanceState",
-    ),
-}
+# fields or items name), until they go with the kit types they name. Each one must be
+# `#[deprecated]`; add none that is not. The last ones (the kit's select and slider over the
+# app's own states) went in 0.3.
+KIT_API_ALLOWED: dict[str, tuple[str, ...]] = {}
 
 # American spellings the English UI text does not use (`--strict-en-style`): neo-ui writes British
 # English, as its API does (`ColourPicker`, `colour`).

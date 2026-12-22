@@ -16,7 +16,7 @@
 //! 7. **界面大小**, **语言**, **动效**, plus optional extra slots
 
 mod cards;
-pub(crate) mod compat;
+mod grid;
 #[cfg(test)]
 mod own_cards;
 #[cfg(test)]
@@ -27,8 +27,6 @@ pub use cards::ThemeSketch;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
-use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::slider::SliderState;
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -49,15 +47,13 @@ use cards::{
     ThemeCard, ThemeCardFocus, ThemeCardPreview, ThemeSelect, any_colour_dot,
     builtin_preset_sketches, cached_sketch_for_look, colour_dot, render_theme_card, theme_card_id,
 };
+pub(crate) use grid::theme_grid_columns;
+use grid::theme_group;
 
 /// Minimum measured content width (in rems) where the backdrop's two
 /// sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each
 /// setting of choices puts them under its name at any width.
 pub const WIDE_REMS: f32 = 48.5;
-
-/// Minimum card width and grid gap in rems, matching NCL's `theme_cards.rs`.
-const THEME_CARD_MIN_REMS: f32 = 7.75;
-const THEME_CARD_GAP_REMS: f32 = 0.75;
 
 /// A setting whose choices stack under its name: every setting of choices
 /// on the page is laid out so, however wide the page and however many
@@ -79,46 +75,6 @@ fn setting_stacked(
 /// it brought one, otherwise its `i18n_key` in the shared dictionary.
 pub fn theme_label(preset: &ThemePreset) -> SharedString {
     neo_look::installed_theme_label(preset).unwrap_or_else(|| neo_i18n::text(preset.i18n_key))
-}
-
-/// A group of the app's own theme cards under the built-in ones: its name,
-/// quiet, over a grid of `columns`, the built-in cards' own.
-fn theme_group(
-    place: usize,
-    title: SharedString,
-    cards: Vec<AnyElement>,
-    columns: u16,
-    quiet: Hsla,
-) -> Div {
-    v_flex()
-        .gap_2()
-        .pt_1()
-        .child(
-            div()
-                .text_size(CAPTION)
-                .font_medium()
-                .text_color(quiet)
-                .child(title.clone()),
-        )
-        .child(
-            div()
-                .id(("neo-theme-group", place))
-                .test_support()
-                .role(Role::Group)
-                .aria_label(title)
-                .grid()
-                .grid_cols(columns)
-                .gap_3()
-                .children(cards),
-        )
-}
-
-pub(crate) fn theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16 {
-    let rem_px = f32::from(rem).max(1.0);
-    let across = f32::from(content_width) / rem_px;
-    let room = (across.min(48.) - 3.).max(0.);
-    (((room + THEME_CARD_GAP_REMS) / (THEME_CARD_MIN_REMS + THEME_CARD_GAP_REMS)).floor() as u16)
-        .max(1)
 }
 
 /// The backdrop kinds a window can wear, in order: plain colour; Mica where
@@ -207,29 +163,23 @@ fn backdrop_kind_supported(kind: BackdropKind, mica_ok: bool, win11_22h2_ok: boo
 }
 
 /// A backdrop slider standing at `value` within `range`, telling `on_change`
-/// where it is moved, or else the kit's slider over the app's `kit_state`;
-/// none when neither is given.
+/// where it is moved; none without `on_change`.
 fn backdrop_slider(
     id: &'static str,
     value: u8,
     (least, most): (u8, u8),
     on_change: Option<BackdropAmount>,
-    kit_state: Option<&Entity<SliderState>>,
     said: SharedString,
 ) -> Option<AnyElement> {
-    if let Some(on_change) = on_change {
-        let slider = Slider::new(id, f32::from(value.clamp(least, most)))
-            .range(f32::from(least), f32::from(most))
-            .accessibility_label(said)
-            .on_change(move |value, window, cx| {
-                let value = value.round().clamp(f32::from(least), f32::from(most)) as u8;
-                on_change(&value, window, cx);
-            });
-        return Some(slider.into_any_element());
-    }
-    #[allow(deprecated)]
-    let kit = kit_state.map(|state| crate::slider(state).accessibility_label(said));
-    kit.map(IntoElement::into_any_element)
+    let on_change = on_change?;
+    let slider = Slider::new(id, f32::from(value.clamp(least, most)))
+        .range(f32::from(least), f32::from(most))
+        .accessibility_label(said)
+        .on_change(move |value, window, cx| {
+            let value = value.round().clamp(f32::from(least), f32::from(most)) as u8;
+            on_change(&value, window, cx);
+        });
+    Some(slider.into_any_element())
 }
 
 /// The Appearance page of `look`: theme cards, mode and following the
@@ -263,10 +213,6 @@ pub struct Appearance {
     mica_supported: bool,
     win11_22h2_supported: bool,
     supports_picture_backdrop: bool,
-    /// The kit's sliders over the app's own states, which only the
-    /// deprecated 0.1 state gives.
-    kit_strength_slider: Option<Entity<SliderState>>,
-    kit_blur_slider: Option<Entity<SliderState>>,
     backdrop_picture_slot: Option<AnyElement>,
     content_width: Option<Pixels>,
     extra_slots: Vec<AnyElement>,
@@ -316,8 +262,6 @@ impl Appearance {
             mica_supported: false,
             win11_22h2_supported: false,
             supports_picture_backdrop: false,
-            kit_strength_slider: None,
-            kit_blur_slider: None,
             backdrop_picture_slot: None,
             content_width: None,
             extra_slots: Vec::new(),
@@ -587,8 +531,7 @@ impl RenderOnce for Appearance {
 }
 
 impl Appearance {
-    /// The page itself, as a [`Div`]: what the deprecated
-    /// [`render_neo_appearance`](compat::render_neo_appearance) returned.
+    /// The page itself, as a [`Div`].
     pub(super) fn into_page(self, window: &mut Window, cx: &mut App) -> Div {
         let state = self;
         let rem = window.rem_size();
@@ -1005,14 +948,12 @@ impl Appearance {
                 )
         });
 
-        // The new sliders, of the strength and blur the state gives, or the
-        // kit's over the app's own slider states (deprecated).
+        // The sliders of the strength and blur the page is given.
         let strength_slider = backdrop_slider(
             "neo-backdrop-strength",
             state.backdrop_strength,
             (BACKDROP_STRENGTH_MIN, BACKDROP_STRENGTH_MAX),
             state.on_backdrop_strength_change,
-            state.kit_strength_slider.as_ref(),
             neo_i18n::text("common.appearance.backdrop.strength"),
         );
         let blur_slider = backdrop_slider(
@@ -1020,7 +961,6 @@ impl Appearance {
             state.backdrop_blur,
             (BACKDROP_BLUR_MIN, BACKDROP_BLUR_MAX),
             state.on_backdrop_blur_change,
-            state.kit_blur_slider.as_ref(),
             neo_i18n::text("common.appearance.backdrop.blur"),
         );
 

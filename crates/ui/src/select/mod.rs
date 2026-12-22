@@ -16,7 +16,6 @@
 //! what is chosen: give each one `.accessibility_label(...)`.
 
 mod combobox;
-mod kit;
 mod list;
 #[cfg(test)]
 mod tests;
@@ -25,8 +24,6 @@ mod typeahead;
 pub(crate) use list::Dropped;
 
 pub use combobox::{ComboBox, ComboFilter};
-#[allow(deprecated)]
-pub use kit::{select, select_compact, select_small};
 
 use std::rc::Rc;
 

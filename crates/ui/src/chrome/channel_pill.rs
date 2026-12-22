@@ -16,7 +16,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::TypeScale as _;
 
-use super::{Press, hover_progress, track_hover};
+use super::{hover_progress, track_hover};
 use crate::copy::{CopyFlash, copy_and_flash};
 use crate::focus::{Ring, focus_ring};
 use crate::settings::Contact;
@@ -459,163 +459,6 @@ impl RenderOnce for ChannelPopover {
     }
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
-
-/// Callback invoked when a controlled channel popover opens or closes.
-#[deprecated(
-    since = "0.2.0",
-    note = "`ChannelPopover::on_open_change` takes `impl Fn(&bool, &mut Window, &mut App)`"
-)]
-pub type NeoChannelOpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
-
-/// Optional custom footer builder rendered beneath a divider inside
-/// [`render_channel_popover`].
-#[deprecated(
-    since = "0.2.0",
-    note = "`ChannelPopover::footer` takes `impl Fn(&mut Window, &mut App) -> AnyElement`"
-)]
-pub type NeoChannelFooterBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
-
-/// Configuration for [`render_channel_popover`], covering both NCL's `Beta`
-/// notice popover and NSL's `Canary` preview popover.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`"
-)]
-#[allow(deprecated)]
-pub struct ChannelPopoverProps {
-    pub id_prefix: &'static str,
-    pub badge_label: SharedString,
-    pub aria_label: SharedString,
-    pub tooltip: Option<SharedString>,
-    pub title: SharedString,
-    pub body: SharedString,
-    pub width: Rems,
-    pub open: Option<bool>,
-    pub on_open_change: Option<NeoChannelOpenChangeCallback>,
-    pub show_copied_label: bool,
-    pub on_copy_notify: Option<Press>,
-    pub footer: Option<NeoChannelFooterBuilder>,
-    /// Contacts listed with copy buttons under the description.
-    pub contacts: Vec<crate::settings::about::NeoContact>,
-}
-
-#[allow(deprecated)]
-impl ChannelPopoverProps {
-    pub fn new(
-        id_prefix: &'static str,
-        badge_label: impl Into<SharedString>,
-        aria_label: impl Into<SharedString>,
-        title: impl Into<SharedString>,
-        body: impl Into<SharedString>,
-    ) -> Self {
-        Self {
-            id_prefix,
-            badge_label: badge_label.into(),
-            aria_label: aria_label.into(),
-            tooltip: None,
-            title: title.into(),
-            body: body.into(),
-            width: rems(18.0),
-            open: None,
-            on_open_change: None,
-            show_copied_label: false,
-            on_copy_notify: None,
-            footer: None,
-            contacts: Vec::new(),
-        }
-    }
-
-    /// Contacts listed with copy buttons under the description.
-    pub fn contacts(mut self, contacts: Vec<crate::settings::about::NeoContact>) -> Self {
-        self.contacts = contacts;
-        self
-    }
-
-    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
-        let value: SharedString = tooltip.into();
-        if !value.trim().is_empty() {
-            self.tooltip = Some(value);
-        }
-        self
-    }
-
-    pub fn width(mut self, width: Rems) -> Self {
-        self.width = width;
-        self
-    }
-
-    /// Enables controlled popover open state (used when footer actions need to
-    /// close the popover programmatically).
-    pub fn controlled_open(
-        mut self,
-        open: bool,
-        on_open_change: impl Fn(bool, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.open = Some(open);
-        self.on_open_change = Some(Rc::new(on_open_change));
-        self
-    }
-
-    /// Shows the localized "Copied" text next to the check icon after copying a
-    /// community contact row.
-    pub fn show_copied_label(mut self, show: bool) -> Self {
-        self.show_copied_label = show;
-        self
-    }
-
-    /// Optional callback invoked when copy feedback state changes so the parent
-    /// view can repaint immediately.
-    pub fn on_copy_notify(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_copy_notify = Some(Rc::new(f));
-        self
-    }
-
-    /// Optional footer element rendered beneath a horizontal divider.
-    pub fn footer(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
-        self.footer = Some(Rc::new(f));
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl ChannelPopover {
-    /// The popover the 0.1 props describe. The 0.1 copy notice is told of
-    /// each copy (the end of its moment repaints the window by itself).
-    fn from_props(props: ChannelPopoverProps) -> Self {
-        let on_copied = props.on_copy_notify.map(|notify| -> CopiedHandler {
-            Rc::new(move |_: &Copied, window: &mut Window, cx: &mut App| notify(window, cx))
-        });
-        let on_open_change = props.on_open_change.map(|cb| -> OpenChange {
-            Rc::new(move |open: &bool, window: &mut Window, cx: &mut App| cb(*open, window, cx))
-        });
-        Self {
-            said: Some(props.aria_label),
-            tooltip: props.tooltip,
-            title: props.title,
-            body: props.body,
-            width: props.width,
-            open: props.open,
-            on_open_change,
-            show_copied_label: props.show_copied_label,
-            on_copied,
-            footer: props.footer,
-            contacts: props.contacts.into_iter().map(Contact::from).collect(),
-            ..Self::new(props.id_prefix, props.badge_label)
-        }
-    }
-}
-
-/// Renders the channel popover the props describe.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`"
-)]
-#[allow(deprecated)]
-pub fn render_channel_popover(props: ChannelPopoverProps) -> impl IntoElement + use<> {
-    ChannelPopover::from_props(props)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -671,45 +514,6 @@ mod tests {
                 .is_none()
         );
     }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn channel_popover_props_builder_sets_optional_fields_cleanly() {
-        let props = ChannelPopoverProps::new(
-            "nsl-canary",
-            "Canary",
-            "Canary preview",
-            "Canary Build",
-            "Early preview",
-        )
-        .tooltip("Preview notice")
-        .width(rems(19.5))
-        .show_copied_label(true)
-        .controlled_open(true, |_, _, _| {});
-
-        assert_eq!(props.id_prefix, "nsl-canary");
-        assert_eq!(props.tooltip.as_deref(), Some("Preview notice"));
-        assert_eq!(props.width, rems(19.5));
-        assert_eq!(props.open, Some(true));
-        assert!(props.on_open_change.is_some());
-        assert!(props.show_copied_label);
-
-        // The element they describe.
-        let props = props.contacts(vec![crate::settings::about::NeoContact::new(
-            "chat", "Chat", "12345",
-        )]);
-        let popover = ChannelPopover::from_props(props);
-        assert_eq!(popover.id.as_ref(), "nsl-canary");
-        assert_eq!(popover.badge.as_ref(), "Canary");
-        assert_eq!(popover.said.as_deref(), Some("Canary preview"));
-        assert_eq!(popover.title.as_ref(), "Canary Build");
-        assert_eq!(popover.body.as_ref(), "Early preview");
-        assert_eq!(popover.tooltip.as_deref(), Some("Preview notice"));
-        assert_eq!(popover.width, rems(19.5));
-        assert_eq!(popover.open, Some(true));
-        assert!(popover.on_open_change.is_some() && popover.show_copied_label);
-        assert_eq!(popover.contacts, [Contact::new("chat", "Chat", "12345")]);
-    }
 }
 
 // Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
@@ -721,8 +525,7 @@ mod drawn {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
         AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
-        Render, SharedString, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px,
-        size,
+        Render, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
 
@@ -731,18 +534,14 @@ mod drawn {
     use crate::settings::Contact;
 
     /// A title bar's channel popover, with one contact, and what was copied
-    /// from it; drawn by the 0.1 `render_channel_popover` when `old`.
+    /// from it.
     struct Bar {
         copied: Rc<RefCell<Vec<Copied>>>,
-        old: bool,
     }
 
     impl Render for Bar {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let copied = self.copied.clone();
-            if self.old {
-                return div().size_full().p_4().child(old_popover(copied));
-            }
             div().size_full().p_4().child(
                 ChannelPopover::new("canary", "Canary")
                     .accessibility_label("Canary preview")
@@ -754,34 +553,7 @@ mod drawn {
         }
     }
 
-    /// The 0.1 popover, which only says that something was copied.
-    #[allow(deprecated)]
-    fn old_popover(copied: Rc<RefCell<Vec<Copied>>>) -> impl IntoElement {
-        use super::{ChannelPopoverProps, render_channel_popover};
-        use crate::settings::about::NeoContact;
-
-        render_channel_popover(
-            ChannelPopoverProps::new(
-                "canary",
-                "Canary",
-                "Canary preview",
-                "Canary Build",
-                "Early preview",
-            )
-            .contacts(vec![NeoContact::new("chat", "Chat", "12345")])
-            .on_copy_notify(move |_, _| {
-                copied.borrow_mut().push(Copied {
-                    id: "notified".into(),
-                    value: SharedString::default(),
-                })
-            }),
-        )
-    }
-
-    async fn open(
-        old: bool,
-        cx: &mut TestAppContext,
-    ) -> (AnyWindowHandle, Rc<RefCell<Vec<Copied>>>) {
+    async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<Copied>>>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -799,7 +571,7 @@ mod drawn {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| cx.new(|_| Bar { copied: log, old }),
+                    move |_, cx| cx.new(|_| Bar { copied: log }),
                 )
             })
             .await
@@ -827,7 +599,7 @@ mod drawn {
     /// Escape.
     #[gpui_kit::test]
     async fn the_pill_opens_its_popover_and_escape_closes_it(cx: &mut TestAppContext) {
-        let (window, _) = open(false, cx).await;
+        let (window, _) = open(cx).await;
         cx.update_window(window, |_, window, cx| {
             assert!(window.try_find(panel()).is_none());
             window.click("canary-pill", cx);
@@ -866,7 +638,7 @@ mod drawn {
     #[gpui_kit::test]
     async fn a_copy_says_which_contact_and_what_it_copied(cx: &mut TestAppContext) {
         let _locale = crate::test_locale("en");
-        let (window, copied) = open(false, cx).await;
+        let (window, copied) = open(cx).await;
         copy_the_contact(window, cx);
         assert_eq!(
             cx.read_from_clipboard()
@@ -881,19 +653,5 @@ mod drawn {
                 value: "12345".into(),
             }]
         );
-    }
-
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_element_and_notifies_its_copies(cx: &mut TestAppContext) {
-        let _locale = crate::test_locale("en");
-        let (window, copied) = open(true, cx).await;
-        copy_the_contact(window, cx);
-        assert_eq!(
-            cx.read_from_clipboard()
-                .and_then(|item| item.text())
-                .as_deref(),
-            Some("12345")
-        );
-        assert_eq!(copied.borrow().len(), 1, "notified of the copy");
     }
 }

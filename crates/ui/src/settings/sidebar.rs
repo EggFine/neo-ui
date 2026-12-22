@@ -227,8 +227,7 @@ pub(crate) fn nav_row_state(
 }
 
 impl Sidebar {
-    /// The sidebar itself, as a [`Div`]: what the deprecated
-    /// [`render_settings_sidebar`] returned.
+    /// The sidebar itself, as a [`Div`].
     fn into_sidebar(self, window: &mut Window, cx: &mut App) -> Div {
         let props = self;
         let theme = cx.theme();
@@ -476,8 +475,7 @@ impl RenderOnce for Header {
 }
 
 impl Header {
-    /// The header itself, as a [`Div`]: what the deprecated
-    /// [`render_settings_header`] returned.
+    /// The header itself, as a [`Div`].
     fn into_header(self, cx: &App) -> Div {
         let props = self;
         let theme = cx.theme();
@@ -566,300 +564,6 @@ impl Header {
     }
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_settings` re-exports them.
-
-/// Default width of the expanded Settings navigation sidebar.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::settings::SIDEBAR_WIDTH`")]
-pub const NEO_SETTINGS_SIDEBAR_WIDTH: Rems = SIDEBAR_WIDTH;
-
-/// Zero-argument UI action callback for Settings chrome buttons.
-#[deprecated(
-    since = "0.2.0",
-    note = "the settings elements' setters take `impl Fn(&mut Window, &mut App)`"
-)]
-pub type NeoClickCallback = Rc<dyn Fn(&mut Window, &mut App)>;
-
-/// Selection callback invoked when a Settings sidebar navigation item is clicked.
-#[deprecated(
-    since = "0.2.0",
-    note = "`Sidebar::on_select` takes `impl Fn(&SharedString, &mut Window, &mut App)`"
-)]
-pub type NeoNavSelectCallback = Rc<dyn Fn(&str, &mut Window, &mut App)>;
-
-/// Localized placeholder text for the optional sidebar search input.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::settings::search_placeholder`")]
-pub fn settings_search_placeholder() -> SharedString {
-    search_placeholder()
-}
-
-/// One navigation entry rendered in [`render_settings_sidebar`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::settings::NavItem::new(id, icon, label).active(..).dirty(..)`"
-)]
-#[derive(Clone, Debug)]
-pub struct NeoSettingsNavItem {
-    pub id: SharedString,
-    pub icon: Lucide,
-    pub label: SharedString,
-    pub active: bool,
-    pub dirty: bool,
-}
-
-#[allow(deprecated)]
-impl NeoSettingsNavItem {
-    pub fn new(id: impl Into<SharedString>, icon: Lucide, label: impl Into<SharedString>) -> Self {
-        Self {
-            id: id.into(),
-            icon,
-            label: label.into(),
-            active: false,
-            dirty: false,
-        }
-    }
-
-    pub fn active(mut self, active: bool) -> Self {
-        self.active = active;
-        self
-    }
-
-    pub fn dirty(mut self, dirty: bool) -> Self {
-        self.dirty = dirty;
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl From<NeoSettingsNavItem> for NavItem {
-    fn from(item: NeoSettingsNavItem) -> Self {
-        Self {
-            id: item.id,
-            icon: item.icon,
-            label: item.label,
-            active: item.active,
-            dirty: item.dirty,
-        }
-    }
-}
-
-/// Configuration for [`render_settings_sidebar`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`"
-)]
-#[allow(deprecated)]
-pub struct NeoSettingsSidebar<'a> {
-    pub width: Rems,
-    pub text_opacity: f32,
-    pub back_label: SharedString,
-    pub on_back: NeoClickCallback,
-    pub search_input: Option<&'a Entity<InputState>>,
-    pub items: Vec<NeoSettingsNavItem>,
-    pub on_select: NeoNavSelectCallback,
-    pub scroll: &'a SmoothScroll,
-    pub body_override: Option<AnyElement>,
-}
-
-#[allow(deprecated)]
-impl<'a> NeoSettingsSidebar<'a> {
-    pub fn new(
-        back_label: impl Into<SharedString>,
-        items: Vec<NeoSettingsNavItem>,
-        scroll: &'a SmoothScroll,
-        on_back: impl Fn(&mut Window, &mut App) + 'static,
-        on_select: impl Fn(&str, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self {
-            width: SIDEBAR_WIDTH,
-            text_opacity: 1.0,
-            back_label: back_label.into(),
-            on_back: Rc::new(on_back),
-            search_input: None,
-            items,
-            on_select: Rc::new(on_select),
-            scroll,
-            body_override: None,
-        }
-    }
-
-    pub fn width(mut self, width: Rems) -> Self {
-        self.width = width;
-        self
-    }
-
-    pub fn text_opacity(mut self, opacity: f32) -> Self {
-        self.text_opacity = opacity.clamp(0.0, 1.0);
-        self
-    }
-
-    pub fn search_input(mut self, input: &'a Entity<InputState>) -> Self {
-        self.search_input = Some(input);
-        self
-    }
-
-    pub fn body_override(mut self, body: impl IntoElement) -> Self {
-        self.body_override = Some(body.into_any_element());
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl Sidebar {
-    /// The sidebar the 0.1 props describe.
-    fn from_props(props: NeoSettingsSidebar<'_>) -> Self {
-        let on_select = props.on_select;
-        Self {
-            width: props.width,
-            text_opacity: props.text_opacity,
-            back: Some((props.back_label, props.on_back)),
-            search_input: props.search_input.cloned(),
-            items: props.items.into_iter().map(NavItem::from).collect(),
-            on_select: Some(Rc::new(
-                move |id: &SharedString, window: &mut Window, cx: &mut App| {
-                    on_select(id, window, cx)
-                },
-            )),
-            body_override: props.body_override,
-            ..Self::new(props.scroll)
-        }
-    }
-}
-
-/// Renders NCL's Settings left sidebar.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`"
-)]
-#[allow(deprecated)]
-pub fn render_settings_sidebar(
-    props: NeoSettingsSidebar<'_>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Div {
-    Sidebar::from_props(props).into_sidebar(window, cx)
-}
-
-/// Shared chrome navigation row.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::settings::nav_row`")]
-pub fn neo_chrome_row(
-    id: impl Into<ElementId>,
-    active: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> Stateful<Div> {
-    nav_row(id, active, window, cx)
-}
-
-/// [`nav_row`], also saying whether the pointer is over it and how far its
-/// hover has eased in.
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`"
-)]
-pub fn neo_chrome_row_state(
-    id: impl Into<ElementId>,
-    active: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> (Stateful<Div>, bool, f32) {
-    nav_row_state(id, active, window, cx)
-}
-
-/// Configuration for [`render_settings_header`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::Header::new(title)`, with a setter for each field"
-)]
-#[allow(deprecated)]
-pub struct NeoSettingsHeader {
-    pub title: SharedString,
-    pub background: Option<Hsla>,
-    pub leading_action: Option<AnyElement>,
-    pub on_reload: Option<NeoClickCallback>,
-    pub reloading: bool,
-    pub just_reloaded: bool,
-    pub on_restore_defaults: Option<NeoClickCallback>,
-    pub extra_actions: Vec<AnyElement>,
-}
-
-#[allow(deprecated)]
-impl NeoSettingsHeader {
-    pub fn new(title: impl Into<SharedString>) -> Self {
-        Self {
-            title: title.into(),
-            background: None,
-            leading_action: None,
-            on_reload: None,
-            reloading: false,
-            just_reloaded: false,
-            on_restore_defaults: None,
-            extra_actions: Vec::new(),
-        }
-    }
-
-    pub fn background(mut self, color: Hsla) -> Self {
-        self.background = Some(color);
-        self
-    }
-
-    pub fn leading_action(mut self, element: impl IntoElement) -> Self {
-        self.leading_action = Some(element.into_any_element());
-        self
-    }
-
-    pub fn on_reload(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_reload = Some(Rc::new(f));
-        self
-    }
-
-    pub fn reloading(mut self, reloading: bool) -> Self {
-        self.reloading = reloading;
-        self
-    }
-
-    pub fn just_reloaded(mut self, just_reloaded: bool) -> Self {
-        self.just_reloaded = just_reloaded;
-        self
-    }
-
-    pub fn on_restore_defaults(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_restore_defaults = Some(Rc::new(f));
-        self
-    }
-
-    pub fn extra_action(mut self, element: impl IntoElement) -> Self {
-        self.extra_actions.push(element.into_any_element());
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl Header {
-    /// The header the 0.1 props describe.
-    fn from_props(props: NeoSettingsHeader) -> Self {
-        Self {
-            background: props.background,
-            leading_action: props.leading_action,
-            on_reload: props.on_reload,
-            reloading: props.reloading,
-            just_reloaded: props.just_reloaded,
-            on_restore_defaults: props.on_restore_defaults,
-            extra_actions: props.extra_actions,
-            ..Self::new(props.title)
-        }
-    }
-}
-
-/// Renders NCL's sticky Settings page header bar.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::Header::new(title)`: `.on_reload(..).on_restore_defaults(..)`"
-)]
-#[allow(deprecated)]
-pub fn render_settings_header(props: NeoSettingsHeader, cx: &App) -> Div {
-    Header::from_props(props).into_header(cx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -878,55 +582,6 @@ mod tests {
         assert_eq!(item.id, "appearance");
         assert!(item.active);
         assert!(item.dirty);
-    }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_props_carry_over_to_the_elements() {
-        let _locale = crate::test_locale("en");
-        assert_eq!(settings_search_placeholder(), search_placeholder());
-        assert_eq!(NEO_SETTINGS_SIDEBAR_WIDTH, SIDEBAR_WIDTH);
-        let old = NeoSettingsNavItem::new("network", Lucide::Globe, "Network").dirty(true);
-        assert_eq!(
-            NavItem::from(old),
-            NavItem::new("network", Lucide::Globe, "Network").dirty(true)
-        );
-
-        let scroll = SmoothScroll::new();
-        let props = NeoSettingsSidebar::new(
-            "Back",
-            vec![NeoSettingsNavItem::new("general", Lucide::Settings, "General").active(true)],
-            &scroll,
-            |_, _| {},
-            |_, _, _| {},
-        )
-        .width(rems(12.))
-        .text_opacity(2.0)
-        .body_override(div());
-        let sidebar = Sidebar::from_props(props);
-        assert_eq!(sidebar.width, rems(12.));
-        assert_eq!(sidebar.text_opacity, 1.0);
-        assert_eq!(
-            sidebar.back.as_ref().map(|(label, _)| label.as_ref()),
-            Some("Back")
-        );
-        assert_eq!(
-            sidebar.items,
-            [NavItem::new("general", Lucide::Settings, "General").active(true)]
-        );
-        assert!(sidebar.on_select.is_some() && sidebar.body_override.is_some());
-
-        let header = Header::from_props(
-            NeoSettingsHeader::new("Network")
-                .on_reload(|_, _| {})
-                .reloading(true)
-                .just_reloaded(true)
-                .extra_action(div()),
-        );
-        assert_eq!(header.title.as_ref(), "Network");
-        assert!(header.on_reload.is_some() && header.reloading && header.just_reloaded);
-        assert!(header.on_restore_defaults.is_none());
-        assert_eq!(header.extra_actions.len(), 1);
     }
 }
 
@@ -1054,20 +709,15 @@ mod keys {
     use super::{NavItem, Sidebar};
     use crate::SmoothScroll;
 
-    /// A sidebar with three sections, the second shown, and what was pressed;
-    /// drawn by the 0.1 `render_settings_sidebar` when `old`.
+    /// A sidebar with three sections, the second shown, and what was pressed.
     struct Settings {
         scroll: SmoothScroll,
         shown: &'static str,
         pressed: Rc<RefCell<Vec<String>>>,
-        old: bool,
     }
 
     impl Render for Settings {
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            if self.old {
-                return div().h_full().child(self.old_sidebar(window, cx));
-            }
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let items = ["general", "appearance", "network"]
                 .map(|id| NavItem::new(id, Lucide::Settings, id).active(id == self.shown))
                 .to_vec();
@@ -1080,36 +730,7 @@ mod keys {
         }
     }
 
-    impl Settings {
-        #[allow(deprecated)]
-        fn old_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
-            use super::{NeoSettingsNavItem, NeoSettingsSidebar, render_settings_sidebar};
-
-            let items = ["general", "appearance", "network"]
-                .map(|id| {
-                    NeoSettingsNavItem::new(id, Lucide::Settings, id).active(id == self.shown)
-                })
-                .to_vec();
-            let (back, chose) = (self.pressed.clone(), self.pressed.clone());
-            let props = NeoSettingsSidebar::new(
-                "返回",
-                items,
-                &self.scroll,
-                move |_, _| back.borrow_mut().push("back".into()),
-                move |id, _, _| chose.borrow_mut().push(id.into()),
-            );
-            render_settings_sidebar(props, window, cx)
-        }
-    }
-
     async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
-        open_sidebar(false, cx).await
-    }
-
-    async fn open_sidebar(
-        old: bool,
-        cx: &mut TestAppContext,
-    ) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -1132,7 +753,6 @@ mod keys {
                             scroll: SmoothScroll::new(),
                             shown: "appearance",
                             pressed: log,
-                            old,
                         })
                     },
                 )
@@ -1190,18 +810,5 @@ mod keys {
         assert!(focused("neo-settings-back", window, cx));
         press("enter", window, cx);
         assert_eq!(pressed.borrow().last().map(String::as_str), Some("back"));
-    }
-
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_element_and_forwards_its_presses(cx: &mut TestAppContext) {
-        let (window, pressed) = open_sidebar(true, cx).await;
-        press("tab", window, cx);
-        assert!(focused("neo-settings-back", window, cx));
-        press("enter", window, cx);
-        press("tab", window, cx);
-        assert!(focused("neo-settings-nav-appearance", window, cx));
-        press("down", window, cx);
-        press("space", window, cx);
-        assert_eq!(*pressed.borrow(), ["back", "network"]);
     }
 }

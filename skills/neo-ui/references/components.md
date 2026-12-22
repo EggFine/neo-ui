@@ -47,7 +47,6 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::HoverRow` (element) — A row whose background eases in under the pointer, made for an app's own lists: a sidebar or rail, a tree, a list of rows, a command palette, a card. It is a f…
 - `neo_ui::InlineErrorAlert` (element) — Inline destructive alert shown above preserved rows when a refresh fails (`InlineErrorAlert` in `src/components/states.tsx`).
 - `neo_ui::Input` (element) — A field for one line of text.
-- `neo_ui::LoadErrorState` (type) — Type alias matching the exact Web component name in `src/components/states.tsx`. **[deprecated since 0.2.0: use `ErrorState`]**
 - `neo_ui::Markdown` (element) — Markdown text, drawn in the look's body size and colours.
 - `neo_ui::MarkdownState` (struct) — A Markdown text that grows as it is written, such as a reply that comes in a few words at a time.
 - `neo_ui::Menu` (struct) — What a menu holds, from the top down, and how wide it is.
@@ -127,14 +126,8 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::observe_scroll_wheel` (fn) — Capture-phase wheel observer for ancestor surfaces (such as `InstanceHeader` collapse-on-scroll) that need to observe wheel deltas inside descendant `SmoothScr…
 - `neo_ui::primary_shortcut` (fn) — Builds a cross-platform primary-modifier [`KeyBinding`] (`Cmd` on macOS, `Ctrl` on Windows/Linux) using `cx.platform_info().is_mac()`.
 - `neo_ui::reveal_backdrop_alpha` (fn) — How opaque a surface over a native backdrop is: its own `target_alpha` at rest, fully opaque while the reveal runs (so the glass never shows through the old wi…
-- `neo_ui::reveal_centre` (fn) — The centre of the circle for `origin`, kept inside the window. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::reveal_clip_bounds` (fn) — The square the circle fills at `progress`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::reveal_should_run` (fn) — Whether changing from `was` to `next` plays the reveal: only under full motion, with somewhere to open from, and for a change of theme (light or dark, accent,…
-- `neo_ui::select` (fn) — A select as tall as a field: for a form. **[deprecated since 0.2.0: use neo_ui::Select::new(id, options)]**
-- `neo_ui::select_compact` (fn) — A select as tall as a ribbon's row of compact controls, such as Word's font and font size lists. **[deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Compact)]**
-- `neo_ui::select_small` (fn) — A select as tall as the small controls: for a toolbar. **[deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Small)]**
 - `neo_ui::separator` (fn) — A line across, between one part of a page and the next.
-- `neo_ui::slider` (fn) — The kit's slider over a state of the caller's, taking the room [`Slider`] takes. **[deprecated since 0.2.0: use neo_ui::Slider::new(id, value)]**
 - `neo_ui::theme_shades` (fn) — A theme's colours (Office's ten: two backgrounds, two texts and six accents) with five shades of each under them, as Office's colour menus make them: a very li…
 - `neo_ui::tooltip` (fn) — What `.tooltip(...)` takes for a tooltip saying `text`.
 - `neo_ui::track_open_row` (fn) — Keeps `open` naming the row whose menu, or popover, is open, as the one of the row `key` opens or closes.
@@ -279,112 +272,17 @@ Shared motion primitives (`src/lib/motion.tsx`): - Premultiplied-alpha [`SmoothC
 
 ### `neo_ui::neo_chrome`
 
-The 0.1 path of [`crate::chrome`], under the 0.1 names, for one release. Each renamed item says what took its place; the items that kept their names are re-exports, which warn nothing.
+The two 0.1 hover helpers still kept under this path, until the apps that use them have moved to [`crate::HoverRow`]. The rest of the 0.1 chrome left in 0.3: see [`crate::chrome`].
 
-- `neo_ui::neo_chrome::ChannelPopoverProps` (struct) — Configuration for [`render_channel_popover`], covering both NCL's `Beta` notice popover and NSL's `Canary` preview popover. **[deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTIONS_WIDTH` (const) — Combined width of the three window buttons. **[deprecated since 0.2.0: use `neo_ui::chrome::CAPTIONS_WIDTH`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTION_WIDTH` (const) — Width of each window button. **[deprecated since 0.2.0: use `neo_ui::chrome::CAPTION_WIDTH`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_HEIGHT` (const) — The title bar's height. **[deprecated since 0.2.0: use `neo_ui::chrome::TITLEBAR_HEIGHT`]**
-- `neo_ui::neo_chrome::NeoBreadcrumbItem` (type) — One segment in the entity header's breadcrumb trail. **[deprecated since 0.2.0: use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back]**
-- `neo_ui::neo_chrome::NeoChannelFooterBuilder` (type) — Optional custom footer builder rendered beneath a divider inside [`render_channel_popover`]. **[deprecated since 0.2.0: `ChannelPopover::footer` takes `impl Fn(&mut Window, &mut App) -> AnyElement`]**
-- `neo_ui::neo_chrome::NeoChannelOpenChangeCallback` (type) — Callback invoked when a controlled channel popover opens or closes. **[deprecated since 0.2.0: `ChannelPopover::on_open_change` takes `impl Fn(&bool, &mut Window, &mut App)`]**
-- `neo_ui::neo_chrome::NeoChromeCallback` (type) — Zero-argument UI callback shared across the chrome's controls. **[deprecated since 0.2.0: the chrome's setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_chrome::NeoEntityHeader` (type) — Spatial entity header. **[deprecated since 0.2.0: use `neo_ui::chrome::EntityHeader`]**
-- `neo_ui::neo_chrome::NeoEntityIcon` (type) — Icon source rendered in the entity header's tile. **[deprecated since 0.2.0: use `neo_ui::chrome::EntityIcon`]**
-- `neo_ui::neo_chrome::NeoHeroBanner` (type) — Atmospheric overview hero banner. **[deprecated since 0.2.0: use `neo_ui::chrome::HeroBanner`]**
-- `neo_ui::neo_chrome::NeoKpiItem` (struct) — One summary metric cell inside [`render_kpi_strip`]. **[deprecated since 0.2.0: use `neo_ui::chrome::Kpi::new(id, label, value)`, in a `KpiStrip`]**
-- `neo_ui::neo_chrome::NeoStatusIndicator` (type) — Status dot shown beside the entity header's title. **[deprecated since 0.2.0: use `neo_ui::chrome::StatusIndicator`]**
-- `neo_ui::neo_chrome::NeoTaskRowProps` (struct) — Properties for a flat open-editorial (or boxed card) task row rendered by [`render_neo_task_row`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`, with a setter for each field]**
-- `neo_ui::neo_chrome::NeoTaskStatus` (type) — Visual status for the task rows. **[deprecated since 0.2.0: use `neo_ui::chrome::TaskStatus`]**
-- `neo_ui::neo_chrome::NeoTitlebarCallbacks` (struct) — Interactive callbacks wired into [`render_neo_titlebar`]. **[deprecated since 0.2.0: set the callbacks on the element: `Titlebar::on_back`, `on_toggle_dark(&RevealOrigin)`, `on_close`…]**
-- `neo_ui::neo_chrome::NeoTitlebarHistory` (type) — Navigation history availability reflected in the titlebar's `<` and `>` buttons. **[deprecated since 0.2.0: use `neo_ui::chrome::TitlebarHistory`]**
-- `neo_ui::neo_chrome::NeoTitlebarProps` (struct) — Visual state and slots rendered by [`render_neo_titlebar`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field]**
-- `neo_ui::neo_chrome::SparklineProps` (struct) — Configuration for [`render_sparkline`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
-- `neo_ui::neo_chrome::build_neo_task_progress` (fn) — Builds a [`Progress`] bar styled for `status` and `progress`. **[deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`]**
 - `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
-- `neo_ui::neo_chrome::keeps_the_press` (fn) — Occludes native window drag hit-testing and keeps a left press from reaching the title bar under `holder`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::normalize_sparkline_samples` (fn) — Normalizes `samples` into `[0.0, 1.0]`, as a sparkline draws them. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::render_channel_popover` (fn) — Renders the channel popover the props describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`]**
-- `neo_ui::neo_chrome::render_kpi_strip` (fn) — Renders a summary strip of the items. **[deprecated since 0.2.0: use the element `neo_ui::chrome::KpiStrip::new(items)`, of `Kpi`s]**
-- `neo_ui::neo_chrome::render_neo_entity_header` (fn) — Renders an entity header. **[deprecated since 0.2.0: `EntityHeader` is an element: give it to `child` as it is]**
-- `neo_ui::neo_chrome::render_neo_hero_banner` (fn) — Renders a hero banner. **[deprecated since 0.2.0: `HeroBanner` is an element: give it to `child` as it is]**
-- `neo_ui::neo_chrome::render_neo_task_row` (fn) — Renders the task row the props describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`]**
-- `neo_ui::neo_chrome::render_neo_task_status_icon` (fn) — Renders the task status icon for `status`. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskStatusIcon::new(id, status)`]**
-- `neo_ui::neo_chrome::render_neo_titlebar` (fn) — Renders the title bar the props and callbacks describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`: `.history(..).on_back(..).on_close(..)`]**
-- `neo_ui::neo_chrome::render_open_section_header` (fn) — Renders an open-editorial section header. **[deprecated since 0.2.0: use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`]**
-- `neo_ui::neo_chrome::render_sparkline` (fn) — Renders a sparkline. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
-- `neo_ui::neo_chrome::sparkline_points` (fn) — Projects normalized sparkline values into points inside `bounds`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 - `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
-
-### `neo_ui::neo_chrome::hero`
-
-The 0.1 path of the hero banner and the entity header.
-
-- `neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX` (const) — Pixel size of the icon tile in the entity header's compact mode. **[deprecated since 0.2.0: neo-ui's own: it leaves the API in 0.3]**
-
-### `neo_ui::neo_chrome::titlebar`
-
-The 0.1 path of the title bar.
-
-- `neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback` (type) — Theme-mode toggle callback receiving optional pointer click coordinates. **[deprecated since 0.2.0: `Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`]**
 
 ### `neo_ui::neo_settings`
 
-The 0.1 path of [`crate::settings`], under the 0.1 names, for one release. Each renamed item says what took its place; the items that kept their names are re-exports, which warn nothing.
+The two 0.1 settings helpers still kept under this path (and under its `chrome` and `appearance` paths), until the apps that use them have moved to [`crate::HoverRow`] and [`crate::settings::Appearance`]'s own layout of their theme cards. The rest of the 0.1 settings left in 0.3: see [`crate::settings`].
 
-- `neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH` (const) — Default width of the expanded Settings navigation sidebar. **[deprecated since 0.2.0: use `neo_ui::settings::SIDEBAR_WIDTH`]**
-- `neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS` (const) — Minimum measured content width (in rems) where setting labels and controls share a horizontal row. **[deprecated since 0.2.0: use `neo_ui::settings::WIDE_REMS`]**
-- `neo_ui::neo_settings::NEO_THEME_CUSTOM_ID` (const) — Canonical id of the "Custom" theme card. **[deprecated since 0.2.0: use `neo_look::THEME_PRESET_CUSTOM`]**
-- `neo_ui::neo_settings::NeoAboutActionCallback` (type) — Zero-argument UI action callback for About action buttons. **[deprecated since 0.2.0: `About`'s setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAboutActions` (struct) — Optional interactive slots and button callbacks for [`render_neo_about`]. **[deprecated since 0.2.0: set the slots and callbacks on the element: `About::updates_slot`, `on_open_logs`, `on_copied(&Copied)`…]**
-- `neo_ui::neo_settings::NeoAboutChannelStyle` (type) — Visual tone for the optional release channel pill. **[deprecated since 0.2.0: use `neo_ui::settings::ChannelStyle`]**
-- `neo_ui::neo_settings::NeoAboutCopyObserver` (type) — Optional observer called whenever a copy button copies `(key, payload)`. **[deprecated since 0.2.0: use `About::on_copied(|copied: &Copied, window, cx| ..)`]**
-- `neo_ui::neo_settings::NeoAboutIcon` (type) — App icon source rendered inside the `48x48` Hero squircle. **[deprecated since 0.2.0: use `neo_ui::settings::AboutIcon`]**
-- `neo_ui::neo_settings::NeoAboutLink` (struct) — A link button in the legal section, with a `&'static str` id. **[deprecated since 0.2.0: use `neo_ui::settings::AboutLink::new(id, label, url)`]**
-- `neo_ui::neo_settings::NeoAboutProduct` (struct) — Product identity and host metadata rendered by [`render_neo_about`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoAboutSectionWrapper` (type) — Optional wrapper for named About sections (`"feedback"`, `"computer"`, `"legal"`). **[deprecated since 0.2.0: `About::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`]**
-- `neo_ui::neo_settings::NeoAccentSelectCallback` (type) — Callback for selecting [`Accent`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_accent` takes `impl Fn(&Picked<Accent>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAppearanceActionCallback` (type) — Callback for an action button inside Appearance (e.g. Import Theme). **[deprecated since 0.2.0: `Appearance`'s setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAppearanceCallbacks` (struct) — Ergonomic callback bundle for [`render_neo_appearance`]. **[deprecated since 0.2.0: set the callbacks on the element: `Appearance::on_select_theme(&Picked<SharedString>)`, `on_select_mode(&Picked<Mode>)`…]**
-- `neo_ui::neo_settings::NeoAppearanceGroupWrapper` (type) — Optional wrapper for named Appearance groups (`"themes"`, `"mode"`, `"accent"`, `"tone"`, `"backdrop"`, `"scale"`, `"language"`, `"motion"`). **[deprecated since 0.2.0: `Appearance::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`]**
-- `neo_ui::neo_settings::NeoAppearanceState` (struct) — Current Appearance state and optional extension slots rendered by [`render_neo_appearance`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoBackdropKindCallback` (type) — Callback for selecting [`BackdropKind`]. **[deprecated since 0.2.0: `Appearance::on_select_backdrop_kind` takes `impl Fn(&BackdropKind, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoClickCallback` (type) — Zero-argument UI action callback for Settings chrome buttons. **[deprecated since 0.2.0: the settings elements' setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoContact` (struct) — One way to reach the people behind the app, with a `&'static str` id. **[deprecated since 0.2.0: use `neo_ui::settings::Contact::new(id, label, value).copy_tip(..)`]**
-- `neo_ui::neo_settings::NeoLocaleSelectCallback` (type) — Callback for selecting a canonical locale tag (`"zh-CN"` / `"en"`). **[deprecated since 0.2.0: `Appearance::on_select_locale` takes `impl Fn(&SharedString, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoModeSelectCallback` (type) — Callback for selecting [`Mode`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_mode` takes `impl Fn(&Picked<Mode>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoMotionSelectCallback` (type) — Callback for selecting [`Motion`]. **[deprecated since 0.2.0: `Appearance::on_select_motion` takes `impl Fn(&Motion, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoNavSelectCallback` (type) — Selection callback invoked when a Settings sidebar navigation item is clicked. **[deprecated since 0.2.0: `Sidebar::on_select` takes `impl Fn(&SharedString, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoScaleSelectCallback` (type) — Callback for selecting [`Scale`]. **[deprecated since 0.2.0: `Appearance::on_select_scale` takes `impl Fn(&Scale, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoSettingsHeader` (struct) — Configuration for [`render_settings_header`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoSettingsNavItem` (struct) — One navigation entry rendered in [`render_settings_sidebar`]. **[deprecated since 0.2.0: use `neo_ui::settings::NavItem::new(id, icon, label).active(..).dirty(..)`]**
-- `neo_ui::neo_settings::NeoSettingsSidebar` (struct) — Configuration for [`render_settings_sidebar`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`]**
-- `neo_ui::neo_settings::NeoThemePreset` (type) — One theme card of the installed catalog. **[deprecated since 0.2.0: use `neo_look::ThemePreset`]**
-- `neo_ui::neo_settings::NeoThemeSelectCallback` (type) — Callback for selecting a theme preset by id with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_theme` takes `impl Fn(&Picked<SharedString>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoToggleCallback` (type) — Callback for toggling Follow System Theme. **[deprecated since 0.2.0: `Appearance::on_toggle_follow_system` takes `impl Fn(&bool, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoToneSelectCallback` (type) — Callback for selecting [`Tone`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_tone` takes `impl Fn(&Picked<Tone>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::active_neo_theme_preset_id` (fn) — Resolves which preset id of the installed catalog matches `look`. **[deprecated since 0.2.0: use `neo_look::active_theme_preset_id`]**
-- `neo_ui::neo_settings::click_reveal_origin` (fn) — The point a click opens the theme reveal from; `None` for a key. **[deprecated since 0.2.0: use `RevealOrigin::from_click(click)`]**
-- `neo_ui::neo_settings::fallback_os_summary` (fn) — A short description of this computer's system. **[deprecated since 0.2.0: use `neo_ui::settings::os_summary`]**
-- `neo_ui::neo_settings::find_neo_theme_preset` (fn) — Finds a canonical theme preset by `id`. **[deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`]**
-- `neo_ui::neo_settings::neo_available_backdrop_kinds` (fn) — Returns the ordered backdrop kinds available for the host OS and product. **[deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`]**
-- `neo_ui::neo_settings::neo_chrome_row` (fn) — Shared chrome navigation row. **[deprecated since 0.2.0: use `neo_ui::settings::nav_row`]**
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
-- `neo_ui::neo_settings::neo_setting_named` (fn) — Setting title and optional explanatory line underneath. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`]**
-- `neo_ui::neo_settings::neo_setting_row` (fn) — Responsive one-line setting row: label on the left aligned with the control on the right when `wide` is `true`, stacked vertically on narrow layouts. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`]**
-- `neo_ui::neo_settings::neo_setting_stacked` (fn) — Setting whose choices always stack cleanly underneath its title. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`]**
+- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
 - `neo_ui::neo_settings::neo_theme_grid_columns` (fn) — Responsive theme card grid column count for a measured content width. **[deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns]**
-- `neo_ui::neo_settings::neo_theme_preset_label` (fn) — Localized display label for a theme preset. **[deprecated since 0.2.0: use `neo_ui::settings::theme_label`]**
-- `neo_ui::neo_settings::neo_theme_presets` (fn) — Every theme card of the installed catalog in display order, ending with `"custom"`. **[deprecated since 0.2.0: use `neo_look::theme_presets().to_vec()`]**
-- `neo_ui::neo_settings::neo_theme_presets_slice` (fn) — Zero-allocation slice view of the installed theme catalog. **[deprecated since 0.2.0: use `neo_look::theme_presets`]**
-- `neo_ui::neo_settings::pointer_reveal_origin` (fn) — The point the pointer opens the theme reveal from; `None` after a key. **[deprecated since 0.2.0: use `RevealOrigin::from_pointer(window)`]**
-- `neo_ui::neo_settings::render_neo_about` (fn) — Renders the About page the product and actions describe. **[deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`: `.website_url(..).on_copied(..)`]**
-- `neo_ui::neo_settings::render_neo_appearance` (fn) — Renders the shared Neo Settings Appearance page. **[deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`: `.follow_system(..).on_select_theme(..)`]**
-- `neo_ui::neo_settings::render_settings_header` (fn) — Renders NCL's sticky Settings page header bar. **[deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`: `.on_reload(..).on_restore_defaults(..)`]**
-- `neo_ui::neo_settings::render_settings_sidebar` (fn) — Renders NCL's Settings left sidebar. **[deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`]**
-- `neo_ui::neo_settings::render_theme_sketch_preview` (fn) — Draws the miniature window preview of `look`. **[deprecated since 0.2.0: use the element `neo_ui::settings::ThemeSketch::new(&look)`]**
-- `neo_ui::neo_settings::settings_search_placeholder` (fn) — Localized placeholder text for the optional sidebar search input. **[deprecated since 0.2.0: use `neo_ui::settings::search_placeholder`]**
-- `neo_ui::neo_settings::website_host` (fn) — What the About page's website button says when the app names nothing else: the site `url` opens, without scheme, `www.` or path. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
 
 ### `neo_ui::prelude`
 

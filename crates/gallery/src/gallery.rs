@@ -147,6 +147,8 @@ pub struct Gallery {
     pub(crate) replying: bool,
     pub(crate) chat_reply: Entity<MarkdownState>,
     pub(crate) chat_replying: bool,
+    pub(crate) chat_log: Entity<pages::chat_list::ChatLog>,
+    pub(crate) chat_list: Entity<neo_ui::chat::ChatListState>,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -192,6 +194,7 @@ impl Gallery {
             },
         ));
         subscriptions.push(cx.observe(&see_through, |_, _, cx| cx.notify()));
+        let (chat_log, chat_list) = pages::chat_list::new_chat_log(cx);
         let deck = cx.new(|cx| ThumbnailList::new(Deck::new(), window, cx));
         let strip = cx
             .new(|cx| ThumbnailList::new(Deck::new(), window, cx).axis(ThumbnailAxis::Horizontal));
@@ -363,6 +366,8 @@ impl Gallery {
             replying: false,
             chat_reply: pages::chat::new_reply(cx),
             chat_replying: false,
+            chat_log,
+            chat_list,
 
             _subscriptions: subscriptions,
         }

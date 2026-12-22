@@ -7,6 +7,7 @@
 //! code that drew what is above it.
 
 pub(crate) mod chat;
+pub(crate) mod chat_list;
 mod feedback;
 pub(crate) mod grid;
 
@@ -50,6 +51,7 @@ pub fn render(
         Page::Search => gallery.search_samples(cx),
         Page::Markdown => gallery.markdown_samples(cx),
         Page::Chat => gallery.chat_samples(cx),
+        Page::ChatList => gallery.chat_list_samples(cx),
         Page::Select => gallery.select_samples(cx),
         Page::Combobox => gallery.combobox_samples(cx),
         Page::Tabs => gallery.tab_samples(cx),

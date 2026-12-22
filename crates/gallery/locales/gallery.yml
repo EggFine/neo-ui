@@ -177,6 +177,13 @@ page:
     summary:
       en: One message of a conversation with an AI, from the person, the AI or the app, or a reply that failed, with copy, retry and edit.
       zh-CN: 和 AI 对话里的一条消息：用户说的、AI 的回复、应用的提示，或者没能完成的回复，带复制、重试和编辑。
+  chat_list:
+    title:
+      en: Chat list
+      zh-CN: 聊天列表
+    summary:
+      en: A whole conversation that scrolls, thousands of messages long, that follows the newest and has a way back to it.
+      zh-CN: 可以滚动的整段对话，几千条消息也流畅，跟着最新的消息走，往上翻了也能一下回到最新。
   select:
     title:
       en: Select
@@ -632,6 +639,13 @@ sample:
     note:
       en: While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
       zh-CN: 生成时会显示“正在回复”，操作先藏起来；生成完，读屏软件只播报一次。
+  chat_list:
+    title:
+      en: A long conversation
+      zh-CN: 一段很长的对话
+    note:
+      en: "Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near."
+      zh-CN: "先生成一条回复，写的时候往上翻，再来一条新消息：列表停在你看的地方，圆形按钮数着来了几条。快翻到顶时会加载更早的消息。"
   select_basic:
     title:
       en: Select

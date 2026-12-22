@@ -1,10 +1,12 @@
 h_flex()
     .items_center()
     .gap_2()
-    // The arrow says it opens a menu.
+    // The arrow says it opens a menu. Small, as a copy button is, so that
+    // the row keeps one height.
     .child(
         Button::new("new-menu")
             .outline()
+            .small()
             .icon(IconName::Plus)
             .label("新建")
             .caret()

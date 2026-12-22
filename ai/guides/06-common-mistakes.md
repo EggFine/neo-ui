@@ -7,7 +7,7 @@ instead.
 
 `gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`
 and more; neo-ui has its own of each, in neo-ui's look and with its keyboard
-and screen-reader behaviour. Use `neo_ui::Button`, not
+and screen-reader behavior. Use `neo_ui::Button`, not
 `gpui_kit::component::button::Button`. `list_components` shows what neo-ui
 has; reach for the kit only for what it does not.
 
@@ -51,7 +51,7 @@ gone by the next. State belongs in the view, or under the element's id with
 `window.use_keyed_state`. And after a view changes its state, `cx.notify()`
 draws it again; without it nothing changes on screen.
 
-## Numbers and colours written out
+## Numbers and colors written out
 
 `.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`
 and `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,

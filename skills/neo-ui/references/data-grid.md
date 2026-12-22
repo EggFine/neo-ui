@@ -128,7 +128,7 @@ impl Render for Ledger {
   `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
-  colours, so that a light and dark switch reaches the grid.
+  colors, so that a light and dark switch reaches the grid.
 - `set_read_only(true, cx)` keeps the cells and headers as they are; leave
   it out and write `commit` to let the user type into the cells.
 - A grid that is not read-only shows Excel's fill handle at the corner of
@@ -146,7 +146,7 @@ impl Render for Ledger {
   `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the
   rows it leaves out (0 tall in `set_rows`) and pass its rows under the
   header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows
-  that show turn the accent colour, as Excel's turn blue.
+  that show turn the accent color, as Excel's turn blue.
 - `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
   subscribe to it for `CellEditEvent::CaretMoved`, and read
   `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)

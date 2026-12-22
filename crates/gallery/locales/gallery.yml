@@ -68,7 +68,7 @@ home:
       en: 2. Start the app
       zh-CN: 2. 启动应用
     body:
-      en: Initialise the kit, choose the language and the look, then open a window. Any neo-ui control can go in a view from here on.
+      en: Initialize the kit, choose the language and the look, then open a window. Any neo-ui control can go in a view from here on.
       zh-CN: 先初始化 GPUI Kit，再选好语言和外观，然后打开窗口。之后任何 neo-ui 控件都可以放进视图里。
   step3:
     title:
@@ -101,14 +101,14 @@ page:
       en: Design tokens
       zh-CN: 设计变量
     summary:
-      en: The colours, corners, type sizes, control heights and durations every control is built from.
+      en: The colors, corners, type sizes, control heights and durations every control is built from.
       zh-CN: 所有控件共用的颜色、圆角、字号、控件高度和动画时长。
   motion:
     title:
       en: Motion
       zh-CN: 动效
     summary:
-      en: "The motion the apps share: content that settles in, colours that ease over, the sidebar fold and the circular theme reveal. Each follows the motion setting."
+      en: "The motion the apps share: content that settles in, colors that ease over, the sidebar fold and the circular theme reveal. Each follows the motion setting."
       zh-CN: 各应用共用的动效：内容进场、颜色渐变、侧栏收起和圆形主题切换。它们都跟随动效设置。
   button:
     title:
@@ -147,10 +147,10 @@ page:
       zh-CN: 文档显示得多大：缩小和放大按钮、100% 居中的滑块，以及打开预设和适应选项的缩放级别。
   colour:
     title:
-      en: Colour picker
+      en: Color picker
       zh-CN: 颜色选择
     summary:
-      en: Picks a colour from a hue strip, a field and quick picks, or by its hex code, with its opacity if it has one; swatches and the colour menu of Office's colour buttons.
+      en: Picks a color from a hue strip, a field and quick picks, or by its hex code, with its opacity if it has one; swatches and the color menu of Office's color buttons.
       zh-CN: 用色相条、色板和常用色选颜色，也可以直接输入十六进制色值，需要时还能调不透明度；以及色块和 Office 颜色按钮的颜色菜单。
   input:
     title:
@@ -367,7 +367,7 @@ page:
 sample:
   tokens_colours:
     title:
-      en: Colours
+      en: Colors
       zh-CN: 颜色
     note:
       en: Read them from the theme, never write them out; they change with the look.
@@ -454,14 +454,14 @@ sample:
       en: Checkbox
       zh-CN: 勾选框
     note:
-      en: The label is part of the control; clicking it ticks the box.
+      en: The label is part of the control; clicking it checks the box.
       zh-CN: 标签是控件的一部分，点标签也能勾选。
   checkbox_all:
     title:
       en: Select all
       zh-CN: 全选
     note:
-      en: When only some are ticked, the parent shows as indeterminate.
+      en: When only some are checked, the parent shows as indeterminate.
       zh-CN: 只勾了一部分时，上级显示为半选状态。
   segmented_basic:
     title:
@@ -475,14 +475,14 @@ sample:
       en: With icons
       zh-CN: 带图标
     note:
-      en: An icon in front of each label, for choices people recognise by sight.
+      en: An icon in front of each label, for choices people recognize by sight.
       zh-CN: 每个选项前加图标，适合一看就认得出的选项。
   segmented_kinds:
     title:
       en: Kinds
       zh-CN: 样式
     note:
-      en: Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+      en: Small, separate buttons (the default, whose color fades over), joined, and disabled.
       zh-CN: 小号、独立按钮（默认样式，选中时颜色渐变）、相连和禁用。
   slider_basic:
     title:
@@ -514,10 +514,10 @@ sample:
       zh-CN: 和 PowerPoint 里的一样，范围是 10% 到 400%。窗口变窄时可以隐藏滑块。
   colour_picker:
     title:
-      en: Colour picker
+      en: Color picker
       zh-CN: 颜色选择器
     note:
-      en: The picker is a view of its own; it emits ColourPicked when the colour changes.
+      en: The picker is a view of its own; it emits ColourPicked when the color changes.
       zh-CN: 颜色选择器是一个独立视图，颜色变化时发出 ColourPicked 事件。
   colour_alpha:
     title:
@@ -531,7 +531,7 @@ sample:
       en: Swatches
       zh-CN: 色块
     note:
-      en: A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+      en: A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
       zh-CN: 一组现成的颜色，Tab 只停一次；方向键可以上下左右移动，按 Enter 选中。
   thumbnails_slides:
     title:
@@ -591,10 +591,10 @@ sample:
       zh-CN: 当前工作表的标签会滚动到可见处；箭头按钮按标签滚动，滚轮横向滚动，菜单列出所有工作表。
   colour_menu:
     title:
-      en: Colour menu
+      en: Color menu
       zh-CN: 颜色菜单
     note:
-      en: What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+      en: What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
       zh-CN: Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。
   input_basic:
     title:
@@ -881,7 +881,7 @@ sample:
       en: Question
       zh-CN: 多个答案的提问
     note:
-      en: For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+      en: For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
       zh-CN: 答案不止“是”和“否”时用，比如保存、不保存、取消。每个按钮写清楚做什么，再说明按 Esc 算哪个答案。
   field_basic:
     title:
@@ -951,7 +951,7 @@ sample:
       en: Tabs, groups and folding
       zh-CN: 选项卡、分组和折叠
     note:
-      en: The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+      en: The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
       zh-CN: “文件”执行自己的命令；上下文选项卡只在用得上时出现，用强调色。双击选项卡把功能区折叠到只剩选项卡，再单击一个就临时显示它的命令。
   ribbon_narrow:
     title:
@@ -1032,10 +1032,10 @@ sample:
       zh-CN: MotionStage 的键一变就重放进场动画，应用里换页、换页签都用它。
   colour_transition:
     title:
-      en: Colour transition
+      en: Color transition
       zh-CN: 颜色渐变
     note:
-      en: transition_color eases from the colour shown to the new one, also from and to transparent.
+      en: transition_color eases from the color shown to the new one, also from and to transparent.
       zh-CN: transition_color 让颜色从当前值渐变到新值，和透明色之间也能平滑过渡。
   sidebar_fold:
     title:
@@ -1092,7 +1092,7 @@ sample:
       en: Sizes
       zh-CN: 尺寸
     note:
-      en: Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+      en: Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
       zh-CN: 特小号配说明文字，小号配正文，默认尺寸用在页面的一块区域，大号用在整页。不设颜色时，跟周围文字的颜色一致。
   spinner_label:
     title:

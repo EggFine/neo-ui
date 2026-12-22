@@ -6,7 +6,7 @@ Use neo-ui's own controls (`neo_ui::Button`, `Select`, `Dialog`…) rather than 
 
 ## Getting started
 
-A whole neo-ui app in one file: the kit initialised, the language and the
+A whole neo-ui app in one file: the kit initialized, the language and the
 look chosen, a window opened with a view that holds a neo-ui `Button`.
 
 ### Add the crates
@@ -302,7 +302,7 @@ command palette, a column of cards) is made of `HoverRow`s: a flexible row
 whose fill eases in under the pointer, keeps the selected fill, and wears
 the one focus ring while the keyboard has it, Enter and Space pressing it.
 Give it its height, padding and children, and a `RowSurface`: `Sidebar`
-(the default, the settings sidebar's colours) or `Page`. While it is built,
+(the default, the settings sidebar's colors) or `Page`. While it is built,
 `row.hover_state()` says whether the pointer is over it and how far its
 fill has come, for a button or a line that shows only then. One with
 `on_click` is a button to a screen reader unless `role` says otherwise:
@@ -453,7 +453,7 @@ A model's text is not to be trusted, so by itself it does nothing: a link
 does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
 below), an image is never loaded and shows as its alternative text, and raw
 HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
-in a list of earlier ones. Code is coloured by its language when neo-ui's
+in a list of earlier ones. Code is colored by its language when neo-ui's
 `syntax-highlight` feature is on (`neo-ui = { .., features =
 ["syntax-highlight"] }`); it is off by default, as it makes a binary a few
 MB larger.
@@ -504,7 +504,7 @@ impl Render for Reply {
 `neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
 by its `ChatRole`: the person's words (`User`) in a bubble on the right,
 tinted with the accent; the AI's reply (`Assistant`) across the column, with
-no bubble; a note about the conversation (`System`) small and centred; a
+no bubble; a note about the conversation (`System`) small and centered; a
 reply that did not come (`Error`) in a red panel with Retry. It shows
 `.text(..)` for plain words, `.markdown(..)` for a finished reply,
 `.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
@@ -957,8 +957,8 @@ impl Render for SlidesWindow {
 
 Controls take their heights, corners, type sizes and durations from
 `neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
-their colours from the theme (`cx.theme().border`, `.foreground`,
-`.muted_foreground`, `.primary`) or neo-look's colour functions
+their colors from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's color functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
 interface; a window draws it the next time it draws, so call `cx.notify()`
@@ -1332,7 +1332,7 @@ instead.
 
 `gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`
 and more; neo-ui has its own of each, in neo-ui's look and with its keyboard
-and screen-reader behaviour. Use `neo_ui::Button`, not
+and screen-reader behavior. Use `neo_ui::Button`, not
 `gpui_kit::component::button::Button`. `list_components` shows what neo-ui
 has; reach for the kit only for what it does not.
 
@@ -1376,7 +1376,7 @@ gone by the next. State belongs in the view, or under the element's id with
 `window.use_keyed_state`. And after a view changes its state, `cx.notify()`
 draws it again; without it nothing changes on screen.
 
-### Numbers and colours written out
+### Numbers and colors written out
 
 `.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`
 and `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,
@@ -1530,7 +1530,7 @@ impl Render for Ledger {
   `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
-  colours, so that a light and dark switch reaches the grid.
+  colors, so that a light and dark switch reaches the grid.
 - `set_read_only(true, cx)` keeps the cells and headers as they are; leave
   it out and write `commit` to let the user type into the cells.
 - A grid that is not read-only shows Excel's fill handle at the corner of
@@ -1548,7 +1548,7 @@ impl Render for Ledger {
   `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the
   rows it leaves out (0 tall in `set_rows`) and pass its rows under the
   header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows
-  that show turn the accent colour, as Excel's turn blue.
+  that show turn the accent color, as Excel's turn blue.
 - `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
   subscribe to it for `CellEditEvent::CaretMoved`, and read
   `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
@@ -1729,8 +1729,8 @@ pub struct Button
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
 - and 23 more
 
@@ -2076,10 +2076,10 @@ pub struct Checkbox
 
 #### Examples
 
-- `checkbox_all`: Select all — When only some are ticked, the parent shows as indeterminate.
-- `checkbox_basic`: Checkbox — The label is part of the control; clicking it ticks the box.
+- `checkbox_all`: Select all — When only some are checked, the parent shows as indeterminate.
+- `checkbox_basic`: Checkbox — The label is part of the control; clicking it checks the box.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::CheckboxState`
 
@@ -2218,10 +2218,10 @@ pub struct ColourMenu
 - `theme(mut self, rows: Vec<Vec<Hex>>) -> Self` — The theme's colours, in rows: its own colours first, then their shades, as [`theme_shades`] makes them.
 - `standard(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The standard colours, such as `neo_look::standard_colours()`.
 - `recent(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The colours used lately, the latest first: the first ten are shown (see [`ColourMenu::remember`]).
-- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown; `None` marks "Automatic", or else "No colour".
-- `alpha(mut self, alpha: bool) -> Self` — Whether the colour has an opacity: the picker behind "More colours…" then shows a strip for it, and a pick tells it.
-- `more(mut self, label: impl Into<SharedString>) -> Self` — A row at the foot ("More colours…") that opens a picker for any colour, with OK and Cancel.
-- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the menu: "Colours" until told otherwise.
+- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown; `None` marks "Automatic", or else "No color".
+- `alpha(mut self, alpha: bool) -> Self` — Whether the colour has an opacity: the picker behind "More colors…" then shows a strip for it, and a pick tells it.
+- `more(mut self, label: impl Into<SharedString>) -> Self` — A row at the foot ("More colors…") that opens a picker for any colour, with OK and Cancel.
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the menu: "Colors" until told otherwise.
 
 #### Callbacks
 
@@ -2238,7 +2238,7 @@ pub struct ColourMenu
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 #### Documentation
 
@@ -2246,7 +2246,7 @@ The panel of an Office colour button: parts given by its owner, in this
 order, each left out until given.
 
 [`ColourMenu::on_pick`] is told the colour picked, or `None` for
-"Automatic" and for "No colour", and how opaque it is when the menu
+"Automatic" and for "No color", and how opaque it is when the menu
 [shows that](ColourMenu::alpha) (a swatch is wholly so).
 
 ### `neo_ui::ColourPicked`
@@ -2299,7 +2299,7 @@ Emits `AlphaPicked`, `ColourPicked` (`cx.subscribe(&entity, |this, _, event: &E,
 #### Examples
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 
 ### `neo_ui::ColourSwatches`
 
@@ -2322,7 +2322,7 @@ pub struct ColourSwatches
 #### Builder methods
 
 - `selected(mut self, selected: Option<Hex>) -> Self` — The colour chosen, ringed and said to be checked, if it is one of these.
-- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the grid: "Colours" until told otherwise.
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the grid: "Colors" until told otherwise.
 
 #### Callbacks
 
@@ -2335,7 +2335,7 @@ pub struct ColourSwatches
 
 #### Examples
 
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 #### Documentation
 
@@ -3620,7 +3620,7 @@ pub struct Popover
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 - `popover_basic`: Popover — Settings that apply at once, under a title that also names the panel for a screen reader.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
 
@@ -3944,7 +3944,7 @@ pub struct Question
 
 #### Examples
 
-- `question_ask`: Question — For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+- `question_ask`: Question — For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 #### Documentation
 
@@ -4182,8 +4182,8 @@ pub struct Segmented
 
 - `motion_levels`: How much moves — Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
 - `segmented_basic`: Text choices — In a trough, the thumb slides to the chosen segment.
-- `segmented_kinds`: Kinds — Small, separate buttons (the default, whose colour fades over), joined, and disabled.
-- `segmented_marks`: With icons — An icon in front of each label, for choices people recognise by sight.
+- `segmented_kinds`: Kinds — Small, separate buttons (the default, whose color fades over), joined, and disabled.
+- `segmented_marks`: With icons — An icon in front of each label, for choices people recognize by sight.
 - `setting_rows`: Setting rows — The rows of a settings page; stacked puts the control under the name.
 
 ### `neo_ui::Select`
@@ -4774,7 +4774,7 @@ pub struct Spinner
 #### Examples
 
 - `spinner_label`: With a label — The label says what it waits for, in quieter text sized to the spinner. A screen reader hears the label; without one it hears "Loading".
-- `spinner_sizes`: Sizes — Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+- `spinner_sizes`: Sizes — Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ### `neo_ui::StateVariant`
 
@@ -8631,7 +8631,7 @@ pub struct Ribbon
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonButton`
 
@@ -8671,7 +8671,7 @@ pub struct RibbonButton
 
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonGallery`
 
@@ -8766,7 +8766,7 @@ pub struct RibbonGroup
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonSplitButton`
 
@@ -8833,7 +8833,7 @@ pub struct RibbonTab
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::ribbon_row`
 
@@ -8850,7 +8850,7 @@ pub fn ribbon_row() -> Div
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::ribbon_rows`
 
@@ -8868,7 +8868,7 @@ pub fn ribbon_rows() -> Div
 
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::scroll`
 
@@ -9764,7 +9764,7 @@ pub fn theme_shades(base: &[Hex]) -> Vec<Vec<Hex>>
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 ### `neo_ui::tooltip`
 
@@ -9839,7 +9839,7 @@ pub fn transition_color(id: impl Into<TransitionId>, target: Hsla, duration: Dur
 
 #### Examples
 
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 
 ### `neo_ui::with_shortcut`
 
@@ -9856,7 +9856,7 @@ pub fn with_shortcut(label: impl AsRef<str>, chord: &str) -> SharedString
 #### Examples
 
 - `ribbon_backstage`: Backstage — What the File tab opens. A page item shows its page under its name; a command runs at once. The back arrow and Escape go back to the document.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::with_shortcut_for`
 
@@ -10462,9 +10462,9 @@ pub struct Hex
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::LIST_MENU_MAX`
@@ -10962,7 +10962,7 @@ Value: `Duration::from_millis(260)`
 
 #### Examples
 
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `motion_stage`: Entrance — MotionStage replays its entrance whenever its key changes; the app uses it for pages and tabs.
 - `tokens_motion`: Durations — Hover and press take FAST; things that open and move take BASE or SLOW.
 
@@ -11696,7 +11696,7 @@ pub fn card(cx: &App) -> Hsla
 
 #### Examples
 
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 
 ### `neo_look::checker_inks`
 
@@ -12094,8 +12094,8 @@ pub fn picked(colour: Hex) -> Hsla
 #### Examples
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::picker_inks`
@@ -12192,7 +12192,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 #### Examples
 
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `menu_at_point`: Menu at a point — Opens where its owner says, such as at the text cursor on Shift+F10; here, where the right click landed. The owner keeps it while it is open.
 - `menu_context`: Right-click menu — Opens where the pointer is, or with Shift+F10. Headings and checks for choosing one, a submenu for the rest.
 - `motion_stage`: Entrance — MotionStage replays its entrance whenever its key changes; the app uses it for pages and tabs.
@@ -12200,7 +12200,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 - `skeleton_card`: Shapes of a card — Size and round each shape like what it stands for. The group says "Loading" once for all of them.
 - `skeleton_rows`: Rows — Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
 - `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 - `tokens_radii`: Corners — Four steps, all following the roundness chosen in the look.
 
 ### `neo_look::radius_md`
@@ -12366,8 +12366,8 @@ pub fn standard_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::suggested_neotheme_filename`
@@ -12396,7 +12396,7 @@ pub fn theme_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 ### `neo_look::theme_presets`
 
@@ -12438,7 +12438,7 @@ pub fn warning(cx: &App) -> Hsla
 
 - `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 
 
 ## Crate `neo_i18n` (neo-i18n)
@@ -13264,7 +13264,12 @@ What 0.2 code names (a deprecated item, or a helper that is deprecated with no r
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 | `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
-| any other item deprecated in 0.2.0: a 0.1 name under `neo_chrome` or `neo_settings`, `select(&state)`, `select_small`, `select_compact`, `slider(&state)`, `.with_variant(..)`, `PageTabs::on_select`, `LoadErrorState`, `Dialog::width`, `Titlebar::is_dark`, `reveal_centre`, `reveal_clip_bounds` (removed) | what "Migrating to 0.2" gives for it, which builds on 0.2 as well; `Titlebar::is_dark(..)` is dropped, as the bar reads the theme |
+| `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
+| `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
+| `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
+| `LoadErrorState::new(title)`, `Dialog::width(w)`, `Titlebar::is_dark(dark)` (removed) | `ErrorState::new(title)`, `Dialog::w(w)`; drop `.is_dark(..)`, as the bar reads the theme |
+| `reveal_centre(..)`, `reveal_clip_bounds(..)` (removed) | nothing: the theme reveal works out its circle itself |
+| any other 0.1 name under `neo_chrome` or `neo_settings` (`render_neo_titlebar`, `NeoAboutProduct`, `render_neo_appearance` and the rest; removed) | what "Migrating to 0.2", under 0.2.0, gives for it, which builds on 0.3 as well |
 
 ### Deprecated in the source
 
@@ -13696,7 +13701,7 @@ v_flex()
 
 #### `spinner_sizes`: Sizes (page `spinner`)
 
-Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ```rust
 h_flex()
@@ -13971,7 +13976,7 @@ h_flex()
 
 #### `checkbox_all`: Select all (page `toggles`)
 
-When only some are ticked, the parent shows as indeterminate.
+When only some are checked, the parent shows as indeterminate.
 
 State: `chores: [bool; 3]`.
 
@@ -14008,7 +14013,7 @@ State: `chores: [bool; 3]`.
 
 #### `checkbox_basic`: Checkbox (page `toggles`)
 
-The label is part of the control; clicking it ticks the box.
+The label is part of the control; clicking it checks the box.
 
 State: `agree: bool`.
 
@@ -14051,9 +14056,9 @@ h_flex()
     )
 ```
 
-#### `colour_menu`: Colour menu (page `colour`)
+#### `colour_menu`: Color menu (page `colour`)
 
-What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
 
@@ -14122,9 +14127,9 @@ h_flex()
     )
 ```
 
-#### `colour_picker`: Colour picker (page `colour`)
+#### `colour_picker`: Color picker (page `colour`)
 
-The picker is a view of its own; it emits ColourPicked when the colour changes.
+The picker is a view of its own; it emits ColourPicked when the color changes.
 
 State: `picker: Entity<ColourPicker>`, `picked: Hex`.
 
@@ -14143,7 +14148,7 @@ h_flex()
 
 #### `colour_swatches`: Swatches (page `colour`)
 
-A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 State: `swatch: Option<Hex>`.
 
@@ -14190,7 +14195,7 @@ Segmented::new("view")
 
 #### `segmented_kinds`: Kinds (page `segmented`)
 
-Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+Small, separate buttons (the default, whose color fades over), joined, and disabled.
 
 State: `density: usize`.
 
@@ -14215,7 +14220,7 @@ State: `density: usize`.
 
 #### `segmented_marks`: With icons (page `segmented`)
 
-An icon in front of each label, for choices people recognise by sight.
+An icon in front of each label, for choices people recognize by sight.
 
 State: `align: usize`.
 
@@ -14715,9 +14720,9 @@ use neo_look::{Motion, SLOW, radius_lg};
 use neo_ui::{Button, MotionDirection, MotionStage, RevealOrigin, Segmented, transition_color};
 ```
 
-#### `colour_transition`: Colour transition (page `motion`)
+#### `colour_transition`: Color transition (page `motion`)
 
-transition_color eases from the colour shown to the new one, also from and to transparent.
+transition_color eases from the color shown to the new one, also from and to transparent.
 
 State: `warm: bool`.
 
@@ -15734,7 +15739,7 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
 
 #### `ribbon_tabs`: Tabs, groups and folding (page `ribbon`)
 
-The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 State: `ribbon_in_table: bool`, `ribbon_tab: SharedString`, `ribbon_folded: bool`, `ribbon_said: SharedString`.
 
@@ -15995,7 +16000,7 @@ use neo_ui::RevealOrigin;
 use neo_ui::settings::{Appearance, Picked};
 ```
 
-#### `tokens_colours`: Colours (page `tokens`)
+#### `tokens_colours`: Colors (page `tokens`)
 
 Read them from the theme, never write them out; they change with the look.
 
@@ -16309,7 +16314,7 @@ v_flex()
 
 #### `question_ask`: Question (page `saving`)
 
-For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 State: `close_answer: Option<&'static str>`.
 

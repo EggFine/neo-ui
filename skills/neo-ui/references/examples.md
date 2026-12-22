@@ -415,7 +415,7 @@ v_flex()
 
 ### `spinner_sizes`: Sizes (page `spinner`)
 
-Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ```rust
 h_flex()
@@ -690,7 +690,7 @@ h_flex()
 
 ### `checkbox_all`: Select all (page `toggles`)
 
-When only some are ticked, the parent shows as indeterminate.
+When only some are checked, the parent shows as indeterminate.
 
 State: `chores: [bool; 3]`.
 
@@ -727,7 +727,7 @@ State: `chores: [bool; 3]`.
 
 ### `checkbox_basic`: Checkbox (page `toggles`)
 
-The label is part of the control; clicking it ticks the box.
+The label is part of the control; clicking it checks the box.
 
 State: `agree: bool`.
 
@@ -770,9 +770,9 @@ h_flex()
     )
 ```
 
-### `colour_menu`: Colour menu (page `colour`)
+### `colour_menu`: Color menu (page `colour`)
 
-What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
 
@@ -841,9 +841,9 @@ h_flex()
     )
 ```
 
-### `colour_picker`: Colour picker (page `colour`)
+### `colour_picker`: Color picker (page `colour`)
 
-The picker is a view of its own; it emits ColourPicked when the colour changes.
+The picker is a view of its own; it emits ColourPicked when the color changes.
 
 State: `picker: Entity<ColourPicker>`, `picked: Hex`.
 
@@ -862,7 +862,7 @@ h_flex()
 
 ### `colour_swatches`: Swatches (page `colour`)
 
-A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 State: `swatch: Option<Hex>`.
 
@@ -909,7 +909,7 @@ Segmented::new("view")
 
 ### `segmented_kinds`: Kinds (page `segmented`)
 
-Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+Small, separate buttons (the default, whose color fades over), joined, and disabled.
 
 State: `density: usize`.
 
@@ -934,7 +934,7 @@ State: `density: usize`.
 
 ### `segmented_marks`: With icons (page `segmented`)
 
-An icon in front of each label, for choices people recognise by sight.
+An icon in front of each label, for choices people recognize by sight.
 
 State: `align: usize`.
 
@@ -1434,9 +1434,9 @@ use neo_look::{Motion, SLOW, radius_lg};
 use neo_ui::{Button, MotionDirection, MotionStage, RevealOrigin, Segmented, transition_color};
 ```
 
-### `colour_transition`: Colour transition (page `motion`)
+### `colour_transition`: Color transition (page `motion`)
 
-transition_color eases from the colour shown to the new one, also from and to transparent.
+transition_color eases from the color shown to the new one, also from and to transparent.
 
 State: `warm: bool`.
 
@@ -2453,7 +2453,7 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
 
 ### `ribbon_tabs`: Tabs, groups and folding (page `ribbon`)
 
-The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 State: `ribbon_in_table: bool`, `ribbon_tab: SharedString`, `ribbon_folded: bool`, `ribbon_said: SharedString`.
 
@@ -2714,7 +2714,7 @@ use neo_ui::RevealOrigin;
 use neo_ui::settings::{Appearance, Picked};
 ```
 
-### `tokens_colours`: Colours (page `tokens`)
+### `tokens_colours`: Colors (page `tokens`)
 
 Read them from the theme, never write them out; they change with the look.
 
@@ -3028,7 +3028,7 @@ v_flex()
 
 ### `question_ask`: Question (page `saving`)
 
-For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 State: `close_answer: Option<&'static str>`.
 

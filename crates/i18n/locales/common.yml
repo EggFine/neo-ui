@@ -12,7 +12,7 @@ common:
       en: General
       zh-CN: 常规
     behaviour:
-      en: Behaviour
+      en: Behavior
       zh-CN: 行为
     about:
       en: About
@@ -187,7 +187,7 @@ common:
         zh-CN: 手动切换后，系统下次切换浅色或深色时仍会同步。
     accent:
       title:
-        en: Accent colour
+        en: Accent color
         zh-CN: 强调色
       custom_title:
         en: Custom accent
@@ -224,13 +224,13 @@ common:
         zh-CN: 红色
     tone:
       title:
-        en: Surface colour
+        en: Surface color
         zh-CN: 底色
       black:
         en: Always black in Black.
         zh-CN: 纯黑下固定为黑色。
       custom_title:
-        en: Custom surface colour
+        en: Custom surface color
         zh-CN: 自定义底色
       custom:
         en: Custom
@@ -242,7 +242,7 @@ common:
         en: Follow accent
         zh-CN: 跟随强调色
       neutral:
-        en: Neutral grey
+        en: Neutral gray
         zh-CN: 中性灰
       warm:
         en: Warm paper
@@ -297,7 +297,7 @@ common:
         en: This file couldn't be opened as an image.
         zh-CN: 无法打开该文件，或不受支持的图片格式。
       mica_note:
-        en: The desktop's colours come through the title bar and sidebar.
+        en: The desktop's colors come through the title bar and sidebar.
         zh-CN: 标题栏和侧栏透出桌面的颜色。
       mica_alt_note:
         en: Richer desktop wallpaper tint behind the title bar and sidebar.
@@ -309,7 +309,7 @@ common:
         en: Mica and Acrylic require Windows 11.
         zh-CN: 云母与亚克力效果需要 Windows 11。
       tone_blend_note:
-        en: Blends softly with the active surface colour behind the title bar and sidebar.
+        en: Blends softly with the active surface color behind the title bar and sidebar.
         zh-CN: 与当前底色在标题栏和侧栏后方柔和融合，保持界面文字清晰可读。
     scale:
       title:

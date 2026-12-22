@@ -118,8 +118,8 @@ pub fn open(cx: &mut App) {
   it from the row's own key. An element builder of your own keeps state
   under its id with `window.use_keyed_state((id, "what"), cx, init)`.
 - Sizes, corners, type and durations come from `neo_look` (`CONTROL`,
-  `radius_lg(cx)`, `BODY`, `FAST`); colours from `cx.theme()` or neo-look's
-  colour functions. See [the tokens](references/tokens.md).
+  `radius_lg(cx)`, `BODY`, `FAST`); colors from `cx.theme()` or neo-look's
+  color functions. See [the tokens](references/tokens.md).
 - App start-up: `gpui_kit::init(cx)`, then `neo_i18n::set_locale(..)`, then
   `neo_look::choose(Look::default(), cx)`, then `gpui_kit::open_window(..)`
   with the task `.detach()`ed. The whole program is in
@@ -138,14 +138,14 @@ pub fn open(cx: &mut App) {
   [Keyboard and screen readers](references/accessibility.md).
 - Tests run headless with `#[gpui_kit::test]` and the kit's `test-support`
   feature: open a window, draw a frame, `window.find("id")` and read
-  `label()`, `checked()`, `role()`. Turn motion off; serialise tests that set
+  `label()`, `checked()`, `role()`. Turn motion off; serialize tests that set
   the locale. [Testing](references/testing.md).
 
 ## Checklist before finishing
 
 - [ ] neo-ui controls, not the kit's; nothing deprecated without a reason.
 - [ ] Every interactive element has a stable, unique id.
-- [ ] No length, duration or colour written out where a token exists.
+- [ ] No length, duration or color written out where a token exists.
 - [ ] No UI text in the code; every key in both languages.
 - [ ] Icon-only buttons are named; the keyboard reaches everything.
 - [ ] `cargo clippy --all-targets -- -D warnings` and the tests pass.
@@ -159,7 +159,7 @@ toasts, keyed state and shortcuts in more depth.
 - [components.md](references/components.md): every public item, at the path
   an app imports it by, one line each.
 - [examples.md](references/examples.md): the gallery's samples, by page.
-- [tokens.md](references/tokens.md): sizes, durations, radii, colours,
+- [tokens.md](references/tokens.md): sizes, durations, radii, colors,
   easing, Look options, limits.
 - [migration.md](references/migration.md): what changed, and what each
   deprecated item became.

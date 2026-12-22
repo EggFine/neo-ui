@@ -274,7 +274,7 @@ pub struct DataGrid<D: GridDelegate> {
     /// Where text out of view that may run into it was found, by row, the
     /// line at the view's edge and the way looked: kept until the content
     /// or the shape changes.
-    spill_found: RefCell<HashMap<(u32, u32, bool), Option<u32>>>,
+    spill_found: RefCell<HashMap<(u32, u32, bool, bool), Option<u32>>>,
     /// What is being typed, shared with a formula bar.
     edit: Entity<CellEdit>,
     _edit_events: Subscription,

@@ -695,6 +695,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   it is out of date, and so does the release before it packages. The macOS
   package also lacked `LICENSE` (it was left beside the app, outside the
   zip); both files are now inside the app, in `Contents/Resources`.
+- A `Select`, a `ComboBox` or a dropdown `Menu` opened near the bottom of
+  the window could cover what it drops from, so the value it shows could
+  not be seen: a menu with no room under its button was pushed up over it,
+  and a list too tall for either side of its select or box was pushed back
+  into the window over it. Each now opens under what it drops from while it
+  fits there; over it, the same small gap away, when it fits there instead;
+  and otherwise on the side with more room, cut short to fit there and
+  scrolling. It never covers what it drops from. A menu that a `Bottom`
+  anchor opens over its button turns under it the same way when there is
+  no room above, and a menu is on its side from the first frame it is
+  drawn. A list that opens over its select slides in towards it from above.
 
 ### Migrating to 0.3
 

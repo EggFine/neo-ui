@@ -19,17 +19,18 @@
 //! the launcher's menus, and [`track_open_row`] keeps note of which row of a
 //! list has its menu open.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::{
-    ContextMenuExt as KitContextMenuExt, DropdownMenu as KitDropdownMenu, PopupMenu, PopupMenuItem,
-};
+use gpui_kit::component::menu::{ContextMenuExt as KitContextMenuExt, PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::{Popover as KitPopover, PopoverState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, Side, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::CAPTION;
 
+use super::flip::{Measured, limits, opens_above, room};
 use crate::{Button, ui_text};
 
 /// How tall the first line of an item with a description under it is: its
@@ -181,7 +182,21 @@ impl Menu {
         window: &mut Window,
         cx: &mut App,
     ) -> PopupMenu {
+        self.into_popup_within(popup, None, window, cx)
+    }
+
+    /// Fills the kit's popup menu with what this one holds, scrolling
+    /// within `cut` when it is given: the room beside its trigger, when the
+    /// whole menu is taller than that.
+    fn into_popup_within(
+        self,
+        popup: PopupMenu,
+        cut: Option<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> PopupMenu {
         let rem = window.rem_size();
+        let tallest = self.max_height.map(|height| height.to_pixels(rem));
         let mut popup = popup
             .scrollable(self.scrollable)
             .check_side(if self.checks_right {
@@ -198,7 +213,11 @@ impl Menu {
             .when_some(self.max_height, |menu, height| {
                 menu.max_h(height.to_pixels(rem))
             })
-            .when_some(self.said, |menu, said| menu.accessibility_label(said));
+            .when_some(self.said, |menu, said| menu.accessibility_label(said))
+            .when_some(cut, |menu, cut| {
+                menu.scrollable(true)
+                    .max_h(tallest.map_or(cut, |tallest| tallest.min(cut)))
+            });
         for row in self.rows {
             popup = match row {
                 Row::Item(item) => popup.item(item.into_popup_item(window, cx)),
@@ -469,6 +488,10 @@ fn command_row(
 /// An element that drops a [`Menu`] when pressed: a [`Button`], a
 /// [`crate::ribbon::RibbonButton`], or anything else that is styled, takes
 /// presses and shows when it is open ([`Selectable`]).
+///
+/// The menu opens on the side of the trigger its anchor asks for while it
+/// fits there, on the other side when it fits there instead, else on the
+/// side with more room, scrolling to fit: it never covers its trigger.
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static {
     /// Drops the menu `builder` fills, under the trigger and lined up on its
     /// left.
@@ -481,7 +504,8 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 
     /// Drops the menu `builder` fills with its `anchor` corner on the
     /// trigger: `TopRight` lines it up on the trigger's right, for a button
-    /// at the end of a row.
+    /// at the end of a row; a `Bottom` corner opens it over the trigger. It
+    /// takes the other side when there is no room on that one.
     fn dropdown_menu_with_anchor(
         self,
         anchor: impl Into<Anchor>,
@@ -526,78 +550,267 @@ impl<T: DropdownMenu> DropdownMenuPopover<T> {
 }
 
 impl<T: DropdownMenu> RenderOnce for DropdownMenuPopover<T> {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let id: ElementId = SharedString::from(format!(
+            "dropdown-menu:{:?}",
+            self.trigger
+                .interactivity()
+                .element_id
+                .clone()
+                .unwrap_or(0.into())
+        ))
+        .into();
+        let dropped = window.use_keyed_state(id.clone(), cx, |_, _| Dropped::default());
+        let (trigger_at, fit) = {
+            let dropped = dropped.read(cx);
+            (dropped.trigger.clone(), dropped.fit.clone())
+        };
+        let asked = self.anchor;
+        let prefers_above = is_above(asked);
+        // The side it went to as it was last drawn, until it is measured.
+        let anchor = fit
+            .get()
+            .above
+            .map_or(asked, |above| vertical(asked, above));
+        let drawn_above = is_above(anchor);
+        let flips = vertical(asked, !prefers_above) != asked;
         let builder = self.builder;
-        let dropdown = KitDropdownMenu::dropdown_menu_with_anchor(
-            Trigger(self.trigger),
-            self.anchor,
-            move |popup, window, cx| {
-                let cx: &mut App = cx;
-                builder(Menu::default(), window, cx).into_popup(popup, window, cx)
-            },
-        );
-        match self.on_open_change {
-            Some(callback) => dropdown
-                .on_open_change(move |open, window, cx| callback(open, window, cx))
-                .into_any_element(),
-            None => dropdown.into_any_element(),
-        }
+        KitPopover::new(SharedString::from(format!("popover:{id}")))
+            .appearance(false)
+            .overlay_closable(false)
+            .trigger(Trigger {
+                inner: self.trigger,
+                at: trigger_at.clone(),
+            })
+            .anchor(anchor)
+            .when_some(self.on_open_change, |this, callback| {
+                this.on_open_change(move |open, window, cx| callback(open, window, cx))
+            })
+            .content(move |_, window, cx| {
+                let (menu, cut) = shown_menu(&dropped, &builder, window, cx);
+                let (trigger_at, fit) = (trigger_at.clone(), fit.clone());
+                // Placed: whether it fits on the side it is on, and where it
+                // belongs if not, moved there now and anchored there from the
+                // next frame on.
+                let measure = move |bounds: Bounds<Pixels>, window: &mut Window, _: &mut App| {
+                    if !flips {
+                        return Point::default();
+                    }
+                    let trigger = trigger_at.get();
+                    let gap = window.rem_size() * GAP;
+                    let edges = limits(window);
+                    let (above, below) = room(trigger, gap, edges);
+                    let height = bounds.size.height;
+                    let mut now = fit.get();
+                    if cut.is_none() {
+                        now.natural = Some(height);
+                    }
+                    let whole = now.natural.unwrap_or(height);
+                    let up = opens_above(whole, above, below, prefers_above);
+                    now.above = Some(up);
+                    now.room = if up { above } else { below };
+                    fit.set(now);
+                    if up != drawn_above || now.cut() != cut {
+                        window.request_animation_frame();
+                    }
+                    let to = if up {
+                        trigger.top() - gap - height
+                    } else {
+                        trigger.bottom() + gap
+                    };
+                    let shift = to.min(edges.1 - height).max(edges.0) - bounds.top();
+                    if shift.abs() < px(1.) {
+                        Point::default()
+                    } else {
+                        point(px(0.), shift)
+                    }
+                };
+                Measured::new(menu.into_any_element(), Box::new(measure))
+            })
     }
 }
 
-/// A trigger as the kit's dropdown takes it: the kit drops its menu only
-/// from what has the kit's own trait, which neo-ui's triggers do not, so
-/// that the kit's `dropdown_menu` and neo-ui's never meet on one of them.
-/// Everything is the trigger's own, handed on as it is.
-struct Trigger<T>(T);
+/// The gap between a trigger and its menu, in rems: the kit's popover's.
+const GAP: f32 = 0.25;
+
+/// What a dropped menu keeps between frames under its trigger's id.
+#[derive(Default)]
+struct Dropped {
+    /// The menu, from when it opens until it is dismissed.
+    menu: Option<Entity<PopupMenu>>,
+    /// How tall the menu is cut to, when it is.
+    cut: Option<Pixels>,
+    /// Where the trigger was drawn.
+    trigger: Rc<Cell<Bounds<Pixels>>>,
+    fit: Rc<Cell<Fit>>,
+}
+
+/// Where a menu went, as it was last drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Fit {
+    /// Whether it opened over its trigger.
+    above: Option<bool>,
+    /// How tall it is whole.
+    natural: Option<Pixels>,
+    /// The room on the side it opened on.
+    room: Pixels,
+}
+
+impl Fit {
+    /// How tall the menu is cut to: the room on its side, when it is taller
+    /// than that.
+    fn cut(self) -> Option<Pixels> {
+        self.natural
+            .filter(|&natural| natural > self.room + px(0.5))
+            .map(|_| self.room)
+    }
+}
+
+/// The menu a trigger drops, made as it opens, and how tall it is cut to.
+/// It is made again, the same, cut or whole, when it must be.
+fn shown_menu(
+    dropped: &Entity<Dropped>,
+    builder: &Builder,
+    window: &mut Window,
+    cx: &mut Context<PopoverState>,
+) -> (Entity<PopupMenu>, Option<Pixels>) {
+    let (menu, cut, fit) = {
+        let dropped = dropped.read(cx);
+        (dropped.menu.clone(), dropped.cut, dropped.fit.get())
+    };
+    let fill = |cut: Option<Pixels>| {
+        let builder = builder.clone();
+        move |popup: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
+            let cx: &mut App = cx;
+            builder(Menu::default(), window, cx).into_popup_within(popup, cut, window, cx)
+        }
+    };
+    if let Some(menu) = menu {
+        let wanted = fit.cut();
+        if wanted != cut {
+            menu.update(cx, |menu, cx| menu.rebuild(window, cx, fill(wanted)));
+            dropped.update(cx, |dropped, _| dropped.cut = wanted);
+        }
+        return (menu, wanted);
+    }
+    let menu = PopupMenu::build(window, cx, fill(None));
+    menu.focus_handle(cx).focus(window, cx);
+    dropped.update(cx, |dropped, _| {
+        dropped.menu = Some(menu.clone());
+        dropped.cut = None;
+    });
+    // Dismissed, it closes the popover and is let go, to be made afresh on
+    // the next open. Held weakly: the menu keeps this as long as it lives.
+    let popover = cx.entity().downgrade();
+    let dropped = dropped.downgrade();
+    window
+        .subscribe(&menu, cx, move |_, _: &DismissEvent, window, cx| {
+            if let Some(popover) = popover.upgrade() {
+                popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+            }
+            _ = dropped.update(cx, |dropped, _| {
+                dropped.menu = None;
+                dropped.cut = None;
+            });
+        })
+        .detach();
+    (menu, None)
+}
+
+/// Whether a menu anchored at `anchor` opens over its trigger.
+fn is_above(anchor: Anchor) -> bool {
+    matches!(
+        anchor,
+        Anchor::BottomLeft | Anchor::BottomCenter | Anchor::BottomRight
+    )
+}
+
+/// `anchor` on the side of its trigger `above` says, lined up the same way.
+/// A menu beside its trigger stays there.
+fn vertical(anchor: Anchor, above: bool) -> Anchor {
+    match (anchor, above) {
+        (Anchor::TopLeft | Anchor::BottomLeft, false) => Anchor::TopLeft,
+        (Anchor::TopLeft | Anchor::BottomLeft, true) => Anchor::BottomLeft,
+        (Anchor::TopCenter | Anchor::BottomCenter, false) => Anchor::TopCenter,
+        (Anchor::TopCenter | Anchor::BottomCenter, true) => Anchor::BottomCenter,
+        (Anchor::TopRight | Anchor::BottomRight, false) => Anchor::TopRight,
+        (Anchor::TopRight | Anchor::BottomRight, true) => Anchor::BottomRight,
+        (beside, _) => beside,
+    }
+}
+
+/// A trigger as the kit's popover takes it, which notes where it is drawn
+/// for its menu to keep clear of. Everything else is the trigger's own,
+/// handed on as it is.
+struct Trigger<T> {
+    inner: T,
+    at: Rc<Cell<Bounds<Pixels>>>,
+}
 
 impl<T: IntoElement> IntoElement for Trigger<T> {
-    type Element = T::Element;
+    type Element = Measured<T::Element>;
 
     fn into_element(self) -> Self::Element {
-        self.0.into_element()
+        let at = self.at;
+        Measured::new(
+            self.inner.into_element(),
+            Box::new(move |bounds, _, _| {
+                at.set(bounds);
+                Point::default()
+            }),
+        )
     }
 }
 
 impl<T: Styled> Styled for Trigger<T> {
     fn style(&mut self) -> &mut StyleRefinement {
-        self.0.style()
+        self.inner.style()
     }
 }
 
 impl<T: InteractiveElement> InteractiveElement for Trigger<T> {
     fn interactivity(&mut self) -> &mut Interactivity {
-        self.0.interactivity()
+        self.inner.interactivity()
     }
 }
 
 impl<T: Selectable> Selectable for Trigger<T> {
     fn selected(self, selected: bool) -> Self {
-        Self(self.0.selected(selected))
+        Self {
+            inner: self.inner.selected(selected),
+            at: self.at,
+        }
     }
 
     fn is_selected(&self) -> bool {
-        self.0.is_selected()
+        self.inner.is_selected()
     }
 
     fn secondary_selected(self, selected: bool) -> Self {
-        Self(self.0.secondary_selected(selected))
+        Self {
+            inner: self.inner.secondary_selected(selected),
+            at: self.at,
+        }
     }
 
     fn selected_neighbors(self, previous: bool, next: bool) -> Self {
-        Self(self.0.selected_neighbors(previous, next))
+        Self {
+            inner: self.inner.selected_neighbors(previous, next),
+            at: self.at,
+        }
     }
 
     fn open(self, open: bool) -> Self {
-        Self(self.0.open(open))
+        Self {
+            inner: self.inner.open(open),
+            at: self.at,
+        }
     }
 
     fn is_open(&self) -> bool {
-        self.0.is_open()
+        self.inner.is_open()
     }
 }
-
-impl<T: DropdownMenu> KitDropdownMenu for Trigger<T> {}
 
 /// An element that opens a [`Menu`] where it is right-clicked, or under its
 /// corner on Shift+F10 while the focus is in it.

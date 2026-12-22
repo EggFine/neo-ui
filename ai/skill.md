@@ -101,4 +101,5 @@ toasts, keyed state and shortcuts in more depth.
   [patterns.md](references/patterns.md), [i18n.md](references/i18n.md),
   [accessibility.md](references/accessibility.md),
   [testing.md](references/testing.md),
-  [common-mistakes.md](references/common-mistakes.md).
+  [common-mistakes.md](references/common-mistakes.md),
+  [data-grid.md](references/data-grid.md) (a table on `neo_ui::grid`).

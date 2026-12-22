@@ -12,6 +12,7 @@ Use neo-ui's own controls (`neo_ui::Button`, `Select`, `Dialog`…) rather than 
 - [Keyboard and screen readers](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/accessibility.md): neo-ui's controls can be reached and used from the keyboard and say what they are to a screen reader. Code built on them keeps that true.
 - [Testing](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/testing.md): GPUI tests run headless with `#[gpui_kit::test]` (the kit's `test-support` feature, as a dev-dependency): open a window on the `TestAppContext`, draw a frame, then find controls by id and read them a…
 - [Common mistakes](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/common-mistakes.md): What goes wrong most often when code is written for neo-ui, and what to do instead.
+- [The data grid](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/data-grid.md): `neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel draws one. The app keeps the data; the grid asks it, through a `GridDelegate`, for the cells in view on every frame. This gui…
 
 ## Reference
 

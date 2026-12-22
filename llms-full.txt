@@ -17,6 +17,13 @@ neo-ui is built on. `rust-i18n` is for the app's own words (see the i18n
 guide).
 
 ```toml
+[package]
+name = "my-app"
+version = "0.1.0"
+# neo-ui is written in Rust 2024 and needs this Rust or newer.
+edition = "2024"
+rust-version = "1.100"
+
 [dependencies]
 # GPUI Kit without its default features, on gpui-fast, the backend neo-ui is built on.
 gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
@@ -26,6 +33,16 @@ neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 # The app's own words, in locales/*.yml.
 rust-i18n = "4.2"
+```
+
+neo-ui is written in Rust 2024 and needs Rust 1.100 or newer. A
+`rust-toolchain.toml` beside the app's `Cargo.toml` has rustup pick it:
+
+```toml
+# Beside the app's Cargo.toml: rustup then builds with the Rust neo-ui needs.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
 ```
 
 On Linux, building GPUI needs the window, font and graphics libraries that
@@ -84,7 +101,10 @@ The order in `run` matters: `gpui_kit::init` before anything else, then
 `neo_i18n::set_locale` (it sets rust-i18n's locale and the kit's together),
 then `neo_look::choose`, which puts the look into the kit's theme. A view is
 a struct that implements `Render`; `cx.new` makes it an entity, which the
-window holds.
+window holds. `open_window`'s closure is handed the new window
+(`&mut Window`) and the app (`&mut App`): a view whose constructor needs the
+window, as one holding a `DataGrid` or an input does, is made there with
+`cx.new(|cx| View::new(window, cx))`.
 
 `use gpui_kit::*;` is GPUI itself (elements, `div()`, `Window`, `App`,
 `Context`), and `use neo_ui::prelude::*;` brings neo-ui's common controls and
@@ -94,9 +114,11 @@ the traits their methods come from (`ActiveTheme` for `cx.theme()`,
 
 ### Where to go next
 
-- Run the gallery, which shows every control with the code that draws it:
-  `cargo run -p neo-gallery -- --lang=en --page=button`. Its samples are the
-  MCP server's `get_example` answers.
+- The gallery shows every control with the code that draws it; its
+  samples are the MCP server's `get_example` answers. It runs from a
+  checkout of neo-ui, not from an app that depends on it:
+  `cargo run -p neo-gallery -- --lang=en --page=button`.
+- The data grid guide, for a table.
 - The patterns guide: views and element builders, ids, keyed state,
   callbacks.
 - The look: `neo_look::Look` (mode, accent, tone, roundness, size, density,
@@ -358,7 +380,15 @@ their colours from the theme (`cx.theme().border`, `.foreground`,
 `.muted_foreground`, `.primary`) or neo-look's colour functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
-interface.
+interface; a window draws it the next time it draws, so call `cx.notify()`
+in the callback that chose it (or `cx.refresh_windows()` for every open
+window), as after `neo_i18n::set_locale`. A light and dark switch is
+`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.
+
+The type sizes are `CAPTION` (second lines, counts), `BODY` (what controls
+and labels are written in) and `HEADING` (a heading over a group). A page's
+or a section's heading, with a quiet line under it and actions on the
+right, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.
 
 ```rust
 use gpui_kit::*;
@@ -601,13 +631,21 @@ struct Panel {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(Switch::new("wifi").label("Wi-Fi").checked(self.wifi))
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().child(
+            Switch::new("wifi")
+                .label("Wi-Fi")
+                .checked(self.wifi)
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    this.wifi = *on;
+                    cx.notify();
+                })),
+        )
     }
 }
 
 #[gpui_kit::test]
-async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
+async fn the_switch_is_named_by_its_label_and_turns_off(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         // No motion: what a frame draws is where everything ends up.
@@ -620,7 +658,9 @@ async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
         ))),
         ..Default::default()
     };
-    let (window, _) = cx
+    // The window's root is the kit's `Root`, which holds the view; the view
+    // itself comes back beside the window's handle.
+    let (window, panel) = cx
         .update(|cx| gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Panel { wifi: true })))
         .await
         .expect("open test window");
@@ -630,8 +670,14 @@ async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
         let wifi = window.find("wifi");
         assert_eq!(wifi.label(), Some("Wi-Fi"));
         assert_eq!(wifi.checked(), Some(true));
+        // Pressed as the user would; `press` and `input` type keys and text.
+        window.click("wifi", cx);
+        window.render_frame(cx);
+        assert_eq!(window.find("wifi").checked(), Some(false));
     })
     .expect("window is open");
+    // The view's own state, read through the handle.
+    cx.update(|cx| assert!(!panel.read(cx).wifi));
 }
 ```
 
@@ -640,8 +686,16 @@ async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
 - Name the kit's types in a test module rather than `use gpui_kit::*;`: with
   `test-support` on, the glob also brings a `test` macro that stands in for
   Rust's own `#[test]` (or write `#[::core::prelude::v1::test]`).
+- `gpui_kit::open_window` gives back the window's handle and the view's
+  `Entity`: keep both. The window's root is the kit's `Root`, which holds the
+  view, so the handle does not reach the view itself; read and change the
+  view through its `Entity` (`panel.read(cx)`, `panel.update(cx, ..)`).
 - `gpui_kit::test::TestWindowExt` gives `window.find(id)`, whose snapshot has
-  `label()`, `checked()`, `role()` and the like.
+  `label()`, `checked()`, `role()` and the like, and acts as the user does:
+  `click(id, cx)`, `right_click`, `double_click`, `hover`, `press("enter",
+  cx)` for keys and `input("text", cx)` for typing. Draw a frame
+  (`render_frame`) before the first and after each, so that what is found
+  is what was drawn.
 
 ### The locale
 
@@ -762,6 +816,173 @@ controls draw without their icons.
 `KeyBinding::new("secondary-s", ..)` panics: the kit cannot tell the
 platform there. `neo_ui::primary_shortcut("cmd-s", "ctrl-s", action,
 context, cx)` picks the modifier.
+
+## The data grid
+
+`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel
+draws one. The app keeps the data; the grid asks it, through a
+`GridDelegate`, for the cells in view on every frame. This guide is the
+smallest table: three columns, a row added by a button, only read.
+
+### The delegate and the view
+
+```rust
+use gpui_kit::*;
+use neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};
+use neo_ui::prelude::*;
+
+// The app's text macro, from the i18n guide.
+use crate::app_text;
+
+/// One row of the table.
+pub struct Expense {
+    pub date: SharedString,
+    pub item: SharedString,
+    pub amount: f64,
+}
+
+/// What the grid asks the app for. Only `cell` has to be written; the rest
+/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.
+pub struct Expenses {
+    pub rows: Vec<Expense>,
+}
+
+impl GridDelegate for Expenses {
+    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {
+        let row = self.rows.get(at.row as usize)?;
+        Some(match at.col {
+            0 => CellView::text(row.date.clone()),
+            1 => CellView::text(row.item.clone()),
+            // A number is drawn on the right, as Excel draws one.
+            2 => CellView::number(format!("{:.2}", row.amount)),
+            _ => return None,
+        })
+    }
+
+    // The headers' words; the default is Excel's A, B, C.
+    fn column_label(&self, col: u32, _: &App) -> SharedString {
+        match col {
+            0 => app_text!("expenses.date"),
+            1 => app_text!("expenses.item"),
+            _ => app_text!("expenses.amount"),
+        }
+    }
+}
+
+/// A view holding the grid, which is an entity of its own.
+pub struct Ledger {
+    pub grid: Entity<DataGrid<Expenses>>,
+}
+
+impl Ledger {
+    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let count = rows.len() as u32;
+        let grid = cx.new(|cx| {
+            let mut grid = DataGrid::new(Expenses { rows }, window, cx)
+                .accessibility_label(app_text!("expenses.title"));
+            // A new grid is as big as Excel's sheet: give it the rows and
+            // columns there are (and their sizes, in pixels).
+            grid.set_rows(AxisSizes::uniform(count, 24.), cx);
+            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);
+            // Only read: no cell is edited, no header resized.
+            grid.set_read_only(true, cx);
+            // The theme's colours, so that a dark look reaches the grid too;
+            // the default is a workbook's white paper in either mode.
+            grid.set_paper(GridPaper::Theme, cx);
+            grid
+        });
+        Self { grid }
+    }
+
+    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {
+        self.grid.update(cx, |grid, cx| {
+            grid.delegate_mut().rows.push(expense);
+            let count = grid.delegate().rows.len() as u32;
+            // Every `set_` draws the grid again. After a change to what the
+            // cells show alone, call `grid.refresh(cx)`.
+            grid.set_rows(AxisSizes::uniform(count, 24.), cx);
+        });
+    }
+}
+
+impl Render for Ledger {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .size_full()
+            .gap_2()
+            .child(
+                Button::new("add-row")
+                    .label(app_text!("expenses.add_row"))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        let expense = Expense {
+                            date: "2026-12-22".into(),
+                            item: app_text!("expenses.new_item"),
+                            amount: 0.,
+                        };
+                        this.add_row(expense, cx);
+                    })),
+            )
+            // The grid fills what its parent gives it: give it a size.
+            .child(div().w_full().flex_1().child(self.grid.clone()))
+    }
+}
+```
+
+- Only `GridDelegate::cell` has to be written. `column_label` and
+  `row_label` default to Excel's letters and numbers; `commit` (editing),
+  `copy`, `paste`, `clear` and the rest have defaults that refuse or do
+  nothing. `get_component` on `GridDelegate` lists which are which.
+- `cell` is asked for every cell in view on every frame: answer from data
+  already in memory, never by reading a file or the network.
+- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's
+  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it
+  with `.child(grid.clone())` in a parent that has a size.
+- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table
+  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count
+  and a size in pixels, with `with` for the few that differ).
+- Each `set_` call draws the grid again. After a change to what the cells
+  show and nothing else, call `grid.refresh(cx)`.
+- The grid's paper is white in a dark look too (`GridPaper::Document`, as a
+  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
+  colours, so that a light and dark switch reaches the grid.
+- `set_read_only(true, cx)` keeps the cells and headers as they are; leave
+  it out and write `commit` to let the user type into the cells.
+
+### Its words
+
+The headers' words and the grid's name for a screen reader come from the
+app's dictionary, as every other word does:
+
+```yaml
+_version: 2
+
+expenses:
+  title:
+    en: "Expenses"
+    zh-CN: "支出"
+  date:
+    en: "Date"
+    zh-CN: "日期"
+  item:
+    en: "Item"
+    zh-CN: "项目"
+  amount:
+    en: "Amount"
+    zh-CN: "金额"
+  add_row:
+    en: "Add row"
+    zh-CN: "添加一行"
+  new_item:
+    en: "New item"
+    zh-CN: "新项目"
+```
+
+### More
+
+The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
+sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
+`CellEdit`), frozen rows, merges, copy and paste, and pointing at cells
+while a formula is typed.
 
 # API
 
@@ -1304,7 +1525,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized
 ```
 
-#### Methods
+#### Provided methods (each has a default: implement one only to change it)
 
 - `context_menu(self, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> ContextMenuArea<Self>` — Opens the menu `builder` fills on a right click.
 
@@ -1509,7 +1730,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static
 ```
 
-#### Methods
+#### Provided methods (each has a default: implement one only to change it)
 
 - `dropdown_menu(self, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>` — Drops the menu `builder` fills, under the trigger and lined up on its left.
 - `dropdown_menu_with_anchor(self, anchor: impl Into<Anchor>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>` — Drops the menu `builder` fills with its `anchor` corner on the trigger: `TopRight` lines it up on the trigger's right, for a button at the end of a row.
@@ -1714,7 +1935,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait FieldControl: IntoElement
 ```
 
-#### Methods
+#### Required methods
 
 - `label_from_field(self, label: SharedString) -> Self` — The control, named `label` unless it was given a name of its own (its `accessibility_label`).
 
@@ -2981,7 +3202,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait SmoothScrollExt: InteractiveElement + Styled + ParentElement + Element + Sized
 ```
 
-#### Methods
+#### Provided methods (each has a default: implement one only to change it)
 
 - `smooth_y_scrollbar(self) -> SmoothScrollable<Self>` — Makes `self` smoothly wheel-scrollable vertically with a themed scrollbar, retaining its [`SmoothScroll`] automatically by call-site (or `.id(...)`).
 - `smooth_y_scrollbar_with(self, scroll: &SmoothScroll) -> SmoothScrollable<Self>` — Makes `self` smoothly wheel-scrollable vertically bound to an explicit [`SmoothScroll`].
@@ -3027,7 +3248,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait SmoothUniformListExt: Sized
 ```
 
-#### Methods
+#### Required methods
 
 - `smooth_scroll(self, id: impl Into<ElementId>, scroll: &SmoothUniformScroll) -> SmoothWheel`
 - `smooth_scrollbar(self, id: impl Into<ElementId>, scroll: &SmoothUniformScroll) -> Div`
@@ -3348,13 +3569,16 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait ThumbnailDelegate: Sized + 'static
 ```
 
-#### Methods
+#### Required methods
 
 - `count(&self, cx: &App) -> usize` — How many there are.
 - `key(&self, ix: usize, cx: &App) -> u64` — The key of the one at `ix`, which stays with it when it moves.
 - `aspect_ratio(&self, cx: &App) -> f32` — How wide each is for how tall: the same for all.
 - `render(&self, ix: usize, size: Size<Pixels>, window: &mut Window, cx: &mut App) -> AnyElement` — What the one at `ix` shows, at `size`: asked only of those in view.
 - `label(&self, ix: usize, cx: &App) -> SharedString` — What a screen reader calls the one at `ix`: "Slide 3: Results".
+
+#### Provided methods (each has a default: implement one only to change it)
+
 - `number(&self, ix: usize, cx: &App) -> Option<SharedString>` — The number shown beside it, if any: its place, counting from one, until told otherwise.
 - `dimmed(&self, ix: usize, cx: &App) -> bool` — Whether it is drawn dimmed, as a hidden slide is.
 
@@ -5281,9 +5505,12 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait GridDelegate: Sized + 'static
 ```
 
-#### Methods
+#### Required methods
 
 - `cell(&self, at: GridCell, cx: &App) -> Option<CellView>` — What the cell at `at` shows; `None` for an empty one. Asked for each cell in view on every frame, and for a few beyond them whose text may run on into view: it should take no more than O(log n) and allocate nothing beyond cloning a `SharedString` and an `Arc`.
+
+#### Provided methods (each has a default: implement one only to change it)
+
 - `edit_text(&self, at: GridCell, cx: &App) -> SharedString` — What editing the cell starts from: a formula with its `=`, or the value as it was typed.
 - `commit(&mut self, commit: CellCommit, window: &mut Window, cx: &mut Context<DataGrid<Self>>) -> Result<(), SharedString>` — Keeps what the user typed into `commit.cell`, or, with `to_selection` (Ctrl+Enter), into every cell of `commit.ranges`. An `Err` keeps the field open, showing the message, and the active cell where it is. A grid that is only read never asks. The default refuses: a delegate that edits nothing need not answer.
 - `used_range(&self, cx: &App) -> Option<GridRange>` — The cells that hold anything, for Ctrl+End, how far the scroll bars reach and how far text is looked for that may run on into view.
@@ -9459,7 +9686,7 @@ Value: `Duration::from_millis(180)`
 
 constant · `crates/look/src/lib.rs`
 
-The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields.
+The type size controls and labels are written in (`--text-sm`).
 
 Import: `use neo_look::BODY;`.
 
@@ -9514,7 +9741,7 @@ Written by the crate's `choices!` macro.
 
 constant · `crates/look/src/lib.rs`
 
-The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields.
+The small type size (the web interface's `--text-xs`): second lines and counts.
 
 Import: `use neo_look::CAPTION;`.
 
@@ -9746,7 +9973,7 @@ Value: `Rems(1.25)`
 
 constant · `crates/look/src/lib.rs`
 
-The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields.
+The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it.
 
 Import: `use neo_look::HEADING;`.
 
@@ -10669,7 +10896,7 @@ A trait: import it (often `as _`) for its methods to be found.
 pub trait TypeScale: Styled + Sized
 ```
 
-#### Methods
+#### Provided methods (each has a default: implement one only to change it)
 
 - `text_caption(self) -> Self` — The small size: captions, counts, second lines.
 
@@ -10927,7 +11154,7 @@ pub fn checker_inks() -> (Hsla, Hsla)
 
 function · `crates/look/src/lib.rs`
 
-Makes this the look of the whole interface, from now on.
+Makes this the look of the whole interface, from now on. A window draws it the next time it draws: call `cx.notify()` in the view that chose it, or `cx.refresh_windows()` for every window.
 
 Import: `use neo_look::choose;`.
 
@@ -12313,9 +12540,9 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
-| `CAPTION` | `Rems` | `Rems(0.8125)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
-| `BODY` | `Rems` | `Rems(0.8824)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
-| `HEADING` | `Rems` | `Rems(1.)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
+| `CAPTION` | `Rems` | `Rems(0.8125)` | The small type size (the web interface's `--text-xs`): second lines and counts. |
+| `BODY` | `Rems` | `Rems(0.8824)` | The type size controls and labels are written in (`--text-sm`). |
+| `HEADING` | `Rems` | `Rems(1.)` | The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it. |
 
 ### durations
 
@@ -12625,7 +12852,7 @@ They still build, with a warning; use what each note names instead.
 
 ## neo-ui examples
 
-The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page.
+The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the app's own locale files instead.
 
 ### `crates/gallery/src/pages/feedback.rs`
 

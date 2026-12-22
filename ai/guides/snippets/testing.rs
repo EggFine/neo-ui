@@ -17,13 +17,21 @@ struct Panel {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child(Switch::new("wifi").label("Wi-Fi").checked(self.wifi))
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().child(
+            Switch::new("wifi")
+                .label("Wi-Fi")
+                .checked(self.wifi)
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    this.wifi = *on;
+                    cx.notify();
+                })),
+        )
     }
 }
 
 #[gpui_kit::test]
-async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
+async fn the_switch_is_named_by_its_label_and_turns_off(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         // No motion: what a frame draws is where everything ends up.
@@ -36,7 +44,9 @@ async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
         ))),
         ..Default::default()
     };
-    let (window, _) = cx
+    // The window's root is the kit's `Root`, which holds the view; the view
+    // itself comes back beside the window's handle.
+    let (window, panel) = cx
         .update(|cx| gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Panel { wifi: true })))
         .await
         .expect("open test window");
@@ -46,6 +56,12 @@ async fn the_switch_is_named_by_its_label(cx: &mut TestAppContext) {
         let wifi = window.find("wifi");
         assert_eq!(wifi.label(), Some("Wi-Fi"));
         assert_eq!(wifi.checked(), Some(true));
+        // Pressed as the user would; `press` and `input` type keys and text.
+        window.click("wifi", cx);
+        window.render_frame(cx);
+        assert_eq!(window.find("wifi").checked(), Some(false));
     })
     .expect("window is open");
+    // The view's own state, read through the handle.
+    cx.update(|cx| assert!(!panel.read(cx).wifi));
 }

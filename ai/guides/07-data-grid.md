@@ -1,0 +1,44 @@
+# The data grid
+
+`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel
+draws one. The app keeps the data; the grid asks it, through a
+`GridDelegate`, for the cells in view on every frame. This guide is the
+smallest table: three columns, a row added by a button, only read.
+
+## The delegate and the view
+
+<!-- snippet: grid_basic.rs -->
+
+- Only `GridDelegate::cell` has to be written. `column_label` and
+  `row_label` default to Excel's letters and numbers; `commit` (editing),
+  `copy`, `paste`, `clear` and the rest have defaults that refuse or do
+  nothing. `get_component` on `GridDelegate` lists which are which.
+- `cell` is asked for every cell in view on every frame: answer from data
+  already in memory, never by reading a file or the network.
+- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's
+  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it
+  with `.child(grid.clone())` in a parent that has a size.
+- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table
+  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count
+  and a size in pixels, with `with` for the few that differ).
+- Each `set_` call draws the grid again. After a change to what the cells
+  show and nothing else, call `grid.refresh(cx)`.
+- The grid's paper is white in a dark look too (`GridPaper::Document`, as a
+  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
+  colours, so that a light and dark switch reaches the grid.
+- `set_read_only(true, cx)` keeps the cells and headers as they are; leave
+  it out and write `commit` to let the user type into the cells.
+
+## Its words
+
+The headers' words and the grid's name for a screen reader come from the
+app's dictionary, as every other word does:
+
+<!-- snippet: grid.yml -->
+
+## More
+
+The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
+sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
+`CellEdit`), frozen rows, merges, copy and paste, and pointing at cells
+while a formula is typed.

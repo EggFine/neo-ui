@@ -232,6 +232,10 @@ pub struct Method {
     /// From a trait implementation rather than the item's own `impl`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_trait: Option<String>,
+    /// A trait's method with a body of its own, which an implementation may
+    /// leave out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub provided: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -160,8 +160,14 @@ pub fn component(catalog: &Catalog, item: &Item, level: usize) -> String {
     let constructors: Vec<&Method> = item.constructors.iter().collect();
     section(&mut out, "Constructors", &constructors);
     if item.kind == Kind::Trait {
-        let methods: Vec<&Method> = item.methods.iter().collect();
-        section(&mut out, "Methods", &methods);
+        let required: Vec<&Method> = item.methods.iter().filter(|m| !m.provided).collect();
+        let provided: Vec<&Method> = item.methods.iter().filter(|m| m.provided).collect();
+        section(&mut out, "Required methods", &required);
+        section(
+            &mut out,
+            "Provided methods (each has a default: implement one only to change it)",
+            &provided,
+        );
     } else {
         let callbacks: Vec<&Method> = item.methods.iter().filter(|m| m.callback).collect();
         let builders: Vec<&Method> = item
@@ -349,7 +355,8 @@ pub fn example(sample: &Sample) -> String {
     if let Some(page) = &sample.page {
         let _ = writeln!(
             out,
-            "On the gallery's {} page: `cargo run -p neo-gallery -- --page={page}`.\n",
+            "On the gallery's {} page (in a checkout of neo-ui: \
+             `cargo run -p neo-gallery -- --page={page}`).\n",
             sample.page_title.en
         );
     }
@@ -379,6 +386,13 @@ pub fn example(sample: &Sample) -> String {
         out.push('\n');
     }
     let _ = writeln!(out, "{}\n```\n", sample.code);
+    let _ = writeln!(
+        out,
+        "In an app: `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover the gallery's \
+         `gpui_kit::component` imports (`h_flex`, `v_flex`, `ActiveTheme`…), and the words the \
+         sample writes out are the gallery's: an app's come from its own locale files (see \
+         `get_guide` `i18n`).\n"
+    );
     if !sample.uses.is_empty() {
         let uses: Vec<String> = sample.uses.iter().map(|path| format!("`{path}`")).collect();
         let _ = writeln!(out, "Uses {}.", uses.join(", "));
@@ -393,7 +407,9 @@ pub fn examples_index(catalog: &Catalog) -> String {
         out,
         "The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles \
          and draws. Each is one expression inside a view's `render`; `self.<field>` is the \
-         view's state. The imports are listed once per page.\n"
+         view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and \
+         `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the \
+         app's own locale files instead.\n"
     );
     let mut by_page: BTreeMap<String, Vec<&Sample>> = BTreeMap::new();
     for sample in &catalog.samples {

@@ -13,8 +13,16 @@ frame, then find controls by id and read them as a screen reader would.
 - Name the kit's types in a test module rather than `use gpui_kit::*;`: with
   `test-support` on, the glob also brings a `test` macro that stands in for
   Rust's own `#[test]` (or write `#[::core::prelude::v1::test]`).
+- `gpui_kit::open_window` gives back the window's handle and the view's
+  `Entity`: keep both. The window's root is the kit's `Root`, which holds the
+  view, so the handle does not reach the view itself; read and change the
+  view through its `Entity` (`panel.read(cx)`, `panel.update(cx, ..)`).
 - `gpui_kit::test::TestWindowExt` gives `window.find(id)`, whose snapshot has
-  `label()`, `checked()`, `role()` and the like.
+  `label()`, `checked()`, `role()` and the like, and acts as the user does:
+  `click(id, cx)`, `right_click`, `double_click`, `hover`, `press("enter",
+  cx)` for keys and `input("text", cx)` for typing. Draw a frame
+  (`render_frame`) before the first and after each, so that what is found
+  is what was drawn.
 
 ## The locale
 

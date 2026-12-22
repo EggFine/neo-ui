@@ -99,6 +99,7 @@ pub(super) fn method_of(
         signature,
         deprecated: deprecation_of(attrs),
         from_trait: None,
+        provided: false,
     }
 }
 
@@ -445,6 +446,7 @@ pub(super) fn transcribed_methods(body: &TokenStream, type_name: &str) -> Vec<Me
                             signature: written,
                             deprecated: None,
                             from_trait: None,
+                            provided: false,
                         });
                     }
                     docs.clear();

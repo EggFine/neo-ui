@@ -415,9 +415,9 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::BACKDROP_STRENGTH_MIN` (const)
 - `neo_look::BACKSTAGE_NAV` (const) — A backstage, the page a ribbon's application tab opens: how wide its column of commands is, and how large the name over the page it shows.
 - `neo_look::BASE` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
-- `neo_look::BODY` (const) — The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a…
+- `neo_look::BODY` (const) — The type size controls and labels are written in (`--text-sm`).
 - `neo_look::BackdropKind` (enum) — What shows behind the window's chrome (title bar and sidebar).
-- `neo_look::CAPTION` (const) — The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a…
+- `neo_look::CAPTION` (const) — The small type size (the web interface's `--text-xs`): second lines and counts.
 - `neo_look::CHECKER` (const) — One square of the chequered ground an opacity is shown over.
 - `neo_look::CONTROL` (const) — How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`.
 - `neo_look::CONTROL_2XS` (const) — A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons.
@@ -430,7 +430,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::FAST` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
 - `neo_look::FORMULA_BAR_LINES` (const) — How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines.
 - `neo_look::GRID_HEADER` (const) — How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom.
-- `neo_look::HEADING` (const) — The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a…
+- `neo_look::HEADING` (const) — The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it.
 - `neo_look::Hex` (struct) — A colour as its user picked or wrote it: `#rrggbb`.
 - `neo_look::LIST_MENU_MAX` (const) — How tall a list that drops down from a select or a combo box grows before it scrolls: about ten rows.
 - `neo_look::Look` (struct) — The whole look, as chosen.
@@ -495,7 +495,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::builtin_theme_presets` (fn) — The built-in (non-custom) presets, in display order.
 - `neo_look::card` (fn) — What a card is filled with: a surface lifted off the page.
 - `neo_look::checker_inks` (fn) — The light and the dark squares of the chequered ground an opacity is shown over.
-- `neo_look::choose` (fn) — Makes this the look of the whole interface, from now on.
+- `neo_look::choose` (fn) — Makes this the look of the whole interface, from now on. A window draws it the next time it draws: call `cx.notify()` in the view that chose it, or `cx.refresh…
 - `neo_look::chosen` (fn) — The look as it is chosen now.
 - `neo_look::chrome_hover` (fn) — What the chrome (title bar, sidebar) shows under the pointer: its accent, let through at 70%.
 - `neo_look::colour_named` (fn) — A colour that comes with what is shown rather than from the theme, such as one a server's message asks for: `#rrggbb`.

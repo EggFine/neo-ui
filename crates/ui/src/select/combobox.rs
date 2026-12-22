@@ -46,14 +46,27 @@ pub enum ComboFilter {
 }
 
 impl ComboFilter {
-    fn keeps(self, suggestion: &str, typed: &str) -> bool {
-        let (suggestion, typed) = (suggestion.to_lowercase(), typed.to_lowercase());
+    /// Whether the list shows a suggestion, by its text and its search
+    /// aliases, for what is typed.
+    fn keeps(self, suggestion: &str, aliases: &[SharedString], typed: &str) -> bool {
+        let typed = typed.to_lowercase();
+        let mut names = names_of(suggestion, aliases);
         match self {
             ComboFilter::None => true,
-            ComboFilter::Prefix => suggestion.starts_with(&typed),
-            ComboFilter::Contains => suggestion.contains(&typed),
+            ComboFilter::Prefix => names.any(|name| name.starts_with(&typed)),
+            ComboFilter::Contains => names.any(|name| name.contains(&typed)),
         }
     }
+}
+
+/// A suggestion's text and its search aliases, in lower case.
+fn names_of<'a>(
+    suggestion: &'a str,
+    aliases: &'a [SharedString],
+) -> impl Iterator<Item = String> + 'a {
+    std::iter::once(suggestion)
+        .chain(aliases.iter().map(SharedString::as_ref))
+        .map(str::to_lowercase)
 }
 
 type CommitHandler = Rc<dyn Fn(&str, &mut Window, &mut App) -> Result<(), SharedString>>;
@@ -77,6 +90,7 @@ pub struct ComboBox {
     id: ElementId,
     text: SharedString,
     suggestions: Rc<[SharedString]>,
+    aliases: Rc<[Rc<[SharedString]>]>,
     filter: ComboFilter,
     on_commit: Option<CommitHandler>,
     on_cancel: Option<CancelHandler>,
@@ -93,6 +107,7 @@ impl ComboBox {
             id: id.into(),
             text: text.into(),
             suggestions: Rc::from(Vec::new()),
+            aliases: Rc::from(Vec::new()),
             filter: ComboFilter::default(),
             on_commit: None,
             on_cancel: None,
@@ -107,6 +122,17 @@ impl ComboBox {
     /// no arrow.
     pub fn suggestions(mut self, suggestions: Rc<[SharedString]>) -> Self {
         self.suggestions = suggestions;
+        self
+    }
+
+    /// Other names each suggestion is also found by as the user types, in
+    /// the suggestions' order: `aliases[i]` for the `i`th suggestion, none
+    /// for those past the end. A font's English and Chinese names, so that
+    /// "SimSun" finds 宋体. They filter and mark the list as its text does,
+    /// but are never shown or read out, and what is committed is the
+    /// suggestion's own text.
+    pub fn search_aliases(mut self, aliases: Rc<[Rc<[SharedString]>]>) -> Self {
+        self.aliases = aliases;
         self
     }
 
@@ -326,9 +352,13 @@ impl RenderOnce for ComboBox {
 
         // The suggestions in sight, by their place among all of them.
         let suggestions = self.suggestions.clone();
+        let aliases = self.aliases.clone();
+        let aliases_of = |at: usize| aliases.get(at).map_or(&[][..], |names| &names[..]);
         let shown: Rc<Vec<usize>> = Rc::new(
             (0..suggestions.len())
-                .filter(|&at| !filtered || self.filter.keeps(&suggestions[at], &typed))
+                .filter(|&at| {
+                    !filtered || self.filter.keeps(&suggestions[at], aliases_of(at), &typed)
+                })
                 .collect(),
         );
         let listed = open && !shown.is_empty();
@@ -338,15 +368,17 @@ impl RenderOnce for ComboBox {
                 .highlighted
                 .and_then(|index| shown.iter().position(|&shown| shown == index));
             if at.is_none() && !typed.is_empty() {
-                // The first that starts with the text, or holds it.
+                // The first that starts with the text, or holds it, by its
+                // own text or a search alias.
+                let names = |index: usize| names_of(&suggestions[index], aliases_of(index));
                 at = shown
                     .iter()
-                    .position(|&index| suggestions[index].to_lowercase().starts_with(&lower))
+                    .position(|&index| names(index).any(|name| name.starts_with(&lower)))
                     .or_else(|| {
                         (self.filter == ComboFilter::Contains)
                             .then(|| {
                                 shown.iter().position(|&index| {
-                                    suggestions[index].to_lowercase().contains(&lower)
+                                    names(index).any(|name| name.contains(&lower))
                                 })
                             })
                             .flatten()
@@ -670,10 +702,20 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn a_filter_keeps_what_starts_with_or_holds_the_text() {
-        assert!(ComboFilter::None.keeps("Arial", "zz"));
-        assert!(ComboFilter::Prefix.keeps("Arial", "ar"));
-        assert!(!ComboFilter::Prefix.keeps("Arial", "ri"));
-        assert!(ComboFilter::Contains.keeps("Arial", "RI"));
-        assert!(!ComboFilter::Contains.keeps("Arial", "x"));
+        assert!(ComboFilter::None.keeps("Arial", &[], "zz"));
+        assert!(ComboFilter::Prefix.keeps("Arial", &[], "ar"));
+        assert!(!ComboFilter::Prefix.keeps("Arial", &[], "ri"));
+        assert!(ComboFilter::Contains.keeps("Arial", &[], "RI"));
+        assert!(!ComboFilter::Contains.keeps("Arial", &[], "x"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_filter_keeps_what_a_search_alias_starts_with_or_holds() {
+        let song = [SharedString::from("SimSun"), SharedString::from("Song")];
+        assert!(ComboFilter::Prefix.keeps("宋体", &song, "sim"));
+        assert!(ComboFilter::Prefix.keeps("宋体", &song, "宋"));
+        assert!(!ComboFilter::Prefix.keeps("宋体", &song, "sun"));
+        assert!(ComboFilter::Contains.keeps("宋体", &song, "SUN"));
+        assert!(!ComboFilter::Contains.keeps("宋体", &song, "hei"));
     }
 }

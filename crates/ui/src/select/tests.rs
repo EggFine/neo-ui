@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use neo_look::{Look, Motion};
 
-use super::{ComboBox, ComboFilter, Select, SelectOption};
+use super::{ComboBox, ComboFilter, Select, SelectOption, found};
 
 /// A form with a select of fruit, a searchable one of fonts and a font size
 /// box, kept here as an owner keeps them.
@@ -31,6 +31,9 @@ struct Harness {
     fruits: Rc<[SelectOption<&'static str>]>,
     fonts: Rc<[SelectOption<&'static str>]>,
     sizes: Rc<[SharedString]>,
+    face: SharedString,
+    faces: Rc<[SharedString]>,
+    face_aliases: Rc<[Rc<[SharedString]>]>,
 }
 
 impl Harness {
@@ -52,8 +55,8 @@ impl Harness {
                 SelectOption::new("bilberry", "Bilberry"),
             ]),
             fonts: Rc::from(vec![
-                SelectOption::new("song", "宋体"),
-                SelectOption::new("hei", "黑体"),
+                SelectOption::new("song", "宋体").search_aliases(["SimSun", "Song"]),
+                SelectOption::new("hei", "黑体").search_aliases(["SimHei"]),
                 SelectOption::new("arial", "Arial").preview(|_, _| div().child("Arial Aa")),
                 SelectOption::new("calibri", "Calibri"),
             ]),
@@ -61,6 +64,16 @@ impl Harness {
                 .into_iter()
                 .map(SharedString::from)
                 .collect(),
+            face: "Arial".into(),
+            faces: ["宋体", "黑体", "Arial"]
+                .into_iter()
+                .map(SharedString::from)
+                .collect(),
+            // Arial has none: the list is shorter than the suggestions.
+            face_aliases: Rc::from(vec![
+                Rc::from(vec![SharedString::from("SimSun")]),
+                Rc::from(vec![SharedString::from("SimHei")]),
+            ]),
         }
     }
 }
@@ -138,6 +151,26 @@ impl Render for Harness {
                     .w(rems(6.)),
             )
             .child(div().id("after").w(px(10.)).h(px(10.)))
+            .child(
+                ComboBox::new("face", self.face.clone())
+                    .suggestions(self.faces.clone())
+                    .search_aliases(self.face_aliases.clone())
+                    .filter(ComboFilter::Prefix)
+                    .accessibility_label("字体名")
+                    .on_commit({
+                        let view = cx.weak_entity();
+                        move |text, _, cx| {
+                            view.update(cx, |this, cx| {
+                                this.committed.push(text.to_string());
+                                this.face = text.to_string().into();
+                                cx.notify();
+                            })
+                            .ok();
+                            Ok(())
+                        }
+                    })
+                    .w(rems(8.)),
+            )
     }
 }
 
@@ -468,6 +501,72 @@ async fn a_searchable_select_types_into_its_search(cx: &mut TestAppContext) {
     .expect("window is open");
 }
 
+#[::core::prelude::v1::test]
+fn a_search_finds_a_label_or_a_search_alias_case_aside() {
+    let aliases = [SharedString::from("SimSun"), SharedString::from("Song")];
+    assert!(found("宋体", &aliases, ""));
+    assert!(found("宋体", &aliases, "宋"));
+    assert!(found("宋体", &aliases, "simsun"));
+    assert!(found("宋体", &aliases, "SUN"), "anywhere in an alias");
+    assert!(found("宋体", &aliases, "ong"));
+    assert!(!found("宋体", &aliases, "hei"));
+    assert!(!found("宋体", &[], "simsun"));
+}
+
+#[gpui_kit::test]
+async fn a_search_alias_finds_its_option_but_is_neither_shown_nor_read(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    focus("font", window, cx);
+    type_text("simsun", window, cx);
+    // Found by its English name, the option is still shown and read as 宋体.
+    assert_eq!(options(window, cx), [("宋体".to_string(), true)]);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find_by_label("SimSun").is_none());
+        assert!(window.try_find_by_label("Song").is_none());
+    })
+    .expect("window is open");
+    press("enter", window, cx);
+    cx.update(|cx| assert_eq!(harness.read(cx).font, Some("song")));
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("font").value(), Some("宋体"));
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn a_search_lists_every_option_a_label_or_alias_holds_it_in(cx: &mut TestAppContext) {
+    let (window, _) = open(cx).await;
+    focus("font", window, cx);
+    // "sim" is in SimSun and SimHei; nothing else holds it.
+    type_text("sim", window, cx);
+    assert_eq!(
+        options(window, cx),
+        [("宋体".to_string(), true), ("黑体".to_string(), false)]
+    );
+    // "s" is in no label, but in both aliases still.
+    press("backspace backspace", window, cx);
+    assert_eq!(
+        options(window, cx),
+        [("宋体".to_string(), true), ("黑体".to_string(), false)]
+    );
+    // "si" again, then "c" (in Calibri): neither alias holds "sic".
+    type_text("ic", window, cx);
+    assert!(options(window, cx).is_empty());
+    press("backspace backspace backspace", window, cx);
+    assert_eq!(options(window, cx).len(), 4);
+}
+
+#[gpui_kit::test]
+async fn a_typed_name_in_a_select_that_is_not_searchable_goes_by_labels_alone(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // The fruit select has no search; "si" names no fruit by its label.
+    focus("fruit", window, cx);
+    type_text("si", window, cx);
+    assert!(picked(&harness, cx).is_empty());
+}
+
 #[gpui_kit::test]
 async fn the_arrows_move_from_the_search_field_too(cx: &mut TestAppContext) {
     let (window, harness) = open(cx).await;
@@ -683,4 +782,39 @@ async fn a_number_is_selected_as_its_field_takes_the_focus(cx: &mut TestAppConte
     type_text("9", window, cx);
     press("enter", window, cx);
     assert_eq!(committed(&harness, cx), ["9"]);
+}
+
+fn face_field(window: AnyWindowHandle, cx: &mut TestAppContext) -> ElementSnapshot {
+    cx.update_window(window, |_, window, _| window.find_by_label("字体名"))
+        .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn a_combo_boxs_search_alias_finds_its_suggestion_and_commits_its_text(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    for _ in 0..16 {
+        if face_field(window, cx).focused() == Some(true) {
+            break;
+        }
+        cx.update_window(window, |_, window, cx| {
+            window.focus_next(cx);
+            window.render_frame(cx);
+        })
+        .expect("window is open");
+        settle(window, cx);
+    }
+    assert_eq!(face_field(window, cx).focused(), Some(true));
+    select_all(window, cx);
+    // Prefix: SimHei starts with "simh"; the suggestion is shown as 黑体.
+    type_text("simh", window, cx);
+    assert_eq!(options(window, cx), [("黑体".to_string(), true)]);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find_by_label("SimHei").is_none());
+    })
+    .expect("window is open");
+    press("enter", window, cx);
+    assert_eq!(committed(&harness, cx), ["黑体"]);
+    assert_eq!(face_field(window, cx).value(), Some("黑体"));
 }

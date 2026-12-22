@@ -2799,7 +2799,7 @@ Select::new("fruit", self.fruits.clone())
 
 ### `select_fonts`: Searchable, with previews (page `select`)
 
-As Word's font list, compact for a ribbon. Typing goes into the search; each font is shown in itself.
+As Word's font list, compact for a ribbon. Typing goes into the search, which finds 宋体 by "SimSun" too; each font is shown in itself.
 
 State: `fonts: Rc<[SelectOption<SharedString>]>`, `font: SharedString`.
 

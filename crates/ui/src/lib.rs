@@ -30,6 +30,7 @@ mod checkbox;
 mod collapse;
 mod colour;
 mod confirm;
+mod contrast;
 mod copy;
 mod error_localize;
 mod field;

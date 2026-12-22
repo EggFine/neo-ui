@@ -196,6 +196,8 @@ impl Gallery {
         let strip = cx
             .new(|cx| ThumbnailList::new(Deck::new(), window, cx).axis(ThumbnailAxis::Horizontal));
         for list in [&deck, &strip] {
+            // A presentation opens on a slide: the second, here.
+            list.update(cx, |list, cx| list.set_selection([2], Some(2), cx));
             subscriptions.push(cx.subscribe(list, |_, list, event: &ThumbnailEvent, cx| {
                 list.update(cx, |list, cx| Deck::heard(list, event, cx));
                 cx.notify();

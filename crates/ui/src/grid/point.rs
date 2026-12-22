@@ -16,10 +16,11 @@ use gpui_kit::{Context, EntityInputHandler as _, Hsla, Window, rgb};
 use super::DataGrid;
 use super::delegate::GridDelegate;
 use super::edit::{Complete, Completion, EditSurface, Pointing};
-use super::frame::{Inks, TEXT_CONTRAST, readable};
+use super::frame::Inks;
 use super::keys::{self, Command};
 use super::selection::GridSelection;
 use super::types::{Direction, FormulaReference, GridCell, GridRange};
+use crate::contrast::{TEXT_CONTRAST, readable};
 
 /// The most function names offered at once.
 const MOST_NAMES: usize = 8;

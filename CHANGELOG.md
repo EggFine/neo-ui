@@ -141,6 +141,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A `ThumbnailList` framed a chosen thumbnail in the interface's accent, on
+  the picture's own edge: in a dark look, whose accent is pale (white with
+  the mono accent), that frame hardly showed on a white slide, or not at
+  all. A chosen one is now framed as PowerPoint frames a chosen
+  slide, a little way out from its edge, with the pane showing between the
+  frame and the picture: the frame is the accent kept at 3:1 or more
+  against the window's ground, a sidebar and a card, and the strip of pane
+  inside it stands out from a white slide in a dark look, as the frame does
+  from a dark slide and, in a light look, from a white one (3:1 or more in
+  every look). The frame takes no room, so choosing no longer shifts the
+  picture by a pixel. The one under the pointer is framed in grey, and the
+  current one, while the keyboard has the list, is ringed whole, its number
+  too, instead of with a ring round the picture that ran into the frame.
+  The gallery's decks open on their second slide.
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

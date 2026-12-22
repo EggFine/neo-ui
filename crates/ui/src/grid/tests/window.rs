@@ -1356,7 +1356,8 @@ async fn hidden_columns_at_the_freeze_line_open_from_just_past_it(cx: &mut TestA
 #[gpui_kit::test]
 fn the_double_line_for_hidden_lines_shows_on_the_headers_in_every_look(cx: &mut TestAppContext) {
     use super::super::GridPaper;
-    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use super::super::frame::Inks;
+    use crate::contrast::{MARK_CONTRAST, contrast};
     use neo_look::{Accent, Mode, Tone};
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1839,7 +1840,8 @@ async fn a_drag_of_the_fill_handle_passes_over_hidden_rows_and_scrolls_on_at_the
 #[gpui_kit::test]
 fn the_fill_preview_stands_out_from_the_paper_in_every_look(cx: &mut TestAppContext) {
     use super::super::GridPaper;
-    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use super::super::frame::Inks;
+    use crate::contrast::{MARK_CONTRAST, contrast};
     use neo_look::{Accent, Mode, Tone};
     cx.update(|cx| {
         gpui_kit::init(cx);

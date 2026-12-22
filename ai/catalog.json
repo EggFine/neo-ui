@@ -27377,7 +27377,7 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 60
+      "uses": 61
     },
     {
       "name": "muted_foreground",
@@ -27385,19 +27385,19 @@
     },
     {
       "name": "primary",
-      "uses": 40
+      "uses": 41
     },
     {
       "name": "border",
       "uses": 26
     },
     {
-      "name": "danger",
-      "uses": 23
+      "name": "background",
+      "uses": 24
     },
     {
-      "name": "background",
-      "uses": 21
+      "name": "danger",
+      "uses": 23
     },
     {
       "name": "input",
@@ -27416,12 +27416,12 @@
       "uses": 7
     },
     {
-      "name": "transparent",
+      "name": "sidebar",
       "uses": 6
     },
     {
-      "name": "sidebar",
-      "uses": 5
+      "name": "transparent",
+      "uses": 6
     },
     {
       "name": "danger_foreground",

@@ -10,7 +10,8 @@ use gpui_kit::{Hsla, TestAppContext};
 use neo_look::{Accent, Look, Mode, Tone};
 
 use super::super::GridPaper;
-use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+use super::super::frame::Inks;
+use crate::contrast::{MARK_CONTRAST, contrast};
 
 /// A tint of `alpha` laid on `paper`.
 fn laid(tint: Hsla, paper: Hsla) -> Hsla {
@@ -101,8 +102,8 @@ fn a_cells_button_shows_on_the_paper_in_every_look(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_formulas_references_read_on_the_cell_and_on_the_bar_in_every_look(cx: &mut TestAppContext) {
-    use super::super::frame::TEXT_CONTRAST;
     use super::super::point::reference_ink;
+    use crate::contrast::TEXT_CONTRAST;
     cx.update(|cx| {
         gpui_kit::init(cx);
         for &mode in Mode::ALL {
@@ -145,7 +146,7 @@ fn a_formulas_references_read_on_the_cell_and_on_the_bar_in_every_look(cx: &mut 
 
 #[gpui_kit::test]
 fn the_numbers_of_filtered_rows_read_on_the_headers_in_every_look(cx: &mut TestAppContext) {
-    use super::super::frame::TEXT_CONTRAST;
+    use crate::contrast::TEXT_CONTRAST;
     cx.update(|cx| {
         gpui_kit::init(cx);
         for &mode in Mode::ALL {

@@ -339,7 +339,9 @@ impl Segmented {
                 .when(has_label, |t| t.accessibility_label(choice.clone()))
                 .children(mark)
                 .when(has_label, |t| t.child(choice))
-                .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx));
+                // On the segment's own edge, where the sliding thumb's border
+                // is, so that no faint border shows inside the ring.
+                .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx));
 
             choices.push(
                 div()
@@ -979,6 +981,24 @@ mod keys {
         assert!(focused("view", 0, window, cx));
         press("end", window, cx);
         assert!(focused("view", 1, window, cx));
+        // In the trough the ring is on the segment's own edge, where the
+        // sliding thumb's border is, not off it with that border inside.
+        let segment = cx
+            .update_window(window, |_, window, _| {
+                window.find(segment_id(&ElementId::from("view"), 1)).bounds()
+            })
+            .expect("window is open");
+        let ring = gpui_kit::VisualTestContext::from_window(window, cx)
+            .debug_bounds("neo-focus-ring")
+            .expect("the segment wears the ring");
+        let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() < px(0.5);
+        assert!(
+            near(ring.left(), segment.left())
+                && near(ring.top(), segment.top())
+                && near(ring.right(), segment.right())
+                && near(ring.bottom(), segment.bottom()),
+            "the ring {ring:?} is on the segment's edge {segment:?}"
+        );
         press("enter", window, cx);
         assert_eq!(*chose.borrow(), [("orientation", 2), ("view", 1)]);
     }

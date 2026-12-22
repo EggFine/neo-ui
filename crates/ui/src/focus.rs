@@ -319,9 +319,10 @@ mod tests {
         });
     }
 
-    /// Five controls, each of a kind of ring: an outline button and a group
-    /// of toggles with borders of their own (on the edge), and a primary
-    /// button, a switch and a check box with none (off the edge).
+    /// Six controls, each of a kind of ring: an outline button, an empty
+    /// check box and a group of toggles with borders of their own (on the
+    /// edge), and a primary button, a switch and a ticked check box, filled
+    /// (off the edge).
     struct Controls;
 
     impl Render for Controls {
@@ -335,6 +336,7 @@ mod tests {
                 .child(crate::Button::new("primary").primary().label("保存"))
                 .child(crate::Switch::new("switch").checked(true).label("通知"))
                 .child(crate::Checkbox::new("check").label("记住"))
+                .child(crate::Checkbox::new("ticked").checked(true).label("同步"))
                 .child(crate::Choice::new("toggle", "粗体"))
         }
     }
@@ -389,7 +391,8 @@ mod tests {
             ("outline", px(0.)),
             ("primary", off),
             ("switch", off),
-            ("check", off),
+            ("check", px(0.)),
+            ("ticked", off),
             ("toggle", px(0.)),
         ] {
             cx.update_window(window, |_, window, cx| window.press("tab", cx))
@@ -408,14 +411,26 @@ mod tests {
                 point(control.right() + reach, control.bottom() + reach),
             );
             let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.5);
-            if matches!(id, "switch" | "check") {
+            if matches!(id, "check" | "ticked") {
+                // Round the box, on its border or off it, not the label: the
+                // box is a rem square at the start of the row.
+                let side = cx
+                    .update_window(window, |_, window, _| window.rem_size())
+                    .expect("rem");
+                assert!(
+                    near(drawn.left(), control.left() - reach)
+                        && near(drawn.size.width, side + reach * 2.)
+                        && near(drawn.size.height, side + reach * 2.),
+                    "{id}'s ring {drawn:?} is {reach:?} out from its box in {control:?}"
+                );
+            } else if id == "switch" {
                 // Round the track or the box, not the label beside it.
                 assert!(
                     drawn.left() >= grown.left() - px(0.5)
                         && drawn.top() >= grown.top() - px(0.5)
                         && drawn.bottom() <= grown.bottom() + px(0.5)
                         && drawn.size.width < control.size.width,
-                    "{id}'s ring {drawn:?} goes round its mark in {control:?}"
+                    "{id}'s ring {drawn:?} goes round its track in {control:?}"
                 );
             } else {
                 assert!(

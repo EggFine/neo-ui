@@ -84,6 +84,7 @@
 //! ```
 
 mod action;
+mod approval;
 mod attachment;
 mod list;
 mod message;
@@ -104,6 +105,7 @@ mod suggest_tests;
 mod tests;
 
 pub use action::ChatAction;
+pub use approval::{ApprovalCard, ApprovalChoice};
 pub use attachment::{
     AttachmentContent, AttachmentId, AttachmentKind, AttachmentOrigin, AttachmentStatus,
     PromptAttachment, RefusalReason, RefusedAttachment,

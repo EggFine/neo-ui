@@ -636,6 +636,64 @@ impl Render for Answer {
 }
 ```
 
+Before the model does something that needs the person's say, such as
+sending part of a document to another service's tool, put an
+`ApprovalCard::new(id, what)` in the conversation: `what` says what will be
+done and sent where ("Send the 3 selected paragraphs to the tool at
+example.com"), `.description(..)` more about it. Its three buttons, Allow
+once, Allow for this conversation and Don't allow (`.allow_once_label(..)`,
+`.allow_conversation_label(..)`, `.deny_label(..)` for the app's own words),
+run `.on_decide(..)` once with an `ApprovalChoice`; the card then says what
+was chosen and disables them. Keep the answer and give it back with
+`.decided(..)`, so a card drawn again from history stays answered. A screen
+reader is told of a new card at once, once; `.focus_on_appear(true)` moves
+the keyboard's focus to its first button as it appears, for a question the
+conversation waits on.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ApprovalCard, ApprovalChoice};
+
+/// A tool call that waits for the person's say before it runs.
+pub struct Ask {
+    id: u64,
+    what: SharedString,
+    answer: Option<ApprovalChoice>,
+    /// Allowed for the rest of the conversation: not asked again.
+    allowed_here: bool,
+}
+
+impl Ask {
+    pub fn new(id: u64, what: SharedString) -> Self {
+        Self {
+            id,
+            what,
+            answer: None,
+            allowed_here: false,
+        }
+    }
+
+    fn answered(&mut self, choice: ApprovalChoice, cx: &mut Context<Self>) {
+        self.answer = Some(choice);
+        self.allowed_here = choice == ApprovalChoice::Conversation;
+        // Run the tool, or tell the model it was not allowed.
+        cx.notify();
+    }
+}
+
+impl Render for Ask {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ApprovalCard::new(("ask", self.id), self.what.clone())
+            .description("The text goes to the tool's own server, and is kept there.")
+            // The app's record, so that the card stays answered when drawn again.
+            .decided(self.answer)
+            // The conversation waits for this: the keyboard goes to it.
+            .focus_on_appear(true)
+            .on_decide(cx.listener(|this, choice: &ApprovalChoice, _, cx| this.answered(*choice, cx)))
+    }
+}
+```
+
 ### A whole conversation
 
 `neo_ui::chat::ChatList` scrolls a whole conversation, however long: it
@@ -1789,12 +1847,12 @@ pub struct Button
 - `button_sizes`: Sizes — Small in toolbars and dense rows; large for the one action a page is about.
 - `button_states`: States — Loading keeps the button's width, so nothing beside it moves.
 - `button_variants`: Variants — Danger is for what removes something; filled danger for what cannot be undone.
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- and 26 more
+- and 27 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -1817,6 +1875,7 @@ pub struct ChatAvatar
 #### Examples
 
 - `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -2031,6 +2090,7 @@ pub struct ChatMessage
 #### Examples
 
 - `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -2106,6 +2166,7 @@ pub enum ChatRole
 #### Examples
 
 - `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -5080,6 +5141,7 @@ pub struct Toast
 #### Examples
 
 - `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
@@ -5235,6 +5297,8 @@ pub mod neo_ui::chat
 
 #### Items
 
+- `neo_ui::chat::ApprovalCard` (element) — A question in the conversation before the AI does something that needs the person's say, such as sending part of a document to another service's tool: what wil…
+- `neo_ui::chat::ApprovalChoice` (enum) — What the person chose on an [`ApprovalCard`].
 - `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
 - `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
 - `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
@@ -5335,6 +5399,98 @@ PromptInput::new(&self.prompt)
     .running(self.replying)
     .attach_button(true)
 ```
+
+### `neo_ui::chat::ApprovalCard`
+
+element builder · `crates/ui/src/chat/approval.rs`
+
+A question in the conversation before the AI does something that needs the person's say, such as sending part of a document to another service's tool: what will be done and sent where, in its own words ("Send the 3 selected paragraphs to the tool at example.com"), and three buttons, Allow once, Allow for this conversation and Don't allow.
+
+Import: `use neo_ui::chat::ApprovalCard;`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct ApprovalCard
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, what: impl Into<SharedString>) -> Self` — A card that asks whether to do `what`, in words that say what will be done and sent where. `id` stays the same from frame to frame.
+
+#### Builder methods
+
+- `description(mut self, description: impl Into<SharedString>) -> Self` — More about it under the question, in quieter words: the tool's name, what it can reach, what is kept.
+- `icon(mut self, icon: impl Into<Icon>) -> Self` — The icon beside the question: a shield without it.
+- `allow_once_label(mut self, label: impl Into<SharedString>) -> Self` — The words of the button that allows it this time ("Allow once").
+- `allow_conversation_label(mut self, label: impl Into<SharedString>) -> Self` — The words of the button that allows it for the rest of the conversation ("Allow for this conversation").
+- `deny_label(mut self, label: impl Into<SharedString>) -> Self` — The words of the button that does not allow it ("Don't allow").
+- `decided(mut self, decided: Option<ApprovalChoice>) -> Self` — What was chosen, as the app keeps it: none while it asks.
+- `focus_on_appear(mut self, focus: bool) -> Self` — Whether the keyboard's focus moves to its first button as it first appears undecided, for a question that stops the conversation until it is answered. Default false: the focus stays where the person is.
+
+#### Callbacks
+
+- `on_decide(mut self, on_decide: impl Fn(&ApprovalChoice, &mut Window, &mut App) + 'static) -> Self` — Runs once, with what the person chose.
+
+#### Implements
+
+`ParentElement`, `RenderOnce`, `Styled`
+
+#### Examples
+
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
+
+#### Documentation
+
+A question in the conversation before the AI does something that needs
+the person's say, such as sending part of a document to another
+service's tool: what will be done and sent where, in its own words
+("Send the 3 selected paragraphs to the tool at example.com"), and three
+buttons, Allow once, Allow for this conversation and Don't allow.
+
+```ignore
+ApprovalCard::new(("ask", ask.id), "Send the 3 selected paragraphs to the tool at example.com")
+    .description("search_web: the text goes to example.com and is kept there")
+    .decided(ask.choice)
+    .focus_on_appear(true)
+    .on_decide(cx.listener(move |this, choice, _, cx| this.answer(ask_id, *choice, cx)))
+```
+
+A press runs [`Self::on_decide`] once with what was chosen, and the card
+is decided: it says what was chosen, the chosen button stays marked and
+all three are disabled, so nothing is chosen twice. It keeps that by
+itself while it is drawn; give the app's own record with
+[`Self::decided`], as when it is drawn again from history. The buttons
+wrap in a narrow column; their words can be the app's own
+([`Self::allow_once_label`] and the others).
+
+A screen reader meets it as a group named by what will be done, and is
+told it at once, once, as an undecided card first appears (not one met
+again in a conversation's history). With [`Self::focus_on_appear`] the
+keyboard's focus moves to its first button as it appears, and after a
+choice it stays on the card, so Tab goes on from there.
+
+### `neo_ui::chat::ApprovalChoice`
+
+enum · `crates/ui/src/chat/approval.rs`
+
+What the person chose on an [`ApprovalCard`].
+
+Import: `use neo_ui::chat::ApprovalChoice;`.
+
+```rust
+pub enum ApprovalChoice
+```
+
+#### Variants
+
+- `Once` — Do it this time; ask again next time.
+- `Conversation` — Do it, and the same again without asking, for the rest of this conversation.
+- `Deny` — Do not do it.
+
+#### Examples
+
+- `chat_approval`: Asking before it acts — The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
 
 ### `neo_ui::chat::AttachmentContent`
 
@@ -15260,7 +15416,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (64), `muted_foreground` (55), `primary` (47), `background` (33), `border` (33), `danger` (30), `muted` (22), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `success` (2), `switch` (2), `warning` (2)
+`foreground` (68), `muted_foreground` (56), `primary` (47), `border` (34), `background` (33), `danger` (30), `muted` (22), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `warning` (3), `secondary_foreground` (2), `skeleton` (2), `success` (2), `switch` (2)
 
 ## Migrating
 
@@ -15461,7 +15617,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
 use gpui_kit::prelude::FluentBuilder as _;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus};
+use neo_ui::chat::{ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
@@ -15529,7 +15685,7 @@ rounded(cx)
 use std::time::Duration;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
+use neo_ui::chat::{ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -15597,6 +15753,63 @@ State: `chat_undone: bool`.
                 .latest(true),
         )
 }
+```
+
+#### `chat_approval`: Asking before it acts (page `chat`)
+
+The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
+
+State: `approval_round: u64`, `approval: Option<neo_ui::chat::ApprovalChoice>`.
+
+```rust
+// A question in the conversation before the assistant does something that
+// needs a yes: what will be done and sent where, and three answers. A press
+// decides it once; the card then says what was chosen. A new question takes
+// the keyboard's focus as it appears, and a screen reader hears it at once.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(h_flex().child(
+        Button::new("approval-again")
+            .label("再问一次")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.approval = None;
+                this.approval_round += 1;
+                cx.notify();
+            })),
+    ))
+    .child(
+        ChatMessage::new("approval-answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("10:06")
+            .text("要查最新的数据，得用网上的搜索工具。")
+            .child(
+                div().pt_2().child(
+                    ApprovalCard::new(
+                        ("approval", self.approval_round),
+                        "把选中的 3 段发给 example.com 的搜索工具",
+                    )
+                    .description("search_web：文字会发到 example.com，并在那里保存 30 天。")
+                    .decided(self.approval)
+                    .focus_on_appear(self.approval_round > 0)
+                    .on_decide(cx.listener(|this, choice: &ApprovalChoice, window, cx| {
+                        this.approval = Some(*choice);
+                        let said = match choice {
+                            ApprovalChoice::Deny => "没有发送",
+                            _ => "应用在这里调用工具",
+                        };
+                        Toast::info(said).show(window, cx);
+                        cx.notify();
+                    })),
+                ),
+            ),
+    )
+    .child(
+        // One answered earlier, as the conversation's history keeps it.
+        ApprovalCard::new("approval-earlier", "把整篇文档发给 example.com 的翻译工具")
+            .decided(Some(ApprovalChoice::Deny)),
+    )
 ```
 
 #### `chat_conversation`: A conversation (page `chat`)

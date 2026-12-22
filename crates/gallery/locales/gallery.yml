@@ -680,6 +680,13 @@ sample:
     note:
       en: Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
       zh-CN: 每次调用是回答上面的一行小字：进行中转圈，完成打勾，没成功打叉并写明原因。有详情的可以点开，键盘上按 Enter 或空格也行；点上面的按钮再跑一次修改。
+  chat_approval:
+    title:
+      en: Asking before it acts
+      zh-CN: 动手之前先问
+    note:
+      en: The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
+      zh-CN: 卡片写明要做什么、发给谁。按一下就答了，只答一次，之后卡片上写着选了什么；点“再问一次”换一张新的，它一出现键盘焦点就到它上面。
   chat_list:
     title:
       en: A long conversation

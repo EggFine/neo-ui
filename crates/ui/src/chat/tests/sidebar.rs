@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
     AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity,
@@ -25,8 +26,8 @@ use neo_look::{Look, Motion};
 use super::prompt::{PromptInput, PromptInputState, part as prompt_part};
 use super::message::SAID_FOR;
 use super::{
-    ChatAction, ChatAvatar, ChatMessage, ChatRole, PromptSuggestion, PromptTrigger, ToolCall,
-    ToolCallStatus,
+    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole, PromptSuggestion,
+    PromptTrigger, ToolCall, ToolCallStatus,
 };
 use crate::Button;
 
@@ -914,4 +915,218 @@ async fn a_replys_tool_calls_stand_over_its_words(cx: &mut TestAppContext) {
         label(window, part("failed", "text"), cx).as_deref(),
         Some("The reply didn't come through")
     );
+}
+
+const ASKED: &str = "Send the 3 selected paragraphs to the tool at example.com";
+
+fn choice(name: &'static str) -> ElementId {
+    part("ask", name)
+}
+
+#[gpui_kit::test]
+async fn an_approval_card_asks_and_is_answered_once(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let heard: Rc<RefCell<Vec<ApprovalChoice>>> = Rc::default();
+    let said = heard.clone();
+    let (window, _) = open(
+        cx,
+        |state| state,
+        move |_, _, _| {
+            let said = said.clone();
+            ApprovalCard::new("ask", ASKED)
+                .description("search_web: the text goes to example.com and is kept there")
+                .on_decide(move |choice, _, _| said.borrow_mut().push(*choice))
+                .into_any_element()
+        },
+    )
+    .await;
+    let column = column(window, cx);
+    let card = bounds(window, "ask".into(), cx);
+    assert!(inside(card, column), "{card:?} in {column:?}");
+    for (name, words) in [
+        ("once", "Allow once"),
+        ("conversation", "Allow for this conversation"),
+        ("deny", "Don't allow"),
+    ] {
+        let button = bounds(window, choice(name), cx);
+        assert!(inside(button, card), "{name}: {button:?} in {card:?}");
+        assert_eq!(label(window, choice(name), cx).as_deref(), Some(words));
+        assert_ne!(
+            with_window(window, cx, |window, _| window.find(choice(name)).disabled()),
+            Some(true)
+        );
+    }
+    assert_eq!(label(window, "ask".into(), cx).as_deref(), Some(ASKED));
+    assert!(!with_window(window, cx, |window, _| window.try_find(part("ask", "decided")).is_some()));
+
+    with_window(window, cx, |window, cx| window.click(choice("conversation"), cx));
+    settle(window, cx);
+    assert_eq!(*heard.borrow(), [ApprovalChoice::Conversation]);
+    for name in ["once", "conversation", "deny"] {
+        assert_eq!(
+            with_window(window, cx, |window, _| window.find(choice(name)).disabled()),
+            Some(true),
+            "{name} is disabled once it is answered"
+        );
+    }
+    assert!(with_window(window, cx, |window, _| {
+        window.find(part("ask", "decided")).bounds().size.width > px(0.)
+    }));
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find("ask").description().map(str::to_string)),
+        Some("Allowed for this conversation".to_string())
+    );
+    with_window(window, cx, |window, cx| window.click(choice("deny"), cx));
+    settle(window, cx);
+    assert_eq!(*heard.borrow(), [ApprovalChoice::Conversation], "answered once");
+}
+
+#[gpui_kit::test]
+async fn an_answered_card_shows_the_apps_record(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(
+        cx,
+        |state| state,
+        |_, _, _| {
+            ApprovalCard::new("ask", ASKED)
+                .decided(Some(ApprovalChoice::Deny))
+                .deny_label("No")
+                .allow_once_label("Yes, once")
+                .allow_conversation_label("Yes, always here")
+                .into_any_element()
+        },
+    )
+    .await;
+    VisualTestContext::from_window(window, cx).simulate_accessibility_activation();
+    redraw(window, cx);
+    assert_eq!(label(window, choice("deny"), cx).as_deref(), Some("No"));
+    assert_eq!(label(window, choice("once"), cx).as_deref(), Some("Yes, once"));
+    assert_eq!(
+        label(window, choice("conversation"), cx).as_deref(),
+        Some("Yes, always here")
+    );
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find(choice("once")).disabled()),
+        Some(true)
+    );
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find("ask").description().map(str::to_string)),
+        Some("Not allowed".to_string())
+    );
+    assert!(announcements(window, cx).is_empty(), "an answered card says nothing");
+}
+
+#[gpui_kit::test]
+async fn a_new_card_is_said_at_once_and_can_take_the_focus(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let shown = Rc::new(Cell::new(false));
+    let drawn = shown.clone();
+    let (window, _) = open(
+        cx,
+        |state| state,
+        move |_, _, _| {
+            div()
+                .child(Button::new("before").label("Before"))
+                .when(drawn.get(), |column| {
+                    column.child(ApprovalCard::new("ask", ASKED).focus_on_appear(true))
+                })
+                .child(Button::new("after").label("After"))
+                .into_any_element()
+        },
+    )
+    .await;
+    VisualTestContext::from_window(window, cx).simulate_accessibility_activation();
+    settle(window, cx);
+    assert!(announcements(window, cx).is_empty());
+
+    shown.set(true);
+    redraw(window, cx);
+    assert_eq!(announcements(window, cx), [format!("Needs your approval: {ASKED}")]);
+    assert!(focused(window, choice("once"), cx), "the focus moved to its first button");
+    for _ in 0..3 {
+        redraw(window, cx);
+        assert_eq!(announcements(window, cx).len(), 1, "said once");
+    }
+    cx.executor().advance_clock(SAID_FOR + Duration::from_millis(50));
+    settle(window, cx);
+    assert!(announcements(window, cx).is_empty());
+    redraw(window, cx);
+    assert!(announcements(window, cx).is_empty(), "not said again");
+
+    // Answered from the keyboard, the focus stays on the card, and Tab goes
+    // on from there.
+    press("enter", window, cx);
+    assert!(!focused(window, choice("once"), cx));
+    press("tab", window, cx);
+    assert!(focused(window, "after".into(), cx), "Tab goes on after the card");
+}
+
+#[gpui_kit::test]
+async fn a_card_takes_no_focus_unless_asked(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(
+        cx,
+        |state| state,
+        |_, _, _| ApprovalCard::new("ask", ASKED).into_any_element(),
+    )
+    .await;
+    assert!(!focused(window, choice("once"), cx));
+    press("tab", window, cx);
+    assert!(focused(window, choice("once"), cx), "Tab reaches its buttons");
+    press("tab", window, cx);
+    assert!(focused(window, choice("conversation"), cx));
+}
+
+#[gpui_kit::test]
+fn an_approval_cards_mark_and_words_are_readable_in_every_look(cx: &mut TestAppContext) {
+    use crate::contrast::{MARK_CONTRAST, TEXT_CONTRAST, contrast};
+    use gpui_kit::component::ActiveTheme as _;
+    use neo_look::{Accent, Mode, Tone};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default().with_mode(mode).with_accent(accent).with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let inks = super::approval::Inks::new(cx);
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    let mark = contrast(inks.mark, inks.paper);
+                    assert!(mark >= MARK_CONTRAST, "mark {mark:.2}:1 in {what}");
+                    let quiet = contrast(inks.quiet, inks.paper);
+                    assert!(quiet >= TEXT_CONTRAST, "quiet words {quiet:.2}:1 in {what}");
+                    let words = contrast(cx.theme().foreground, inks.paper);
+                    assert!(words >= TEXT_CONTRAST, "words {words:.2}:1 in {what}");
+                }
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
+async fn an_approval_cards_words_are_in_each_language(cx: &mut TestAppContext) {
+    let _ = cx;
+    let keys = [
+        "approval.allow_once",
+        "approval.allow_conversation",
+        "approval.deny",
+        "approval.allowed_once",
+        "approval.allowed_conversation",
+        "approval.denied",
+    ];
+    let _locale = crate::test_locale("zh-CN");
+    let chinese: Vec<String> = keys.iter().map(|key| crate::ui_text!(*key).to_string()).collect();
+    assert_eq!(chinese[0], "允许一次");
+    assert_eq!(chinese[1], "这个对话里都允许");
+    assert_eq!(chinese[2], "不允许");
+    assert_eq!(
+        crate::ui_text!("approval.asking", what = "发给工具").as_ref(),
+        "需要你允许：发给工具"
+    );
+    drop(_locale);
+    let _locale = crate::test_locale("en");
+    for (key, chinese) in keys.iter().zip(chinese) {
+        let english = crate::ui_text!(*key).to_string();
+        assert!(!english.is_empty() && english != chinese, "{key}");
+    }
 }

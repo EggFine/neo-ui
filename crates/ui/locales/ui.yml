@@ -476,6 +476,28 @@ chat:
     en: "Jump to latest, %{count} new messages"
     zh-CN: "跳到最新，有 %{count} 条新消息"
 
+approval:
+  allow_once:
+    en: Allow once
+    zh-CN: 允许一次
+  allow_conversation:
+    en: Allow for this conversation
+    zh-CN: 这个对话里都允许
+  deny:
+    en: Don't allow
+    zh-CN: 不允许
+  allowed_once:
+    en: Allowed this once
+    zh-CN: 已允许这一次
+  allowed_conversation:
+    en: Allowed for this conversation
+    zh-CN: 这个对话里都已允许
+  denied:
+    en: Not allowed
+    zh-CN: 已拒绝
+  asking:
+    en: "Needs your approval: %{what}"
+    zh-CN: "需要你允许：%{what}"
 tool_call:
   said:
     en: "%{what}, %{status}"

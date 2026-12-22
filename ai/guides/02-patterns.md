@@ -145,6 +145,22 @@ saw running ends. A running call's spinner stands still at reduced motion.
 
 <!-- snippet: tool_call.rs -->
 
+Before the model does something that needs the person's say, such as
+sending part of a document to another service's tool, put an
+`ApprovalCard::new(id, what)` in the conversation: `what` says what will be
+done and sent where ("Send the 3 selected paragraphs to the tool at
+example.com"), `.description(..)` more about it. Its three buttons, Allow
+once, Allow for this conversation and Don't allow (`.allow_once_label(..)`,
+`.allow_conversation_label(..)`, `.deny_label(..)` for the app's own words),
+run `.on_decide(..)` once with an `ApprovalChoice`; the card then says what
+was chosen and disables them. Keep the answer and give it back with
+`.decided(..)`, so a card drawn again from history stays answered. A screen
+reader is told of a new card at once, once; `.focus_on_appear(true)` moves
+the keyboard's focus to its first button as it appears, for a question the
+conversation waits on.
+
+<!-- snippet: approval.rs -->
+
 ## A whole conversation
 
 `neo_ui::chat::ChatList` scrolls a whole conversation, however long: it

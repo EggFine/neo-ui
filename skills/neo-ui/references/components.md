@@ -144,6 +144,8 @@ neo-ui's controls, window chrome and shell motion.
 
 A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit, and the app's own [`ChatAction`]s, such as undoing what a reply changed).
 
+- `neo_ui::chat::ApprovalCard` (element) — A question in the conversation before the AI does something that needs the person's say, such as sending part of a document to another service's tool: what wil…
+- `neo_ui::chat::ApprovalChoice` (enum) — What the person chose on an [`ApprovalCard`].
 - `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
 - `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
 - `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.

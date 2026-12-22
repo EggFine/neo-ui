@@ -9,7 +9,10 @@ use std::time::Duration;
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
+use neo_ui::chat::{
+    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall,
+    ToolCallStatus,
+};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -63,6 +66,11 @@ impl Gallery {
                 "chat_tool_calls",
                 include_str!("samples/chat_tool_calls.rs"),
                 include!("samples/chat_tool_calls.rs"),
+            ),
+            Sample::new(
+                "chat_approval",
+                include_str!("samples/chat_approval.rs"),
+                include!("samples/chat_approval.rs"),
             ),
         ]
     }

@@ -82,6 +82,11 @@ mod tool_call {
 }
 
 #[allow(dead_code)]
+mod approval {
+    include!("../../../ai/guides/snippets/approval.rs");
+}
+
+#[allow(dead_code)]
 mod password {
     include!("../../../ai/guides/snippets/password.rs");
 }

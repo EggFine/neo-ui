@@ -13,7 +13,7 @@ use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
 use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{
-    ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput,
+    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput,
     PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus,
 };
 use neo_ui::icon::IconName;
@@ -35,7 +35,7 @@ const REPLY: &str = "好的。我先读了一遍这一节，下面是改短以�
 
 /// The id of the first entry the person sends here: what came before is the
 /// made-up history.
-const FIRST_SENT: u64 = 6;
+const FIRST_SENT: u64 = 7;
 
 /// How long the model thinks before its first words, how many characters
 /// come at a time after that, and how often.
@@ -56,6 +56,12 @@ pub(crate) enum Entry {
     },
     /// A reply that did not come.
     Failed { id: u64, text: SharedString },
+    /// A question before the AI sends something out, and its answer.
+    Approval {
+        id: u64,
+        what: SharedString,
+        decided: Option<ApprovalChoice>,
+    },
 }
 
 /// One thing the AI did with a tool while it answered.
@@ -153,6 +159,11 @@ impl SidebarDemo {
                 id: 5,
                 reply: second,
                 tools: Vec::new(),
+            },
+            Entry::Approval {
+                id: 6,
+                what: "把这个网址发给 example.com 的工具，看它还能不能打开".into(),
+                decided: None,
             },
         ];
         let count = entries.len();
@@ -373,9 +384,14 @@ pub(crate) fn rounded(cx: &App) -> Div {
 }
 
 /// One entry of `log` drawn as a message.
-pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement {
-    let log = log.read(cx);
-    let latest = ix + 1 == log.entries.len();
+pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement {
+    let log = handle.read(cx);
+    // The newest reply's actions are always in sight.
+    let latest = log
+        .entries
+        .iter()
+        .rposition(|entry| matches!(entry, Entry::Answered { .. }))
+        == Some(ix);
     match &log.entries[ix] {
         Entry::Asked { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::User)
             .text(text.clone())
@@ -408,6 +424,36 @@ pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement
             })
             .latest(latest)
             .into_any_element(),
+        Entry::Approval { id, what, decided } => {
+            let log = handle.downgrade();
+            let asked = *id;
+            // Across the column, under the reply that asked.
+            div().pt_3().child(
+                ApprovalCard::new(("ai-sidebar-ask", *id), what.clone())
+                    .description("check_link：只发这个网址，不发文档里的字。")
+                    .decided(*decided)
+                    .on_decide(move |choice, window, cx| {
+                        let choice = *choice;
+                        log.update(cx, |log, cx| {
+                            for entry in &mut log.entries {
+                                if let Entry::Approval { id, decided, .. } = entry
+                                    && *id == asked
+                                {
+                                    *decided = Some(choice);
+                                }
+                            }
+                            cx.notify();
+                        })
+                        .ok();
+                        let said = match choice {
+                            ApprovalChoice::Deny => "没有发送",
+                            _ => "应用在这里调用工具",
+                        };
+                        Toast::info(said).show(window, cx);
+                    }),
+            )
+            .into_any_element()
+        }
         Entry::Failed { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Error)
             .avatar(ChatAvatar::icon(IconName::Bot))
             .name("助手")

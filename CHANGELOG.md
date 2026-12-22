@@ -12,6 +12,24 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- A question in the conversation before an AI acts (`neo_ui::chat`):
+  `ApprovalCard::new(id, what)`, a card with a shield in the warning colour,
+  what will be done and sent where, `.description(..)` and any child under
+  it, and three buttons, Allow once (the accent's), Allow for this
+  conversation and Don't allow, which wrap in a narrow column and take the
+  app's own words with `.allow_once_label(..)`, `.allow_conversation_label(..)`
+  and `.deny_label(..)`. A press runs `.on_decide(..)` once with an
+  `ApprovalChoice` (`Once`, `Conversation`, `Deny`); the card is then
+  decided: it says what was chosen ("Allowed this once", "已允许这一次"),
+  the chosen button stays marked and all three are disabled, and the
+  keyboard's focus stays on the card. The app gives its record back with
+  `.decided(..)`. A screen reader meets it as a group named by what will be
+  done, with the answer as its description, and is told at once, once, as
+  an undecided card first appears (not one met again in a list's history);
+  `.focus_on_appear(true)` moves the keyboard's focus to its first button as
+  it appears. The gallery's Chat message page has a sample (Ask again
+  brings a new card), the AI sidebar a card to answer, and the patterns
+  guide a section.
 - What an AI did with its tools while it answered (`neo_ui::chat`):
   `ToolCall::new(id, title)`, one compact line with an icon (`.icon(..)`, a
   wrench by default), what was done ("Read section 2") and how it went,

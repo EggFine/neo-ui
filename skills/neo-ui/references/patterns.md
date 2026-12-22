@@ -510,6 +510,64 @@ impl Render for Answer {
 }
 ```
 
+Before the model does something that needs the person's say, such as
+sending part of a document to another service's tool, put an
+`ApprovalCard::new(id, what)` in the conversation: `what` says what will be
+done and sent where ("Send the 3 selected paragraphs to the tool at
+example.com"), `.description(..)` more about it. Its three buttons, Allow
+once, Allow for this conversation and Don't allow (`.allow_once_label(..)`,
+`.allow_conversation_label(..)`, `.deny_label(..)` for the app's own words),
+run `.on_decide(..)` once with an `ApprovalChoice`; the card then says what
+was chosen and disables them. Keep the answer and give it back with
+`.decided(..)`, so a card drawn again from history stays answered. A screen
+reader is told of a new card at once, once; `.focus_on_appear(true)` moves
+the keyboard's focus to its first button as it appears, for a question the
+conversation waits on.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ApprovalCard, ApprovalChoice};
+
+/// A tool call that waits for the person's say before it runs.
+pub struct Ask {
+    id: u64,
+    what: SharedString,
+    answer: Option<ApprovalChoice>,
+    /// Allowed for the rest of the conversation: not asked again.
+    allowed_here: bool,
+}
+
+impl Ask {
+    pub fn new(id: u64, what: SharedString) -> Self {
+        Self {
+            id,
+            what,
+            answer: None,
+            allowed_here: false,
+        }
+    }
+
+    fn answered(&mut self, choice: ApprovalChoice, cx: &mut Context<Self>) {
+        self.answer = Some(choice);
+        self.allowed_here = choice == ApprovalChoice::Conversation;
+        // Run the tool, or tell the model it was not allowed.
+        cx.notify();
+    }
+}
+
+impl Render for Ask {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ApprovalCard::new(("ask", self.id), self.what.clone())
+            .description("The text goes to the tool's own server, and is kept there.")
+            // The app's record, so that the card stays answered when drawn again.
+            .decided(self.answer)
+            // The conversation waits for this: the keyboard goes to it.
+            .focus_on_appear(true)
+            .on_decide(cx.listener(|this, choice: &ApprovalChoice, _, cx| this.answered(*choice, cx)))
+    }
+}
+```
+
 ## A whole conversation
 
 `neo_ui::chat::ChatList` scrolls a whole conversation, however long: it

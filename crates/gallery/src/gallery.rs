@@ -272,7 +272,15 @@ impl Gallery {
             .map(|font| {
                 let name = SharedString::from(font);
                 let face = name.clone();
+                // The Chinese fonts are found by their English names too.
+                let aliases: &[&str] = match font {
+                    "宋体" => &["SimSun", "Songti"],
+                    "黑体" => &["SimHei", "Heiti"],
+                    "楷体" => &["KaiTi", "Kaiti"],
+                    _ => &[],
+                };
                 SelectOption::new(name.clone(), name.clone())
+                    .search_aliases(aliases.iter().copied())
                     .preview(move |_, _| div().font_family(face.clone()).child(face.clone()))
             })
             .collect(),

@@ -229,6 +229,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   breaks, CRLF). The gallery's Grid page edits its sheet, with a formula
   bar, and copies and pastes.
 - A `ComboBox` with no suggestions has no arrow.
+- Search aliases: `SelectOption::search_aliases(["SimSun", "Song"])` lets a
+  searchable `Select` find an option by other names than its label, and
+  `ComboBox::search_aliases(aliases)` (one list per suggestion, in their
+  order) does the same for its suggestions as the user types. An alias
+  filters and marks the list but is never shown or read out; a combo box
+  commits the suggestion's own text, and typing a name into a select that is
+  not searchable still goes by the labels. The gallery's font list finds 宋体,
+  黑体 and 楷体 by their English names.
 
 ### Changed
 

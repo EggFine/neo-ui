@@ -1606,6 +1606,7 @@ pub struct Button
 
 #### Examples
 
+- `ai_sidebar`: Beside a document — Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
 - `button_caret_copy`: Opens a menu, copies — .caret() adds the arrow that says a button opens a menu or a popover. CopyButton copies what it is given and shows Copied for a moment.
 - `button_click`: Handling a click — cx.listener hands the view to the handler, to change its state and redraw.
 - `button_icons`: With icons — A button with only an icon needs a tooltip that says what it does.
@@ -1617,8 +1618,7 @@ pub struct Button
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
-- `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
-- and 23 more
+- and 24 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -3566,6 +3566,7 @@ pub struct PromptInput
 
 #### Examples
 
+- `ai_sidebar`: Beside a document — Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
 - `prompt_attachments`: Attachments as they go up — Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
 - `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
@@ -15093,6 +15094,71 @@ They still build, with a warning; use what each note names instead.
 ## neo-ui examples
 
 The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the app's own locale files instead.
+
+### `crates/gallery/src/pages/ai_sidebar.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::*;
+use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
+use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, Toast};
+```
+
+#### `ai_sidebar`: Beside a document (page `ai_sidebar`)
+
+Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
+
+State: `ai_sidebar: pages::ai_sidebar::SidebarDemo`.
+
+```rust
+// An AI sidebar 340 pixels wide beside the document it talks about: the
+// conversation scrolls over the prompt box. Every part of the chat fits the
+// narrow column: bubbles, a code block's copy button over its code, the row
+// of tools, which wraps, and the list of commands under /.
+rounded(cx)
+    .child(document(cx))
+    .child(
+        v_flex()
+            .w(px(SIDEBAR))
+            .flex_none()
+            .h_full()
+            .border_l_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
+            .child(header(cx))
+            .child(div().flex_1().min_h_0().child(conversation(&self.ai_sidebar)))
+            .child(
+                div().flex_none().p_3().child(
+                    PromptInput::new(&self.ai_sidebar.prompt)
+                        .accessibility_label("给 AI 助手发消息")
+                        .running(self.ai_sidebar.log.read(cx).replying)
+                        .attach_button(true)
+                        .tool(
+                            Button::new("ai-sidebar-model")
+                                .ghost()
+                                .small()
+                                .label("Claude Opus 5.6")
+                                .caret(),
+                        )
+                        .tool({
+                            let log = self.ai_sidebar.log.clone();
+                            Button::new("ai-sidebar-answer-only")
+                                .ghost()
+                                .small()
+                                .icon(IconName::BookOpen)
+                                .label("只回答")
+                                .tooltip("只回答，不改文档")
+                                .selected(self.ai_sidebar.log.read(cx).answer_only)
+                                .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
+                        }),
+                ),
+            ),
+    )
+```
 
 ### `crates/gallery/src/pages/chat.rs`
 

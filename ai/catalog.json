@@ -8872,6 +8872,7 @@
         "Styled"
       ],
       "samples": [
+        "ai_sidebar",
         "button_caret_copy",
         "button_click",
         "button_icons",
@@ -12040,6 +12041,7 @@
         "Styled"
       ],
       "samples": [
+        "ai_sidebar",
         "prompt_attachments",
         "prompt_conversation"
       ]
@@ -24389,6 +24391,45 @@
       "uses": [
         "neo_ui::settings::About",
         "neo_ui::settings::AboutLink"
+      ]
+    },
+    {
+      "id": "ai_sidebar",
+      "title": {
+        "en": "Beside a document",
+        "zh-CN": "文档旁边的侧栏"
+      },
+      "note": {
+        "en": "Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.",
+        "zh-CN": "窄栏里也放得下：很长的词和链接会换行，代码块的复制按钮挪到代码上面，输入框下面那一行放不下就换行。"
+      },
+      "page": "ai_sidebar",
+      "page_title": {
+        "en": "AI sidebar",
+        "zh-CN": "AI 侧栏"
+      },
+      "page_file": "crates/gallery/src/pages/ai_sidebar.rs",
+      "imports": [
+        "use std::time::Duration;",
+        "use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};",
+        "use gpui_kit::*;",
+        "use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};",
+        "use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};",
+        "use neo_ui::icon::IconName;",
+        "use neo_ui::markdown::MarkdownState;",
+        "use neo_ui::{Button, Toast};"
+      ],
+      "state": [
+        {
+          "name": "ai_sidebar",
+          "ty": "pages::ai_sidebar::SidebarDemo",
+          "summary": ""
+        }
+      ],
+      "code": "// An AI sidebar 340 pixels wide beside the document it talks about: the\n// conversation scrolls over the prompt box. Every part of the chat fits the\n// narrow column: bubbles, a code block's copy button over its code, the row\n// of tools, which wraps, and the list of commands under /.\nrounded(cx)\n    .child(document(cx))\n    .child(\n        v_flex()\n            .w(px(SIDEBAR))\n            .flex_none()\n            .h_full()\n            .border_l_1()\n            .border_color(cx.theme().border)\n            .bg(cx.theme().background)\n            .child(header(cx))\n            .child(div().flex_1().min_h_0().child(conversation(&self.ai_sidebar)))\n            .child(\n                div().flex_none().p_3().child(\n                    PromptInput::new(&self.ai_sidebar.prompt)\n                        .accessibility_label(\"给 AI 助手发消息\")\n                        .running(self.ai_sidebar.log.read(cx).replying)\n                        .attach_button(true)\n                        .tool(\n                            Button::new(\"ai-sidebar-model\")\n                                .ghost()\n                                .small()\n                                .label(\"Claude Opus 5.6\")\n                                .caret(),\n                        )\n                        .tool({\n                            let log = self.ai_sidebar.log.clone();\n                            Button::new(\"ai-sidebar-answer-only\")\n                                .ghost()\n                                .small()\n                                .icon(IconName::BookOpen)\n                                .label(\"只回答\")\n                                .tooltip(\"只回答，不改文档\")\n                                .selected(self.ai_sidebar.log.read(cx).answer_only)\n                                .on_click(move |_, _, cx| toggle_answer_only(&log, cx))\n                        }),\n                ),\n            ),\n    )",
+      "uses": [
+        "neo_ui::Button",
+        "neo_ui::PromptInput"
       ]
     },
     {

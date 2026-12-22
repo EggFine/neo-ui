@@ -377,9 +377,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and among all the choices, and a screen reader still says the name. An
   item given a `preview` as well draws the preview and not the icon. The
   gallery's Ribbon page has a sample.
+- `RibbonGalleryItem::tooltip(text)`: what a gallery tile's tooltip says,
+  where a longer text than the choice's name helps, such as which fonts a
+  theme uses. Without it the tooltip says the name. A screen reader still
+  says the name.
 
 ### Changed
 
+- Every `RibbonGallery` tile shows neo-ui's tooltip while the pointer rests
+  anywhere on it, over its preview or icon and over its name alike, in the
+  row and among all the choices: the choice's name, which a narrow tile may
+  cut short, or the text given with `RibbonGalleryItem::tooltip`. Before,
+  a tile had none of its own, and one an app hung on its preview showed
+  only over the preview.
 - The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
   and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
   say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),

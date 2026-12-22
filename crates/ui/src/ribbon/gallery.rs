@@ -31,6 +31,7 @@ pub struct RibbonGalleryItem {
     label: SharedString,
     preview: Option<Preview>,
     icon: Option<Icon>,
+    tooltip: Option<SharedString>,
 }
 
 impl RibbonGalleryItem {
@@ -40,6 +41,7 @@ impl RibbonGalleryItem {
             label: label.into(),
             preview: None,
             icon: None,
+            tooltip: None,
         }
     }
 
@@ -50,6 +52,15 @@ impl RibbonGalleryItem {
     /// [`preview`](Self::preview), the preview is drawn and the icon is not.
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
         self.icon = Some(icon.into());
+        self
+    }
+
+    /// What the tile's tooltip says while the pointer rests anywhere on it,
+    /// over its preview or icon and over its name alike, where a longer
+    /// text than the name helps, such as what a theme's fonts are. Without
+    /// it the tooltip says the label. A screen reader still says the label.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 
@@ -164,6 +175,9 @@ fn tile(
         .ghost()
         .xsmall()
         .accessibility_label(item.label.clone())
+        // On the whole tile, so that its name shows it as well as its
+        // picture: the name, which a narrow tile may cut short, or more.
+        .tooltip(item.tooltip.clone().unwrap_or_else(|| item.label.clone()))
         .selected(selected)
         .aria_selected(selected)
         .when(selected, |tile| tile.border_color(primary))

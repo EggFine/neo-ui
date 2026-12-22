@@ -1472,3 +1472,144 @@ async fn a_choice_picked_among_all_of_them_comes_into_the_row(cx: &mut TestAppCo
     })
     .expect("window is open");
 }
+
+// ----- A tile's tip -----------------------------------------------------------
+
+/// A gallery whose choices tell their tip: their name, or a longer text
+/// given for them, with an icon, a preview or neither, three to a row.
+struct Tips;
+
+const PUSH_TIP: &str = "推进：下一张从右边推进来";
+const FACET_TIP: &str = "平面：标题用等线 Light，正文用等线";
+
+impl Render for Tips {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let swatch =
+            |_: &mut Window, _: &mut gpui_kit::App| div().w(px(40.)).h(px(24.)).into_any_element();
+        div().size_full().p_4().child(
+            RibbonGallery::new("tips", "主题")
+                .visible(3)
+                .item(RibbonGalleryItem::new("fade", "淡出").icon(IconName::Blend))
+                .item(RibbonGalleryItem::new("office", "Office").preview(swatch))
+                .item(
+                    RibbonGalleryItem::new("facet", "平面")
+                        .preview(swatch)
+                        .tooltip(FACET_TIP),
+                )
+                .item(
+                    RibbonGalleryItem::new("push", "推进")
+                        .icon(IconName::ArrowRightToLine)
+                        .tooltip(PUSH_TIP),
+                )
+                .item(RibbonGalleryItem::new("plain", "正文")),
+        )
+    }
+}
+
+async fn open_tips(cx: &mut TestAppContext) -> AnyWindowHandle {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| Tips),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    window
+}
+
+/// Moves the pointer to `at` and lets it rest there longer than a tooltip
+/// waits.
+fn rest_pointer(at: gpui_kit::Point<Pixels>, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    gpui_kit::VisualTestContext::from_window(window, cx).simulate_mouse_move(
+        at,
+        None,
+        gpui_kit::Modifiers::none(),
+    );
+    settle(window, cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1200));
+    settle(window, cx);
+}
+
+/// The tooltip shown while the pointer rests on the name of `tile`, under
+/// its icon or its preview, if any.
+fn tip_over_name(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> Option<String> {
+    // Away first, so that no other tile's tip is still showing.
+    rest_pointer(gpui_kit::point(px(880.), px(480.)), window, cx);
+    let shown = cx
+        .update_window(window, |_, window, _| {
+            window.try_find("neo-tooltip").is_some()
+        })
+        .expect("window is open");
+    assert!(!shown, "no tip with the pointer away");
+    let name = gpui_kit::VisualTestContext::from_window(window, cx)
+        .debug_bounds(format!("{tile}-label").leak())
+        .unwrap_or_else(|| panic!("{tile} draws its name"));
+    rest_pointer(name.center(), window, cx);
+    cx.update_window(window, |_, window, _| {
+        window.try_find("neo-tooltip").map(|note| {
+            assert_eq!(note.role(), Some(gpui_kit::Role::Tooltip), "neo-ui's own");
+            note.label().unwrap_or_default().to_owned()
+        })
+    })
+    .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn a_tile_shows_its_tip_over_its_name_too(cx: &mut TestAppContext) {
+    let window = open_tips(cx).await;
+    // In the row: an icon's tile and a preview's, by their names, and a
+    // preview's with a longer text.
+    assert_eq!(
+        tip_over_name("tips-fade", window, cx).as_deref(),
+        Some("淡出")
+    );
+    assert_eq!(
+        tip_over_name("tips-office", window, cx).as_deref(),
+        Some("Office")
+    );
+    assert_eq!(
+        tip_over_name("tips-facet", window, cx).as_deref(),
+        Some(FACET_TIP)
+    );
+    // A screen reader still says the name, not the tip.
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("tips-facet").label(), Some("平面"));
+    })
+    .expect("window is open");
+
+    // Among all of them, under "more".
+    cx.update_window(window, |_, window, cx| window.click("tips-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    assert_eq!(
+        tip_over_name("tips-all-push", window, cx).as_deref(),
+        Some(PUSH_TIP)
+    );
+    assert_eq!(
+        tip_over_name("tips-all-office", window, cx).as_deref(),
+        Some("Office")
+    );
+    assert_eq!(
+        tip_over_name("tips-all-plain", window, cx).as_deref(),
+        Some("正文")
+    );
+}

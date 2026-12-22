@@ -14,6 +14,6 @@ mod swatches;
 #[cfg(test)]
 mod tests;
 
-pub use menu::{ColourMenu, theme_shades};
+pub use menu::{ColourMenu, ColourPick, ColourSource, theme_shades};
 pub use picker::{AlphaPicked, ColourPicked, ColourPicker};
 pub use swatches::ColourSwatches;

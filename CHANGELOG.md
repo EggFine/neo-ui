@@ -372,6 +372,21 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   without one has no tooltip and no description, as before; `description`
   before any choice is added does nothing. The gallery's Segmented page
   shows one.
+- `ColourSource` and `ColourPick`, what `ColourMenu::on_pick` is told now
+  (see Changed), and `ColourMenu::selected_from(Option<ColourSource>)`:
+  which swatch or row is the colour there is, so that only that one is
+  ringed or checked, where `selected(colour)` alone rings the colour
+  wherever it is shown, among the theme's colours, the standard ones and
+  those used lately at once. `ColourSource::Theme { column, row }` is
+  `rows[row][column]` of the rows given to `theme` (row 0 the theme's own
+  colours, rows 1 on their shades, as `theme_shades` makes them),
+  `Standard(place)` and `Recent(place)` the places in those rows, from 0;
+  `Automatic` and `NoColour` check their row; `More` is a colour that is
+  none of the swatches and marks none. Without it the menu goes by the
+  colour, as before; "More colors…" opens on the colour given, or else on
+  the one of the swatch said. `ColourPick::new(colour, from)` and
+  `with_alpha` make a pick for an app's own tests. The gallery's color menu
+  keeps where its fill was picked, and marks only that swatch.
 
 ### Changed
 
@@ -508,6 +523,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   the accent and the tone stay separate buttons that wrap. The page's
   layout is as before. The gallery's Segmented page shows the three side
   by side with which to use when.
+- **Breaking:** `ColourMenu::on_pick` is told a `&ColourPick` (`colour`,
+  `alpha` and `from`), where it was told the colour and how opaque it is:
+  `from`, a `ColourSource`, says where it was picked, so that an app that
+  saves documents keeps a theme colour as the theme's, to change with the
+  theme, and any other as the colour it is, though they may look the same
+  (in Office's default theme, Accent 4 and the standard orange are both
+  FFC000, and a standard orange picked was saved as the theme's); and
+  "Automatic" (`ColourSource::Automatic`) and "No color"
+  (`ColourSource::NoColour`), both a colour of `None`, are told apart. A
+  click, Enter and Space tell the same; OK in the picker behind "More
+  colors…" tells `More`, and a colour used lately `Recent(place)`. See
+  Migrating to 0.3.
 
 ### Removed
 
@@ -737,6 +764,7 @@ name follows "Migrating to 0.2", under 0.2.0, first.
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 | `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `ColourMenu::new(id).selected(colour).on_pick(\|colour, alpha, window, cx\| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed) | `.on_pick(\|pick: &ColourPick, window, cx\| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
 | `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |

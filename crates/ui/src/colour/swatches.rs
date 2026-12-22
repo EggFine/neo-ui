@@ -24,7 +24,15 @@ use crate::{Tooltip, keyboard_focus, ui_text};
 
 /// What a swatch is called, by its colour.
 pub(super) type Named = Rc<dyn Fn(Hex) -> SharedString>;
-type PickHandler = Rc<dyn Fn(Hex, &mut Window, &mut App)>;
+/// Told the place of the swatch picked, from 0, and its colour.
+type PickHandler = Rc<dyn Fn(usize, Hex, &mut Window, &mut App)>;
+
+/// Which swatch is chosen: the first with a colour, or the one at a place.
+#[derive(Clone, Copy)]
+enum Chosen {
+    Colour(Option<Hex>),
+    Place(Option<usize>),
+}
 
 /// A grid of colours, `columns` to a row, one of which may be chosen.
 ///
@@ -36,7 +44,7 @@ pub struct ColourSwatches {
     id: ElementId,
     colours: Vec<Hex>,
     columns: usize,
-    selected: Option<Hex>,
+    selected: Chosen,
     named: Option<Named>,
     said: Option<SharedString>,
     on_pick: Option<PickHandler>,
@@ -54,7 +62,7 @@ impl ColourSwatches {
             id: id.into(),
             colours: colours.into_iter().collect(),
             columns: columns.max(1),
-            selected: None,
+            selected: Chosen::Colour(None),
             named: None,
             said: None,
             on_pick: None,
@@ -65,7 +73,14 @@ impl ColourSwatches {
     /// The colour chosen, ringed and said to be checked, if it is one of
     /// these.
     pub fn selected(mut self, selected: Option<Hex>) -> Self {
-        self.selected = selected;
+        self.selected = Chosen::Colour(selected);
+        self
+    }
+
+    /// The swatch chosen, by its place: for a grid that may show a colour
+    /// twice, such as the theme's of a [`super::ColourMenu`].
+    pub(super) fn selected_place(mut self, place: Option<usize>) -> Self {
+        self.selected = Chosen::Place(place);
         self
     }
 
@@ -95,6 +110,18 @@ impl ColourSwatches {
 
     /// Called with the colour picked, by a click, Enter or Space.
     pub fn on_pick(mut self, handler: impl Fn(Hex, &mut Window, &mut App) + 'static) -> Self {
+        self.on_pick = Some(Rc::new(move |_, colour, window, cx| {
+            handler(colour, window, cx)
+        }));
+        self
+    }
+
+    /// Called with the place of the swatch picked and its colour, for what
+    /// holds the grid and says where a pick came from.
+    pub(super) fn on_pick_at(
+        mut self,
+        handler: impl Fn(usize, Hex, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_pick = Some(Rc::new(handler));
         self
     }
@@ -217,9 +244,11 @@ impl RenderOnce for ColourSwatches {
                 .map(|place| keyboard_focus(&swatch_id(&self.id, place), window, cx))
                 .collect(),
         };
-        let chosen = self
-            .selected
-            .and_then(|selected| self.colours.iter().position(|colour| *colour == selected));
+        let chosen = match self.selected {
+            Chosen::Colour(selected) => selected
+                .and_then(|selected| self.colours.iter().position(|colour| *colour == selected)),
+            Chosen::Place(place) => place.filter(|place| *place < count),
+        };
         let stop = focus
             .iter()
             .position(|(focus, _)| focus.is_focused(window))
@@ -274,7 +303,7 @@ impl RenderOnce for ColourSwatches {
                             }
                         })
                         .when_some(on_pick, |this, on_pick| {
-                            this.on_click(move |_, window, cx| on_pick(colour, window, cx))
+                            this.on_click(move |_, window, cx| on_pick(place, colour, window, cx))
                         })
                         .when(*ringed, |this| focus_ring(this, Ring::Outside, window, cx));
                     StatefulInteractiveElement::tooltip(swatch, move |window, cx| {

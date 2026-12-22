@@ -25,12 +25,22 @@ h_flex()
                     .none("无填充")
                     .more("更多颜色…")
                     .selected(self.fill)
+                    .selected_from(self.fill_from)
                     .on_pick({
                         let view = cx.weak_entity();
-                        move |colour, _, _, cx| {
+                        move |pick, _, cx| {
                             view.update(cx, |this, cx| {
-                                this.fill = colour;
-                                if let Some(colour) = colour {
+                                this.fill = pick.colour;
+                                // Where it was picked, so that only that
+                                // swatch is marked: a recent one or one from
+                                // the picker is the latest used now.
+                                this.fill_from = Some(match pick.from {
+                                    ColourSource::Recent(_) | ColourSource::More => {
+                                        ColourSource::Recent(0)
+                                    }
+                                    from => from,
+                                });
+                                if let Some(colour) = pick.colour {
                                     ColourMenu::remember(&mut this.fill_recent, colour);
                                 }
                                 this.fill_open = false;

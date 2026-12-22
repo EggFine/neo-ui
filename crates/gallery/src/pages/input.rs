@@ -14,7 +14,7 @@ use neo_ui::{
     Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch,
     ZoomControl,
 };
-use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
+use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;

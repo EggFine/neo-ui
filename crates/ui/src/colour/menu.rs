@@ -12,6 +12,11 @@
 //! that its button opens, keeps the colour, and closes the popover when
 //! told of a pick. Each part is one stop for Tab; the arrow keys move inside
 //! a part, and on from its edge to the next part, keeping to the column.
+//!
+//! A pick says where it came from ([`ColourSource`]), as a document needs
+//! to know: a theme colour is kept as the theme's and changes with it, any
+//! other as the colour it is, though they may look the same (Office's
+//! standard orange is its default theme's Accent 4, FFC000).
 
 use std::rc::Rc;
 
@@ -29,19 +34,75 @@ use super::swatches::{ColourSwatches, Named, swatch_id};
 use crate::focus::{Ring, focus_ring};
 use crate::{Button, Popover, keyboard_focus, ui_text};
 
-type PickHandler = Rc<dyn Fn(Option<Hex>, Option<f32>, &mut Window, &mut App)>;
+type PickHandler = Rc<dyn Fn(&ColourPick, &mut Window, &mut App)>;
 type Pressed = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// How many colours a row of the menu holds, and so how many lately used
 /// ones it keeps: Office's ten.
 const ROW: usize = 10;
 
+/// Where in a [`ColourMenu`] a colour was picked, or which of its swatches
+/// and rows is the colour there is ([`ColourMenu::selected_from`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ColourSource {
+    /// The row for the colour that follows the text and the theme
+    /// ("Automatic").
+    Automatic,
+    /// The row for no colour at all ("No color", "No Fill").
+    NoColour,
+    /// One of the theme's swatches: `rows[row][column]` of the rows given
+    /// to [`ColourMenu::theme`], so row 0 is the theme's own colours and
+    /// rows 1 on their shades, as [`theme_shades`] makes them.
+    Theme { column: usize, row: usize },
+    /// The standard colour at that place, from 0, of those given to
+    /// [`ColourMenu::standard`].
+    Standard(usize),
+    /// The colour used lately at that place, from 0 for the latest, of
+    /// those given to [`ColourMenu::recent`].
+    Recent(usize),
+    /// Any colour, from the picker behind "More colors…", on OK.
+    More,
+}
+
+/// What a [`ColourMenu`] tells its owner of a pick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ColourPick {
+    /// The colour picked: `None` from "Automatic" and from "No color".
+    pub colour: Option<Hex>,
+    /// How opaque it is, when the menu [shows that](ColourMenu::alpha): a
+    /// swatch is wholly so, and a row has none.
+    pub alpha: Option<f32>,
+    /// Where it was picked.
+    pub from: ColourSource,
+}
+
+impl ColourPick {
+    /// `colour`, picked from `from`, with no opacity: a pick as the menu
+    /// tells it, for an app's own tests or its own way to the same thing.
+    pub fn new(colour: Option<Hex>, from: ColourSource) -> Self {
+        Self {
+            colour,
+            alpha: None,
+            from,
+        }
+    }
+
+    /// The pick with how opaque it is, from 0 to 1.
+    pub fn with_alpha(mut self, alpha: f32) -> Self {
+        self.alpha = Some(alpha);
+        self
+    }
+}
+
 /// The panel of an Office colour button: parts given by its owner, in this
 /// order, each left out until given.
 ///
-/// [`ColourMenu::on_pick`] is told the colour picked, or `None` for
-/// "Automatic" and for "No color", and how opaque it is when the menu
-/// [shows that](ColourMenu::alpha) (a swatch is wholly so).
+/// [`ColourMenu::on_pick`] is told a [`ColourPick`]: the colour picked, or
+/// `None` for "Automatic" and for "No color", how opaque it is when the
+/// menu [shows that](ColourMenu::alpha) (a swatch is wholly so), and where
+/// it was picked.
 #[derive(IntoElement)]
 pub struct ColourMenu {
     id: ElementId,
@@ -51,6 +112,7 @@ pub struct ColourMenu {
     standard: Vec<Hex>,
     recent: Vec<Hex>,
     selected: Option<Hex>,
+    selected_from: Option<ColourSource>,
     alpha: bool,
     more: Option<SharedString>,
     named: Option<Named>,
@@ -68,6 +130,7 @@ impl ColourMenu {
             standard: Vec::new(),
             recent: Vec::new(),
             selected: None,
+            selected_from: None,
             alpha: false,
             more: None,
             named: None,
@@ -77,14 +140,15 @@ impl ColourMenu {
     }
 
     /// A row at the top for the colour that follows the text and the
-    /// theme ("Automatic"), picked as `None`.
+    /// theme ("Automatic"), picked as `None` from
+    /// [`ColourSource::Automatic`].
     pub fn automatic(mut self, label: impl Into<SharedString>) -> Self {
         self.automatic = Some(label.into());
         self
     }
 
     /// A row after the swatches for no colour at all ("No Fill"), picked as
-    /// `None`.
+    /// `None` from [`ColourSource::NoColour`].
     pub fn none(mut self, label: impl Into<SharedString>) -> Self {
         self.none = Some(label.into());
         self
@@ -110,10 +174,23 @@ impl ColourMenu {
         self
     }
 
-    /// The colour there is, ringed wherever it is shown; `None` marks
-    /// "Automatic", or else "No color".
+    /// The colour there is, ringed wherever it is shown, unless
+    /// [`ColourMenu::selected_from`] says which one it is; `None` marks
+    /// "Automatic", or else "No color". "More colors…" opens on it.
     pub fn selected(mut self, selected: Option<Hex>) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// Which swatch or row is the colour there is: only that one is ringed
+    /// or checked, where a colour shown in more than one place (a standard
+    /// colour that is also the theme's, or one used lately) would ring them
+    /// all. A colour of the app's own that is none of the swatches is
+    /// [`ColourSource::More`], which marks none. `None`, as until it is
+    /// given, goes by [`ColourMenu::selected`]'s colour. "More colors…"
+    /// opens on the colour given to `selected`, or else on this one's.
+    pub fn selected_from(mut self, from: Option<ColourSource>) -> Self {
+        self.selected_from = from;
         self
     }
 
@@ -144,12 +221,13 @@ impl ColourMenu {
         self
     }
 
-    /// Called with the colour picked (`None` for "Automatic" and "No
-    /// Colour") and, when the menu [shows it](ColourMenu::alpha), how
-    /// opaque.
+    /// Called with each pick, by a click, Enter or Space, or OK in the
+    /// picker behind "More colors…": the colour (`None` for "Automatic" and
+    /// "No color"), how opaque when the menu [shows it](ColourMenu::alpha),
+    /// and where it was picked.
     pub fn on_pick(
         mut self,
-        handler: impl Fn(Option<Hex>, Option<f32>, &mut Window, &mut App) + 'static,
+        handler: impl Fn(&ColourPick, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_pick = Some(Rc::new(handler));
         self
@@ -376,6 +454,19 @@ fn heading(text: SharedString, muted: Hsla) -> Div {
         .child(text)
 }
 
+/// A part of the menu with swatches.
+struct Swatches {
+    /// The part's name, in its id.
+    name: &'static str,
+    /// The text of its heading.
+    title: &'static str,
+    /// How many to a row.
+    columns: usize,
+    colours: Vec<Hex>,
+    /// Where each colour is from.
+    sources: Vec<ColourSource>,
+}
+
 /// What the picker behind "More colors…" keeps: the picker, and whether
 /// its popover is open.
 struct More {
@@ -389,23 +480,81 @@ impl ColourMenu {
         (self.id.clone(), name).into()
     }
 
+    /// The parts with swatches, in order.
+    fn swatches(&self) -> [Swatches; 3] {
+        let theme = self.theme.iter().enumerate().flat_map(|(row, colours)| {
+            colours
+                .iter()
+                .enumerate()
+                .map(move |(column, &colour)| (colour, ColourSource::Theme { column, row }))
+        });
+        let (colours, sources) = theme.unzip();
+        let theme = Swatches {
+            name: "theme",
+            title: "colour.theme",
+            columns: self.theme.first().map_or(ROW, Vec::len).max(1),
+            colours,
+            sources,
+        };
+        let in_rows = |name, title, colours: &[Hex], from: fn(usize) -> ColourSource| Swatches {
+            name,
+            title,
+            columns: ROW,
+            colours: colours.to_vec(),
+            sources: (0..colours.len()).map(from).collect(),
+        };
+        [
+            theme,
+            in_rows(
+                "standard",
+                "colour.standard",
+                &self.standard,
+                ColourSource::Standard,
+            ),
+            in_rows(
+                "recent",
+                "colour.recent",
+                &self.recent,
+                ColourSource::Recent,
+            ),
+        ]
+    }
+
+    /// The colour there is: the one given, or else the one of the swatch
+    /// said to be it.
+    fn current(&self) -> Option<Hex> {
+        self.selected.or_else(|| {
+            let from = self.selected_from?;
+            self.swatches().into_iter().find_map(|part| {
+                let place = part.sources.iter().position(|source| *source == from)?;
+                part.colours.get(place).copied()
+            })
+        })
+    }
+
     fn pick(
         on_pick: &Option<PickHandler>,
         alpha: bool,
-    ) -> impl Fn(Hex, &mut Window, &mut App) + use<> {
+        sources: Rc<[ColourSource]>,
+    ) -> impl Fn(usize, Hex, &mut Window, &mut App) + use<> {
         let on_pick = on_pick.clone();
-        move |colour, window, cx| {
-            if let Some(on_pick) = &on_pick {
-                on_pick(Some(colour), alpha.then_some(1.), window, cx);
+        move |place, colour, window, cx| {
+            if let (Some(on_pick), Some(&from)) = (&on_pick, sources.get(place)) {
+                let pick = ColourPick {
+                    colour: Some(colour),
+                    alpha: alpha.then_some(1.),
+                    from,
+                };
+                on_pick(&pick, window, cx);
             }
         }
     }
 
-    fn cleared(on_pick: &Option<PickHandler>) -> Pressed {
+    fn cleared(on_pick: &Option<PickHandler>, from: ColourSource) -> Pressed {
         let on_pick = on_pick.clone();
         Rc::new(move |window, cx| {
             if let Some(on_pick) = &on_pick {
-                on_pick(None, None, window, cx);
+                on_pick(&ColourPick::new(None, from), window, cx);
             }
         })
     }
@@ -418,7 +567,8 @@ impl ColourMenu {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let start = self.selected.unwrap_or(Hex::new(0, 0, 0));
+        let selected = self.current();
+        let start = selected.unwrap_or(Hex::new(0, 0, 0));
         let alpha = self.alpha;
         let more = window.use_keyed_state(self.part("more-state"), cx, |window, cx| {
             let picker = cx.new(|cx| {
@@ -434,7 +584,6 @@ impl ColourMenu {
             let more = more.read(cx);
             (more.picker.clone(), more.open)
         };
-        let selected = self.selected;
         let set_open = {
             let more = more.clone();
             move |open: bool, window: &mut Window, cx: &mut App| {
@@ -468,7 +617,12 @@ impl ColourMenu {
                 };
                 set_open(false, window, cx);
                 if let Some(on_pick) = &on_pick {
-                    on_pick(Some(colour), alpha, window, cx);
+                    let pick = ColourPick {
+                        colour: Some(colour),
+                        alpha,
+                        from: ColourSource::More,
+                    };
+                    on_pick(&pick, window, cx);
                 }
             }
         };
@@ -520,7 +674,18 @@ impl RenderOnce for ColourMenu {
         let (muted, edge) = (theme.muted_foreground, theme.foreground.opacity(0.15));
         let on_pick = self.on_pick.clone();
         let named = self.named.clone();
-        let cleared = self.selected.is_none();
+        // Which row is checked: the one said, or else "Automatic" for no
+        // colour, or "No color" where there is no "Automatic".
+        let (automatic, no_colour) = match self.selected_from {
+            Some(from) => (
+                from == ColourSource::Automatic,
+                from == ColourSource::NoColour,
+            ),
+            None => {
+                let cleared = self.selected.is_none();
+                (cleared, cleared && self.automatic.is_none())
+            }
+        };
         let mut stops: Vec<Stop> = Vec::new();
         let mut parts: Vec<AnyElement> = Vec::new();
 
@@ -529,19 +694,19 @@ impl RenderOnce for ColourMenu {
             let focus = keyboard_focus(&id, window, cx).0;
             stops.push(Stop::Row(focus.clone()));
             let mut row = MenuRow::new(id, focus, label, automatic_mark(edge));
-            row.chosen = Some(cleared);
-            row.on_click = Some(Self::cleared(&on_pick));
+            row.chosen = Some(automatic);
+            row.on_click = Some(Self::cleared(&on_pick, ColourSource::Automatic));
             parts.push(row.into_any_element());
         }
 
-        let theme_colours: Vec<Hex> = self.theme.iter().flatten().copied().collect();
-        let theme_columns = self.theme.first().map_or(ROW, Vec::len).max(1);
-        let sections = [
-            ("theme", "colour.theme", theme_colours, theme_columns),
-            ("standard", "colour.standard", self.standard.clone(), ROW),
-            ("recent", "colour.recent", self.recent.clone(), ROW),
-        ];
-        for (name, title, colours, columns) in sections {
+        for part in self.swatches() {
+            let Swatches {
+                name,
+                title,
+                columns,
+                colours,
+                sources,
+            } = part;
             if colours.is_empty() {
                 continue;
             }
@@ -552,13 +717,20 @@ impl RenderOnce for ColourMenu {
             stops.push(Stop::Grid(handles.clone(), columns));
             let title = ui_text!(title);
             parts.push(heading(title.clone(), muted).into_any_element());
+            let swatches = ColourSwatches::new(id, colours, columns);
+            // Only the swatch said to be the colour there is, if one is.
+            let swatches = match self.selected_from {
+                Some(from) => {
+                    swatches.selected_place(sources.iter().position(|source| *source == from))
+                }
+                None => swatches.selected(self.selected),
+            };
             parts.push(
-                ColourSwatches::new(id, colours, columns)
-                    .selected(self.selected)
+                swatches
                     .named_by(named.clone())
                     .focus_handles(handles)
                     .accessibility_label(title)
-                    .on_pick(Self::pick(&on_pick, self.alpha))
+                    .on_pick_at(Self::pick(&on_pick, self.alpha, sources.into()))
                     .into_any_element(),
             );
         }
@@ -568,8 +740,8 @@ impl RenderOnce for ColourMenu {
             let focus = keyboard_focus(&id, window, cx).0;
             stops.push(Stop::Row(focus.clone()));
             let mut row = MenuRow::new(id, focus, label, icon_mark(IconName::Ban, Some(muted)));
-            row.chosen = Some(cleared && self.automatic.is_none());
-            row.on_click = Some(Self::cleared(&on_pick));
+            row.chosen = Some(no_colour);
+            row.on_click = Some(Self::cleared(&on_pick, ColourSource::NoColour));
             parts.push(row.into_any_element());
         }
 

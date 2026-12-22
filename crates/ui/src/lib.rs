@@ -99,7 +99,8 @@ pub use chat::{
 pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
 pub use colour::{
-    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades,
+    AlphaPicked, ColourMenu, ColourPick, ColourPicked, ColourPicker, ColourSource, ColourSwatches,
+    theme_shades,
 };
 pub use confirm::Confirm;
 pub use copy::{Copied, CopyButton};

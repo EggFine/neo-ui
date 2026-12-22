@@ -259,7 +259,7 @@ impl Page {
             Page::Slider => "use neo_ui::Slider;",
             Page::Zoom => "use neo_ui::ZoomControl;",
             Page::Colour => {
-                "use neo_ui::{\n    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches,\n    theme_shades,\n};"
+                "use neo_ui::{\n    AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSource, ColourSwatches,\n    theme_shades,\n};"
             }
             Page::Input => {
                 "use neo_ui::{Input, Textarea};\nuse gpui_kit::base::input::{InputState, TextareaState};"

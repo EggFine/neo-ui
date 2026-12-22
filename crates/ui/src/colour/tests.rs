@@ -13,7 +13,10 @@ use gpui_kit::{
 };
 use neo_look::{Hex, Look, Mode, Motion, standard_colours, theme_colours};
 
-use super::{AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades};
+use super::{
+    AlphaPicked, ColourMenu, ColourPick, ColourPicked, ColourPicker, ColourSource, ColourSwatches,
+    theme_shades,
+};
 
 /// A picker with its opacity, a grid of twelve swatches in rows of five and
 /// a colour menu, kept here as an owner keeps them.
@@ -22,8 +25,9 @@ struct Harness {
     picked: Vec<Hex>,
     alphas: Vec<f32>,
     swatch: Option<Hex>,
-    menu_picks: Vec<(Option<Hex>, Option<f32>)>,
+    menu_picks: Vec<ColourPick>,
     menu_selected: Option<Hex>,
+    menu_selected_from: Option<ColourSource>,
     menu_alpha: bool,
     recent: Vec<Hex>,
     _subscriptions: Vec<Subscription>,
@@ -58,6 +62,7 @@ impl Harness {
             swatch: Some(twelve()[7]),
             menu_picks: Vec::new(),
             menu_selected: Some(standard_colours()[1]),
+            menu_selected_from: None,
             menu_alpha: false,
             recent: Vec::new(),
             _subscriptions: subscriptions,
@@ -95,13 +100,14 @@ impl Render for Harness {
                     .none("无填充")
                     .more("其他颜色…")
                     .selected(self.menu_selected)
+                    .selected_from(self.menu_selected_from)
                     .alpha(self.menu_alpha)
-                    .on_pick(move |colour, alpha, _, cx| {
+                    .on_pick(move |pick, _, cx| {
                         on_menu
                             .update(cx, |this, cx| {
-                                this.menu_picks.push((colour, alpha));
-                                this.menu_selected = colour;
-                                if let Some(colour) = colour {
+                                this.menu_picks.push(*pick);
+                                this.menu_selected = pick.colour;
+                                if let Some(colour) = pick.colour {
                                     ColourMenu::remember(&mut this.recent, colour);
                                 }
                                 cx.notify();
@@ -222,6 +228,45 @@ fn menu_swatch(part: &'static str, place: usize) -> ElementId {
         SharedString::from(format!("swatch-{place}")),
     )
         .into()
+}
+
+/// The colours and opacities the menu has told of, in order.
+fn menu_colours(
+    harness: &Entity<Harness>,
+    cx: &mut TestAppContext,
+) -> Vec<(Option<Hex>, Option<f32>)> {
+    cx.update(|cx| {
+        let picks = &harness.read(cx).menu_picks;
+        picks.iter().map(|pick| (pick.colour, pick.alpha)).collect()
+    })
+}
+
+/// Where the picks the menu has told of came from, in order.
+fn menu_sources(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<ColourSource> {
+    cx.update(|cx| {
+        let picks = &harness.read(cx).menu_picks;
+        picks.iter().map(|pick| pick.from).collect()
+    })
+}
+
+/// Whether the swatches and rows of the menu say they are what there is:
+/// the theme's swatch at `theme`, the standard one at `standard`, then
+/// "Automatic" and "No color".
+fn menu_marks(
+    theme: usize,
+    standard: usize,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> [Option<bool>; 4] {
+    cx.update_window(window, |_, window, _| {
+        [
+            window.find(menu_swatch("theme", theme)).selected(),
+            window.find(menu_swatch("standard", standard)).selected(),
+            window.find(menu_part("automatic")).checked(),
+            window.find(menu_part("none")).checked(),
+        ]
+    })
+    .expect("window is open")
 }
 
 #[gpui_kit::test]
@@ -464,7 +509,7 @@ async fn the_menu_picks_a_swatch_or_none_and_keeps_the_latest(cx: &mut TestAppCo
     let blue = standard_colours()[7];
     let shade = theme_shades(&theme_colours())[1][4];
     assert_eq!(
-        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        menu_colours(&harness, cx),
         [(Some(blue), None), (Some(shade), None), (None, None)]
     );
     cx.update_window(window, |_, window, _| {
@@ -505,7 +550,7 @@ async fn the_menu_picks_a_swatch_or_none_and_keeps_the_latest(cx: &mut TestAppCo
     click(menu_swatch("standard", 3), window, cx);
     click(menu_part("none"), window, cx);
     assert_eq!(
-        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        menu_colours(&harness, cx),
         [(Some(standard_colours()[3]), Some(1.)), (None, None)]
     );
 }
@@ -572,9 +617,190 @@ async fn more_colours_opens_a_picker_whose_ok_picks(cx: &mut TestAppContext) {
     click(menu_part("more"), window, cx);
     click(menu_part("more-apply"), window, cx);
     assert_eq!(
-        cx.update(|cx| harness.read(cx).menu_picks.clone()),
+        menu_colours(&harness, cx),
         [(Some(standard_colours()[1]), Some(1.))]
     );
+}
+
+/// Office's standard orange and its default theme's Accent 4.
+const ORANGE: Hex = Hex::new(0xff, 0xc0, 0x00);
+
+/// The standard orange and the theme's Accent 4 are both FFC000: a pick
+/// says which it was, from the pointer and from the keys alike.
+#[gpui_kit::test]
+async fn the_same_colour_from_the_theme_and_the_standard_row_says_which(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    assert_eq!(standard_colours()[2], ORANGE);
+    assert_eq!(theme_colours()[7], ORANGE);
+    let accent_4 = ColourSource::Theme { column: 7, row: 0 };
+
+    click(menu_swatch("standard", 2), window, cx);
+    click(menu_swatch("theme", 7), window, cx);
+    assert_eq!(menu_colours(&harness, cx), [(Some(ORANGE), None); 2]);
+    assert_eq!(
+        menu_sources(&harness, cx),
+        [ColourSource::Standard(2), accent_4]
+    );
+
+    // The keys: Tab enters the standard row on the colour there is.
+    cx.update(|cx| {
+        harness.update(cx, |this, cx| {
+            this.menu_picks.clear();
+            this.menu_selected = Some(standard_colours()[1]);
+            cx.notify();
+        })
+    });
+    settle(window, cx);
+    tab_to(window, cx, |window| {
+        is_focused(window, menu_swatch("standard", 1))
+    });
+    press("right enter", window, cx);
+    assert!(focused(menu_swatch("standard", 2), window, cx));
+    // Up to the theme's first row, then along it to Accent 4.
+    press(
+        "up up up up up up right right right right right space",
+        window,
+        cx,
+    );
+    assert!(focused(menu_swatch("theme", 7), window, cx));
+    // And a shade under it: 80% lighter, row 1.
+    press("down enter", window, cx);
+    assert_eq!(
+        menu_sources(&harness, cx),
+        [
+            ColourSource::Standard(2),
+            accent_4,
+            ColourSource::Theme { column: 7, row: 1 },
+        ]
+    );
+    let lighter = theme_shades(&theme_colours())[1][7];
+    assert_eq!(
+        menu_colours(&harness, cx),
+        [
+            (Some(ORANGE), None),
+            (Some(ORANGE), None),
+            (Some(lighter), None)
+        ]
+    );
+}
+
+#[gpui_kit::test]
+async fn automatic_no_colour_recent_and_more_say_so(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    click(menu_part("automatic"), window, cx);
+    click(menu_part("none"), window, cx);
+    assert_eq!(menu_colours(&harness, cx), [(None, None); 2]);
+    assert_eq!(
+        menu_sources(&harness, cx),
+        [ColourSource::Automatic, ColourSource::NoColour]
+    );
+
+    // Two used lately: blue, then the latest, dark red.
+    click(menu_swatch("standard", 7), window, cx);
+    click(menu_swatch("standard", 0), window, cx);
+    cx.update(|cx| harness.update(cx, |this, _| this.menu_picks.clear()));
+    click(menu_swatch("recent", 1), window, cx);
+    tab_to(window, cx, |window| {
+        is_focused(window, menu_swatch("recent", 0))
+    });
+    press("right", window, cx);
+    assert!(focused(menu_swatch("recent", 1), window, cx));
+    press("enter", window, cx);
+    click(menu_part("more"), window, cx);
+    click(menu_part("more-apply"), window, cx);
+    let blue = standard_colours()[7];
+    let dark_red = standard_colours()[0];
+    assert_eq!(
+        menu_sources(&harness, cx),
+        [
+            ColourSource::Recent(1),
+            ColourSource::Recent(1),
+            ColourSource::More,
+        ]
+    );
+    // Blue came first again, so dark red was the second the next time.
+    assert_eq!(
+        menu_colours(&harness, cx),
+        [
+            (Some(blue), None),
+            (Some(dark_red), None),
+            (Some(dark_red), None)
+        ]
+    );
+}
+
+/// `selected` alone rings a colour wherever it is shown; with
+/// `selected_from` only the swatch or row said is marked.
+#[gpui_kit::test]
+async fn selected_from_marks_only_the_swatch_said(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, harness) = open(cx).await;
+    let select = |colour: Option<Hex>, from: Option<ColourSource>, cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            harness.update(cx, |this, cx| {
+                this.menu_selected = colour;
+                this.menu_selected_from = from;
+                cx.notify();
+            })
+        });
+        settle(window, cx);
+    };
+    // By the colour, as before: both oranges.
+    select(Some(ORANGE), None, cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(true), Some(true), Some(false), Some(false)]
+    );
+    select(Some(ORANGE), Some(ColourSource::Standard(2)), cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(false), Some(true), Some(false), Some(false)]
+    );
+    let accent_4 = ColourSource::Theme { column: 7, row: 0 };
+    select(Some(ORANGE), Some(accent_4), cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(true), Some(false), Some(false), Some(false)]
+    );
+    // A colour of the app's own that is none of the swatches.
+    select(Some(ORANGE), Some(ColourSource::More), cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(false), Some(false), Some(false), Some(false)]
+    );
+    // No colour: "Automatic" or "No color", whichever is said.
+    select(None, None, cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(false), Some(false), Some(true), Some(false)]
+    );
+    select(None, Some(ColourSource::NoColour), cx);
+    assert_eq!(
+        menu_marks(7, 2, window, cx),
+        [Some(false), Some(false), Some(false), Some(true)]
+    );
+    // A colour twice in the theme's own grid: black 50% lighter and white
+    // 50% darker are both 808080.
+    let shades = theme_shades(&theme_colours());
+    assert_eq!(shades[1][1], shades[5][0]);
+    select(Some(shades[5][0]), None, cx);
+    assert_eq!(menu_marks(11, 0, window, cx)[0], Some(true));
+    select(
+        Some(shades[5][0]),
+        Some(ColourSource::Theme { column: 0, row: 5 }),
+        cx,
+    );
+    assert_eq!(menu_marks(11, 0, window, cx)[0], Some(false));
+    assert_eq!(menu_marks(50, 0, window, cx)[0], Some(true));
+
+    // With only the place, "More colors…" opens on its colour.
+    select(None, Some(ColourSource::Standard(2)), cx);
+    assert_eq!(menu_marks(7, 2, window, cx)[..2], [Some(false), Some(true)]);
+    click(menu_part("more"), window, cx);
+    click(menu_part("more-apply"), window, cx);
+    assert_eq!(menu_colours(&harness, cx), [(Some(ORANGE), None)]);
 }
 
 #[gpui_kit::test]

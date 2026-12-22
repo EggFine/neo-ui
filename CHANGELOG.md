@@ -82,6 +82,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A field with the focus (`Input`, `Textarea`, `SearchField`, `Select`,
+  `ComboBox` and the fields built on them, such as a `DataGrid`'s name box,
+  and the title bar's search) showed two edges: its border turned the
+  accent, and the kit's focus ring, a band of the accent at half strength,
+  went round it outside. It now shows one: its border turns the accent and
+  is 2 px thick (`neo_look::FOCUS_EDGE`, new), drawn inward so that the
+  text does not move, fading in and out with the border, whether the mouse
+  or the keyboard put the focus there. The edge reads at 3:1 or more on the
+  page, a card and a popover in every look; a border the app coloured,
+  such as a field's error, keeps its colour. Buttons, switches and the
+  other controls without a border of their own keep their ring.
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

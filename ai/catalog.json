@@ -3492,6 +3492,17 @@
       ]
     },
     {
+      "name": "FOCUS_EDGE",
+      "path": "neo_look::FOCUS_EDGE",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) do.",
+      "signature": "pub const FOCUS_EDGE: Pixels",
+      "value": "px(2.)"
+    },
+    {
       "name": "FORMULA_BAR_LINES",
       "path": "neo_look::FORMULA_BAR_LINES",
       "crate": "neo_look",
@@ -27119,6 +27130,14 @@
       "summary": ""
     },
     {
+      "name": "FOCUS_EDGE",
+      "path": "neo_look::FOCUS_EDGE",
+      "group": "limits",
+      "ty": "Pixels",
+      "value": "px(2.)",
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) do."
+    },
+    {
       "name": "FORMULA_BAR_LINES",
       "path": "neo_look::FORMULA_BAR_LINES",
       "group": "limits",
@@ -27226,7 +27245,7 @@
     },
     {
       "name": "primary",
-      "uses": 39
+      "uses": 42
     },
     {
       "name": "border",
@@ -27234,11 +27253,11 @@
     },
     {
       "name": "danger",
-      "uses": 23
+      "uses": 25
     },
     {
       "name": "background",
-      "uses": 20
+      "uses": 21
     },
     {
       "name": "input",
@@ -27261,15 +27280,15 @@
       "uses": 6
     },
     {
+      "name": "popover",
+      "uses": 5
+    },
+    {
       "name": "sidebar",
       "uses": 5
     },
     {
       "name": "danger_foreground",
-      "uses": 4
-    },
-    {
-      "name": "popover",
       "uses": 4
     },
     {

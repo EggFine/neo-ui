@@ -62,6 +62,12 @@ pub const CONTROL_LG: Rems = Rems(2.5);
 /// ribbon group stacks its small buttons.
 pub const CONTROL_2XS: Rems = Rems(1.5);
 
+/// How thick the edge of a field (a text field, a search field, a select) is
+/// while it has the focus: its border turns the accent and grows inward to
+/// this, so that nothing inside it moves. A field wears no ring outside its
+/// edge; controls without a border of their own (buttons, switches) do.
+pub const FOCUS_EDGE: Pixels = px(2.);
+
 /// A ribbon, the band of commands across the top of a document window: its
 /// row of tabs; one row of a group's small controls (a `2xs` control's
 /// height); a group's body, three such rows high, which a large button

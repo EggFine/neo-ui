@@ -1,5 +1,4 @@
 v_flex()
-    .w(rems(24.))
     .gap_3()
     .child(
         SearchField::new(&self.query)

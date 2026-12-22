@@ -22,7 +22,7 @@ use neo_ui::settings::nav_row;
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
     RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
-    Tooltip, primary_shortcut, reveal_should_run,
+    Tooltip, kbd, primary_shortcut, reveal_should_run,
 };
 use neo_ui::{ThumbnailAxis, ThumbnailEvent, ThumbnailList};
 
@@ -154,6 +154,11 @@ pub struct Gallery {
 impl Gallery {
     pub fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(ui_text!("nav.search")));
+        // The window's keys (Ctrl+K above all) are the gallery's from the
+        // start, and again whenever the focus is lost, as when Escape leaves
+        // the search: they reach it only with the focus inside it.
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
         let picked = Hex::new(0x3d, 0xd5, 0xff);
         let picker = cx.new(|cx| ColourPicker::new(picked, window, cx));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("你的名字"));
@@ -182,6 +187,7 @@ impl Gallery {
                 this.picked = *hex;
                 cx.notify();
             }),
+            cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
         ];
 
         subscriptions.push(cx.subscribe(
@@ -222,7 +228,7 @@ impl Gallery {
             search,
             nav_scroll: SmoothScroll::new(),
             page_scroll: SmoothScroll::new(),
-            focus: cx.focus_handle(),
+            focus,
             clicks: 0,
             wifi: true,
             airplane: false,
@@ -457,22 +463,39 @@ impl Gallery {
         cx.refresh_windows();
     }
 
+    /// Puts the focus in the sidebar's search, opening the sidebar first
+    /// when it is folded to a rail: what the platform's Ctrl+K (⌘K on a
+    /// Mac) and the rail's magnifier do.
+    pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sidebar_folded {
+            self.sidebar_folded = false;
+            cx.notify();
+        }
+        self.search.update(cx, |state, cx| state.focus(window, cx));
+    }
+
+    /// The keys that put the focus in the search, as the platform writes
+    /// them.
+    fn search_keys(cx: &App) -> &'static str {
+        if cx.platform_info().is_mac() {
+            "⌘K"
+        } else {
+            "Ctrl K"
+        }
+    }
+
     fn render_title_bar(&self, cx: &mut Context<Self>) -> Titlebar {
         let fold = cx.weak_entity();
         let back = cx.weak_entity();
         let forward = cx.weak_entity();
-        let search = self.search.clone();
         let flip = cx.weak_entity();
         Titlebar::new(
             ui_text!("app.name"),
             img(app_icon()).size(rems(1.5)).flex_shrink_0(),
         )
-        .search_placeholder(ui_text!("nav.search"))
-        .shortcut_hint(if cx.platform_info().is_mac() {
-            "⌘K"
-        } else {
-            "Ctrl K"
-        })
+        // The sidebar's search is the gallery's one search: nothing in the
+        // middle of the bar, which is left to move the window by.
+        .center(div())
         .sidebar_folded(self.sidebar_folded)
         .history(TitlebarHistory::new(
             !self.back.is_empty(),
@@ -497,9 +520,6 @@ impl Gallery {
         })
         .on_forward(move |_, cx| {
             let _ = forward.update(cx, |this, cx| this.go_forward(cx));
-        })
-        .on_open_search(move |window, cx| {
-            search.update(cx, |state, cx| state.focus(window, cx));
         })
         .on_toggle_dark(move |origin: &RevealOrigin, window, cx| {
             let _ = flip.update(cx, |this, cx| this.flip_mode(*origin, window, cx));
@@ -562,7 +582,20 @@ impl Gallery {
 
     /// The sidebar folded to a rail: one icon a page, the groups apart.
     fn render_rail(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let mut body = v_flex().gap(px(1.)).pb_3();
+        let muted = cx.theme().muted_foreground;
+        let tip = SharedString::from(format!(
+            "{} ({})",
+            ui_text!("nav.search"),
+            Self::search_keys(cx)
+        ));
+        let search = nav_row("gallery-rail-search", false, window, cx)
+            .h(rems(2.125))
+            .mb_1()
+            .justify_center()
+            .child(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted))
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            .on_click(cx.listener(|this, _, window, cx| this.focus_search(window, cx)));
+        let mut body = v_flex().gap(px(1.)).pb_3().child(search);
         for (ix, group) in GROUPS.iter().enumerate() {
             if ix > 0 {
                 body = body.child(div().my_2().mx_2().h(px(1.)).bg(cx.theme().sidebar_border));
@@ -638,7 +671,11 @@ impl Gallery {
                 Input::new(&self.search)
                     .small()
                     .cleanable(true)
-                    .prefix(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted)),
+                    .prefix(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted))
+                    // The keys that come here, while there is nothing to clear.
+                    .when(query.is_empty(), |field| {
+                        field.suffix(kbd(Self::search_keys(cx), cx))
+                    }),
             )
             .child(
                 div()
@@ -771,7 +808,7 @@ impl Render for Gallery {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
-                this.search.update(cx, |state, cx| state.focus(window, cx));
+                this.focus_search(window, cx);
             }))
             .relative()
             .size_full()
@@ -786,4 +823,96 @@ fn options<const N: usize>(labels: [&'static str; N]) -> Rc<[SelectOption<Shared
         .into_iter()
         .map(|label| SelectOption::new(SharedString::from(label), label))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Focusable as _, TestAppContext, WindowBounds, WindowOptions, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Gallery, bind_keys};
+    use crate::nav::Page;
+
+    /// The platform's Ctrl+K (⌘K on a Mac) puts the focus in the sidebar's
+    /// search, the gallery's one search, and opens the sidebar first when
+    /// it is folded to a rail.
+    #[gpui_kit::test]
+    async fn ctrl_k_focuses_the_sidebar_search_opening_the_sidebar(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+            bind_keys(cx);
+        });
+        let (window, gallery) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(gpui_kit::Bounds::new(
+                            Default::default(),
+                            size(px(1280.), px(840.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| cx.new(|cx| Gallery::new(Page::Home, window, cx)),
+                )
+            })
+            .await
+            .expect("open the gallery");
+        let draw = |cx: &mut TestAppContext| {
+            for _ in 0..3 {
+                cx.update_window(window, |_, window, cx| {
+                    gpui_kit::base::test_support::begin_frame(window);
+                    window.render_frame(cx);
+                })
+                .expect("window is open");
+                cx.run_until_parked();
+            }
+        };
+        draw(cx);
+        let keys = cx.update(|cx| {
+            if cx.platform_info().is_mac() {
+                "cmd-k"
+            } else {
+                "ctrl-k"
+            }
+        });
+        let searching = |cx: &mut TestAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                gallery
+                    .read(cx)
+                    .search
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window)
+            })
+            .expect("window is open")
+        };
+        assert!(!searching(cx));
+
+        cx.update_window(window, |_, window, cx| window.press(keys, cx))
+            .expect("window is open");
+        draw(cx);
+        assert!(searching(cx), "the keys put the focus in the search");
+
+        // Folded to a rail, the sidebar opens for them.
+        cx.update_window(window, |_, window, cx| {
+            gallery.update(cx, |gallery, cx| {
+                gallery.sidebar_folded = true;
+                gallery.focus.focus(window, cx);
+                cx.notify();
+            })
+        })
+        .expect("window is open");
+        draw(cx);
+        assert!(!searching(cx));
+        cx.update_window(window, |_, window, cx| window.press(keys, cx))
+            .expect("window is open");
+        draw(cx);
+        assert!(!gallery.read_with(cx, |gallery, _| gallery.sidebar_folded));
+        assert!(searching(cx), "the search is open and has the focus");
+    }
 }

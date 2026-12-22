@@ -33,6 +33,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `THUMB_NUMBER` | `Rems` | `Rems(1.75)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
+| `GRID_BUTTON` | `Rems` | `Rems(0.9375)` | How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `CAPTION` | `Rems` | `Rems(0.8125)` | The small type size (the web interface's `--text-xs`): second lines and counts. |
 | `BODY` | `Rems` | `Rems(0.8824)` | The type size controls and labels are written in (`--text-sm`). |

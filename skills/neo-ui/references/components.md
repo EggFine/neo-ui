@@ -183,12 +183,13 @@ A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 colu
 - `neo_ui::grid::CellAlign` (enum) — How a cell's text lines up across it, as Excel's horizontal alignments.
 - `neo_ui::grid::CellBorders` (struct) — The lines along a cell's four sides. Where two cells share a side, the thicker line is drawn.
 - `neo_ui::grid::CellCommit` (struct) — What the user typed into a cell, to keep.
+- `neo_ui::grid::CellDecoration` (enum) — A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click…
 - `neo_ui::grid::CellEdit` (entity) — What is being typed into a cell, shared by a [`DataGrid`](super::DataGrid) and its [`FormulaBar`](super::FormulaBar): see the [module](self).
 - `neo_ui::grid::CellEditEvent` (enum) — What happened to the editing, for whoever shows it.
 - `neo_ui::grid::CellKind` (enum) — What kind of value a cell holds, which sets how it lines up when its look says [`CellAlign::General`]: text to the left, numbers to the right, logical values a…
 - `neo_ui::grid::CellLook` (struct) — How a cell looks. Sizes are logical pixels at 100% zoom; `None` takes the grid's default font, size and the paper's ink.
 - `neo_ui::grid::CellVAlign` (enum) — How a cell's text lines up down it.
-- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.
+- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.
 - `neo_ui::grid::CommitMove` (enum) — Where the active cell goes after a commit.
 - `neo_ui::grid::DATA_EDGE_WALK` (const) — How far the default [`GridDelegate::data_edge`] walks before it stops.
 - `neo_ui::grid::DataGrid` (entity) — A grid of cells; see the [module](self).
@@ -434,6 +435,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::Density` (enum) — How close the rows of a list are.
 - `neo_look::FAST` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
 - `neo_look::FORMULA_BAR_LINES` (const) — How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines.
+- `neo_look::GRID_BUTTON` (const) — How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom.
 - `neo_look::GRID_HEADER` (const) — How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom.
 - `neo_look::HEADING` (const) — The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it.
 - `neo_look::Hex` (struct) — A colour as its user picked or wrote it: `#rrggbb`.

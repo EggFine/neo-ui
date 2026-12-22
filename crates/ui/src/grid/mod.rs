@@ -21,6 +21,10 @@
 //! a merge, Shift+click extends, Ctrl+click adds a range, a drag selects
 //! and scrolls at the edges; the headers select whole columns and rows,
 //! the corner all; a drag on a header's edge resizes, a double click fits.
+//! A cell may carry a button ([`CellDecoration`], Excel's filter button on
+//! a header row): a click on it, or Alt+Down on the active cell, selects
+//! nothing and asks the owner to open its menu
+//! ([`GridEvent::CellButtonPressed`]).
 //! Where rows or columns are hidden, the headers show a double line, and a
 //! drag or a double click just past it opens the last of them.
 //! The wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.
@@ -55,6 +59,7 @@
 
 mod a11y;
 mod axis;
+mod buttons;
 mod cells;
 mod delegate;
 mod edit;
@@ -92,9 +97,9 @@ pub use edit::{CellEdit, CellEditEvent, EditMode, EditSurface};
 pub use formula_bar::FormulaBar;
 pub use selection::GridSelection;
 pub use types::{
-    BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign,
-    CellView, CommitMove, Direction, FormulaReference, GridCell, GridHit, GridPaper, GridRange,
-    a1_cell, a1_column, a1_range,
+    BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind,
+    CellLook, CellVAlign, CellView, CommitMove, Direction, FormulaReference, GridCell, GridHit,
+    GridPaper, GridRange, a1_cell, a1_column, a1_range,
 };
 
 use element::GridElement;
@@ -196,6 +201,15 @@ pub enum GridEvent {
     /// Nothing is asked of a grid that is only read, for a drag let go of
     /// where it changes nothing, or for one ended with Escape.
     FillRequested { from: GridRange, to: GridRange },
+    /// The button of a cell's [`CellDecoration`] was pressed, or Alt+Down
+    /// was pressed on the active cell that has one: open what it is for
+    /// (Excel's filter menu) under `bounds`, the button in the window. The
+    /// selection stays as it was; `cell` is the cell, or the top left of
+    /// the merge, that carries the button.
+    CellButtonPressed {
+        cell: GridCell,
+        bounds: Bounds<Pixels>,
+    },
 }
 
 /// What a sheet's grid looked like, to come back to: the selection and the
@@ -242,6 +256,8 @@ pub struct DataGrid<D: GridDelegate> {
     drag: Option<Drag>,
     /// Where the pointer takes the fill handle, as last drawn.
     fill_grab: Option<Bounds<Pixels>>,
+    /// The buttons of cells' decorations, as last drawn.
+    buttons: Vec<buttons::CellButton>,
     /// The pointer of a drag that left the view, and the task that scrolls
     /// towards it.
     pointer: Option<Point<Pixels>>,
@@ -312,6 +328,7 @@ impl<D: GridDelegate> DataGrid<D> {
             reveal: None,
             drag: None,
             fill_grab: None,
+            buttons: Vec::new(),
             pointer: None,
             auto_scroll: None,
             asked: 0,
@@ -514,9 +531,23 @@ impl<D: GridDelegate> DataGrid<D> {
         cx.notify();
     }
 
-    /// What the window point `at` is over, as the grid was last drawn.
+    /// What the window point `at` is over, as the grid was last drawn: a
+    /// cell's button before the cell.
     pub fn hit_test(&self, at: Point<Pixels>) -> Option<GridHit> {
-        self.geometry.hit(&self.rows, &self.cols, at)
+        match self.button_at(at) {
+            Some(cell) => Some(GridHit::CellButton(cell)),
+            None => self.geometry.hit(&self.rows, &self.cols, at),
+        }
+    }
+
+    /// Where the button of `cell`'s [`CellDecoration`] (or its merge's)
+    /// was last drawn, in the window; `None` when it has none in view.
+    pub fn cell_button_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>> {
+        let start = self.merges.at(cell).map_or(cell, |merge| merge.start);
+        self.buttons
+            .iter()
+            .find(|button| button.cell == start)
+            .map(|button| button.bounds)
     }
 
     /// Where `cell` (or the merge it is in) was last drawn, in the window;
@@ -606,6 +637,14 @@ impl<D: GridDelegate> DataGrid<D> {
         else {
             return;
         };
+        // Alt+Down is the grid's only on a cell with a button.
+        if command == Command::Dropdown {
+            if let Some((cell, bounds)) = self.active_button(window, cx) {
+                cx.stop_propagation();
+                self.press_button(cell, bounds, cx);
+            }
+            return;
+        }
         cx.stop_propagation();
         self.run(command, window, cx);
     }
@@ -642,6 +681,11 @@ impl<D: GridDelegate> DataGrid<D> {
             }
             Command::Edit => {
                 self.begin_edit(None, window, cx);
+            }
+            Command::Dropdown => {
+                if let Some((cell, bounds)) = self.active_button(window, cx) {
+                    self.press_button(cell, bounds, cx);
+                }
             }
             Command::ClearEdit => {
                 self.begin_edit(Some(SharedString::default()), window, cx);
@@ -750,6 +794,7 @@ impl<D: GridDelegate> Render for DataGrid<D> {
         let active = self.selection.active();
         let active_range = self.merges.at(active).unwrap_or(GridRange::cell(active));
         let active_bounds = geometry.range_bounds(&self.rows, &self.cols, active_range);
+        let active_button = self.drawn_button(active_range.start);
         let origin = geometry.bounds.origin;
         let free = geometry.free_origin();
         let synthetic = window
@@ -801,6 +846,10 @@ impl<D: GridDelegate> Render for DataGrid<D> {
                     .aria_row_index(active.row as usize + header_line)
                     .aria_column_index(active.col as usize + header_line)
                     .aria_active_descendant()
+                    .when_some(active_button, |this, said| {
+                        this.aria_description(said)
+                            .aria_keyshortcuts(a11y::BUTTON_KEY)
+                    })
                     .absolute()
                     .left(active_bounds.left() - origin.x)
                     .top(active_bounds.top() - origin.y)

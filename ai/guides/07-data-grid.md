@@ -34,6 +34,13 @@ smallest table: three columns, a row added by a button, only read.
   fills nothing itself, so subscribe to its events
   (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own
   rules, then push the cells or `refresh`.
+- A filtered table's header cells carry Excel's filter button:
+  `CellView::text("Product").decoration(CellDecoration::Filter)`, or
+  `CellDecoration::Filtered` once that column's filter is on. A click on
+  the button, or Alt+Down on its cell, selects nothing and sends
+  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu
+  under `bounds` (the button, in the window), for example with a
+  `PointMenu` at `bounds.bottom_left()`.
 
 ## Its words
 

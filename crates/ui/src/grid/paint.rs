@@ -4,14 +4,16 @@
 
 //! Paints a [`Frame`]: in each pane, clipped to it, the paper, gridlines,
 //! merges as one block and fills (over the gridlines, which they hide),
-//! the selection's tint, text, borders, the copied range's marquee, what a
-//! drag of the fill handle reaches, the selection's outline and the
-//! references of a formula being typed; then, over the cells, the fill
-//! handle; then the freeze lines and the headers, with the selected rows
-//! and columns picked out and a double line where hidden ones sit.
+//! the selection's tint, text, borders, the cells' buttons, the copied
+//! range's marquee, what a drag of the fill handle reaches, the
+//! selection's outline and the references of a formula being typed; then,
+//! over the cells, the fill handle; then the freeze lines and the headers,
+//! with the selected rows and columns picked out and a double line where
+//! hidden ones sit.
 
 use gpui_kit::{App, Bounds, ContentMask, Pixels, TextAlign, Window, fill, point, px, size};
 
+use super::buttons::paint_button;
 use super::frame::{Frame, HeaderLabel, PaneFrame, Shaped, TextItem};
 
 pub(crate) fn paint(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -99,6 +101,12 @@ fn paint_pane(frame: &Frame, pane: &PaneFrame, window: &mut Window, cx: &mut App
     }
     for (bounds, colour) in &pane.borders {
         window.paint_quad(fill(*bounds, *colour));
+    }
+    for button in &pane.buttons {
+        let mask = ContentMask {
+            bounds: button.clip,
+        };
+        window.with_content_mask(Some(mask), |window| paint_button(button, &inks, window));
     }
     for cleared in &pane.fill_clears {
         window.paint_quad(fill(*cleared, inks.fill_clear));

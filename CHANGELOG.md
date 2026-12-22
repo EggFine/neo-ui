@@ -69,9 +69,32 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   told once that a reply is done and at once that one failed. The gallery
   has a Chat message page, and the patterns guide a section on a
   conversation.
+- `DataGrid` draws Excel's filter buttons: a `CellView` may carry a
+  `CellDecoration` (`CellView::decoration`), `Filter`, a small square with
+  a down arrow at the cell's right edge, its bottom on the cell's, 15 px at
+  100% (`neo_look::GRID_BUTTON`) and scaled with the zoom, or `Filtered`,
+  the same with a funnel beside the arrow, for a column whose filter is
+  on; in light and dark, on either paper. Each pane draws the button where
+  it puts the cell, a merge's at the merge's right edge, as the freeze
+  splits it. A click on it (the pointer is a hand over it, in a grid only
+  read too) or Alt+Down on the active cell selects and edits nothing and
+  sends the new `GridEvent::CellButtonPressed { cell, bounds }`, `bounds`
+  being the button in the window, to open the filter's menu under;
+  Alt+Down on a cell without one does nothing in the grid, as before.
+  `DataGrid::hit_test` gives the new `GridHit::CellButton(cell)` over it,
+  and `DataGrid::cell_button_bounds(cell)` where it was drawn. A screen
+  reader hears after the cell that it has a filter (or that it is
+  filtered) and Alt+Down: the active cell's description and key shortcut,
+  and the other cells' nodes, which also say they open a menu. The
+  gallery's budget has them on its header row, 超支's filter on.
 
 ### Changed
 
+- `CellView` has a fourth field, `decoration`: code that writes a
+  `CellView { .. }` literal adds `decoration: None` (or
+  `..CellView::default()`); `CellView::text`, `number` and the builders are
+  unchanged. `GridHit` is `#[non_exhaustive]`, and has `CellButton`: a
+  `match` on it needs a `_` arm.
 - The name box of a `DataGrid` (`CellEdit::name`, which `FormulaBar` shows)
   shows the active cell once a range is picked, as Excel's does: column D
   picked whole shows "D1" (its active cell, the top row in view), row 5

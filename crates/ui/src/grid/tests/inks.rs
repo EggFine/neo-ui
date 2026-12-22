@@ -72,3 +72,29 @@ fn white_paper_in_a_dark_look_takes_the_light_accent(cx: &mut TestAppContext) {
         assert_eq!(on_theme.outline, Hsla { a: 1., ..theirs });
     });
 }
+
+#[gpui_kit::test]
+fn a_cells_button_shows_on_the_paper_in_every_look(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        let what = format!("{mode:?} {accent:?} {tone:?} {paper:?}");
+                        let edge = contrast(inks.button_edge, inks.paper);
+                        assert!(edge >= MARK_CONTRAST, "button edge {edge:.2}:1, {what}");
+                        let glyph = contrast(inks.button_glyph, inks.button_face);
+                        assert!(glyph >= 4.5, "button glyph {glyph:.2}:1, {what}");
+                    }
+                }
+            }
+        }
+    });
+}

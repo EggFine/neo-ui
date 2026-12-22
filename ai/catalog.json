@@ -3503,6 +3503,17 @@
       "value": "4"
     },
     {
+      "name": "GRID_BUTTON",
+      "path": "neo_look::GRID_BUTTON",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom.",
+      "signature": "pub const GRID_BUTTON: Rems",
+      "value": "Rems(0.9375)"
+    },
+    {
       "name": "GRID_HEADER",
       "path": "neo_look::GRID_HEADER",
       "crate": "neo_look",
@@ -15248,7 +15259,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 columns if need be, painted by one element that asks only for the cells in view.",
-      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.",
+      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nA cell may carry a button ([`CellDecoration`], Excel's filter button on\na header row): a click on it, or Alt+Down on the active cell, selects\nnothing and asks the owner to open its menu\n([`GridEvent::CellButtonPressed`]).\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.",
       "signature": "pub mod neo_ui::grid",
       "target": "neo_ui::grid"
     },
@@ -15554,6 +15565,27 @@
       ]
     },
     {
+      "name": "CellDecoration",
+      "path": "neo_ui::grid::CellDecoration",
+      "crate": "neo_ui",
+      "module": "neo_ui::grid",
+      "kind": "enum",
+      "source": "crates/ui/src/grid/types.rs",
+      "summary": "A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click on it, or Alt+Down on the active cell, does not select or edit the cell but sends [`GridEvent::CellButtonPressed`] with where the button is, for the owner to open what it is for under it; a screen reader hears that the cell has one, and the key.",
+      "docs": "A button a cell carries, drawn at its right edge, its bottom on the\ncell's: a small square, as large as the zoom makes it and no larger than\nthe cell. A click on it, or Alt+Down on the active cell, does not select\nor edit the cell but sends [`GridEvent::CellButtonPressed`] with where\nthe button is, for the owner to open what it is for under it; a screen\nreader hears that the cell has one, and the key.\n\n[`GridEvent::CellButtonPressed`]: super::GridEvent::CellButtonPressed",
+      "signature": "pub enum CellDecoration",
+      "fields": [
+        {
+          "name": "Filter",
+          "summary": "Excel's AutoFilter button on the cells of a filtered range's header row: a square with a down arrow, which opens that column's filter."
+        },
+        {
+          "name": "Filtered",
+          "summary": "The same button once that column's filter is on: a funnel beside the arrow."
+        }
+      ]
+    },
+    {
       "name": "CellEdit",
       "path": "neo_ui::grid::CellEdit",
       "crate": "neo_ui",
@@ -15789,7 +15821,7 @@
       "module": "neo_ui::grid",
       "kind": "struct",
       "source": "crates/ui/src/grid/types.rs",
-      "summary": "What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.",
+      "summary": "What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.",
       "signature": "pub struct CellView",
       "constructors": [
         {
@@ -15819,6 +15851,13 @@
           "builder": true
         },
         {
+          "name": "decoration",
+          "signature": "pub fn decoration(mut self, decoration: CellDecoration) -> Self",
+          "summary": "A button drawn at the cell's right edge, over its text: Excel's filter button on a header cell.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "is_blank",
           "signature": "pub fn is_blank(&self) -> bool",
           "summary": "Whether there is nothing to show: text that runs on from a cell to the left or the right may then show over it.",
@@ -15839,6 +15878,11 @@
         {
           "name": "look",
           "ty": "Option<Arc<CellLook>>",
+          "summary": ""
+        },
+        {
+          "name": "decoration",
+          "ty": "Option<CellDecoration>",
           "summary": ""
         }
       ]
@@ -16081,7 +16125,13 @@
         {
           "name": "hit_test",
           "signature": "pub fn hit_test(&self, at: Point<Pixels>) -> Option<GridHit>",
-          "summary": "What the window point `at` is over, as the grid was last drawn.",
+          "summary": "What the window point `at` is over, as the grid was last drawn: a cell's button before the cell.",
+          "receiver": "&self"
+        },
+        {
+          "name": "cell_button_bounds",
+          "signature": "pub fn cell_button_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>>",
+          "summary": "Where the button of `cell`'s [`CellDecoration`] (or its merge's) was last drawn, in the window; `None` when it has none in view.",
           "receiver": "&self"
         },
         {
@@ -16497,6 +16547,11 @@
           "name": "FillRequested",
           "ty": "{ from: GridRange, to: GridRange }",
           "summary": "The fill handle, the small square at the bottom right of a lone selection, was dragged and let go of, or clicked twice: fill `to` from `from`, by the owner's own rules (copies, series, formulas moved). The grid never decides what cells hold."
+        },
+        {
+          "name": "CellButtonPressed",
+          "ty": "{ cell: GridCell, bounds: Bounds<Pixels>, }",
+          "summary": "The button of a cell's [`CellDecoration`] was pressed, or Alt+Down was pressed on the active cell that has one: open what it is for (Excel's filter menu) under `bounds`, the button in the window. The selection stays as it was; `cell` is the cell, or the top left of the merge, that carries the button."
         }
       ]
     },
@@ -16514,6 +16569,11 @@
           "name": "Cell",
           "ty": "(GridCell)",
           "summary": ""
+        },
+        {
+          "name": "CellButton",
+          "ty": "(GridCell)",
+          "summary": "The button of the cell's [`CellDecoration`], on the cell (or the merge) at the top left given."
         },
         {
           "name": "ColumnHeader",
@@ -23766,8 +23826,8 @@
         "zh-CN": "Excel 大小的工作表上的一份预算"
       },
       "note": {
-        "en": "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.",
-        "zh-CN": "前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；H 列已隐藏，在 G 和 I 之间的双线右侧拖动或双击即可让它显示出来；Ctrl+滚轮缩放；Shift+F10 打开菜单。直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。在公式里，运算符后面按方向键或点单元格即可引用它，输入函数名时会列出可选的函数（按 Tab 选用）。点编辑栏就在编辑栏里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。Ctrl+C、Ctrl+X、Ctrl+V 复制、剪切、粘贴，用的是 Excel 的文本格式。拖动选区右下角的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。"
+        "en": "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes. The header row has filter buttons (超支's filter is on): click one, or press Alt+Down on its cell.",
+        "zh-CN": "前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；H 列已隐藏，在 G 和 I 之间的双线右侧拖动或双击即可让它显示出来；Ctrl+滚轮缩放；Shift+F10 打开菜单。直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。在公式里，运算符后面按方向键或点单元格即可引用它，输入函数名时会列出可选的函数（按 Tab 选用）。点编辑栏就在编辑栏里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。Ctrl+C、Ctrl+X、Ctrl+V 复制、剪切、粘贴，用的是 Excel 的文本格式。拖动选区右下角的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。标题行有筛选按钮（“超支”一列已筛选）：点一下，或在它的单元格上按 Alt+向下键。"
       },
       "page": "grid",
       "page_title": {
@@ -23781,7 +23841,7 @@
         "use std::sync::Arc;",
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::*;",
-        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};"
+        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};"
       ],
       "state": [
         {
@@ -26511,6 +26571,14 @@
       "summary": "How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom."
     },
     {
+      "name": "GRID_BUTTON",
+      "path": "neo_look::GRID_BUTTON",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.9375)",
+      "summary": "How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom."
+    },
+    {
       "name": "NAME_BOX",
       "path": "neo_look::NAME_BOX",
       "group": "sizes",
@@ -27346,7 +27414,7 @@
       "topic": "data-grid",
       "title": "The data grid",
       "summary": "`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel draws one. The app keeps the data; the grid asks it, through a `GridDelegate`, for the cells in view on every frame. This guide is the smallest table: three columns, a row added by a button, only read.",
-      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colours, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed.\n"
+      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colours, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n- A filtered table's header cells carry Excel's filter button:\n  `CellView::text(\"Product\").decoration(CellDecoration::Filter)`, or\n  `CellDecoration::Filtered` once that column's filter is on. A click on\n  the button, or Alt+Down on its cell, selects nothing and sends\n  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu\n  under `bounds` (the button, in the window), for example with a\n  `PointMenu` at `bounds.bottom_left()`.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed.\n"
     }
   ],
   "migration": {

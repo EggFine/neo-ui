@@ -207,10 +207,18 @@ impl Gallery {
             Ledger::shape(&mut grid, cx);
             grid
         });
-        subscriptions.push(cx.subscribe(&ledger, |_, grid, event, cx| {
-            grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
-            cx.notify();
-        }));
+        subscriptions.push(
+            cx.subscribe_in(&ledger, window, |_, grid, event, window, cx| {
+                // A filter button answers with a word, as its menu would open.
+                if let neo_ui::grid::GridEvent::CellButtonPressed { cell, .. } = event {
+                    let column = grid.read(cx).delegate().column_name(*cell);
+                    neo_ui::Toast::info(ui_text!("sample.grid_sheet.filter", column = column))
+                        .show(window, cx);
+                }
+                grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
+                cx.notify();
+            }),
+        );
 
         Self {
             page,

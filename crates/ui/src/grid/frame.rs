@@ -16,6 +16,7 @@ use gpui_kit::{
 };
 
 use super::axis::AxisSizes;
+use super::buttons::CellButton;
 use super::cells::Lay;
 use super::delegate::GridDelegate;
 use super::fill::FillHandle;
@@ -55,6 +56,11 @@ pub(crate) struct Inks {
     /// and the wash over the cells a drag back inside it would clear.
     pub(crate) fill_preview: Hsla,
     pub(crate) fill_clear: Hsla,
+    /// A cell's button (Excel's filter button): its edge, face and glyph,
+    /// on the paper.
+    pub(crate) button_edge: Hsla,
+    pub(crate) button_face: Hsla,
+    pub(crate) button_glyph: Hsla,
 }
 
 impl Inks {
@@ -101,6 +107,9 @@ impl Inks {
                 a: 0.22,
                 ..crate::mixed(ink, 0.5, sheet)
             },
+            button_edge: readable_on(crate::mixed(ink, 0.45, sheet), sheet, ink),
+            button_face: crate::mixed(ink, 0.04, sheet),
+            button_glyph: crate::mixed(ink, 0.85, sheet),
         }
     }
 }
@@ -187,6 +196,8 @@ pub(crate) struct PaneFrame {
     pub(crate) fill_preview: Vec<Bounds<Pixels>>,
     /// The references of a formula being typed, in their colours.
     pub(crate) references: Vec<(Bounds<Pixels>, Hsla)>,
+    /// The buttons of cells' decorations.
+    pub(crate) buttons: Vec<CellButton>,
 }
 
 /// A heading of a row or a column.
@@ -303,11 +314,18 @@ impl<D: GridDelegate> DataGrid<D> {
             asked: Cell::new(0),
             references: self.reference_boxes(cx),
             merged: RefCell::default(),
+            button_side: self.button_side(window),
         };
         for pane in &panes {
             let pane_frame = self.prepare_pane(pane, &lay, window, cx);
             frame.panes.push(pane_frame);
         }
+        // The cells' buttons, for the pointer and a screen reader.
+        self.buttons = frame
+            .panes
+            .iter()
+            .flat_map(|pane| pane.buttons.iter().copied())
+            .collect();
         frame.asked = lay.asked.get();
         if self.headers {
             self.prepare_headers(&mut frame, &panes, row_labels, &header_font, window, cx);

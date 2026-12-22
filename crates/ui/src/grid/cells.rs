@@ -16,6 +16,7 @@ use gpui_kit::{
 };
 
 use super::axis::AxisSizes;
+use super::buttons::button_of;
 use super::delegate::GridDelegate;
 use super::frame::{
     CELL_PAD, Inks, LINE_HEIGHT, Line, PaneFrame, Shaped, TextItem, measure, shown, single_line,
@@ -47,6 +48,8 @@ pub(crate) struct Lay<'a> {
     /// What the top left cells of merges showed this frame: a merge across
     /// the freeze is drawn by each pane it reaches, and asked for once.
     pub(crate) merged: RefCell<Vec<(GridCell, Option<CellView>)>>,
+    /// How large a cell's button is, on screen.
+    pub(crate) button_side: Pixels,
 }
 
 impl Lay<'_> {
@@ -252,24 +255,36 @@ impl<D: GridDelegate> DataGrid<D> {
                 if let Some(look) = look {
                     push_borders(&mut frame.borders, &look, bounds, inks.ink, None);
                 }
+                frame.buttons.extend(button_of(
+                    merge.start,
+                    &view,
+                    bounds,
+                    lay.button_side,
+                    pane.clip,
+                ));
             }
         }
 
-        // Fills, then text.
+        // Fills, then text; the cells' buttons over it.
         for (r, row) in rows.iter().enumerate() {
             for (c, _) in cols.iter().enumerate() {
                 let Some(view) = &slot(r, c).view else {
                     continue;
                 };
-                if merges
-                    .iter()
-                    .any(|merge| merge.start == GridCell::new(row.ix, cols[c].ix))
-                {
+                let at = GridCell::new(row.ix, cols[c].ix);
+                if merges.iter().any(|merge| merge.start == at) {
                     continue;
                 }
                 if let Some(fill) = view.look.as_ref().and_then(|look| look.fill) {
                     frame.covers.push((grow_back(cell_box(r, c)), fill));
                 }
+                frame.buttons.extend(button_of(
+                    at,
+                    view,
+                    cell_box(r, c),
+                    lay.button_side,
+                    pane.clip,
+                ));
             }
         }
         for (r, row) in rows.iter().enumerate() {

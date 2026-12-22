@@ -114,6 +114,9 @@ pub const CHECKER: Rems = Rems(0.25);
 /// How tall a spreadsheet's column headers are at 100%, as Excel's: the
 /// grid scales them with its zoom.
 pub const GRID_HEADER: Rems = Rems(1.25);
+/// How large the button a spreadsheet's cell may carry is at 100% (Excel's
+/// filter button on a header row): the grid scales it with its zoom.
+pub const GRID_BUTTON: Rems = Rems(0.9375);
 
 /// How wide a formula bar's name box is, and how tall its formula field
 /// grows to when the bar is expanded, in lines.

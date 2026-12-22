@@ -21,10 +21,11 @@ pub mod presets;
 use std::time::Duration;
 
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+use gpui_kit::component::highlighter::{HighlightTheme, SyntaxColors, ThemeStyle};
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
 use gpui_kit::{
-    App, Background, Global, Hsla, Pixels, Rems, Rgba, SharedString, Styled, linear_color_stop,
-    linear_gradient, px, rems, rgb,
+    App, Background, Global, Hsla, Pixels, Rems, Rgba, SharedString, Styled, hsla,
+    linear_color_stop, linear_gradient, px, rems, rgb,
 };
 
 pub use choices::{
@@ -668,7 +669,116 @@ pub fn apply(cx: &mut App) {
         theme.scrollbar_thumb_hover = muted_foreground.opacity(0.48);
         theme.drag_border = primary;
         theme.drop_target = primary.opacity(0.15);
+
+        // Code takes one set of colours wherever it is shown: a Markdown
+        // code block, the kit's code editor, an app's own panel of code.
+        let mut highlight = (*if dark {
+            HighlightTheme::default_dark()
+        } else {
+            HighlightTheme::default_light()
+        })
+        .clone();
+        highlight.name = "neo".into();
+        highlight.style.syntax = code_colours(dark, primary, muted_foreground, &look);
+        theme.highlight_theme = std::sync::Arc::new(highlight);
     });
+}
+
+/// WCAG's contrast between two colours, from 1 to 21.
+fn contrast(one: Hsla, other: Hsla) -> f32 {
+    let luminance = |colour: Hsla| {
+        let rgb = Rgba::from(colour);
+        let lit = |part: f32| {
+            if part <= 0.040_45 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lit(rgb.r) + 0.7152 * lit(rgb.g) + 0.0722 * lit(rgb.b)
+    };
+    let (one, other) = (luminance(one), luminance(other));
+    (one.max(other) + 0.05) / (one.min(other) + 0.05)
+}
+
+/// How far code's colours stand from the block they sit on, at least:
+/// WCAG's 4.5:1 for text.
+const CODE_CONTRAST: f32 = 4.5;
+
+/// `colour`, taken towards `ink` as little as it needs to read at
+/// [`CODE_CONTRAST`] on `on`, with a little to spare for its rounding to
+/// eight bits a channel.
+fn readable(colour: Hsla, on: Hsla, ink: Hsla) -> Hsla {
+    (0..=40)
+        .map(|step| mix(ink, step as f32 / 40., colour))
+        .find(|tried| contrast(*tried, on) >= CODE_CONTRAST + 0.05)
+        .unwrap_or(ink)
+}
+
+/// The colours code is set in, by what a run of it is: comments (quiet and
+/// slanted), strings, numbers, keywords, type names (the accent) and calls,
+/// each taken towards the text's colour as far as it needs to read on a
+/// code block (`muted`). Everything else (names, operators, punctuation) is
+/// the text's own colour. An app's own panels of code take them from the
+/// theme's highlight theme by these names: `comment`, `string`, `number`,
+/// `keyword`, `type` and `function`.
+fn code_colours(dark: bool, primary: Hsla, muted_foreground: Hsla, look: &Tokens) -> SyntaxColors {
+    let style = |colour: Hsla, italic: bool| -> Option<ThemeStyle> {
+        let colour = readable(colour, look.muted, look.foreground);
+        let mut written = serde_json::json!({ "color": colour });
+        if italic {
+            written["font_style"] = "italic".into();
+        }
+        serde_json::from_value(written).ok()
+    };
+    let pick = |light: Hsla, on_dark: Hsla| if dark { on_dark } else { light };
+    let comment = style(muted_foreground, true);
+    let string = style(
+        pick(hsla(0.36, 0.55, 0.32, 1.), hsla(0.36, 0.45, 0.68, 1.)),
+        false,
+    );
+    let number = style(
+        pick(hsla(0.07, 0.75, 0.42, 1.), hsla(0.08, 0.7, 0.68, 1.)),
+        false,
+    );
+    let keyword = style(
+        pick(hsla(0.78, 0.5, 0.45, 1.), hsla(0.78, 0.55, 0.75, 1.)),
+        false,
+    );
+    let kind = style(primary, false);
+    let call = style(
+        pick(hsla(0.57, 0.6, 0.38, 1.), hsla(0.55, 0.55, 0.7, 1.)),
+        false,
+    );
+
+    let mut colours = SyntaxColors::default();
+    colours.comment = comment;
+    colours.comment_doc = comment;
+    colours.string = string;
+    colours.string_escape = string;
+    colours.string_regex = string;
+    colours.string_special = string;
+    colours.string_special_symbol = string;
+    colours.text_literal = string;
+    colours.link_uri = string;
+    colours.number = number;
+    colours.constant = number;
+    // `true`, `false` and `self` are keywords, as an app's panels colour
+    // them.
+    colours.keyword = keyword;
+    colours.boolean = keyword;
+    colours.preproc = keyword;
+    colours.variable_special = keyword;
+    colours.tag = keyword;
+    colours.title = keyword;
+    colours.type_ = kind;
+    colours.constructor = kind;
+    colours.enum_ = kind;
+    colours.variant = kind;
+    // A function's name and a macro's, and an attribute: what is called.
+    colours.function = call;
+    colours.attribute = call;
+    colours
 }
 
 /// What a card is filled with: a surface lifted off the page.

@@ -86,6 +86,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   them, as wide as the widest language in the text, and wraps before them.
   The code is set in the caption size on 1.35 rem lines, as the gallery's
   panels of code are.
+- Code takes one set of colours wherever it is shown. neo-look now sets
+  the kit's highlight theme, so a `Markdown` code block (with
+  `syntax-highlight`) and the kit's code editor colour code as the
+  gallery's panels of code do: comments quiet and slanted, strings green,
+  numbers orange, keywords (`true`, `false` and `self` among them) violet,
+  type names in the accent, and calls (functions, macros, attributes)
+  blue; names, operators and punctuation take the text's own colour. In a
+  light look each is taken towards the text's colour as far as it needs to
+  read at 4.5:1 on a code block, which the gallery's numbers, some of its
+  strings and an amber or sky accent did not. An app's own panel of code
+  can take them from the theme by name, as the gallery now does:
+  `theme.highlight_theme.style("keyword")`.
 
 ### Fixed
 

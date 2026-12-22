@@ -550,3 +550,85 @@ fn a_table_header_takes_the_looks_tint(cx: &mut TestAppContext) {
         }
     });
 }
+
+/// WCAG's contrast between two colours, from 1 to 21.
+fn contrast(one: gpui_kit::Hsla, other: gpui_kit::Hsla) -> f32 {
+    let luminance = |colour: gpui_kit::Hsla| {
+        let rgb = gpui_kit::Rgba::from(colour);
+        let lit = |part: f32| {
+            if part <= 0.040_45 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lit(rgb.r) + 0.7152 * lit(rgb.g) + 0.0722 * lit(rgb.b)
+    };
+    let (a, b) = (luminance(one), luminance(other));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Code takes one set of colours, the look's, whether a Markdown code block
+/// or an app's own panel of code shows it: comments quiet and slanted, type
+/// names in the accent (darker or lighter where it needs to be), and each
+/// kind readable on a code block in every look.
+#[gpui_kit::test]
+fn code_takes_the_looks_colours_readable_in_every_look(cx: &mut TestAppContext) {
+    use gpui_kit::FontStyle;
+    use gpui_kit::component::ActiveTheme as _;
+    use neo_look::{Accent, Mode, Tone};
+
+    let near = |one: gpui_kit::Hsla, other: gpui_kit::Hsla| {
+        let (one, other) = (gpui_kit::Rgba::from(one), gpui_kit::Rgba::from(other));
+        [one.r - other.r, one.g - other.g, one.b - other.b]
+            .iter()
+            .all(|part| part.abs() < 0.01)
+    };
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut least = (f32::MAX, String::new());
+        let mut faint = Vec::new();
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let theme = cx.theme();
+                    let code = theme.highlight_theme.clone();
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    let comment = code.style("comment").expect("comments are coloured");
+                    assert_eq!(comment.font_style, Some(FontStyle::Italic), "{what}");
+                    let quiet = comment.color.expect("a comment has a colour");
+                    assert!(near(quiet, theme.muted_foreground), "{what}");
+                    // The accent, where it reads on a code block as it is.
+                    let kind = code.style("type").and_then(|kind| kind.color);
+                    let kind = kind.expect("a type has a colour");
+                    if contrast(theme.primary, theme.muted) >= 4.5 {
+                        assert!(near(kind, theme.primary), "{what}");
+                    }
+                    for name in ["comment", "string", "number", "keyword", "type", "function"] {
+                        let colour = code
+                            .style(name)
+                            .and_then(|style| style.color)
+                            .unwrap_or_else(|| panic!("{name} has a colour, {what}"));
+                        let reads = contrast(colour, theme.muted);
+                        if reads < least.0 {
+                            least = (reads, format!("{name} in {what}"));
+                        }
+                        if reads < 4.5 {
+                            faint.push(format!("{name} {reads:.2}:1 on a code block, {what}"));
+                        }
+                    }
+                    // Names, operators and punctuation are the text's own colour.
+                    assert!(code.style("variable").is_none(), "{what}");
+                    assert!(code.style("punctuation").is_none(), "{what}");
+                }
+            }
+        }
+        eprintln!("faintest code colour {:.2}:1, {}", least.0, least.1);
+        assert!(faint.is_empty(), "{}", faint.join("\n"));
+    });
+}

@@ -6101,6 +6101,7 @@ pub struct SectionHeader
 
 - `subtitle(mut self, subtitle: impl Into<SharedString>) -> Self` — The quiet line under the title; none when blank.
 - `action(mut self, action: impl IntoElement) -> Self` — Puts `action` at the right, after those before it.
+- `actions(mut self, actions: impl IntoIterator<Item = impl IntoElement>) -> Self` — Puts each of `actions` at the right, in order, after those before them: a group of buttons, such as sort and filter, or a list the app builds.
 
 #### Implements
 
@@ -6245,7 +6246,7 @@ pub struct TaskRow
 
 #### Implements
 
-`RenderOnce`
+`RenderOnce`, `Styled`
 
 #### Examples
 
@@ -9312,6 +9313,7 @@ pub struct SettingRow
 #### Builder methods
 
 - `note(mut self, note: impl Into<SharedString>) -> Self` — The line under its name, saying more of what it does.
+- `note_opt(mut self, note: Option<impl Into<SharedString>>) -> Self` — The line under its name, if there is one: a setting whose note comes and goes keeps one chain. `None` takes away a note given before.
 - `control(mut self, control: impl IntoElement) -> Self` — The control that sets it.
 - `wide(mut self, wide: bool) -> Self` — Whether the page is wide enough for the name and the control to share the row ([`super::WIDE_REMS`]); one under the other if not.
 - `stacked(mut self) -> Self` — The control under the name, across the row, however wide the page.

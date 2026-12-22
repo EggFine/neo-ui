@@ -290,6 +290,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   state (its recent files, a command only some documents have) stays one
   chain. `items` takes anything `Menu::item` takes, in order. GPUI's
   `FluentBuilder` does not reach a `Menu`, which is not an element.
+- `SectionHeader::actions(list)`: a group of buttons at the right of a
+  section header, in order, after any given with `action`.
+- `SettingRow::note_opt(Option<..>)` is public: a setting whose note comes
+  and goes keeps one chain, and `None` takes away a note given before.
+- `TaskRow` is `Styled`: a width, a margin or any other style given to it
+  reaches the row, boxed or not.
 
 ### Changed
 

@@ -54,6 +54,15 @@ impl SectionHeader {
         self.actions.push(action.into_any_element());
         self
     }
+
+    /// Puts each of `actions` at the right, in order, after those before
+    /// them: a group of buttons, such as sort and filter, or a list the app
+    /// builds.
+    pub fn actions(mut self, actions: impl IntoIterator<Item = impl IntoElement>) -> Self {
+        let actions = actions.into_iter().map(IntoElement::into_any_element);
+        self.actions.extend(actions);
+        self
+    }
 }
 
 impl Styled for SectionHeader {
@@ -319,6 +328,8 @@ mod tests {
         assert_eq!(header.title.as_ref(), "最近使用");
         assert_eq!(header.subtitle.as_deref(), Some("按打开时间排列"));
         assert_eq!(header.actions.len(), 1);
+        let header = header.actions([div(), div()]).actions(Vec::<Div>::new());
+        assert_eq!(header.actions.len(), 3);
     }
 }
 
@@ -347,6 +358,7 @@ mod drawn {
                 .flex()
                 .flex_col()
                 .child(SectionHeader::new("最近").action(action("see-all")))
+                .child(SectionHeader::new("文件").actions([action("sort"), action("filter")]))
                 .child(KpiStrip::new(vec![
                     Kpi::new("cpu", "处理器", "23%").sparkline(Sparkline::new(
                         "cpu-trend",
@@ -385,6 +397,11 @@ mod drawn {
             window.render_frame(cx);
             // At the right of the 600px header, its 80px.
             assert_eq!(window.find("see-all").bounds().left(), px(520.));
+            // A group in order, the last at the right, a small gap apart.
+            let (sort, filter) = (window.find("sort").bounds(), window.find("filter").bounds());
+            assert_eq!(filter.left(), px(520.));
+            let gap = filter.left() - sort.right();
+            assert!(gap > px(4.) && gap < px(8.), "{gap:?}");
         })
         .expect("window is open");
     }

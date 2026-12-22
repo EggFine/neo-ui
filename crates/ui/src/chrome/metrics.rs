@@ -347,6 +347,7 @@ pub struct TaskRow {
     extra_footer: Vec<AnyElement>,
     show_separator: bool,
     boxed: bool,
+    style: StyleRefinement,
 }
 
 impl TaskRow {
@@ -379,6 +380,7 @@ impl TaskRow {
             extra_footer: Vec::new(),
             show_separator: true,
             boxed: false,
+            style: StyleRefinement::default(),
         }
     }
 
@@ -517,7 +519,8 @@ impl RenderOnce for TaskRow {
 impl TaskRow {
     /// The row itself, as a [`Div`].
     fn into_row(self, cx: &App) -> Div {
-        let props = self;
+        let mut props = self;
+        let style = std::mem::take(&mut props.style);
         let theme = cx.theme();
         let (fg, muted, danger, border, muted_bg) = (
             theme.foreground,
@@ -732,14 +735,22 @@ impl TaskRow {
             .children(error_banner)
             .children(props.extra_footer);
 
-        if props.boxed {
+        let mut row = if props.boxed {
             inner
         } else {
             v_flex()
                 .w_full()
                 .child(inner)
                 .when(props.show_separator, |col| col.child(separator(cx)))
-        }
+        };
+        row.style().refine(&style);
+        row
+    }
+}
+
+impl Styled for TaskRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
     }
 }
 
@@ -878,7 +889,12 @@ mod names {
                 .progress(Some(41.))
                 .sparkline(Sparkline::new("pack-speed", samples, colour))
                 .sparkline_tooltip("近一分钟的下载速度");
-            div().w(px(480.)).child(row)
+            // Styled: one narrower than the page, and a gap over it.
+            let narrow = TaskRow::new("half", TaskStatus::Running, "解压")
+                .progress(Some(10.))
+                .w(px(240.))
+                .mt(px(12.));
+            div().w(px(480.)).child(row).child(narrow)
         }
     }
 
@@ -915,6 +931,15 @@ mod names {
             // A running task's icon is neo-ui's spinner, heard as progress.
             let turning = window.find("neo-task-status-pack");
             assert_eq!(turning.role(), Some(Role::ProgressIndicator));
+            // The style given to a row reaches the row: its bar is as narrow.
+            let wide = window.find("neo-task-bar-pack").bounds();
+            let narrow = window.find("neo-task-bar-half").bounds();
+            assert!(narrow.size.width <= px(240.), "{narrow:?}");
+            assert!(narrow.size.width < wide.size.width, "{narrow:?} {wide:?}");
+            assert!(
+                narrow.top() >= wide.bottom() + px(12.),
+                "{narrow:?} {wide:?}"
+            );
         })
         .expect("window is open");
     }

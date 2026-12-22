@@ -15906,6 +15906,13 @@
           "summary": "Puts `action` at the right, after those before it.",
           "receiver": "self",
           "builder": true
+        },
+        {
+          "name": "actions",
+          "signature": "pub fn actions(mut self, actions: impl IntoIterator<Item = impl IntoElement>) -> Self",
+          "summary": "Puts each of `actions` at the right, in order, after those before them: a group of buttons, such as sort and filter, or a list the app builds.",
+          "receiver": "self",
+          "builder": true
         }
       ],
       "traits": [
@@ -16164,7 +16171,8 @@
         }
       ],
       "traits": [
-        "RenderOnce"
+        "RenderOnce",
+        "Styled"
       ],
       "samples": [
         "task_rows"
@@ -20241,6 +20249,13 @@
           "name": "note",
           "signature": "pub fn note(mut self, note: impl Into<SharedString>) -> Self",
           "summary": "The line under its name, saying more of what it does.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "note_opt",
+          "signature": "pub fn note_opt(mut self, note: Option<impl Into<SharedString>>) -> Self",
+          "summary": "The line under its name, if there is one: a setting whose note comes and goes keeps one chain. `None` takes away a note given before.",
           "receiver": "self",
           "builder": true
         },

@@ -61,9 +61,10 @@ impl SettingRow {
         self
     }
 
-    /// The line under its name, if there is one.
-    pub(crate) fn note_opt(mut self, note: Option<SharedString>) -> Self {
-        self.note = note;
+    /// The line under its name, if there is one: a setting whose note comes
+    /// and goes keeps one chain. `None` takes away a note given before.
+    pub fn note_opt(mut self, note: Option<impl Into<SharedString>>) -> Self {
+        self.note = note.map(Into::into);
         self
     }
 
@@ -167,6 +168,16 @@ mod tests {
                 .control
                 .is_some()
         );
+    }
+
+    #[::core::prelude::v1::test]
+    fn an_optional_note_is_given_or_taken_away() {
+        let shown = SettingRow::new("Proxy").note_opt(Some("Used for downloads"));
+        assert_eq!(shown.note.as_deref(), Some("Used for downloads"));
+        let none: Option<&str> = None;
+        assert_eq!(shown.note_opt(none).note, None);
+        let owned = SettingRow::new("Proxy").note_opt(Some(gpui_kit::SharedString::from("On")));
+        assert_eq!(owned.note.as_deref(), Some("On"));
     }
 }
 

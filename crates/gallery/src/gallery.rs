@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::chrome::{Titlebar, TitlebarHistory};
+use neo_ui::markdown::MarkdownState;
 use neo_ui::settings::nav_row;
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
@@ -142,6 +143,8 @@ pub struct Gallery {
     pub(crate) album_name: Entity<InputState>,
     pub(crate) answer: SharedString,
     pub(crate) rows_loading: bool,
+    pub(crate) reply: Entity<MarkdownState>,
+    pub(crate) replying: bool,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -354,6 +357,8 @@ impl Gallery {
             album_name: cx.new(|cx| InputState::new(window, cx).default_value("春游")),
             answer: SharedString::default(),
             rows_loading: true,
+            reply: pages::markdown::new_reply(cx),
+            replying: false,
 
             _subscriptions: subscriptions,
         }

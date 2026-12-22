@@ -42,6 +42,8 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::InlineErrorAlert` (element) — Inline destructive alert shown above preserved rows when a refresh fails (`InlineErrorAlert` in `src/components/states.tsx`).
 - `neo_ui::Input` (element) — A field for one line of text.
 - `neo_ui::LoadErrorState` (type) — Type alias matching the exact Web component name in `src/components/states.tsx`. **[deprecated since 0.2.0: use `ErrorState`]**
+- `neo_ui::Markdown` (element) — Markdown text, drawn in the look's body size and colours.
+- `neo_ui::MarkdownState` (struct) — A Markdown text that grows as it is written, such as a reply that comes in a few words at a time.
 - `neo_ui::Menu` (struct) — What a menu holds, from the top down, and how wide it is.
 - `neo_ui::MenuItem` (struct) — One item of a [`Menu`]: a command with its label, something drawn of its own, or a submenu.
 - `neo_ui::MotionDirection` (enum) — Travel axis for [`MotionStage`], matching `MotionStageProps["direction"]` in `src/lib/motion.tsx`.

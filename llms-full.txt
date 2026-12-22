@@ -372,6 +372,68 @@ pub fn actions() -> impl IntoElement {
 }
 ```
 
+### Showing an AI's reply
+
+`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,
+inline code, code blocks (each with its language and a copy button) and
+links. `Markdown::new(id, text)` takes a text that is complete; a reply that
+comes in a few words at a time is a `MarkdownState`, made with
+`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into
+as it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.
+What is pushed between two frames goes to the page in one piece, so push
+every piece as it comes rather than gathering them; an unfinished code
+block or list already shows as one.
+
+A model's text is not to be trusted, so by itself it does nothing: a link
+does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
+below), an image is never loaded and shows as its alternative text, and raw
+HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
+in a list of earlier ones. Code is coloured by its language when neo-ui's
+`syntax-highlight` feature is on (`neo-ui = { .., features =
+["syntax-highlight"] }`); it is off by default, as it makes a binary a few
+MB larger.
+
+```rust
+use gpui_kit::*;
+use neo_ui::markdown::{Markdown, MarkdownState};
+use neo_ui::prelude::*;
+
+/// An AI's reply, drawn as it comes in.
+pub struct Reply {
+    text: Entity<MarkdownState>,
+}
+
+impl Reply {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            text: cx.new(MarkdownState::new),
+        }
+    }
+
+    /// Each piece the model sends, as it comes: it is drawn once a frame,
+    /// however many come in between.
+    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {
+        self.text.update(cx, |text, cx| text.push(piece, cx));
+    }
+
+    /// The model is done.
+    pub fn done(&mut self, cx: &mut Context<Self>) {
+        self.text.update(cx, |text, cx| text.finish(cx));
+    }
+}
+
+impl Render for Reply {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Markdown::stream(&self.text).on_link_click(|url, window, cx| {
+            // The link is the model's: ask before going where it points.
+            let url = url.clone();
+            Confirm::new(format!("Open {url}?"), "Open", "Cancel")
+                .ask(window, cx, move |_, cx| cx.open_url(&url));
+        })
+    }
+}
+```
+
 ### The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from
@@ -1085,7 +1147,7 @@ pub struct Button
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
 - `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
 - `dialog_form`: A short form — Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
-- and 18 more
+- and 19 more
 
 ### `neo_ui::Checkbox`
 
@@ -2071,6 +2133,120 @@ Import: `use neo_ui::LoadErrorState;`.
 
 ```rust
 pub type LoadErrorState = ErrorState
+```
+
+### `neo_ui::Markdown`
+
+element builder · `crates/ui/src/markdown/mod.rs`
+
+Markdown text, drawn in the look's body size and colours.
+
+Import: `use neo_ui::Markdown;`; also at `neo_ui::markdown::Markdown`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct Markdown
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self` — `text`, a Markdown text that is complete.
+- `stream(state: &Entity<MarkdownState>) -> Self` — The text of `state`, drawn as it grows: what is pushed shows the next time the window draws.
+
+#### Builder methods
+
+- `code_actions(mut self, code_actions: bool) -> Self` — Whether each code block has its language and a copy button, default true. Without them a code block still says its language, quietly in its corner.
+- `selectable(mut self, selectable: bool) -> Self` — Whether the text can be selected and copied, default true.
+- `max_lines(mut self, lines: usize) -> Self` — Shows at most `lines` lines of body text, for a text shown short, as in a list of earlier replies. A line is never cut in half.
+
+#### Callbacks
+
+- `on_link_click(mut self, on_link_click: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self` — What a click on a link does, with where the link goes. Without one, a link does nothing.
+
+#### Implements
+
+`RenderOnce`, `Styled`
+
+#### Examples
+
+- `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
+- `markdown_stream`: A reply coming in — Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
+
+#### Documentation
+
+Markdown text, drawn in the look's body size and colours.
+
+A text that is written already, such as a message in a history or a
+help page, is [`Markdown::new`]; one still being written, a reply coming
+in, is [`Markdown::stream`] on a [`MarkdownState`]:
+
+```ignore
+Markdown::new("release-notes", notes.clone())
+    .on_link_click(|url, _, cx| cx.open_url(url))
+
+Markdown::stream(&self.reply).max_lines(6)
+```
+
+Each code block has its language, when its fence names one, and a
+button that copies its code exactly ([`Self::code_actions`]). Links do
+nothing until [`Self::on_link_click`] says what they do; the pointer
+resting on one shows where it goes. Images are not loaded: each shows as
+its alternative text. Raw HTML shows as the text it is written as. A
+table keeps each cell on one line, and scrolls sideways when it is wider
+than the text.
+
+The text takes the theme's colours, not the colour of what it sits on,
+and a screen reader reads it as a document.
+
+### `neo_ui::MarkdownState`
+
+struct · `crates/ui/src/markdown/state.rs`
+
+A Markdown text that grows as it is written, such as a reply that comes in a few words at a time.
+
+Import: `use neo_ui::MarkdownState;`; also at `neo_ui::markdown::MarkdownState`.
+
+```rust
+pub struct MarkdownState
+```
+
+#### Constructors
+
+- `new(cx: &mut Context<Self>) -> Self` — An empty text, not being written yet.
+
+#### Methods
+
+- `push(&mut self, piece: &str, cx: &mut Context<Self>)` — Adds `piece` to the end, as it came: it may stop in the middle of a word, a line or a code block. A text that was finished is being written again.
+- `finish(&mut self, cx: &mut Context<Self>)` — Says that the text is complete. What is still waiting goes to the page when the window next draws, and nothing comes in with a fade after that.
+- `clear(&mut self, cx: &mut Context<Self>)` — Empties it, for a text that starts again: a reply asked for again.
+- `text(&self) -> &str` — Everything pushed so far, the part not drawn yet too.
+- `is_streaming(&self) -> bool` — Whether it is being written: pushed to and not finished.
+
+#### Examples
+
+- `markdown_stream`: A reply coming in — Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
+
+#### Documentation
+
+A Markdown text that grows as it is written, such as a reply that comes
+in a few words at a time.
+
+[`Markdown::stream`](super::Markdown::stream) draws it, and
+[`push`](Self::push) adds to it as each piece comes, as often as they
+come. What is pushed waits until the window next draws, and goes to the
+page in one piece then, so a reply that comes at hundreds of pieces a
+second is read once a frame, not once a piece. A code block, a list or a
+table that is not finished yet shows as one all the same. The words come
+in with a short fade, unless the look asks for less motion.
+
+```ignore
+let reply = cx.new(MarkdownState::new);
+reply.update(cx, |reply, cx| reply.push("Here is ", cx));
+reply.update(cx, |reply, cx| reply.push("the **plan**.", cx));
+reply.update(cx, |reply, cx| reply.finish(cx));
+// In the view's render:
+Markdown::stream(&self.reply)
 ```
 
 ### `neo_ui::Menu`
@@ -3699,6 +3875,7 @@ pub struct Toast
 
 #### Examples
 
+- `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
 - `toast_action`: With an action — A toast with an action stays until it is closed. The action runs once and closes the toast; .autohide(true) lets it go after a few seconds anyway.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
 
@@ -6017,6 +6194,34 @@ Import: `use neo_ui::localize_backend_error;`.
 ```rust
 pub fn localize_backend_error(raw: &str) -> SharedString
 ```
+
+### `neo_ui::markdown`
+
+module · `crates/ui/src/lib.rs`
+
+Markdown, written or still being written: [`Markdown`] draws it, and [`MarkdownState`] holds a text that grows, such as a reply an AI is writing.
+
+Import: `use neo_ui::markdown::..;`.
+
+```rust
+pub mod neo_ui::markdown
+```
+
+#### Documentation
+
+Markdown, written or still being written: [`Markdown`] draws it, and
+[`MarkdownState`] holds a text that grows, such as a reply an AI is
+writing.
+
+Headings, paragraphs, lists and task lists, tables, quotes, inline code,
+code blocks and links, in the look's type and colours, light or dark.
+Each code block has its language and a button that copies its code.
+
+Text from an AI, or from anyone else, is not to be trusted, so by itself
+a Markdown text does nothing: a link opens only through
+[`Markdown::on_link_click`], whose app decides (asking first, say); an
+image is never loaded, and shows as its alternative text; raw HTML shows
+as the text it is written as.
 
 ### `neo_ui::menu`
 
@@ -12692,7 +12897,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (50), `muted_foreground` (43), `primary` (36), `border` (26), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (50), `muted_foreground` (44), `primary` (36), `border` (26), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
 
 ## Migrating
 
@@ -13887,6 +14092,77 @@ v_flex()
     .child(inset(cx).p_4().child("inset：嵌在页面里，放次要内容。"))
     .child(separator(cx))
     .child(floating(cx).p_4().child("floating：浮在内容上面，比如弹出层。"))
+```
+
+### `crates/gallery/src/pages/markdown.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use neo_ui::markdown::{Markdown, MarkdownState};
+use neo_ui::{Button, Toast};
+```
+
+#### `markdown_static`: Markdown text (page `markdown`)
+
+Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
+
+```rust
+// Markdown that is written already: release notes, a message in a history.
+Markdown::new(
+    "release-notes",
+    r#"## 0.3 版本
+
+这一版的重点是**启动更快**，还有几处小改动：
+
+- 冷启动快了一倍
+- 表格可以按列排序
+- 修好了暗色下 `Select` 的边框
+
+| 平台 | 状态 |
+| --- | --- |
+| Windows | 已发布 |
+| macOS | 测试中 |
+
+升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。
+
+~~~rust
+let reply = cx.new(MarkdownState::new);
+reply.update(cx, |reply, cx| reply.push("你好", cx));
+~~~
+"#,
+)
+// A link does only this: here, say where it would go.
+.on_link_click(|url, window, cx| {
+    Toast::info(format!("会打开 {url}")).show(window, cx);
+})
+```
+
+#### `markdown_stream`: A reply coming in (page `markdown`)
+
+Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
+
+State: `reply: Entity<MarkdownState>`, `replying: bool`.
+
+```rust
+// A reply that comes in a few characters at a time: `simulate_reply` pushes
+// each piece into `self.reply` as it comes, and finishes it at the end.
+v_flex()
+    .w_full()
+    .items_start()
+    .gap_3()
+    .child(
+        Button::new("simulate-reply")
+            .label(if self.replying {
+                "正在回复…"
+            } else {
+                "模拟回复"
+            })
+            .disabled(self.replying)
+            .on_click(cx.listener(|this, _, _, cx| this.simulate_reply(cx))),
+    )
+    .child(Markdown::stream(&self.reply).w_full())
 ```
 
 ### `crates/gallery/src/pages/motion.rs`

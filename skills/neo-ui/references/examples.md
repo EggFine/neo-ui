@@ -1006,6 +1006,77 @@ v_flex()
     .child(floating(cx).p_4().child("floating：浮在内容上面，比如弹出层。"))
 ```
 
+## `crates/gallery/src/pages/markdown.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use neo_ui::markdown::{Markdown, MarkdownState};
+use neo_ui::{Button, Toast};
+```
+
+### `markdown_static`: Markdown text (page `markdown`)
+
+Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
+
+```rust
+// Markdown that is written already: release notes, a message in a history.
+Markdown::new(
+    "release-notes",
+    r#"## 0.3 版本
+
+这一版的重点是**启动更快**，还有几处小改动：
+
+- 冷启动快了一倍
+- 表格可以按列排序
+- 修好了暗色下 `Select` 的边框
+
+| 平台 | 状态 |
+| --- | --- |
+| Windows | 已发布 |
+| macOS | 测试中 |
+
+升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。
+
+~~~rust
+let reply = cx.new(MarkdownState::new);
+reply.update(cx, |reply, cx| reply.push("你好", cx));
+~~~
+"#,
+)
+// A link does only this: here, say where it would go.
+.on_link_click(|url, window, cx| {
+    Toast::info(format!("会打开 {url}")).show(window, cx);
+})
+```
+
+### `markdown_stream`: A reply coming in (page `markdown`)
+
+Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
+
+State: `reply: Entity<MarkdownState>`, `replying: bool`.
+
+```rust
+// A reply that comes in a few characters at a time: `simulate_reply` pushes
+// each piece into `self.reply` as it comes, and finishes it at the end.
+v_flex()
+    .w_full()
+    .items_start()
+    .gap_3()
+    .child(
+        Button::new("simulate-reply")
+            .label(if self.replying {
+                "正在回复…"
+            } else {
+                "模拟回复"
+            })
+            .disabled(self.replying)
+            .on_click(cx.listener(|this, _, _, cx| this.simulate_reply(cx))),
+    )
+    .child(Markdown::stream(&self.reply).w_full())
+```
+
 ## `crates/gallery/src/pages/motion.rs`
 
 ```rust

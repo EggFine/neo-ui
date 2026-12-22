@@ -8,7 +8,7 @@
       "package": "neo-ui",
       "description": "Components built on the kit's behaviour (gpui-base), with their own styling from neo-look",
       "summary": "neo-ui's controls, window chrome and shell motion.",
-      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],\n[`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window\nchrome, with the options a window drawing its own title bar opens with)\nand [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.",
+      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`markdown`], [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],\n[`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window\nchrome, with the options a window drawing its own title bar opens with)\nand [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.",
       "detailed": true
     },
     {
@@ -8719,6 +8719,7 @@
         "empty_state",
         "entity_header",
         "hero_banner",
+        "markdown_stream",
         "motion_stage",
         "popover_basic",
         "popover_controlled",
@@ -10347,6 +10348,127 @@
         "since": "0.2.0",
         "note": "use `ErrorState`"
       }
+    },
+    {
+      "name": "Markdown",
+      "path": "neo_ui::Markdown",
+      "also": [
+        "neo_ui::markdown::Markdown"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "element",
+      "source": "crates/ui/src/markdown/mod.rs",
+      "summary": "Markdown text, drawn in the look's body size and colours.",
+      "docs": "Markdown text, drawn in the look's body size and colours.\n\nA text that is written already, such as a message in a history or a\nhelp page, is [`Markdown::new`]; one still being written, a reply coming\nin, is [`Markdown::stream`] on a [`MarkdownState`]:\n\n```ignore\nMarkdown::new(\"release-notes\", notes.clone())\n    .on_link_click(|url, _, cx| cx.open_url(url))\n\nMarkdown::stream(&self.reply).max_lines(6)\n```\n\nEach code block has its language, when its fence names one, and a\nbutton that copies its code exactly ([`Self::code_actions`]). Links do\nnothing until [`Self::on_link_click`] says what they do; the pointer\nresting on one shows where it goes. Images are not loaded: each shows as\nits alternative text. Raw HTML shows as the text it is written as. A\ntable keeps each cell on one line, and scrolls sideways when it is wider\nthan the text.\n\nThe text takes the theme's colours, not the colour of what it sits on,\nand a screen reader reads it as a document.",
+      "signature": "pub struct Markdown",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self",
+          "summary": "`text`, a Markdown text that is complete."
+        },
+        {
+          "name": "stream",
+          "signature": "pub fn stream(state: &Entity<MarkdownState>) -> Self",
+          "summary": "The text of `state`, drawn as it grows: what is pushed shows the next time the window draws."
+        }
+      ],
+      "methods": [
+        {
+          "name": "on_link_click",
+          "signature": "pub fn on_link_click(mut self, on_link_click: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self",
+          "summary": "What a click on a link does, with where the link goes. Without one, a link does nothing.",
+          "receiver": "self",
+          "builder": true,
+          "callback": true
+        },
+        {
+          "name": "code_actions",
+          "signature": "pub fn code_actions(mut self, code_actions: bool) -> Self",
+          "summary": "Whether each code block has its language and a copy button, default true. Without them a code block still says its language, quietly in its corner.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "selectable",
+          "signature": "pub fn selectable(mut self, selectable: bool) -> Self",
+          "summary": "Whether the text can be selected and copied, default true.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "max_lines",
+          "signature": "pub fn max_lines(mut self, lines: usize) -> Self",
+          "summary": "Shows at most `lines` lines of body text, for a text shown short, as in a list of earlier replies. A line is never cut in half.",
+          "receiver": "self",
+          "builder": true
+        }
+      ],
+      "traits": [
+        "RenderOnce",
+        "Styled"
+      ],
+      "samples": [
+        "markdown_static",
+        "markdown_stream"
+      ]
+    },
+    {
+      "name": "MarkdownState",
+      "path": "neo_ui::MarkdownState",
+      "also": [
+        "neo_ui::markdown::MarkdownState"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "struct",
+      "source": "crates/ui/src/markdown/state.rs",
+      "summary": "A Markdown text that grows as it is written, such as a reply that comes in a few words at a time.",
+      "docs": "A Markdown text that grows as it is written, such as a reply that comes\nin a few words at a time.\n\n[`Markdown::stream`](super::Markdown::stream) draws it, and\n[`push`](Self::push) adds to it as each piece comes, as often as they\ncome. What is pushed waits until the window next draws, and goes to the\npage in one piece then, so a reply that comes at hundreds of pieces a\nsecond is read once a frame, not once a piece. A code block, a list or a\ntable that is not finished yet shows as one all the same. The words come\nin with a short fade, unless the look asks for less motion.\n\n```ignore\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(\"Here is \", cx));\nreply.update(cx, |reply, cx| reply.push(\"the **plan**.\", cx));\nreply.update(cx, |reply, cx| reply.finish(cx));\n// In the view's render:\nMarkdown::stream(&self.reply)\n```",
+      "signature": "pub struct MarkdownState",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(cx: &mut Context<Self>) -> Self",
+          "summary": "An empty text, not being written yet."
+        }
+      ],
+      "methods": [
+        {
+          "name": "push",
+          "signature": "pub fn push(&mut self, piece: &str, cx: &mut Context<Self>)",
+          "summary": "Adds `piece` to the end, as it came: it may stop in the middle of a word, a line or a code block. A text that was finished is being written again.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "finish",
+          "signature": "pub fn finish(&mut self, cx: &mut Context<Self>)",
+          "summary": "Says that the text is complete. What is still waiting goes to the page when the window next draws, and nothing comes in with a fade after that.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "clear",
+          "signature": "pub fn clear(&mut self, cx: &mut Context<Self>)",
+          "summary": "Empties it, for a text that starts again: a reply asked for again.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "text",
+          "signature": "pub fn text(&self) -> &str",
+          "summary": "Everything pushed so far, the part not drawn yet too.",
+          "receiver": "&self"
+        },
+        {
+          "name": "is_streaming",
+          "signature": "pub fn is_streaming(&self) -> bool",
+          "summary": "Whether it is being written: pushed to and not finished.",
+          "receiver": "&self"
+        }
+      ],
+      "samples": [
+        "markdown_stream"
+      ]
     },
     {
       "name": "Menu",
@@ -13295,6 +13417,7 @@
         "Debug"
       ],
       "samples": [
+        "markdown_static",
         "toast_action",
         "toast_kinds"
       ]
@@ -16626,6 +16749,18 @@
       "source": "crates/ui/src/error_localize.rs",
       "summary": "Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates common raw OS / network / TLS / DNS / HTTP errors into natural localized text.",
       "signature": "pub fn localize_backend_error(raw: &str) -> SharedString"
+    },
+    {
+      "name": "markdown",
+      "path": "neo_ui::markdown",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "module",
+      "source": "crates/ui/src/lib.rs",
+      "summary": "Markdown, written or still being written: [`Markdown`] draws it, and [`MarkdownState`] holds a text that grows, such as a reply an AI is writing.",
+      "docs": "Markdown, written or still being written: [`Markdown`] draws it, and\n[`MarkdownState`] holds a text that grows, such as a reply an AI is\nwriting.\n\nHeadings, paragraphs, lists and task lists, tables, quotes, inline code,\ncode blocks and links, in the look's type and colours, light or dark.\nEach code block has its language and a button that copies its code.\n\nText from an AI, or from anyone else, is not to be trusted, so by itself\na Markdown text does nothing: a link opens only through\n[`Markdown::on_link_click`], whose app decides (asking first, say); an\nimage is never loaded, and shows as its alternative text; raw HTML shows\nas the text it is written as.",
+      "signature": "pub mod neo_ui::markdown",
+      "target": "neo_ui::markdown"
     },
     {
       "name": "menu",
@@ -23599,6 +23734,77 @@
       ]
     },
     {
+      "id": "markdown_static",
+      "title": {
+        "en": "Markdown text",
+        "zh-CN": "Markdown 文本"
+      },
+      "note": {
+        "en": "Each code block has its language and a copy button. A link does only what the app says; images are not loaded.",
+        "zh-CN": "每个代码块都有语言名和复制按钮。链接只做应用让它做的事，图片不会加载。"
+      },
+      "page": "markdown",
+      "page_title": {
+        "en": "Markdown",
+        "zh-CN": "Markdown"
+      },
+      "page_file": "crates/gallery/src/pages/markdown.rs",
+      "imports": [
+        "use std::time::Duration;",
+        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::*;",
+        "use neo_ui::markdown::{Markdown, MarkdownState};",
+        "use neo_ui::{Button, Toast};"
+      ],
+      "code": "// Markdown that is written already: release notes, a message in a history.\nMarkdown::new(\n    \"release-notes\",\n    r#\"## 0.3 版本\n\n这一版的重点是**启动更快**，还有几处小改动：\n\n- 冷启动快了一倍\n- 表格可以按列排序\n- 修好了暗色下 `Select` 的边框\n\n| 平台 | 状态 |\n| --- | --- |\n| Windows | 已发布 |\n| macOS | 测试中 |\n\n升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(\"你好\", cx));\n~~~\n\"#,\n)\n// A link does only this: here, say where it would go.\n.on_link_click(|url, window, cx| {\n    Toast::info(format!(\"会打开 {url}\")).show(window, cx);\n})",
+      "uses": [
+        "neo_ui::Markdown",
+        "neo_ui::Toast"
+      ]
+    },
+    {
+      "id": "markdown_stream",
+      "title": {
+        "en": "A reply coming in",
+        "zh-CN": "一边写一边显示的回复"
+      },
+      "note": {
+        "en": "Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.",
+        "zh-CN": "每来一段就推进去，每帧只画一次；还没写完的代码块也先按代码块显示。"
+      },
+      "page": "markdown",
+      "page_title": {
+        "en": "Markdown",
+        "zh-CN": "Markdown"
+      },
+      "page_file": "crates/gallery/src/pages/markdown.rs",
+      "imports": [
+        "use std::time::Duration;",
+        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::*;",
+        "use neo_ui::markdown::{Markdown, MarkdownState};",
+        "use neo_ui::{Button, Toast};"
+      ],
+      "state": [
+        {
+          "name": "reply",
+          "ty": "Entity<MarkdownState>",
+          "summary": ""
+        },
+        {
+          "name": "replying",
+          "ty": "bool",
+          "summary": ""
+        }
+      ],
+      "code": "// A reply that comes in a few characters at a time: `simulate_reply` pushes\n// each piece into `self.reply` as it comes, and finishes it at the end.\nv_flex()\n    .w_full()\n    .items_start()\n    .gap_3()\n    .child(\n        Button::new(\"simulate-reply\")\n            .label(if self.replying {\n                \"正在回复…\"\n            } else {\n                \"模拟回复\"\n            })\n            .disabled(self.replying)\n            .on_click(cx.listener(|this, _, _, cx| this.simulate_reply(cx))),\n    )\n    .child(Markdown::stream(&self.reply).w_full())",
+      "uses": [
+        "neo_ui::Button",
+        "neo_ui::Markdown",
+        "neo_ui::MarkdownState"
+      ]
+    },
+    {
       "id": "menu_at_point",
       "title": {
         "en": "Menu at a point",
@@ -26717,7 +26923,7 @@
     },
     {
       "name": "muted_foreground",
-      "uses": 43
+      "uses": 44
     },
     {
       "name": "primary",
@@ -26811,7 +27017,7 @@
       "topic": "patterns",
       "title": "Patterns",
       "summary": "How neo-ui code is written: views that keep state, element builders made afresh every frame, ids, state kept under an id, callbacks, the look's tokens, menus and dialogs.",
-      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
+      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## Showing an AI's reply\n\n`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,\ninline code, code blocks (each with its language and a copy button) and\nlinks. `Markdown::new(id, text)` takes a text that is complete; a reply that\ncomes in a few words at a time is a `MarkdownState`, made with\n`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into\nas it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.\nWhat is pushed between two frames goes to the page in one piece, so push\nevery piece as it comes rather than gathering them; an unfinished code\nblock or list already shows as one.\n\nA model's text is not to be trusted, so by itself it does nothing: a link\ndoes only what `.on_link_click(|url, window, cx| ..)` says (ask first, as\nbelow), an image is never loaded and shows as its alternative text, and raw\nHTML shows as the text it is written as. `.max_lines(n)` shows a reply short,\nin a list of earlier ones. Code is coloured by its language when neo-ui's\n`syntax-highlight` feature is on (`neo-ui = { .., features =\n[\"syntax-highlight\"] }`); it is off by default, as it makes a binary a few\nMB larger.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::markdown::{Markdown, MarkdownState};\nuse neo_ui::prelude::*;\n\n/// An AI's reply, drawn as it comes in.\npub struct Reply {\n    text: Entity<MarkdownState>,\n}\n\nimpl Reply {\n    pub fn new(cx: &mut Context<Self>) -> Self {\n        Self {\n            text: cx.new(MarkdownState::new),\n        }\n    }\n\n    /// Each piece the model sends, as it comes: it is drawn once a frame,\n    /// however many come in between.\n    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.push(piece, cx));\n    }\n\n    /// The model is done.\n    pub fn done(&mut self, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.finish(cx));\n    }\n}\n\nimpl Render for Reply {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        Markdown::stream(&self.text).on_link_click(|url, window, cx| {\n            // The link is the model's: ask before going where it points.\n            let url = url.clone();\n            Confirm::new(format!(\"Open {url}?\"), \"Open\", \"Cancel\")\n                .ask(window, cx, move |_, cx| cx.open_url(&url));\n        })\n    }\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
     },
     {
       "topic": "i18n",

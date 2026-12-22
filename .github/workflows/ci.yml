@@ -128,6 +128,14 @@ jobs:
       - name: Cargo test workspace
         run: cargo test --workspace --locked
 
+      # The gallery turns neo-ui's `syntax-highlight` on, so the workspace runs
+      # above build neo-ui with it; this builds and tests it without, once.
+      - name: Test and Clippy neo-ui without syntax highlighting
+        if: runner.os == 'Linux'
+        run: |
+          cargo test -p neo-ui --locked
+          cargo clippy --locked --no-deps -p neo-ui --all-targets -- -D warnings
+
       # Clippy checks every target too, so a separate `cargo check` would only repeat it.
       - name: Clippy workspace (all targets, deny warnings)
         run: cargo clippy --locked --no-deps --workspace --all-targets -- -D warnings

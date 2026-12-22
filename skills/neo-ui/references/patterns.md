@@ -246,6 +246,68 @@ pub fn actions() -> impl IntoElement {
 }
 ```
 
+## Showing an AI's reply
+
+`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,
+inline code, code blocks (each with its language and a copy button) and
+links. `Markdown::new(id, text)` takes a text that is complete; a reply that
+comes in a few words at a time is a `MarkdownState`, made with
+`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into
+as it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.
+What is pushed between two frames goes to the page in one piece, so push
+every piece as it comes rather than gathering them; an unfinished code
+block or list already shows as one.
+
+A model's text is not to be trusted, so by itself it does nothing: a link
+does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
+below), an image is never loaded and shows as its alternative text, and raw
+HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
+in a list of earlier ones. Code is coloured by its language when neo-ui's
+`syntax-highlight` feature is on (`neo-ui = { .., features =
+["syntax-highlight"] }`); it is off by default, as it makes a binary a few
+MB larger.
+
+```rust
+use gpui_kit::*;
+use neo_ui::markdown::{Markdown, MarkdownState};
+use neo_ui::prelude::*;
+
+/// An AI's reply, drawn as it comes in.
+pub struct Reply {
+    text: Entity<MarkdownState>,
+}
+
+impl Reply {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            text: cx.new(MarkdownState::new),
+        }
+    }
+
+    /// Each piece the model sends, as it comes: it is drawn once a frame,
+    /// however many come in between.
+    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {
+        self.text.update(cx, |text, cx| text.push(piece, cx));
+    }
+
+    /// The model is done.
+    pub fn done(&mut self, cx: &mut Context<Self>) {
+        self.text.update(cx, |text, cx| text.finish(cx));
+    }
+}
+
+impl Render for Reply {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Markdown::stream(&self.text).on_link_click(|url, window, cx| {
+            // The link is the model's: ask before going where it points.
+            let url = url.clone();
+            Confirm::new(format!("Open {url}?"), "Open", "Cancel")
+                .ask(window, cx, move |_, cx| cx.open_url(&url));
+        })
+    }
+}
+```
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

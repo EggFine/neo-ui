@@ -41,6 +41,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   declines and selects `from` again. Escape ends a drag with nothing sent.
   An editable grid whose owner does not answer the event only sees the
   selection grow. The gallery's sheet repeats what is selected.
+- Markdown (`neo_ui::markdown`): `Markdown::new(id, text)` draws a text that
+  is complete, and `Markdown::stream(&state)` the text of a `MarkdownState`,
+  which grows as `push` adds each piece of a reply, hands the page what was
+  pushed once a frame, and fades it in unless the look asks for less
+  motion. Each code block has its language and a button that copies its
+  code. Links do only what `on_link_click` says, images are never loaded,
+  raw HTML shows as text, and a table keeps each cell on one line;
+  `code_actions`, `selectable` and `max_lines` too. The gallery has a
+  Markdown page, and the patterns guide a section on showing an AI's reply.
+- A `syntax-highlight` feature of neo-ui, off by default, that colours the
+  code in Markdown code blocks with the kit's syntect highlighter (pure
+  Rust). It adds syntect, two-face, fancy-regex and bincode, and makes a
+  binary a few MB larger.
 
 ### Changed
 

@@ -22,6 +22,8 @@ mod list;
 mod tests;
 mod typeahead;
 
+pub(crate) use list::Dropped;
+
 pub use combobox::{ComboBox, ComboFilter};
 #[allow(deprecated)]
 pub use kit::{select, select_compact, select_small};
@@ -41,9 +43,7 @@ use neo_look::{
 
 use crate::motion::transition_color;
 use crate::{Input, SmoothUniformScroll, ui_text};
-use list::{
-    DismissHandler, DropList, Dropped, Move, PickHandler, Preview, Row, moved, nearest_enabled,
-};
+use list::{DismissHandler, DropList, Move, PickHandler, Preview, Row, moved, nearest_enabled};
 use typeahead::Typeahead;
 
 /// How tall a select or a combo box stands.
@@ -352,7 +352,7 @@ impl Memory {
 
 /// Whether an option is found by `query`: its label or one of its search
 /// aliases holds it, case aside.
-fn found(label: &str, aliases: &[SharedString], query: &str) -> bool {
+pub(crate) fn found(label: &str, aliases: &[SharedString], query: &str) -> bool {
     if query.is_empty() {
         return true;
     }

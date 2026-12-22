@@ -126,6 +126,11 @@ pub const FORMULA_BAR_LINES: usize = 4;
 pub const PROMPT_LINES: usize = 8;
 pub const ATTACHMENT_CHIP: Rems = Rems(15.);
 
+/// The list of suggestions a prompt box opens under `/` or `@`: how many
+/// rows it shows before it scrolls, and how wide it is at most.
+pub const PROMPT_SUGGESTIONS: usize = 6;
+pub const PROMPT_SUGGESTIONS_WIDTH: Rems = Rems(20.);
+
 /// How long a pause between keys starts typing a choice's name afresh, in a
 /// select that is not searched (the web's and Windows' one second).
 pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);

@@ -19,6 +19,13 @@
 //! files pasted, dropped or chosen go with the words as
 //! [`PromptAttachment`]s, each drawn as a chip above them.
 //!
+//! The box opens a list of suggestions as a [`PromptTrigger`] is typed: the
+//! app's commands under `/`, people and files to mention under `@`. Each is
+//! a [`PromptSuggestion`] from a list the app gave, or one it answers with
+//! when asked ([`PromptInputEvent::Suggest`]); a command taken writes its
+//! text or runs ([`PromptInputEvent::Command`]), and a mention becomes a
+//! chip in the words that goes with the prompt as a [`PromptMention`].
+//!
 //! ```ignore
 //! use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
 //!
@@ -41,13 +48,25 @@
 //! ```
 //!
 //! ```ignore
-//! use neo_ui::chat::{PromptInput, PromptInputEvent, PromptInputState};
+//! use neo_ui::chat::{
+//!     PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger,
+//! };
 //!
 //! // Made once, with the view.
-//! let prompt = cx.new(|cx| PromptInputState::new(window, cx).placeholder("Ask anything"));
-//! cx.subscribe_in(&prompt, window, |this, _, event, _, cx| match event {
+//! let prompt = cx.new(|cx| {
+//!     PromptInputState::new(window, cx)
+//!         .placeholder("Ask anything")
+//!         .trigger(PromptTrigger::commands('/').suggestions([
+//!             PromptSuggestion::new("summarise", "summarise").description("Sum up the thread"),
+//!             PromptSuggestion::new("clear", "clear").runs(true),
+//!         ]))
+//!         .trigger(PromptTrigger::mentions('@').asynchronous(true))
+//! });
+//! cx.subscribe_in(&prompt, window, |this, prompt, event, _, cx| match event {
 //!     PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),
 //!     PromptInputEvent::Stop => this.stop_reply(cx),
+//!     PromptInputEvent::Command(command) if command.value == "clear" => this.clear(cx),
+//!     PromptInputEvent::Suggest(asked) => this.find_people(prompt.clone(), asked.clone(), cx),
 //!     _ => {}
 //! })
 //! .detach();
@@ -65,6 +84,10 @@ mod prompt;
 #[path = "tests/prompt.rs"]
 mod prompt_tests;
 mod said;
+mod suggest;
+#[cfg(test)]
+#[path = "tests/suggest.rs"]
+mod suggest_tests;
 #[cfg(test)]
 mod tests;
 
@@ -76,3 +99,4 @@ pub use message::{ChatAvatar, ChatMessage, ChatRole};
 pub use prompt::{
     LONG_PASTE_CHARS, PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, StopReply,
 };
+pub use suggest::{PromptCommand, PromptMention, PromptSuggestion, PromptTrigger, SuggestionQuery};

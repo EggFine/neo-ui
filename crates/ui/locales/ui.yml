@@ -507,3 +507,30 @@ prompt:
   removed:
     en: "Attachment removed: %{name}"
     zh-CN: "已移除附件：%{name}"
+  commands:
+    en: Commands
+    zh-CN: 命令
+  mentions:
+    en: Mentions
+    zh-CN: 可提及的对象
+  suggestions:
+    en: "%{count} suggestions"
+    zh-CN: "%{count} 个建议"
+  one_suggestion:
+    en: 1 suggestion
+    zh-CN: 1 个建议
+  no_matches:
+    en: No matches
+    zh-CN: 没有匹配的结果
+  loading_suggestions:
+    en: Loading suggestions…
+    zh-CN: 正在加载建议…
+  inserted:
+    en: "Inserted %{name}"
+    zh-CN: "已插入%{name}"
+  mentioned:
+    en: "Mentioned %{name}"
+    zh-CN: "已提及%{name}"
+  chose:
+    en: "Chose %{name}"
+    zh-CN: "已选择%{name}"

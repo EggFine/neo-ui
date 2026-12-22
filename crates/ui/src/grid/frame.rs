@@ -37,6 +37,8 @@ pub(crate) struct Inks {
     pub(crate) header: Hsla,
     pub(crate) header_text: Hsla,
     pub(crate) header_line: Hsla,
+    /// The double line where hidden rows or columns sit, on the headers.
+    pub(crate) hidden_mark: Hsla,
     pub(crate) header_picked: Hsla,
     pub(crate) header_whole: Hsla,
     pub(crate) picked_text: Hsla,
@@ -67,6 +69,7 @@ impl Inks {
             header,
             header_text: theme.muted_foreground,
             header_line: theme.border,
+            hidden_mark: readable_on(theme.border, header, theme.foreground),
             header_picked: crate::mixed(theme.primary, 0.16, header),
             header_whole: crate::mixed(theme.primary, 0.32, header),
             picked_text: theme.foreground,
@@ -75,6 +78,41 @@ impl Inks {
             freeze: crate::mixed(ink, 0.45, sheet),
         }
     }
+}
+
+/// The contrast of two colours, as WCAG reckons it: from 1 (the same) to 21
+/// (black on white).
+pub(crate) fn contrast(one: Hsla, other: Hsla) -> f32 {
+    let luminance = |colour: Hsla| {
+        let rgba = gpui_kit::Rgba::from(colour);
+        let linear = |part: f32| {
+            if part <= 0.04045 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(rgba.r) + 0.7152 * linear(rgba.g) + 0.0722 * linear(rgba.b)
+    };
+    let (a, b) = (luminance(one), luminance(other));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// What a line or a frame needs against what is behind it (WCAG's 3:1 for
+/// the parts of a control).
+pub(crate) const MARK_CONTRAST: f32 = 3.;
+
+/// `accent`, taken towards `ink` until it stands out from `paper` as a line
+/// must; an accent that already does is kept as it is.
+fn readable_on(accent: Hsla, paper: Hsla, ink: Hsla) -> Hsla {
+    let mut accent = Hsla { a: 1., ..accent };
+    for step in 1..=10 {
+        if contrast(accent, paper) >= MARK_CONTRAST {
+            break;
+        }
+        accent = crate::mixed(ink, step as f32 / 10., accent);
+    }
+    accent
 }
 
 /// A line in view: which, and where on screen (window pixels).
@@ -144,6 +182,10 @@ pub(crate) struct Frame {
     pub(crate) gridlines: bool,
     pub(crate) col_headers: Vec<HeaderLabel>,
     pub(crate) row_headers: Vec<HeaderLabel>,
+    /// Where hidden columns sit, across the window, and hidden rows, down
+    /// it: one mark for each run of them, between the shown neighbours.
+    pub(crate) col_marks: Vec<Pixels>,
+    pub(crate) row_marks: Vec<Pixels>,
     pub(crate) header_line_height: Pixels,
     /// Where the frozen lines end, on screen, if any are frozen.
     pub(crate) freeze_x: Option<Pixels>,
@@ -207,6 +249,8 @@ impl<D: GridDelegate> DataGrid<D> {
             gridlines: self.gridlines,
             col_headers: Vec::new(),
             row_headers: Vec::new(),
+            col_marks: Vec::new(),
+            row_marks: Vec::new(),
             header_line_height: header_height,
             freeze_x: (self.frozen.1 > 0).then(|| bounds.origin.x + geometry.free_origin().x),
             freeze_y: (self.frozen.0 > 0).then(|| bounds.origin.y + geometry.free_origin().y),
@@ -423,12 +467,17 @@ impl<D: GridDelegate> DataGrid<D> {
             |range: &GridRange| range.start.col == 0 && range.end.col + 1 >= self.cols.count();
         let mut seen_cols: Vec<Range<u32>> = Vec::new();
         let mut seen_rows: Vec<Range<u32>> = Vec::new();
+        // Where the frozen part ends: what is scrolled under it is not shown.
+        let freeze = geometry.free_origin();
+        let (mut col_marks, mut row_marks): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
         for pane in panes {
             if !seen_cols.contains(&pane.cols) {
                 seen_cols.push(pane.cols.clone());
+                let mut lines = Vec::new();
                 for col in shown(&self.cols, pane.cols.clone()) {
                     let left = geometry.col_left(&self.cols, col);
                     let width = f64::from(self.cols.size(col)) * z;
+                    lines.push((col, left, left + width));
                     let bounds = Bounds::new(
                         origin + point(px(left as f32), px(0.)),
                         size(px(width as f32), geometry.header.height),
@@ -461,12 +510,17 @@ impl<D: GridDelegate> DataGrid<D> {
                     );
                     frame.grips.push((edge, CursorStyle::ResizeLeftRight));
                 }
+                let under = (self.frozen.1 > 0 && pane.cols.start >= self.frozen.1)
+                    .then(|| f64::from(freeze.x));
+                hidden_runs(&self.cols, &lines, pane.cols.end, under, &mut col_marks);
             }
             if !seen_rows.contains(&pane.rows) {
                 seen_rows.push(pane.rows.clone());
+                let mut lines = Vec::new();
                 for row in shown(&self.rows, pane.rows.clone()) {
                     let top = geometry.row_top(&self.rows, row);
                     let height = f64::from(self.rows.size(row)) * z;
+                    lines.push((row, top, top + height));
                     let bounds = Bounds::new(
                         origin + point(px(0.), px(top as f32)),
                         size(geometry.header.width, px(height as f32)),
@@ -504,7 +558,57 @@ impl<D: GridDelegate> DataGrid<D> {
                     );
                     frame.grips.push((edge, CursorStyle::ResizeUpDown));
                 }
+                let under = (self.frozen.0 > 0 && pane.rows.start >= self.frozen.0)
+                    .then(|| f64::from(freeze.y));
+                hidden_runs(&self.rows, &lines, pane.rows.end, under, &mut row_marks);
             }
+        }
+        // Each mark, and just past it the edge that opens what is hidden
+        // there.
+        let header = geometry.header;
+        for x in col_marks {
+            let x = origin.x + px(x as f32);
+            frame.col_marks.push(x);
+            let edge = Bounds::new(point(x, origin.y), size(px(GRIP), header.height));
+            frame.grips.push((edge, CursorStyle::ResizeLeftRight));
+        }
+        for y in row_marks {
+            let y = origin.y + px(y as f32);
+            frame.row_marks.push(y);
+            let edge = Bounds::new(point(origin.x, y), size(header.width, px(GRIP)));
+            frame.grips.push((edge, CursorStyle::ResizeUpDown));
+        }
+    }
+}
+
+/// Where runs of hidden lines sit among `lines`, the shown lines of a pane
+/// with where each starts and ends on screen: at the start of a shown line
+/// that hidden ones come just before, and at the end of the last if hidden
+/// ones follow it before the pane's lines end at `end`. A mark before
+/// `under`, where the frozen part ends, is scrolled under it; one already
+/// in `marks` is not found twice.
+fn hidden_runs(
+    axis: &AxisSizes,
+    lines: &[(u32, f64, f64)],
+    end: u32,
+    under: Option<f64>,
+    marks: &mut Vec<f64>,
+) {
+    let before = lines
+        .iter()
+        .filter(|(ix, ..)| {
+            ix.checked_sub(1)
+                .is_some_and(|before| axis.is_hidden(before))
+        })
+        .map(|(_, start, _)| *start);
+    let after = lines
+        .last()
+        .filter(|(ix, ..)| ix + 1 < end && axis.is_hidden(ix + 1))
+        .map(|(_, _, end)| *end);
+    for at in before.chain(after) {
+        let scrolled_under = under.is_some_and(|edge| at < edge - 0.5);
+        if !scrolled_under && !marks.iter().any(|kept| (kept - at).abs() < 0.5) {
+            marks.push(at);
         }
     }
 }

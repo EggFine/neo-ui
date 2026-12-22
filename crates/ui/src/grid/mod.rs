@@ -21,6 +21,8 @@
 //! a merge, Shift+click extends, Ctrl+click adds a range, a drag selects
 //! and scrolls at the edges; the headers select whole columns and rows,
 //! the corner all; a drag on a header's edge resizes, a double click fits.
+//! Where rows or columns are hidden, the headers show a double line, and a
+//! drag or a double click just past it opens the last of them.
 //! The wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.
 //!
 //! A screen reader hears a grid with its counts of rows and columns, the

@@ -269,11 +269,12 @@ impl Ledger {
         Ok(())
     }
 
-    /// The sizes, merges and frozen panes the sheet is shown with.
+    /// The sizes, merges and frozen panes the sheet is shown with: column H
+    /// is hidden, as 0 wide.
     pub(crate) fn shape(grid: &mut DataGrid<Self>, cx: &mut Context<DataGrid<Self>>) {
         grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(0, 36.)]), cx);
         grid.set_columns(
-            AxisSizes::uniform(1 << 14, 72.).with([(0, 110.), (6, 40.)]),
+            AxisSizes::uniform(1 << 14, 72.).with([(0, 110.), (6, 40.), (7, 0.)]),
             cx,
         );
         grid.set_frozen(2, 1, cx);

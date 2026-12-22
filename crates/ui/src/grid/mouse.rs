@@ -4,7 +4,8 @@
 
 //! The pointer and the wheel on a grid: clicks and drags that select, the
 //! headers and the corner, a header's edge dragged to resize or clicked
-//! twice to fit, a drag past the edge scrolling on, the wheel.
+//! twice to fit (just past it where lines are hidden, the last of them,
+//! which opens), a drag past the edge scrolling on, the wheel.
 
 use std::time::Duration;
 
@@ -459,12 +460,15 @@ impl<D: GridDelegate> DataGrid<D> {
         }
     }
 
-    /// A double click on a header's edge: the delegate fits the line.
+    /// A double click on a header's edge: the delegate fits the line. A
+    /// hidden line it gives no size for opens at the default size.
     fn fit(&mut self, divider: Divider, window: &mut Window, cx: &mut Context<Self>) {
-        let fitted = match divider {
-            Divider::Column(col) => self.delegate.fit_column(col, window, cx),
-            Divider::Row(row) => self.delegate.fit_row(row, window, cx),
+        let (fitted, axis, ix) = match divider {
+            Divider::Column(col) => (self.delegate.fit_column(col, window, cx), &self.cols, col),
+            Divider::Row(row) => (self.delegate.fit_row(row, window, cx), &self.rows, row),
         };
+        let default = axis.default_size();
+        let fitted = fitted.or_else(|| (axis.is_hidden(ix) && default > 0.).then(|| px(default)));
         if let Some(size) = fitted {
             self.resized(divider, size.max(px(0.)), cx);
         }

@@ -10,6 +10,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- `DataGrid` shows where rows or columns are hidden, as Excel does: a
+  double line in the headers between the shown neighbours, one for each
+  run of hidden lines. Just past that line (right of it for columns, below
+  it for rows) the header's edge belongs to the last hidden line of the
+  run: a drag there opens it to the size dragged, and a double click fits
+  it through `GridDelegate::fit_column` or `fit_row`, or opens it at the
+  default size when the delegate gives none. Both come as the usual
+  `GridEvent::ColumnsResized` and `RowsResized`; just before the line the
+  edge still resizes the shown neighbour. The gallery's sheet hides
+  column H.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

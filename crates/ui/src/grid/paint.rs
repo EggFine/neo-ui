@@ -7,7 +7,7 @@
 //! the selection's tint, text, borders, the copied range's marquee, the
 //! selection's outline and the references of a formula being typed; then
 //! the freeze lines and the headers, with the selected rows and columns
-//! picked out.
+//! picked out and a double line where hidden ones sit.
 
 use gpui_kit::{App, Bounds, ContentMask, Pixels, TextAlign, Window, fill, point, px, size};
 
@@ -164,10 +164,26 @@ fn paint_headers(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx:
         for label in &frame.col_headers {
             paint_header(frame, label, true, window, cx);
         }
+        for x in &frame.col_marks {
+            for at in mark_lines(*x, col_band.left()) {
+                window.paint_quad(fill(
+                    Bounds::new(point(at, col_band.top()), size(px(1.), header.height)),
+                    inks.hidden_mark,
+                ));
+            }
+        }
     });
     window.with_content_mask(Some(ContentMask { bounds: row_band }), |window| {
         for label in &frame.row_headers {
             paint_header(frame, label, false, window, cx);
+        }
+        for y in &frame.row_marks {
+            for at in mark_lines(*y, row_band.top()) {
+                window.paint_quad(fill(
+                    Bounds::new(point(row_band.left(), at), size(header.width, px(1.))),
+                    inks.hidden_mark,
+                ));
+            }
         }
     });
     // The headers' edges against the cells.
@@ -198,6 +214,14 @@ fn paint_headers(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx:
         ),
         inks.header_line,
     ));
+}
+
+/// Where the two lines of the mark for hidden lines at `at` go, as Excel
+/// draws it: one where the separator would be, the other two pixels on,
+/// both inside the band that starts at `band`.
+fn mark_lines(at: Pixels, band: Pixels) -> [Pixels; 2] {
+    let first = (at - px(1.)).max(band);
+    [first, first + px(3.)]
 }
 
 fn paint_header(

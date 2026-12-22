@@ -1096,3 +1096,289 @@ async fn how_long_a_full_view_takes_to_draw(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// A drag with the left button from `from`, `by` on.
+fn drag_by(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    from: Point<Pixels>,
+    by: Point<Pixels>,
+) {
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(from, None, cx);
+        window.pointer_down(from, MouseButton::Left, cx);
+        window.pointer_move(from + by, Some(MouseButton::Left), cx);
+        window.pointer_up(from + by, MouseButton::Left, cx);
+    });
+    settle(window, cx);
+}
+
+/// The frame the grid draws now.
+fn frame(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> super::super::frame::Frame {
+    let grid = grid(harness, cx);
+    with_window(window, cx, |window, cx| {
+        let bounds = grid.read(cx).geometry.bounds;
+        grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx))
+    })
+}
+
+/// Whether a grip of `frame` takes the pointer at `at`.
+fn grabs(frame: &super::super::frame::Frame, at: Point<Pixels>) -> bool {
+    frame.grips.iter().any(|(bounds, _)| bounds.contains(&at))
+}
+
+#[gpui_kit::test]
+async fn a_hidden_column_shows_a_double_line_and_opens_from_just_past_it(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_columns(AxisSizes::uniform(1 << 14, 64.).with([(2, 0.)]), cx)
+    });
+    let geometry = read(&harness, cx, |grid| grid.geometry.clone());
+    let b = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 1))).expect("B1 in view");
+    let d = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 3))).expect("D1 in view");
+    let boundary = b.right();
+    assert_eq!(d.left(), boundary, "C takes no room");
+    // One mark, where C sits between B and D; none for the rows.
+    let drawn = frame(&harness, window, cx);
+    assert_eq!(drawn.col_marks, [boundary]);
+    assert!(drawn.row_marks.is_empty());
+    let y = geometry.bounds.top() + geometry.header.height / 2.;
+    let (near, far) = (point(boundary - px(2.), y), point(boundary + px(2.), y));
+    assert!(
+        grabs(&drawn, near) && grabs(&drawn, far),
+        "the resize cursor shows"
+    );
+    // Just past the line, a drag opens C; just before it, it resizes B.
+    drag_by(window, cx, far, point(px(30.), px(0.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![2],
+            size: px(30.)
+        }]
+    );
+    drag_by(window, cx, near, point(px(30.), px(0.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![1],
+            size: px(94.)
+        }]
+    );
+    assert_eq!(
+        selection(&harness, cx),
+        GridSelection::cell(cell(0, 0)),
+        "no selection change"
+    );
+    // A drag the wrong way leaves it hidden.
+    drag_by(window, cx, far, point(px(-20.), px(0.)));
+    assert!(heard(&harness, cx).is_empty());
+    // A double click there fits C, as the delegate says.
+    click_at(window, cx, far, Modifiers::default(), MouseButton::Left, 2);
+    assert_eq!(
+        read(&harness, cx, |grid| grid.delegate().fitted.clone()),
+        [2]
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![2],
+            size: px(120.)
+        }]
+    );
+    // The keys still pass over it.
+    focus(&harness, window, cx);
+    press("right right", window, cx);
+    assert_eq!(active(&harness, cx), (0, 3));
+}
+
+#[gpui_kit::test]
+async fn hidden_columns_together_open_the_last_and_the_first_opens_from_the_left(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // C and D hidden together: one mark, and a drag opens D.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_columns(
+            AxisSizes::uniform(1 << 14, 64.).with([(2, 0.), (3, 0.)]),
+            cx,
+        )
+    });
+    let geometry = read(&harness, cx, |grid| grid.geometry.clone());
+    let y = geometry.bounds.top() + geometry.header.height / 2.;
+    let boundary = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 1)))
+        .expect("B1 in view")
+        .right();
+    assert_eq!(frame(&harness, window, cx).col_marks, [boundary]);
+    drag_by(
+        window,
+        cx,
+        point(boundary + px(2.), y),
+        point(px(40.), px(0.)),
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![3],
+            size: px(40.)
+        }]
+    );
+    // A hidden: the mark is at B's left, and opens A.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_columns(AxisSizes::uniform(1 << 14, 64.).with([(0, 0.)]), cx)
+    });
+    let left = geometry.bounds.left() + geometry.header.width;
+    let drawn = frame(&harness, window, cx);
+    assert_eq!(drawn.col_marks, [left]);
+    assert!(grabs(&drawn, point(left + px(2.), y)));
+    drag_by(window, cx, point(left + px(2.), y), point(px(50.), px(0.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![0],
+            size: px(50.)
+        }]
+    );
+}
+
+#[gpui_kit::test]
+async fn a_hidden_row_shows_a_double_line_and_opens_at_the_default_size_unfitted(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(3, 0.)]), cx)
+    });
+    let geometry = read(&harness, cx, |grid| grid.geometry.clone());
+    let boundary = read(&harness, cx, |grid| grid.cell_bounds(cell(2, 0)))
+        .expect("A3 in view")
+        .bottom();
+    let drawn = frame(&harness, window, cx);
+    assert_eq!(drawn.row_marks, [boundary]);
+    assert!(drawn.col_marks.is_empty());
+    let x = geometry.bounds.left() + geometry.header.width / 2.;
+    let (near, far) = (point(x, boundary - px(2.)), point(x, boundary + px(2.)));
+    assert!(grabs(&drawn, near) && grabs(&drawn, far));
+    drag_by(window, cx, far, point(px(0.), px(10.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::RowsResized {
+            rows: vec![3],
+            size: px(10.)
+        }]
+    );
+    drag_by(window, cx, near, point(px(0.), px(10.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::RowsResized {
+            rows: vec![2],
+            size: px(30.)
+        }]
+    );
+    // The delegate fits no rows: a hidden one opens at the default size, a
+    // shown one stays as it is.
+    click_at(window, cx, far, Modifiers::default(), MouseButton::Left, 2);
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::RowsResized {
+            rows: vec![3],
+            size: px(20.)
+        }]
+    );
+    click_at(window, cx, near, Modifiers::default(), MouseButton::Left, 2);
+    assert!(heard(&harness, cx).is_empty());
+    focus(&harness, window, cx);
+    press("down down down", window, cx);
+    assert_eq!(active(&harness, cx), (4, 0), "the keys pass over row 4");
+}
+
+#[gpui_kit::test]
+async fn hidden_columns_at_the_freeze_line_open_from_just_past_it(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_columns(AxisSizes::uniform(1 << 14, 64.).with([(1, 0.)]), cx);
+        grid.set_frozen(0, 2, cx);
+    });
+    let geometry = read(&harness, cx, |grid| grid.geometry.clone());
+    let freeze = geometry.bounds.left() + geometry.header.width + px(64.);
+    let y = geometry.bounds.top() + geometry.header.height / 2.;
+    // Scrolled on: the columns past the freeze line are not C's neighbours.
+    update(&harness, window, cx, |grid, _| {
+        grid.scroll.borrow_mut().jump(200., 0.)
+    });
+    assert_eq!(scroll(&harness, cx).0, 200.);
+    assert_eq!(frame(&harness, window, cx).col_marks, [freeze]);
+    drag_by(
+        window,
+        cx,
+        point(freeze + px(2.), y),
+        point(px(30.), px(0.)),
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![1],
+            size: px(30.)
+        }]
+    );
+    // C, the first that scrolls, hidden: scrolled away, no mark; back at
+    // the start, its mark is at the freeze line and opens it.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_columns(AxisSizes::uniform(1 << 14, 64.).with([(2, 0.)]), cx);
+        grid.scroll.borrow_mut().jump(200., 0.);
+    });
+    let freeze = freeze + px(64.);
+    assert!(frame(&harness, window, cx).col_marks.is_empty());
+    update(&harness, window, cx, |grid, _| {
+        grid.scroll.borrow_mut().jump(0., 0.)
+    });
+    assert_eq!(frame(&harness, window, cx).col_marks, [freeze]);
+    drag_by(
+        window,
+        cx,
+        point(freeze + px(2.), y),
+        point(px(30.), px(0.)),
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![2],
+            size: px(30.)
+        }]
+    );
+}
+
+#[gpui_kit::test]
+fn the_double_line_for_hidden_lines_shows_on_the_headers_in_every_look(cx: &mut TestAppContext) {
+    use super::super::GridPaper;
+    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use neo_look::{Accent, Mode, Tone};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        let what = format!("{mode:?} {accent:?} {tone:?} {paper:?}");
+                        let mark = contrast(inks.hidden_mark, inks.header);
+                        assert!(mark >= MARK_CONTRAST, "{mark:.2}:1, {what}");
+                        assert!(
+                            mark >= contrast(inks.header_line, inks.header),
+                            "it stands out from the lines between headers, {what}"
+                        );
+                    }
+                }
+            }
+        }
+    });
+}

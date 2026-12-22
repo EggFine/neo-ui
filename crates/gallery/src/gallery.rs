@@ -75,6 +75,8 @@ pub struct Gallery {
     /// and where that row was drawn last.
     reveal_nav: bool,
     nav_row_at: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// How wide the page's column was drawn last, its margins included.
+    page_width: Rc<Cell<Option<Pixels>>>,
     page_scroll: SmoothScroll,
     pub(crate) focus: FocusHandle,
 
@@ -300,6 +302,7 @@ impl Gallery {
             nav_scroll: SmoothScroll::new(),
             reveal_nav: true,
             nav_row_at: Rc::default(),
+            page_width: Rc::default(),
             page_scroll: SmoothScroll::new(),
             focus,
             clicks: 0,
@@ -756,8 +759,18 @@ impl Gallery {
             )
     }
 
+    /// How wide the page's content is, inside its margins, as it was drawn
+    /// last: for a page that lays itself out by its width.
+    pub(crate) fn page_content_width(&self, window: &Window) -> Option<Pixels> {
+        let margins = window.rem_size() * 4.;
+        self.page_width
+            .get()
+            .map(|width| (width - margins).max(px(0.)))
+    }
+
     fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let page = self.page;
+        let (measured, gallery) = (self.page_width.clone(), cx.entity_id());
         let order = Page::all().position(|each| each == page).unwrap_or(0) as isize;
         let body = pages::render(self, page, window, cx);
         let theme = cx.theme();
@@ -816,7 +829,16 @@ impl Gallery {
                                 .pb_12()
                                 .gap_8()
                                 .child(header)
-                                .child(body),
+                                .child(body)
+                                // A width that changed is the page's to lay
+                                // out by on the next frame.
+                                .on_prepaint(move |bounds, window, _| {
+                                    let width = bounds.size.width;
+                                    if measured.get() != Some(width) {
+                                        measured.set(Some(width));
+                                        window.on_next_frame(move |_, cx| cx.notify(gallery));
+                                    }
+                                }),
                         ),
                     ),
             )

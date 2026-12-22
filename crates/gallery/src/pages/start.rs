@@ -144,7 +144,7 @@ impl Gallery {
             .into_any_element()
     }
 
-    pub(super) fn appearance(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn appearance(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let look = neo_look::chosen(cx);
         // A change of theme opens in a circle from where it was clicked; one of
         // size or motion shows at once.
@@ -222,6 +222,12 @@ impl Gallery {
             .on_select_locale(move |id: &SharedString, window, cx| {
                 let _ = locale.update(cx, |this, cx| this.set_locale(id, window, cx));
             });
+        // The page's own width, the sidebar or its rail and the page's
+        // margins aside, once it has been drawn.
+        let page = match self.page_content_width(window) {
+            Some(width) => page.content_width(width),
+            None => page,
+        };
 
         v_flex()
             .gap_6()

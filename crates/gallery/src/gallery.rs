@@ -7,10 +7,12 @@
 //! The samples' own state lives here too, in the fields their code names
 //! (`self.clicks`, `self.volume`…): a sample reads as it would in any view.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -68,6 +70,11 @@ pub struct Gallery {
     /// The title bar's search box, the gallery's one search.
     pub(crate) search: Search,
     nav_scroll: SmoothScroll,
+    /// Whether the sidebar has yet to bring the current page's row into
+    /// view (when the gallery opens on a page, and when the page changes),
+    /// and where that row was drawn last.
+    reveal_nav: bool,
+    nav_row_at: Rc<Cell<Option<Bounds<Pixels>>>>,
     page_scroll: SmoothScroll,
     pub(crate) focus: FocusHandle,
 
@@ -291,6 +298,8 @@ impl Gallery {
             reveal: ThemeReveal::new(),
             search: Search::new(search),
             nav_scroll: SmoothScroll::new(),
+            reveal_nav: true,
+            nav_row_at: Rc::default(),
             page_scroll: SmoothScroll::new(),
             focus,
             clicks: 0,
@@ -470,7 +479,35 @@ impl Gallery {
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         self.page_scroll = SmoothScroll::new();
+        self.reveal_nav = true;
+        self.nav_row_at.set(None);
         cx.notify();
+    }
+
+    /// Brings the current page's row into the middle of the sidebar if it
+    /// is not wholly in view, once it has been drawn: opened straight on a
+    /// page low in the list, or moved to one by the search, the sidebar
+    /// shows where the gallery is.
+    fn reveal_current_row(&mut self, window: &mut Window) {
+        if !self.reveal_nav {
+            return;
+        }
+        let view = self.nav_scroll.handle().bounds();
+        let Some(row) = self.nav_row_at.get().filter(|_| view.size.height > px(0.)) else {
+            // Not drawn yet: look again on the next frame.
+            window.request_animation_frame();
+            return;
+        };
+        self.reveal_nav = false;
+        if row.top() >= view.top() && row.bottom() <= view.bottom() {
+            return;
+        }
+        let offset = self.nav_scroll.offset();
+        let most = self.nav_scroll.max_offset().y;
+        let y = (offset.y + view.center().y - row.center().y)
+            .min(px(0.))
+            .max(-most);
+        self.nav_scroll.set_offset(point(offset.x, y));
     }
 
     /// Runs `then` on the gallery after `delay`: for the samples that show a
@@ -615,7 +652,14 @@ impl Gallery {
                 .text_color(if active { primary } else { muted }),
         )
         .child(div().flex_1().min_w_0().truncate().child(page.title()))
+        .when(active, |row| self.where_drawn(row))
         .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
+    }
+
+    /// `row`, the current page's, saying where it is drawn.
+    fn where_drawn(&self, row: Stateful<Div>) -> Stateful<Div> {
+        let at = self.nav_row_at.clone();
+        row.on_prepaint(move |bounds, _, _| at.set(Some(bounds)))
     }
 
     fn render_rail_row(
@@ -642,6 +686,7 @@ impl Gallery {
                 .text_color(if active { primary } else { muted }),
         )
         .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+        .when(active, |row| self.where_drawn(row))
         .on_click(cx.listener(move |this, _, _, cx| this.open(page, cx)))
     }
 
@@ -789,6 +834,7 @@ impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.reveal.finish_if_done(false, window);
         self.fold_when_narrow(window);
+        self.reveal_current_row(window);
         let fold = self
             .fold
             .sync(self.sidebar_folded, Instant::now(), neo_look::motion(cx));
@@ -858,6 +904,69 @@ mod tests {
 
     use super::{Gallery, bind_keys};
     use crate::nav::Page;
+
+    /// Opened straight on a page low in the list, the sidebar is scrolled
+    /// to show its row; a page opened from far up the list brings its row
+    /// into view again.
+    #[gpui_kit::test]
+    async fn the_sidebar_shows_the_current_pages_row(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+            bind_keys(cx);
+        });
+        let (window, gallery) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(gpui_kit::Bounds::new(
+                            Default::default(),
+                            size(px(1280.), px(560.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| cx.new(|cx| Gallery::new(Page::Grid, window, cx)),
+                )
+            })
+            .await
+            .expect("open the gallery");
+        let draw = |cx: &mut TestAppContext| {
+            for _ in 0..4 {
+                cx.update_window(window, |_, window, cx| {
+                    gpui_kit::base::test_support::begin_frame(window);
+                    window.render_frame(cx);
+                })
+                .expect("window is open");
+                cx.run_until_parked();
+            }
+        };
+        let shown = |cx: &mut TestAppContext| {
+            gallery.read_with(cx, |gallery, _| {
+                let view = gallery.nav_scroll.handle().bounds();
+                let row = gallery.nav_row_at.get().expect("the current row is drawn");
+                (
+                    row.top() >= view.top() && row.bottom() <= view.bottom(),
+                    row,
+                    view,
+                )
+            })
+        };
+        draw(cx);
+        let (seen, row, view) = shown(cx);
+        assert!(seen, "the grid's row {row:?} is in the sidebar {view:?}");
+        assert!(
+            gallery.read_with(cx, |gallery, _| gallery.nav_scroll.offset().y) < px(0.),
+            "the sidebar scrolled down to it"
+        );
+        // Up at the top, then down to the last page again.
+        gallery.update(cx, |gallery, cx| gallery.open(Page::Home, cx));
+        draw(cx);
+        assert!(shown(cx).0, "the home page's row");
+        gallery.update(cx, |gallery, cx| gallery.open(Page::About, cx));
+        draw(cx);
+        assert!(shown(cx).0, "the last page's row");
+    }
 
     /// A window narrower than [`super::NARROW`] folds the sidebar to its
     /// rail; a wide one again leaves it as the person left it.

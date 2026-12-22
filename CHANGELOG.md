@@ -496,6 +496,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   deprecated items, and the paragraphs under each table, so that code two
   versions behind finds its way; `ai/catalog.json` has them as
   `earlier_migrations` and each table's `notes`.
+- One rule says which look picks one of several, in the docs of `Segmented`
+  and `Choice` and in the AI guide's patterns: a joined `Segmented` for one
+  short value out of two to five short options that fit on one row (light
+  or dark, a size); a trough `Segmented` only for switching what is shown
+  under it (views, panes); separate buttons that wrap, an apart `Segmented`
+  or `Choice`s, for many options or options that may not fit one row
+  (colors, a long list of names). The `Appearance` page follows it: light
+  or dark, the window background, the interface size, the language and
+  motion are now joined rows of choices, where they were separate buttons;
+  the accent and the tone stay separate buttons that wrap. The page's
+  layout is as before. The gallery's Segmented page shows the three side
+  by side with which to use when.
 
 ### Removed
 

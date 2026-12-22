@@ -129,8 +129,8 @@ page:
       en: Segmented
       zh-CN: 分段选择
     summary:
-      en: One of a few options, all in sight. For more than five, use a select.
-      zh-CN: 从几个选项里选一个，所有选项一眼可见。超过五个时改用下拉选择。
+      en: One of several options, all in sight. A long list that need not be seen at once, such as fonts, is a select.
+      zh-CN: 从几个选项里选一个，所有选项一眼可见。不必一次看全的长列表（比如字体）改用下拉选择。
   slider:
     title:
       en: Slider
@@ -498,6 +498,13 @@ sample:
     note:
       en: Small, separate buttons (the default, whose color fades over), joined, and disabled.
       zh-CN: 小号、独立按钮（默认样式，选中时颜色渐变）、相连和禁用。
+  segmented_rule:
+    title:
+      en: Which one to use
+      zh-CN: 用哪一种
+    note:
+      en: "Joined: one short value out of two to five short options, such as light or dark. In a trough: only to switch what is shown below it. Separate buttons that wrap: many options, or ones that may not fit one row, such as colors."
+      zh-CN: 相连：从两到五个短选项里选一个值，比如浅色或深色。凹槽：只用来切换下面显示的内容。分开、能换行的按钮：选项很多或一行放不下时用，比如颜色。
   segmented_described:
     title:
       en: Notes on hover

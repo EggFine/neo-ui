@@ -83,6 +83,23 @@ struct ChoiceInteraction {
     pressed: bool,
 }
 
+/// One out of a few, side by side, in one of three looks. Which one to use
+/// for picking one of several:
+///
+/// - **Joined** ([`Segmented::joined`]): one short value picked from two to
+///   five short options that fit on one row, such as light or dark, or a
+///   size. This is the look of a setting's value.
+/// - **Trough** ([`Segmented::trough`]): only for switching what is shown
+///   under it, such as views or panes, as tabs switch; never for a setting.
+/// - **Apart**, the default: separate buttons that wrap, as [`Choice`]s
+///   are. For many options, or options that may not fit one row, such as
+///   colors or a long list of names. A choice that needs a handler or a
+///   popover of its own, such as "Custom" after preset colors, is a
+///   [`Choice`] put [`after`](Segmented::after) them.
+///
+/// Neighboring settings follow the same rule, so that the same kind of
+/// choice looks the same on every page. Tab stops at each choice, and the
+/// arrow keys move between them; Enter or Space chooses.
 #[derive(IntoElement)]
 pub struct Segmented {
     id: ElementId,
@@ -183,11 +200,15 @@ impl Segmented {
         self
     }
 
+    /// Its choices joined in one outlined row: for one short value out of
+    /// two to five short options, as a setting is.
     pub fn joined(mut self) -> Self {
         self.shape = Shape::Joined;
         self
     }
 
+    /// Its choices in a trough, the chosen one lifted out of it, as tabs
+    /// are: only for switching what is shown under it.
     pub fn trough(mut self) -> Self {
         self.shape = Shape::Trough;
         self
@@ -677,7 +698,15 @@ fn toggle(spec: ToggleSpec<'_>, window: &mut Window, cx: &mut App) -> Toggle {
         })
 }
 
-/// One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).
+/// One choice on its own, drawn as an apart [`Segmented`]'s are: separate
+/// buttons that wrap, for many options or options that may not fit one row
+/// (colors, a long list of names), or one choice with a handler or a
+/// popover of its own, such as "Custom" after preset colors. It can open a
+/// popover.
+///
+/// One short value out of two to five options is a joined [`Segmented`],
+/// and switching what is shown under the choices is a trough one: see
+/// [`Segmented`] for the rule.
 #[derive(IntoElement)]
 pub struct Choice {
     id: ElementId,

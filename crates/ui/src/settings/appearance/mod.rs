@@ -6,19 +6,24 @@
 //! neo-ui:
 //! 1. **主题**: A preview card per theme of the installed catalog
 //!    (`neo_look::theme_presets`), drawn via `neo_look::Sketch`
-//! 2. **明暗**: 3-way segmented control (`浅色` / `深色` / `纯黑`)
+//! 2. **明暗**: 3-way joined segmented control (`浅色` / `深色` / `纯黑`)
 //! 3. **跟随系统**: Switch + NCL subtitle
 //! 4. **强调色**: NCL pill swatches + optional custom colour slot
 //! 5. **底色**: NCL tone pills + optional custom tone slot
-//! 6. **窗口背景**: OS-gated segmented control (`纯色`, `云母`, `高彩云母`,
-//!    `亚克力`, optional `图片`) + Strength/Blur sliders + `tone_blend_note`
-//!    caption when `backdrop_tone_conflict_hint` is active
-//! 7. **界面大小**, **语言**, **动效**, plus optional extra slots
+//! 6. **窗口背景**: OS-gated joined segmented control (`纯色`, `云母`,
+//!    `高彩云母`, `亚克力`, optional `图片`) + Strength/Blur sliders +
+//!    `tone_blend_note` caption when `backdrop_tone_conflict_hint` is active
+//! 7. **界面大小**, **语言**, **动效** (joined segmented controls), plus
+//!    optional extra slots
+//!
+//! The short values (2, 6, 7) are joined and the colors (4, 5) are separate
+//! choices that wrap, as [`crate::Segmented`] says pick-one controls are.
 
 mod cards;
 mod grid;
 #[cfg(test)]
 mod own_cards;
+mod rows;
 #[cfg(test)]
 mod tests;
 
@@ -49,49 +54,11 @@ use cards::{
 };
 pub(crate) use grid::theme_grid_columns;
 use grid::theme_group;
+use rows::{ONE_ROW_REMS, setting_row, setting_stacked, short_choices};
 
 /// Minimum measured content width (in rems) where the backdrop's two
 /// sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`.
 pub const WIDE_REMS: f32 = 48.5;
-
-/// Minimum measured content width (in rems) where a setting's name and its
-/// few short choices (light or dark, the size, the language, motion, the
-/// backdrop) share a row, the choices at the right as a [`SettingRow`]'s
-/// control is; below it they go under the name. The accent and the tone,
-/// whose choices need the row's width, are under their names at any width.
-const ONE_ROW_REMS: f32 = 36.;
-
-/// A setting of a few short choices: at the right of its name, as any
-/// setting row's control is, when the page is `wide` enough
-/// ([`ONE_ROW_REMS`]); under it if not.
-fn setting_row(
-    label: SharedString,
-    note: Option<SharedString>,
-    control: impl IntoElement,
-    wide: bool,
-    cx: &App,
-) -> Div {
-    SettingRow::new(label)
-        .note_opt(note)
-        .control(control)
-        .wide(wide)
-        .into_div(cx)
-}
-
-/// A setting whose choices need the row's width (the accent's, the tone's):
-/// under its name, however wide the page.
-fn setting_stacked(
-    label: SharedString,
-    note: Option<SharedString>,
-    control: impl IntoElement,
-    cx: &App,
-) -> Div {
-    SettingRow::new(label)
-        .note_opt(note)
-        .control(control)
-        .stacked()
-        .into_div(cx)
-}
 
 /// What a theme card is called: the installed catalog's own name for it when
 /// it brought one, otherwise its `i18n_key` in the shared dictionary.
@@ -707,7 +674,7 @@ impl Appearance {
         // 2. Mode (Light / Dark / Black) & Follow System
         let mode_icon = |icon: Lucide| Icon::new(icon).size(rems(1.));
         let on_mode = state.on_select_mode;
-        let mode_seg = Segmented::new("neo-look-mode")
+        let mode_seg = short_choices("neo-look-mode")
             .selected_index(place_of(Mode::ALL, state.look.mode()).unwrap_or(0))
             .child_with(
                 mode_icon(Lucide::Sun),
@@ -913,8 +880,7 @@ impl Appearance {
         );
         let backdrop_choices = available_backdrops.len();
         let selected_backdrop = place_of(&available_backdrops, state.backdrop_kind).unwrap_or(0);
-        let mut backdrop_seg =
-            Segmented::new("neo-look-backdrop").selected_index(selected_backdrop);
+        let mut backdrop_seg = short_choices("neo-look-backdrop").selected_index(selected_backdrop);
         for &kind in &available_backdrops {
             backdrop_seg = backdrop_seg.child(backdrop_kind_label(kind));
         }
@@ -1106,7 +1072,7 @@ impl Appearance {
 
         // 6. Scale, Language, Motion
         let on_scale = state.on_select_scale;
-        let scale_seg = Segmented::new("neo-look-scale")
+        let scale_seg = short_choices("neo-look-scale")
             .selected_index(place_of(Scale::ALL, state.look.scale()).unwrap_or(0))
             .child(neo_i18n::text("common.appearance.scale.compact"))
             .child(neo_i18n::text("common.appearance.scale.small"))
@@ -1120,7 +1086,7 @@ impl Appearance {
 
         let is_en = normalize_locale(state.locale.as_ref()) == LOCALE_EN;
         let on_locale = state.on_select_locale;
-        let language_seg = Segmented::new("neo-look-language")
+        let language_seg = short_choices("neo-look-language")
             .selected_index(usize::from(is_en))
             .child(neo_i18n::text("common.appearance.language.zh_cn"))
             .child(neo_i18n::text("common.appearance.language.en"))
@@ -1132,7 +1098,7 @@ impl Appearance {
             });
 
         let on_motion = state.on_select_motion;
-        let motion_seg = Segmented::new("neo-look-motion")
+        let motion_seg = short_choices("neo-look-motion")
             .selected_index(place_of(Motion::ALL, state.look.motion()).unwrap_or(0))
             .child(neo_i18n::text("common.appearance.motion.full"))
             .child(neo_i18n::text("common.appearance.motion.reduced"))

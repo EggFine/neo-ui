@@ -408,6 +408,17 @@ fn status_with_name(dot: Stateful<Div>, tooltip: Option<SharedString>) -> AnyEle
     }
 }
 
+/// The header's core tag: a chip with an edge of its own, so that it reads
+/// as a tag on the header's tinted ground, whose colour its own ground all
+/// but matches, and not as text set in a little.
+fn core_chip(tag: SharedString, cx: &App) -> Tag {
+    Tag::chip()
+        .small()
+        .border_1()
+        .border_color(cx.theme().border)
+        .child(tag)
+}
+
 /// Spatial entity header matching NCL's `InstanceHeader` aesthetic for
 /// Clusters, Nodes, and Instances, sitting flush above [`crate::PageTabs`].
 #[derive(IntoElement)]
@@ -692,7 +703,7 @@ impl EntityHeader {
             status_with_name(dot, status.tooltip)
         });
 
-        let core_chip = header.core_tag.map(|tag| Tag::chip().small().child(tag));
+        let core_chip = header.core_tag.map(|tag| core_chip(tag, cx));
         let meta_row = (core_chip.is_some() || header.metadata.is_some()).then(|| {
             h_flex()
                 .min_w_0()
@@ -908,7 +919,7 @@ impl EntityHeader {
 
         let core_chip = header
             .core_tag
-            .map(|tag| div().flex_shrink_0().child(Tag::chip().small().child(tag)));
+            .map(|tag| div().flex_shrink_0().child(core_chip(tag, cx)));
         let has_actions = header.primary_action.is_some() || !header.secondary_actions.is_empty();
 
         let mut root = div()

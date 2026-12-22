@@ -2959,7 +2959,7 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 #### Provided methods (each has a default: implement one only to change it)
 
 - `dropdown_menu(self, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>` — Drops the menu `builder` fills, under the trigger and lined up on its left.
-- `dropdown_menu_with_anchor(self, anchor: impl Into<Anchor>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>` — Drops the menu `builder` fills with its `anchor` corner on the trigger: `TopRight` lines it up on the trigger's right, for a button at the end of a row.
+- `dropdown_menu_with_anchor(self, anchor: impl Into<Anchor>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>` — Drops the menu `builder` fills with its `anchor` corner on the trigger: `TopRight` lines it up on the trigger's right, for a button at the end of a row; a `Bottom` corner opens it over the trigger. It takes the other side when there is no room on that one.
 
 #### Implemented by
 
@@ -2972,6 +2972,16 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 - `menu_picker`: Picker — Shows what is picked out of a few; the menu checks it on the right.
 - `prompt_context`: What goes with the prompt — A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+
+#### Documentation
+
+An element that drops a [`Menu`] when pressed: a [`Button`], a
+[`crate::ribbon::RibbonButton`], or anything else that is styled, takes
+presses and shows when it is open ([`Selectable`]).
+
+The menu opens on the side of the trigger its anchor asks for while it
+fits there, on the other side when it fits there instead, else on the
+side with more room, scrolling to fit: it never covers its trigger.
 
 ### `neo_ui::DropdownMenuPopover`
 

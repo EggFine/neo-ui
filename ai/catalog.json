@@ -10465,6 +10465,7 @@
       "kind": "trait",
       "source": "crates/ui/src/overlays/menu.rs",
       "summary": "An element that drops a [`Menu`] when pressed: a [`Button`], a [`crate::ribbon::RibbonButton`], or anything else that is styled, takes presses and shows when it is open ([`Selectable`]).",
+      "docs": "An element that drops a [`Menu`] when pressed: a [`Button`], a\n[`crate::ribbon::RibbonButton`], or anything else that is styled, takes\npresses and shows when it is open ([`Selectable`]).\n\nThe menu opens on the side of the trigger its anchor asks for while it\nfits there, on the other side when it fits there instead, else on the\nside with more room, scrolling to fit: it never covers its trigger.",
       "signature": "pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement + 'static",
       "in_prelude": true,
       "methods": [
@@ -10479,7 +10480,7 @@
         {
           "name": "dropdown_menu_with_anchor",
           "signature": "fn dropdown_menu_with_anchor(self, anchor: impl Into<Anchor>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> DropdownMenuPopover<Self>",
-          "summary": "Drops the menu `builder` fills with its `anchor` corner on the trigger: `TopRight` lines it up on the trigger's right, for a button at the end of a row.",
+          "summary": "Drops the menu `builder` fills with its `anchor` corner on the trigger: `TopRight` lines it up on the trigger's right, for a button at the end of a row; a `Bottom` corner opens it over the trigger. It takes the other side when there is no room on that one.",
           "receiver": "self",
           "callback": true,
           "provided": true

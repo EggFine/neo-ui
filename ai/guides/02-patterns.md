@@ -118,6 +118,37 @@ piece by piece.
 
 <!-- snippet: chat.rs -->
 
+## A whole conversation
+
+`neo_ui::chat::ChatList` scrolls a whole conversation, however long: it
+builds only the messages in view (and a few just out of it, to measure
+them), so thousands cost what a screenful does. The app keeps its messages
+and a `ChatListState` beside them, made with
+`cx.new(|cx| ChatListState::new(count, cx))`, and tells the state what
+changed: `push(n)` for messages added at the end, `prepend(n)` for older
+ones put above (the message being read stays where it is on the screen),
+`splice(range, n)` for anything else, `reset(n)` for another conversation.
+`ChatList::new(id, &state, |ix, window, cx| ..)` draws message `ix`, from 0
+(the oldest) to `state.len() - 1`, usually a `ChatMessage` whose id comes
+from the message's own key, never its place. A reply growing as it streams
+needs no call: the list measures every message it draws, each time.
+`remeasure(ix)` is only for a message that changed height out of view.
+
+It starts at the newest message and follows the conversation: a new message
+or a growing reply keeps the end in sight. Scrolled up (wheel, scrollbar,
+keys), it stays where the person is, and a round button at the bottom, with
+a count of what came, takes them back (`scroll_to_end()` does it from code,
+`scroll_to(ix)` goes to a message). `.empty(..)` shows while there are no
+messages; `.on_reach_top(|window, cx| ..)` runs once each time the top comes
+near, to load older ones. It fills the height it is given. From the
+keyboard it is one stop: Page Up and Down, the arrows, Home and End (End
+follows again); Tab goes on into the messages' buttons. A screen reader
+meets a list named "Conversation", each message an item with its place in
+it; the list says nothing of itself, and a message that was there before,
+or scrolls back into view, does not announce itself again.
+
+<!-- snippet: chat_list.rs -->
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

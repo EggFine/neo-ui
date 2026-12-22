@@ -440,7 +440,11 @@ impl RenderOnce for ChatMessage {
             _ => None,
         };
         let finished_who = who.clone();
+        let history = super::said::is_history();
         let started = state.update(cx, |state, _| {
+            if history {
+                state.heard.known(role, streaming);
+            }
             state.heard.see(
                 role,
                 streaming,

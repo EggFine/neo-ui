@@ -521,6 +521,108 @@ impl Render for Conversation {
 }
 ```
 
+### A whole conversation
+
+`neo_ui::chat::ChatList` scrolls a whole conversation, however long: it
+builds only the messages in view (and a few just out of it, to measure
+them), so thousands cost what a screenful does. The app keeps its messages
+and a `ChatListState` beside them, made with
+`cx.new(|cx| ChatListState::new(count, cx))`, and tells the state what
+changed: `push(n)` for messages added at the end, `prepend(n)` for older
+ones put above (the message being read stays where it is on the screen),
+`splice(range, n)` for anything else, `reset(n)` for another conversation.
+`ChatList::new(id, &state, |ix, window, cx| ..)` draws message `ix`, from 0
+(the oldest) to `state.len() - 1`, usually a `ChatMessage` whose id comes
+from the message's own key, never its place. A reply growing as it streams
+needs no call: the list measures every message it draws, each time.
+`remeasure(ix)` is only for a message that changed height out of view.
+
+It starts at the newest message and follows the conversation: a new message
+or a growing reply keeps the end in sight. Scrolled up (wheel, scrollbar,
+keys), it stays where the person is, and a round button at the bottom, with
+a count of what came, takes them back (`scroll_to_end()` does it from code,
+`scroll_to(ix)` goes to a message). `.empty(..)` shows while there are no
+messages; `.on_reach_top(|window, cx| ..)` runs once each time the top comes
+near, to load older ones. It fills the height it is given. From the
+keyboard it is one stop: Page Up and Down, the arrows, Home and End (End
+follows again); Tab goes on into the messages' buttons. A screen reader
+meets a list named "Conversation", each message an item with its place in
+it; the list says nothing of itself, and a message that was there before,
+or scrolls back into view, does not announce itself again.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ChatList, ChatListState, ChatMessage, ChatRole};
+use neo_ui::prelude::*;
+
+/// One message: a key of its own, who said it and what.
+#[derive(Clone)]
+pub struct Message {
+    pub key: u64,
+    pub role: ChatRole,
+    pub text: SharedString,
+}
+
+/// The messages, in an entity of their own, which each row reads.
+pub struct Messages(pub Vec<Message>);
+
+/// A whole conversation, scrolled, however long it gets.
+pub struct Conversation {
+    messages: Entity<Messages>,
+    list: Entity<ChatListState>,
+}
+
+impl Conversation {
+    pub fn new(history: Vec<Message>, cx: &mut Context<Self>) -> Self {
+        let count = history.len();
+        Self {
+            messages: cx.new(|_| Messages(history)),
+            list: cx.new(|cx| ChatListState::new(count, cx)),
+        }
+    }
+
+    /// A message comes at the end, the person's words or a reply: the list
+    /// is told how many.
+    pub fn add(&mut self, message: Message, cx: &mut Context<Self>) {
+        self.messages.update(cx, |messages, cx| {
+            messages.0.push(message);
+            cx.notify();
+        });
+        self.list.update(cx, |list, cx| list.push(1, cx));
+    }
+
+    /// Older messages, from the app's own store, go above the oldest: the
+    /// message being read stays where it is.
+    fn load_older(&mut self, cx: &mut Context<Self>) {
+        let older: Vec<Message> = Vec::new();
+        let count = older.len();
+        self.messages.update(cx, |messages, cx| {
+            messages.0.splice(0..0, older);
+            cx.notify();
+        });
+        self.list.update(cx, |list, cx| list.prepend(count, cx));
+    }
+}
+
+impl Render for Conversation {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let messages = self.messages.clone();
+        let this = cx.weak_entity();
+        div().size_full().child(
+            ChatList::new("conversation", &self.list, move |ix, _, cx| {
+                let message = &messages.read(cx).0[ix];
+                // The message's id comes from its key, never its place.
+                ChatMessage::new(("message", message.key), message.role).text(message.text.clone())
+            })
+            .empty(EmptyState::new("Ask anything"))
+            .on_reach_top(move |_, cx| {
+                let _ = this.update(cx, |this, cx| this.load_older(cx));
+            }),
+        )
+    }
+}
+```
+
 ### The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from
@@ -1228,13 +1330,13 @@ pub struct Button
 - `button_sizes`: Sizes — Small in toolbars and dense rows; large for the one action a page is about.
 - `button_states`: States — Loading keeps the button's width, so nothing beside it moves.
 - `button_variants`: Variants — Danger is for what removes something; filled danger for what cannot be undone.
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
-- `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
-- and 21 more
+- and 22 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -1257,6 +1359,7 @@ pub struct ChatAvatar
 #### Examples
 
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 
 #### Documentation
@@ -1272,6 +1375,151 @@ ChatAvatar::icon(IconName::Bot)             // on the accent colour
 
 It is drawn for the eye only: a screen reader hears who said a message
 from the message itself.
+
+### `neo_ui::ChatList`
+
+element builder · `crates/ui/src/chat/list/element.rs`
+
+A conversation with an AI, scrolled: thousands of messages, of any height and growing as they are written, cost only the few in view.
+
+Import: `use neo_ui::ChatList;`; also at `neo_ui::chat::ChatList`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct ChatList
+```
+
+#### Constructors
+
+- `new<E: IntoElement>(id: impl Into<ElementId>, state: &Entity<ChatListState>, row: impl Fn(usize, &mut Window, &mut App) -> E + 'static) -> Self` — The conversation `state` keeps, each message drawn by `row` from its place in it, from 0 (the oldest) to `state.len() - 1` (the newest). `row` is called only for messages being shown or measured, as often as they are drawn: keep it to building the message.
+
+#### Builder methods
+
+- `empty(mut self, empty: impl IntoElement) -> Self` — What shows, centred, while the conversation has no messages, such as an [`EmptyState`](crate::EmptyState) with suggestions.
+- `label(mut self, label: impl Into<SharedString>) -> Self` — What a screen reader calls the list; "Conversation" without it.
+
+#### Callbacks
+
+- `on_reach_top(mut self, on_reach_top: impl Fn(&mut Window, &mut App) + 'static) -> Self` — Runs when the top of the view comes within a view's height of the first message, to load older ones and hand them to [`ChatListState::prepend`]. It runs once each time: again only after the view has gone further from the top, or older messages came. That is so too of a conversation too short to scroll, whose top is in view from the start, so that a short page of history is filled.
+
+#### Implements
+
+`RenderOnce`, `Styled`
+
+#### Examples
+
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
+
+#### Documentation
+
+A conversation with an AI, scrolled: thousands of messages, of any height
+and growing as they are written, cost only the few in view.
+
+The app keeps a [`ChatListState`] beside its messages and hands the list
+a builder that draws message `ix`, typically a
+[`ChatMessage`](super::super::ChatMessage); the list calls it only for the
+messages it shows, and for a few just out of view to measure them.
+
+```ignore
+// `self.messages` is an `Entity<Vec<Message>>`, `self.list` the state.
+ChatList::new("conversation", &self.list, {
+    let messages = self.messages.clone();
+    move |ix, _, cx| {
+        let message = &messages.read(cx)[ix];
+        ChatMessage::new(("message", message.id), message.role)
+            .text(message.text.clone())
+    }
+})
+.empty(EmptyState::new("Ask anything"))
+.on_reach_top({
+    let this = cx.weak_entity();
+    move |_, cx| {
+        let _ = this.update(cx, |this, cx| this.load_older(cx));
+    }
+})
+```
+
+It follows the newest message: while the view is at the end, a new
+message and a reply growing as it streams keep the end in sight. Once the
+person scrolls up (wheel, scrollbar, keys) it stays where they are,
+whatever comes below, and a round button with a down arrow floats at the
+bottom, with a count of the messages that came since; pressing it, End, or
+scrolling back down to the end follows the conversation again. The button
+glides there when the look lets things move, and leaps otherwise.
+
+Give it a height: it fills what it is given (`size_full`), and its
+messages run across its width, so a column narrower than the window goes
+in the builder's message (`.max_w(..)` and `.mx_auto()`).
+
+From the keyboard it is one stop: Page Up and Page Down scroll it by a
+view, the arrows by a line, Home to the first message and End to the
+newest; Tab goes on into the messages' own buttons and then to the jump
+button. A screen reader meets it as a list named "Conversation", each
+message an item of it with its place ("12 of 340"); the list says nothing
+of itself as messages come, as each [`ChatMessage`](super::super::ChatMessage)
+says what it has to (a reply finished, an error), and only once: a message
+that was there before, or scrolls back into view, says nothing again.
+
+### `neo_ui::ChatListState`
+
+struct · `crates/ui/src/chat/list/state.rs`
+
+A conversation's list, as the app keeps it: how many messages it has, where it is scrolled to, and whether it follows the newest one.
+
+Import: `use neo_ui::ChatListState;`; also at `neo_ui::chat::ChatListState`.
+
+```rust
+pub struct ChatListState
+```
+
+#### Constructors
+
+- `new(count: usize, cx: &mut Context<Self>) -> Self` — A conversation of `count` messages, shown from its newest and following it.
+
+#### Methods
+
+- `len(&self) -> usize` — How many messages it has.
+- `is_empty(&self) -> bool` — Whether it has none.
+- `push(&mut self, count: usize, cx: &mut Context<Self>)` — Says that `count` messages were added at the end. While it follows the conversation the newest stays in view; while the person reads further up they stay where they are, and the jump button counts the new ones.
+- `prepend(&mut self, count: usize, cx: &mut Context<Self>)` — Says that `count` older messages were added at the start, such as a page of history loaded from [`ChatList::on_reach_top`]. The message being read stays where it is on the screen.
+- `splice(&mut self, range: Range<usize>, count: usize, cx: &mut Context<Self>)` — Says that the messages in `range` were replaced by `count` others: a message taken out, a question edited and the replies after it asked again. A range past the end is cut back to it.
+- `reset(&mut self, count: usize, cx: &mut Context<Self>)` — Says that it now shows another conversation, of `count` messages: from its newest, following it.
+- `remeasure(&mut self, ix: usize, cx: &mut Context<Self>)` — Says that message `ix` may have changed height while it was out of view, such as an old message edited, so that the scrollbar's length is right before it is drawn again. A message in view needs no call: the list measures every message it draws, each time it draws it.
+- `scroll_to_end(&mut self, cx: &mut Context<Self>)` — Scrolls to the newest message, at once, and follows the conversation again.
+- `scroll_to(&mut self, ix: usize, cx: &mut Context<Self>)` — Scrolls so that message `ix` starts at the top of the view, and stops following the conversation. Past the last message, it scrolls to the end instead.
+- `is_following(&self) -> bool` — Whether it keeps the newest message in view as the conversation grows.
+- `unseen(&self) -> usize` — How many messages came while the view was away from the end; none once it is back.
+
+#### Examples
+
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
+
+#### Documentation
+
+A conversation's list, as the app keeps it: how many messages it has, where
+it is scrolled to, and whether it follows the newest one.
+
+The app holds it in an entity, beside its messages, and tells it when they
+change: [`push`](Self::push) for a message added at the end (the person's
+words, a new reply), [`prepend`](Self::prepend) for older ones loaded at the
+start, [`splice`](Self::splice) for any other change, [`reset`](Self::reset)
+for another conversation. A message that grows as it is written, such as a
+streaming reply, needs no call: the list measures the messages it shows
+every time it draws them.
+
+```ignore
+let list = cx.new(|cx| ChatListState::new(messages.len(), cx));
+// A message comes:
+messages.push(message);
+list.update(cx, |list, cx| list.push(1, cx));
+```
+
+It starts at the newest message and follows the conversation as it grows:
+a new message, or a reply growing at the end, keeps the end in view. Once
+the person scrolls up it stays where they are, whatever comes below, until
+they come back to the end ([`scroll_to_end`](Self::scroll_to_end), the jump
+button, End, or scrolling down to it).
 
 ### `neo_ui::ChatMessage`
 
@@ -1318,6 +1566,7 @@ pub struct ChatMessage
 #### Examples
 
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 
 #### Documentation
@@ -1388,6 +1637,7 @@ pub enum ChatRole
 #### Examples
 
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 
 ### `neo_ui::Checkbox`
@@ -2116,6 +2366,7 @@ pub struct EmptyState
 
 #### Examples
 
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `empty_inline`: Inline — Inside a list that filters found nothing, with a way to clear them.
 - `empty_state`: Empty state — Say what would be here, and how to get it there.
 
@@ -4282,6 +4533,11 @@ A reply is a [`Markdown`](crate::markdown::Markdown), and one still
 coming in a [`MarkdownState`](crate::markdown::MarkdownState) given to
 [`ChatMessage::reply`]: it says it is being written while it is, and a
 screen reader is told once that it is done.
+
+A whole conversation is a [`ChatList`]: it scrolls, builds only the
+messages in view of the many a [`ChatListState`] counts, follows the
+newest as it comes, and has a button back to it when the person reads
+further up.
 
 ```ignore
 use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
@@ -12239,6 +12495,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 
 #### Examples
 
+- `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
 - `menu_at_point`: Menu at a point — Opens where its owner says, such as at the text cursor on Shift+F10; here, where the right click landed. The owner keeps it while it is open.
 - `menu_context`: Right-click menu — Opens where the pointer is, or with Shift+F10. Headings and checks for choosing one, a submenu for the rest.
@@ -13286,7 +13543,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (51), `primary` (38), `border` (28), `danger` (25), `background` (22), `muted` (20), `input` (15), `ring` (12), `popover` (7), `primary_foreground` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (51), `primary` (39), `border` (28), `danger` (25), `background` (23), `muted` (20), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
@@ -13595,6 +13852,102 @@ v_flex()
             .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
             .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
             .latest(true),
+    )
+```
+
+### `crates/gallery/src/pages/chat_list.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::*;
+use neo_look::radius_lg;
+use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, EmptyState};
+```
+
+#### `chat_list`: A long conversation (page `chat_list`)
+
+Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
+
+State: `chat_log: Entity<pages::chat_list::ChatLog>`, `chat_list: Entity<neo_ui::chat::ChatListState>`.
+
+```rust
+// A conversation of a few hundred messages: only those in view are built.
+// It follows the newest; scroll up and it stays put, with a button back to
+// the newest that counts what came. Older messages load near the top.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(
+        h_flex()
+            .gap_2()
+            .flex_wrap()
+            .child(
+                Button::new("chat-list-stream")
+                    .label(if self.chat_log.read(cx).streaming {
+                        "正在回复…"
+                    } else {
+                        "流式生成一条长回复"
+                    })
+                    .disabled(self.chat_log.read(cx).streaming)
+                    .on_click(cx.listener(|this, _, _, cx| this.stream_chat_list_reply(cx))),
+            )
+            .child(
+                Button::new("chat-list-add")
+                    .label("来一条新消息")
+                    .on_click(cx.listener(|this, _, _, cx| this.add_chat_line(cx))),
+            ),
+    )
+    .child(
+        div()
+            .w_full()
+            .h(px(440.))
+            .rounded(radius_lg(cx))
+            .border_1()
+            .border_color(cx.theme().border)
+            .overflow_hidden()
+            .child(
+                ChatList::new("chat-list", &self.chat_list, {
+                    let log = self.chat_log.clone();
+                    move |ix, _, cx| {
+                        let log = log.read(cx);
+                        let line = &log.lines[ix];
+                        // A run from one sender shows who once.
+                        let continued = ix > 0 && log.lines[ix - 1].role == line.role;
+                        let message = ChatMessage::new(("chat-list", line.id), line.role)
+                            .time(line.time.clone())
+                            .continued(continued);
+                        match line.role {
+                            ChatRole::Assistant if line.streamed => message
+                                .avatar(ChatAvatar::icon(IconName::Bot))
+                                .name("助手")
+                                .reply(&log.reply)
+                                .copy_text(log.reply.read(cx).text().to_string())
+                                .latest(ix + 1 == log.lines.len()),
+                            ChatRole::Assistant => message
+                                .avatar(ChatAvatar::icon(IconName::Bot))
+                                .name("助手")
+                                .copy_text(line.text.clone())
+                                .markdown(line.text.clone()),
+                            _ => message.text(line.text.clone()),
+                        }
+                    }
+                })
+                .empty(
+                    EmptyState::new("还没有消息")
+                        .icon(IconName::MessagesSquare)
+                        .description("问点什么，对话就从这里开始。"),
+                )
+                .on_reach_top({
+                    let this = cx.weak_entity();
+                    move |_, cx| {
+                        let _ = this.update(cx, |this, cx| this.load_older_chat(cx));
+                    }
+                }),
+            ),
     )
 ```
 

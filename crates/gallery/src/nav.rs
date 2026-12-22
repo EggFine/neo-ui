@@ -26,6 +26,7 @@ pub enum Page {
     Search,
     Markdown,
     Chat,
+    ChatList,
     Select,
     Combobox,
     Tabs,
@@ -77,7 +78,13 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "text",
-        pages: &[Page::Input, Page::Search, Page::Markdown, Page::Chat],
+        pages: &[
+            Page::Input,
+            Page::Search,
+            Page::Markdown,
+            Page::Chat,
+            Page::ChatList,
+        ],
     },
     Group {
         id: "choose",
@@ -136,6 +143,7 @@ impl Page {
             Page::Search => "search",
             Page::Markdown => "markdown",
             Page::Chat => "chat",
+            Page::ChatList => "chat_list",
             Page::Select => "select",
             Page::Combobox => "combobox",
             Page::Tabs => "tabs",
@@ -183,6 +191,7 @@ impl Page {
             Page::Search => Lucide::Search,
             Page::Markdown => Lucide::FileText,
             Page::Chat => Lucide::MessagesSquare,
+            Page::ChatList => Lucide::ScrollText,
             Page::Select => Lucide::ChevronsUpDown,
             Page::Combobox => Lucide::TextCursorInput,
             Page::Tabs => Lucide::LayoutDashboard,
@@ -248,6 +257,9 @@ impl Page {
             Page::Markdown => "use neo_ui::markdown::{Markdown, MarkdownState};",
             Page::Chat => {
                 "use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;"
+            }
+            Page::ChatList => {
+                "use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole};"
             }
             Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",

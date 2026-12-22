@@ -19,6 +19,7 @@ mod gallery;
 mod nav;
 mod pages;
 mod sample;
+mod search;
 
 use std::sync::Arc;
 

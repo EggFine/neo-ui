@@ -20,6 +20,9 @@ nav:
   nothing:
     en: Nothing matches.
     zh-CN: 没有匹配的页面。
+  found:
+    en: Pages found
+    zh-CN: 找到的页面
   group:
     start:
       en: Get started

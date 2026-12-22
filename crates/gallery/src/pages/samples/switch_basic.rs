@@ -11,7 +11,6 @@ v_flex()
     )
     .child(
         Switch::new("airplane")
-            .small()
             .label("飞行模式")
             .checked(self.airplane)
             .on_click(cx.listener(|this, on: &bool, _, cx| {

@@ -9,7 +9,6 @@ v_flex()
     )
     .child(
         Switch::new("searching")
-            .small()
             .label("正在搜索")
             .checked(self.searching)
             .on_click(cx.listener(|this, on: &bool, _, cx| {

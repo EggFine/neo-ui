@@ -673,26 +673,28 @@ async fn a_press_on_a_divider_leaves_the_focus_where_it_was_and_the_ring_is_the_
         assert!(focused(&button(1), window), "the button keeps the focus");
         assert!(!focused(&divider(0), window));
     });
-    // The keyboard's focus rings it; the pointer's hold shows the bar alone.
+    // The keyboard's focus is the bar, solid, in the focus line's colour;
+    // the pointer's hold shows it in the accent.
     cx.update(|cx| {
         let theme = gpui_kit::component::ActiveTheme::theme(cx).clone();
         let ringed = DividerInks::new(false, true, cx);
-        assert_eq!(ringed.ring, Some(theme.ring));
-        assert_eq!(ringed.bar, None, "a ring round the hairline, not the bar");
+        assert_eq!(ringed.bar, Some(theme.ring), "a solid line, not a ring");
+        assert!(ringed.ringed);
         let held = DividerInks::new(true, false, cx);
-        assert_eq!(held.ring, None);
+        assert!(!held.ringed);
         assert_eq!(held.bar, Some(theme.primary));
         let idle = DividerInks::new(false, false, cx);
-        assert_eq!((idle.bar, idle.ring), (None, None));
+        assert_eq!((idle.bar, idle.ringed), (None, false));
         assert_eq!(idle.line, theme.border);
         assert_ne!(idle.hover, idle.line, "the pointer's bar stands apart");
     });
 }
 
-/// The keyboard's focus on a divider is the one focus ring, on the edge of
-/// its band; the pointer's press shows none.
+/// The keyboard's focus on a divider is one solid line, the bar over its
+/// hairline, as long as the divider and as thick as the bar, not a ring
+/// round the band; the pointer's press shows none.
 #[gpui_kit::test]
-async fn the_keyboards_focus_rings_a_dividers_band_once(cx: &mut TestAppContext) {
+async fn the_keyboards_focus_on_a_divider_is_one_solid_line(cx: &mut TestAppContext) {
     let (window, _) = open(three(), cx).await;
     let ring = |cx: &mut TestAppContext| {
         VisualTestContext::from_window(window, cx).debug_bounds("neo-focus-ring")
@@ -709,14 +711,17 @@ async fn the_keyboards_focus_rings_a_dividers_band_once(cx: &mut TestAppContext)
         assert!(focused(&divider(0), window), "Tab reaches the divider");
         window.find(divider(0)).bounds()
     });
-    let drawn = ring(cx).expect("the divider wears a ring");
+    let drawn = ring(cx).expect("the divider shows the keyboard's focus");
+    let bar = with_window(window, cx, |window, _| {
+        neo_look::SPLIT_BAR.to_pixels(window.rem_size())
+    });
     let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.5);
     assert!(
-        near(drawn.left(), band.left())
-            && near(drawn.top(), band.top())
-            && near(drawn.right(), band.right())
-            && near(drawn.bottom(), band.bottom()),
-        "the ring {drawn:?} is on the band {band:?}"
+        near(drawn.top(), band.top())
+            && near(drawn.bottom(), band.bottom())
+            && near(drawn.size.width, bar)
+            && near(drawn.center().x, band.center().x),
+        "the line {drawn:?} is the bar down the middle of the band {band:?}"
     );
     tab_to(button(1), window, cx);
     with_window(window, cx, |window, cx| window.click(divider(0), cx));

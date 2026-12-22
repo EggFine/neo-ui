@@ -14,7 +14,6 @@ use gpui_kit::*;
 use neo_look::{SPLIT_BAR, SPLIT_GRIP, SPLIT_STEP, SPLIT_STEP_LARGE};
 
 use super::state::{SplitAxis, SplitEvent, SplitState};
-use crate::focus::{Ring, focus_ring};
 use crate::{keyboard_focus, ui_text};
 
 /// The hairline a divider draws between two panes: it takes this much room.
@@ -43,14 +42,14 @@ impl Render for NoGhost {
 pub(crate) struct DividerInks {
     /// Its hairline.
     pub(crate) line: Hsla,
-    /// The bar over the hairline while the pointer holds it.
+    /// The bar over the hairline while the pointer holds it, or while the
+    /// keyboard has the focus: then in the focus line's colour, the one
+    /// mark of the focus, a solid line where the hairline is.
     pub(crate) bar: Option<Hsla>,
     /// The bar the pointer brings while over it.
     pub(crate) hover: Hsla,
-    /// The focus ring round its band, when the keyboard brought the focus
-    /// (the theme's, which [`focus_ring`](crate::focus::focus_ring) draws):
-    /// the hairline shows inside it, so it reads apart from the bar.
-    pub(crate) ring: Option<Hsla>,
+    /// Whether the bar is the keyboard's focus.
+    pub(crate) ringed: bool,
 }
 
 impl DividerInks {
@@ -58,11 +57,18 @@ impl DividerInks {
     /// the keyboard's focus).
     pub(crate) fn new(held: bool, ringed: bool, cx: &App) -> Self {
         let theme = cx.theme();
+        let bar = if held {
+            Some(theme.primary)
+        } else if ringed {
+            Some(theme.ring)
+        } else {
+            None
+        };
         Self {
             line: theme.border,
-            bar: held.then_some(theme.primary),
+            bar,
             hover: crate::mixed(theme.primary, 0.55, theme.background),
-            ring: ringed.then_some(theme.ring),
+            ringed: ringed && !held,
         }
     }
 }
@@ -390,6 +396,9 @@ fn divider(
         })
         .child(
             div()
+                .when(inks.ringed && cfg!(test), |this| {
+                    this.debug_selector(|| "neo-focus-ring".into())
+                })
                 .absolute()
                 .rounded_full()
                 .map(|this| {
@@ -500,9 +509,6 @@ fn divider(
                 }
             });
         })
-        // The one focus ring, on the band's edge, the hairline showing inside
-        // it; drawn last, over the bar.
-        .when(inks.ring.is_some(), |this| focus_ring(this, Ring::Edge, window, cx))
         .into_any_element()
 }
 

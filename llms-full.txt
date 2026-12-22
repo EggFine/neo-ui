@@ -9236,7 +9236,7 @@ pub struct RibbonGallery
 - `item(mut self, item: RibbonGalleryItem) -> Self`
 - `items(mut self, items: impl IntoIterator<Item = RibbonGalleryItem>) -> Self`
 - `selected(mut self, id: Option<impl Into<SharedString>>) -> Self` — The choice that is current, by its id.
-- `visible(mut self, count: usize) -> Self` — How many choices the row shows; the rest are under "more".
+- `visible(mut self, count: usize) -> Self` — How many choices the row shows; the rest are under "more". The row shows the run of `count` choices that holds the current one, as Word's gallery does, so that what is current is always in sight: the first `count` while the current one is among them, or none is, and the last `count` when the current one is in a last, shorter run, so that the row stays full and as wide as before.
 
 #### Callbacks
 
@@ -9249,7 +9249,7 @@ pub struct RibbonGallery
 #### Examples
 
 - `ribbon_gallery`: Gallery — A row of choices with the current one marked; the button at its end shows them all.
-- `ribbon_gallery_icons`: Gallery of icons — Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
+- `ribbon_gallery_icons`: Gallery of icons — Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.
 
 ### `neo_ui::ribbon::RibbonGalleryItem`
 
@@ -9269,7 +9269,8 @@ pub struct RibbonGalleryItem
 
 #### Builder methods
 
-- `icon(mut self, icon: impl Into<Icon>) -> Self` — An icon drawn over the label, both centered, at the size of a large ribbon button's icon, as a slide transition's choices are. A screen reader still says the label. When the item also has a [`preview`](Self::preview), the preview is drawn and the icon is not.
+- `icon(mut self, icon: impl Into<Icon>) -> Self` — An icon drawn over the label, both centered, at the size of a large ribbon button's icon, as a slide transition's choices are; the two are centered as one top to bottom in the tile. A screen reader still says the label. When the item also has a [`preview`](Self::preview), the preview is drawn and the icon is not.
+- `tooltip(mut self, text: impl Into<SharedString>) -> Self` — What the tile's tooltip says while the pointer rests anywhere on it, over its preview or icon and over its name alike, where a longer text than the name helps, such as what a theme's fonts are. Without it the tooltip says the label. A screen reader still says the label.
 
 #### Callbacks
 
@@ -9278,7 +9279,7 @@ pub struct RibbonGalleryItem
 #### Examples
 
 - `ribbon_gallery`: Gallery — A row of choices with the current one marked; the button at its end shows them all.
-- `ribbon_gallery_icons`: Gallery of icons — Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
+- `ribbon_gallery_icons`: Gallery of icons — Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.
 
 ### `neo_ui::ribbon::RibbonGroup`
 
@@ -16656,7 +16657,7 @@ RibbonGallery::new("demo-styles", "样式")
 
 #### `ribbon_gallery_icons`: Gallery of icons (page `ribbon`)
 
-Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
+Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.
 
 State: `ribbon_transition: SharedString`.
 

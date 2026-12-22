@@ -2757,7 +2757,7 @@ RibbonGallery::new("demo-styles", "样式")
 
 ### `ribbon_gallery_icons`: Gallery of icons (page `ribbon`)
 
-Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
+Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.
 
 State: `ribbon_transition: SharedString`.
 

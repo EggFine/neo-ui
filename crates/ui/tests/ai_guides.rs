@@ -42,6 +42,11 @@ mod reply {
 }
 
 #[allow(dead_code)]
+mod chat {
+    include!("../../../ai/guides/snippets/chat.rs");
+}
+
+#[allow(dead_code)]
 mod tokens {
     include!("../../../ai/guides/snippets/tokens.rs");
 }

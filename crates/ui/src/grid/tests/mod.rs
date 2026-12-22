@@ -7,6 +7,7 @@
 mod axis;
 mod bar;
 mod edit;
+mod inks;
 mod logic;
 mod parts;
 mod point;

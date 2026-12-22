@@ -5235,6 +5235,16 @@
       "signature": "pub fn instance_cover_seed(instance_id: &str, cover_variant: Option<u32>) -> String"
     },
     {
+      "name": "light_primary",
+      "path": "neo_look::light_primary",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "fn",
+      "source": "crates/look/src/lib.rs",
+      "summary": "The chosen look's primary colour as its light mode has it, whatever the mode now: an accent made to read on white, for what stays white in a dark interface too, such as a spreadsheet's paper.",
+      "signature": "pub fn light_primary(cx: &App) -> Hsla"
+    },
+    {
       "name": "mark_on",
       "path": "neo_look::mark_on",
       "crate": "neo_look",
@@ -26127,6 +26137,14 @@
       "summary": "Samples the dominant hue-binned vivid colour from an image file on disk (`32×18` thumbnail, 12 hue bins weighted by `weight²`, deepened to `>= 0.45` saturation), matching `samplePictureTint` in `src/features/instances/cover-accent.ts`."
     },
     {
+      "name": "light_primary",
+      "path": "neo_look::light_primary",
+      "group": "colours",
+      "ty": "Hsla",
+      "value": "light_primary(cx)",
+      "summary": "The chosen look's primary colour as its light mode has it, whatever the mode now: an accent made to read on white, for what stays white in a dark interface too, such as a spreadsheet's paper."
+    },
+    {
       "name": "accent_dot",
       "path": "neo_look::accent_dot",
       "group": "colours",
@@ -26690,7 +26708,7 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 48
+      "uses": 49
     },
     {
       "name": "muted_foreground",

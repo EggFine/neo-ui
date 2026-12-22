@@ -10,6 +10,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
+  its selection in the dark interface's accent, nearly white, so that the
+  outline and the tint did not show. On white paper they now take the
+  accent of the look's light mode (`neo_look::light_primary`, new), kept at
+  3:1 or more against the paper; the headers keep the interface's accent.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

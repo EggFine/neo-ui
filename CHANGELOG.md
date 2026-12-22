@@ -82,6 +82,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- Turning a mouse's wheel over a `DataGrid` crashed the app while motion
+  was on (`Motion::Full`, the default, unless the system asks for reduced
+  motion). The eased scroll asked for its next frame from the wheel's
+  handler, and gpui panics when a frame is asked for outside drawing. The
+  grid now asks for each frame of the easing as it paints: a notch still
+  glides down over several frames and asks for none once it is there, and
+  a touchpad's pixels still move it at once. In 0.2.0 any scroll that comes
+  as lines or pages crashed it: a wheel mouse on Windows, Wayland and
+  macOS, and a wheel mouse or a touchpad on X11.
 - A field with the focus (`Input`, `Textarea`, `SearchField`, `Select`,
   `ComboBox` and the fields built on them, such as a `DataGrid`'s name box,
   and the title bar's search) showed two edges: its border turned the

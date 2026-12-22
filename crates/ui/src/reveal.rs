@@ -314,7 +314,9 @@ impl ThemeReveal {
     /// Moves the settle along: requests the next frame while it runs, and
     /// ends it when it is done or when the window no longer has a native
     /// backdrop (`native_backdrop`). Returns its progress, as
-    /// [`Self::settle_progress`].
+    /// [`Self::settle_progress`]. Call it from the view's `render`: a frame
+    /// is asked for by the view being drawn, and a click or a key handler
+    /// has none, so asking from one panics.
     pub fn settle(&mut self, native_backdrop: bool, window: &mut Window) -> Option<f32> {
         if !native_backdrop {
             self.settle_started = None;
@@ -336,7 +338,8 @@ impl ThemeReveal {
 
     /// The window's content for this frame: `body` as it is, or while the
     /// reveal runs, the old still underneath and `body` clipped to the growing
-    /// circle (requesting the next frame). Fills its parent, which should be
+    /// circle (requesting the next frame, so call it from the view's
+    /// `render`, as [`Self::settle`]). Fills its parent, which should be
     /// `relative` and filled with [`Self::old_background`] during the reveal.
     pub fn render(&self, body: impl IntoElement, window: &mut Window) -> Div {
         let viewport = window.viewport_size();

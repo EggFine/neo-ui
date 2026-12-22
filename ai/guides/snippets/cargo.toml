@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+# Licensed under GPL-3.0; see LICENSE.
+
+[package]
+name = "my-app"
+version = "0.1.0"
+# neo-ui is written in Rust 2024 and needs this Rust or newer.
+edition = "2024"
+rust-version = "1.100"
+
+[dependencies]
+# GPUI Kit without its default features, on gpui-fast, the backend neo-ui is built on.
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+# Pin neo-ui to a commit: its API still changes with the apps built on it.
+neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
+neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
+neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
+# The app's own words, in locales/*.yml.
+rust-i18n = "4.2"

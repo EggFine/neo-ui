@@ -119,6 +119,12 @@ jobs:
             libasound2-dev \
             libssl-dev
 
+      # ai/catalog.json, skills/neo-ui/ and llms*.txt are made from the source;
+      # this fails, naming each stale file, when they no longer match it.
+      - name: Check the generated AI files (catalog, Skill, llms.txt)
+        if: runner.os == 'Linux'
+        run: cargo run -p neo-ui-mcp --locked -- generate --check
+
       - name: Cargo test workspace
         run: cargo test --workspace --locked
 

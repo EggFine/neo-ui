@@ -25,7 +25,7 @@ neo-ui  ←  neo-mc-kit  ←  NeoCraft
 - **“关于”页**：网站、联系方式、法律声明和许可证链接都是 `NeoAboutProduct` 的参数。
 - **文案**：`neo-i18n` 只放通用文字（`common.*`），产品自己的词典由各自的 crate 提供。
 
-## crate（7 个库，加一个展示程序）
+## crate（7 个库，加组件展示程序和 MCP 工具）
 
 | crate | 职责 |
 | --- | --- |
@@ -36,4 +36,5 @@ neo-ui  ←  neo-mc-kit  ←  NeoCraft
 | `neo-media` | `#![forbid(unsafe_code)]` 共享图片解码限额、96×96 高斯光晕光栅化、`O(1)` `BoundedLru`、`StaleImageQueue` 延迟 VRAM 释放队列与防 SSRF 可热换代理 `HttpImageCache` |
 | `neo-i18n` | 通用的中英文词典（`common.yml`，键以 `common.` 开头，`neo_i18n::common` 里有常用词的取用函数）、生成各 crate 文案宏的 `define_crate_text_macro!`、语言常量与切换辅助 |
 | `neo-winres` | 在应用的 `build.rs` 里生成 Windows 资源（`.rc`/`.res`、清单、图标），自动探测 Windows SDK，不写死本机路径 |
+| `neo-ui-mcp` | 给 AI 编程助手用的 neo-ui（可执行文件，不给别的 crate 依赖，也不依赖它们，只读源码）：用 `syn` 从源码读出公开接口、展示程序的示例、`neo-look` 的设计变量、`ai/guides/` 的指南和 CHANGELOG 的迁移表，生成 `ai/catalog.json`、Agent Skill（`skills/neo-ui/`）和 `llms.txt`/`llms-full.txt`，`serve` 通过 MCP（官方 Rust SDK `rmcp`，stdio）提供同样的内容；CI 跑 `generate --check`，过时就失败 |
 | `neo-gallery` | 组件展示程序（可执行文件，不给别的 crate 依赖）：每页一个组件，示例放在 `src/pages/samples/` 下，一个文件一个表达式，页面用 `include!` 运行、用 `include_str!` 显示，所以屏幕上的代码就是画出示例的代码；发版走 `.github/workflows/gallery-release.yml`，打 `gallery-v<版本>` 标签即发布到 Releases |

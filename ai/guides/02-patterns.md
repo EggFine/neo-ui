@@ -1,0 +1,96 @@
+# Patterns
+
+How neo-ui code is written: views that keep state, element builders made
+afresh every frame, ids, state kept under an id, callbacks, the look's
+tokens, menus and dialogs.
+
+## Views and element builders
+
+A **view** is an entity: a struct that implements `Render`, made once with
+`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another
+view). It holds the state. An **element builder** (`Button`, `Switch`,
+`Select`, `Field`…) is a plain value made in `render` and handed to
+`.child(..)`; it is built again on every frame from the view's state, so it
+never owns that state. A few controls are entities themselves
+(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the
+`Entity`, draw them with `.child(entity.clone())` and hear them with
+`cx.subscribe`.
+
+<!-- snippet: settings_view.rs -->
+
+- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view
+  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and
+  hands it the view (`this`) to change. Call `cx.notify()` after a change
+  so that the view is drawn again.
+- A control is told its value on every frame (`.checked(self.wifi)`,
+  `.selected(Some(self.size))`) and says what the user did through its
+  callback (`on_click`, `on_change`); the view decides what to keep.
+- In a callback that is not built with `cx.listener` (a menu item, a
+  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`
+  inside it.
+
+## Ids and keyed state
+
+Every control that can be pressed, focused or hovered takes an id
+(`Button::new("save")`, `Switch::new("wifi")`). Keep ids stable from frame
+to frame and unique among their siblings: what a control remembers between
+frames (its focus, its hover, an animation) is kept under its id, and a
+screen reader and a test find it by it. In a list, build the id from the
+row's own key (`("row", item.id)`), never from its place.
+
+An element builder of your own keeps what it must remember the same way,
+with `window.use_keyed_state(id, cx, init)`: the first frame makes the
+state, the following ones find it again under the same id, and a change to
+it (`cx.notify()` on the state) draws the view again.
+
+<!-- snippet: disclosure.rs -->
+
+`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
+element builder; give it builder methods that take and give back `self`.
+
+## Menus and popovers
+
+`Button` (and anything `Styled + Selectable + InteractiveElement`) gets
+`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
+`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
+`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
+menu types have the same names: import them from `neo_ui::menu`.
+
+<!-- snippet: menus.rs -->
+
+## Feedback
+
+A `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks
+before something that cannot be undone and runs its closure on yes; a
+`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`
+and closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.
+
+<!-- snippet: feedback.rs -->
+
+## The look and its tokens
+
+Controls take their heights, corners, type sizes and durations from
+`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
+their colours from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's colour functions
+(`neo_look::card(cx)`): nothing is written out as a number, so everything
+follows the chosen look. `neo_look::choose` changes the look of the whole
+interface; a window draws it the next time it draws, so call `cx.notify()`
+in the callback that chose it (or `cx.refresh_windows()` for every open
+window), as after `neo_i18n::set_locale`. A light and dark switch is
+`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.
+
+The type sizes are `CAPTION` (second lines, counts), `BODY` (what controls
+and labels are written in) and `HEADING` (a heading over a group). A page's
+or a section's heading, with a quiet line under it and actions on the
+right, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.
+
+<!-- snippet: tokens.rs -->
+
+## Shortcuts
+
+A shortcut that is Cmd on macOS and Ctrl elsewhere is
+`neo_ui::primary_shortcut("cmd-k", "ctrl-k", action, Some(context), cx)`;
+`KeyBinding::new("secondary-k", ..)` panics. `neo_ui::with_shortcut(label,
+"ctrl-k")` writes a label with its keys, in the platform's own words, for a
+tooltip.

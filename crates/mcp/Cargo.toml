@@ -1,0 +1,36 @@
+[package]
+name = "neo-ui-mcp"
+description = "neo-ui for AI coding assistants: a catalog of the API generated from the source, served over MCP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "neo-ui-mcp"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+# Reads the crates' source; `full` parses whole files, `visit` walks them. Neither adds a crate.
+syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "visit"] }
+# Where each item stands in its file, so that signatures are shown as they are written.
+proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
+# Prints a type or a pattern back as code.
+quote = { version = "1", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+# The official MCP SDK: the server and the stdio transport, nothing over the network.
+rmcp = { version = "3.16", default-features = false, features = ["server", "macros", "transport-io"] }
+tokio = { workspace = true, features = ["io-std"] }
+
+[dev-dependencies]
+rmcp = { version = "3.16", default-features = false, features = ["client", "transport-child-process"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "process"] }
+
+[lints]
+workspace = true

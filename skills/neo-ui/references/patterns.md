@@ -395,6 +395,108 @@ impl Render for Conversation {
 }
 ```
 
+## A whole conversation
+
+`neo_ui::chat::ChatList` scrolls a whole conversation, however long: it
+builds only the messages in view (and a few just out of it, to measure
+them), so thousands cost what a screenful does. The app keeps its messages
+and a `ChatListState` beside them, made with
+`cx.new(|cx| ChatListState::new(count, cx))`, and tells the state what
+changed: `push(n)` for messages added at the end, `prepend(n)` for older
+ones put above (the message being read stays where it is on the screen),
+`splice(range, n)` for anything else, `reset(n)` for another conversation.
+`ChatList::new(id, &state, |ix, window, cx| ..)` draws message `ix`, from 0
+(the oldest) to `state.len() - 1`, usually a `ChatMessage` whose id comes
+from the message's own key, never its place. A reply growing as it streams
+needs no call: the list measures every message it draws, each time.
+`remeasure(ix)` is only for a message that changed height out of view.
+
+It starts at the newest message and follows the conversation: a new message
+or a growing reply keeps the end in sight. Scrolled up (wheel, scrollbar,
+keys), it stays where the person is, and a round button at the bottom, with
+a count of what came, takes them back (`scroll_to_end()` does it from code,
+`scroll_to(ix)` goes to a message). `.empty(..)` shows while there are no
+messages; `.on_reach_top(|window, cx| ..)` runs once each time the top comes
+near, to load older ones. It fills the height it is given. From the
+keyboard it is one stop: Page Up and Down, the arrows, Home and End (End
+follows again); Tab goes on into the messages' buttons. A screen reader
+meets a list named "Conversation", each message an item with its place in
+it; the list says nothing of itself, and a message that was there before,
+or scrolls back into view, does not announce itself again.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ChatList, ChatListState, ChatMessage, ChatRole};
+use neo_ui::prelude::*;
+
+/// One message: a key of its own, who said it and what.
+#[derive(Clone)]
+pub struct Message {
+    pub key: u64,
+    pub role: ChatRole,
+    pub text: SharedString,
+}
+
+/// The messages, in an entity of their own, which each row reads.
+pub struct Messages(pub Vec<Message>);
+
+/// A whole conversation, scrolled, however long it gets.
+pub struct Conversation {
+    messages: Entity<Messages>,
+    list: Entity<ChatListState>,
+}
+
+impl Conversation {
+    pub fn new(history: Vec<Message>, cx: &mut Context<Self>) -> Self {
+        let count = history.len();
+        Self {
+            messages: cx.new(|_| Messages(history)),
+            list: cx.new(|cx| ChatListState::new(count, cx)),
+        }
+    }
+
+    /// A message comes at the end, the person's words or a reply: the list
+    /// is told how many.
+    pub fn add(&mut self, message: Message, cx: &mut Context<Self>) {
+        self.messages.update(cx, |messages, cx| {
+            messages.0.push(message);
+            cx.notify();
+        });
+        self.list.update(cx, |list, cx| list.push(1, cx));
+    }
+
+    /// Older messages, from the app's own store, go above the oldest: the
+    /// message being read stays where it is.
+    fn load_older(&mut self, cx: &mut Context<Self>) {
+        let older: Vec<Message> = Vec::new();
+        let count = older.len();
+        self.messages.update(cx, |messages, cx| {
+            messages.0.splice(0..0, older);
+            cx.notify();
+        });
+        self.list.update(cx, |list, cx| list.prepend(count, cx));
+    }
+}
+
+impl Render for Conversation {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let messages = self.messages.clone();
+        let this = cx.weak_entity();
+        div().size_full().child(
+            ChatList::new("conversation", &self.list, move |ix, _, cx| {
+                let message = &messages.read(cx).0[ix];
+                // The message's id comes from its key, never its place.
+                ChatMessage::new(("message", message.key), message.role).text(message.text.clone())
+            })
+            .empty(EmptyState::new("Ask anything"))
+            .on_reach_top(move |_, cx| {
+                let _ = this.update(cx, |this, cx| this.load_older(cx));
+            }),
+        )
+    }
+}
+```
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

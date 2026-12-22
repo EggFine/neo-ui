@@ -12,6 +12,8 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::BACKDROP_SETTLE` (const) — How long a native backdrop takes to ease back to its translucency after a reveal.
 - `neo_ui::Button` (element) — A button. Filled and quiet looks, four sizes, a label, an icon before it, or an icon alone.
 - `neo_ui::ChatAvatar` (struct) — The picture beside a message: initials, a picture, or an icon, in a circle.
+- `neo_ui::ChatList` (element) — A conversation with an AI, scrolled: thousands of messages, of any height and growing as they are written, cost only the few in view.
+- `neo_ui::ChatListState` (struct) — A conversation's list, as the app keeps it: how many messages it has, where it is scrolled to, and whether it follows the newest one.
 - `neo_ui::ChatMessage` (element) — One message of a conversation with an AI: a person's words, a reply, a note about the conversation, or an error.
 - `neo_ui::ChatRole` (enum) — Who a message is from, which decides how it is drawn.
 - `neo_ui::Checkbox` (element)

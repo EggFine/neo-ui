@@ -47,6 +47,11 @@ mod chat {
 }
 
 #[allow(dead_code)]
+mod chat_list {
+    include!("../../../ai/guides/snippets/chat_list.rs");
+}
+
+#[allow(dead_code)]
 mod tokens {
     include!("../../../ai/guides/snippets/tokens.rs");
 }

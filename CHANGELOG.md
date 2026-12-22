@@ -40,6 +40,23 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   told once that a reply is done and at once that one failed. The gallery
   has a Chat message page, and the patterns guide a section on a
   conversation.
+- A chat list (`neo_ui::chat`): `ChatList::new(id, &state, |ix, window, cx|
+  ..)` scrolls a whole conversation and builds only the messages in view, so
+  thousands of messages of any height cost what a screenful does. The app
+  keeps a `ChatListState` beside its messages and tells it what changed
+  (`push`, `prepend`, `splice`, `reset`; `remeasure` for a message that
+  changed out of view); a reply growing as it streams needs no call. It
+  starts at the newest message and follows it; scrolled up it stays put
+  whatever comes below, and a round button at the bottom, with a count of
+  what came, takes the reader back, gliding unless the look asks for less
+  motion (`scroll_to_end`, `scroll_to` and `is_following` from code). Older
+  messages put above keep the one being read where it is, and
+  `on_reach_top` runs once each time the top comes near, to load them;
+  `empty` shows while there are none. It is one keyboard stop (Page Up and
+  Down, the arrows, Home, End) and a list for a screen reader, each message
+  an item with its place, and a message that was there before or scrolls
+  back into view does not announce itself again. The gallery has a Chat
+  list page, and the patterns guide a section on a whole conversation.
 
 ## [0.2.0] - 2026-12-22
 

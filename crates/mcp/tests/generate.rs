@@ -637,6 +637,38 @@ fn once_released_the_migration_table_comes_from_the_newest_release() {
 }
 
 #[test]
+fn the_older_tables_and_the_paragraphs_under_a_table_come_too() {
+    let text = "# Changelog\n\n## [Unreleased]\n\n### Migrating to 0.3\n\nNext.\n\n\
+                | 0.2 | 0.3 |\n|---|---|\n| `b()` | `c()` |\n\n\
+                ## [0.2.0] - 2026-12-22\n\n### Migrating to 0.2\n\nWhat changed.\n\n\
+                | 0.1 | 0.2 |\n|---|---|\n| `a()` | `b()` |\n\n\
+                **Menus.** The kit's menus go\nwith the buttons.\n\nA second one.\n\n\
+                ### Fixed\n\n- Not a note.\n";
+    let all = neo_ui_mcp::changelog::parse_all(text);
+    let titles: Vec<&str> = all.iter().map(|table| table.title.as_str()).collect();
+    assert_eq!(titles, ["Migrating to 0.3", "Migrating to 0.2"]);
+    assert!(all[0].notes.is_empty());
+    assert_eq!(
+        all[1].notes,
+        [
+            "**Menus.** The kit's menus go with the buttons.",
+            "A second one."
+        ]
+    );
+
+    let dir = fixture();
+    let mut catalog = catalog(dir.path());
+    catalog.migration = Some(all[0].clone());
+    catalog.earlier_migrations = all[1..].to_vec();
+    let text = neo_ui_mcp::render::migration(&catalog);
+    let newest = text.find("## Migrating to 0.3").expect("the newest table");
+    let older = text.find("## Migrating to 0.2").expect("the older table");
+    assert!(newest < older, "newest first: {text}");
+    assert!(text.contains("| `a()` | `b()` |"), "{text}");
+    assert!(text.contains("**Menus.** The kit's menus go with the buttons.\n\nA second one."));
+}
+
+#[test]
 fn guides_take_their_code_from_the_compiled_snippets() {
     let dir = fixture();
     let catalog = catalog(dir.path());

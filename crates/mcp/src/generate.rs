@@ -60,6 +60,7 @@ pub fn build_with(root: &Path, specs: &[CrateSpec]) -> Result<Catalog> {
         .collect();
 
     let tokens = tokens_of(&world, &items);
+    let mut migrations = changelog::migrations(root).into_iter();
     Ok(Catalog {
         schema: SCHEMA,
         version,
@@ -70,7 +71,8 @@ pub fn build_with(root: &Path, specs: &[CrateSpec]) -> Result<Catalog> {
         tokens,
         theme_colours: theme_colours(root),
         guides: guides::load(root)?,
-        migration: changelog::migration(root),
+        migration: migrations.next(),
+        earlier_migrations: migrations.collect(),
     })
 }
 

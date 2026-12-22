@@ -27,6 +27,10 @@ pub struct Catalog {
     pub theme_colours: Vec<ThemeColour>,
     pub guides: Vec<Guide>,
     pub migration: Option<Migration>,
+    /// The older releases' "Migrating" sections, newest first: what code
+    /// two versions behind follows before [`Catalog::migration`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier_migrations: Vec<Migration>,
 }
 
 /// One library crate of the workspace.
@@ -315,6 +319,9 @@ pub struct Migration {
     pub title: String,
     pub intro: String,
     pub rows: Vec<MigrationRow>,
+    /// The paragraphs under the table, one string each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -11,7 +11,7 @@
 //! sizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says
 //! what each cell shows ([`CellView`], with a [`CellLook`]) and where the
 //! data ends. It tells the owner what the user asks for with [`GridEvent`]:
-//! a new selection, columns or rows resized, a menu, a zoom.
+//! a new selection, columns or rows resized, a menu, a zoom, a fill.
 //!
 //! The keys are Excel's: arrows (over hidden lines and out of merges in one
 //! step), Shift to extend, Ctrl+arrows to the edge of the data, Tab and
@@ -44,7 +44,14 @@
 //! delegate to copy, cut and paste ([`tsv`] writes and reads the text Excel
 //! puts on the clipboard); a copied range is outlined until Escape.
 //!
-//! The fill handle comes later; [`GridDelegate`] has its place.
+//! A lone selection has Excel's fill handle at the bottom right of its
+//! outline (not while only read or editing). Dragged down, up, right or
+//! left, whichever way the pointer goes farther, it outlines the range it
+//! reaches, scrolling on at the edges; dragged back inside, it marks the
+//! cells it would clear; a double click reaches down as far as the column
+//! beside holds data. Let go of, the grid selects that range and asks the
+//! owner to fill it with [`GridEvent::FillRequested`]: the grid never
+//! decides what cells hold. Escape ends a drag with nothing asked.
 
 mod a11y;
 mod axis;
@@ -53,6 +60,7 @@ mod delegate;
 mod edit;
 mod editing;
 mod element;
+mod fill;
 mod formula_bar;
 mod frame;
 mod hit;
@@ -162,6 +170,32 @@ pub enum GridEvent {
     /// Ctrl+wheel: zoom in by this many wheel notches (out when below 0);
     /// the owner keeps the zoom and sets it.
     ZoomBy(f32),
+    /// The fill handle, the small square at the bottom right of a lone
+    /// selection, was dragged and let go of, or clicked twice: fill `to`
+    /// from `from`, by the owner's own rules (copies, series, formulas
+    /// moved). The grid never decides what cells hold.
+    ///
+    /// `from` is the selection as it was, one range; `to` is the whole
+    /// range after the fill. Dragged out (down, up, right or left: one way,
+    /// whichever the pointer went farther past the selection's edge), `to`
+    /// holds `from` and reaches the row or column the pointer was let go
+    /// of over, hidden lines passed over and merges taken whole; the cells
+    /// of `to` outside `from` are the ones to fill. Dragged back inside the
+    /// selection, `to` lies within `from`, with the same top left and fewer
+    /// rows or columns: Excel clears the cells of `from` outside `to`, and
+    /// the owner may do so, or decline. A double click on the handle fills
+    /// down as far as the run of filled cells beside the selection goes
+    /// (in the column to its left, or, if that is empty in the selection's
+    /// top row, the one to its right), from the selection's top row.
+    ///
+    /// By the time the owner hears it, the grid has already selected `to`
+    /// (keeping the active cell where it is still in it) and said
+    /// [`GridEvent::SelectionChanged`]; an owner that refuses selects
+    /// `from` again with [`DataGrid::set_selection`]. What the cells hold
+    /// then is pushed as usual, or the grid [refreshed](DataGrid::refresh).
+    /// Nothing is asked of a grid that is only read, for a drag let go of
+    /// where it changes nothing, or for one ended with Escape.
+    FillRequested { from: GridRange, to: GridRange },
 }
 
 /// What a sheet's grid looked like, to come back to: the selection and the
@@ -206,6 +240,8 @@ pub struct DataGrid<D: GridDelegate> {
     /// A cell to scroll into view once the grid is laid out.
     reveal: Option<GridCell>,
     drag: Option<Drag>,
+    /// Where the pointer takes the fill handle, as last drawn.
+    fill_grab: Option<Bounds<Pixels>>,
     /// The pointer of a drag that left the view, and the task that scrolls
     /// towards it.
     pointer: Option<Point<Pixels>>,
@@ -275,6 +311,7 @@ impl<D: GridDelegate> DataGrid<D> {
             geometry: Geometry::default(),
             reveal: None,
             drag: None,
+            fill_grab: None,
             pointer: None,
             auto_scroll: None,
             asked: 0,
@@ -396,14 +433,16 @@ impl<D: GridDelegate> DataGrid<D> {
     }
 
     /// Whether the grid is only read: then nothing in it is changed from the
-    /// keys (no cell is edited, Delete, Ctrl+X and Ctrl+V do nothing) and no
-    /// header can be resized. What was being typed is let go of.
+    /// keys (no cell is edited, Delete, Ctrl+X and Ctrl+V do nothing), no
+    /// header can be resized and the fill handle does not show. What was
+    /// being typed, or filled, is let go of.
     pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
         self.read_only = read_only;
         if read_only {
             if matches!(self.drag, Some(Drag::Resize { .. })) {
                 self.drag = None;
             }
+            self.cancel_fill();
             self.drop_edit(cx);
         }
         self.sync_edit(cx);
@@ -430,6 +469,7 @@ impl<D: GridDelegate> DataGrid<D> {
     /// go of: keep it first with [`DataGrid::commit_edit`].
     pub fn set_selection(&mut self, selection: GridSelection, cx: &mut Context<Self>) {
         self.drop_edit(cx);
+        self.cancel_fill();
         let selection = selection.clamped(self.rows.count(), self.cols.count());
         self.selection = selection.mapped(|range| self.merges.expand(range));
         self.tab_from = None;
@@ -458,6 +498,7 @@ impl<D: GridDelegate> DataGrid<D> {
     /// of.
     pub fn restore(&mut self, state: GridViewState, cx: &mut Context<Self>) {
         self.drop_edit(cx);
+        self.cancel_fill();
         let selection = state
             .selection
             .clamped(self.rows.count(), self.cols.count());
@@ -594,7 +635,8 @@ impl<D: GridDelegate> DataGrid<D> {
                 }
             }
             Command::Escape => {
-                if self.marquee.take().is_some() {
+                // A drag of the fill handle ends first, with nothing asked.
+                if self.cancel_fill() || self.marquee.take().is_some() {
                     cx.notify();
                 }
             }

@@ -5,7 +5,8 @@
 //! The pointer and the wheel on a grid: clicks and drags that select, the
 //! headers and the corner, a header's edge dragged to resize or clicked
 //! twice to fit (just past it where lines are hidden, the last of them,
-//! which opens), a drag past the edge scrolling on, the wheel.
+//! which opens), the fill handle dragged or clicked twice (see `fill`), a
+//! drag past the edge scrolling on, the wheel.
 
 use std::time::Duration;
 
@@ -31,6 +32,12 @@ pub(crate) enum Drag {
     Rows,
     /// Pointing at the cells a formula being typed refers to.
     Point,
+    /// The fill handle: the selection it started from, and the range it
+    /// reaches now.
+    Fill {
+        from: GridRange,
+        to: GridRange,
+    },
     /// A header's edge: the line it follows, where the pointer took it,
     /// the line's size then and now (logical).
     Resize {
@@ -92,6 +99,12 @@ impl<D: GridDelegate> DataGrid<D> {
                 return;
             }
             _ => return,
+        }
+        // The fill handle wins over the cell under it.
+        if self.on_fill_handle(at, cx) {
+            cx.stop_propagation();
+            self.press_fill_handle(event.click_count, cx);
+            return;
         }
         if !self.read_only
             && let Some(divider) = geometry.divider(&self.rows, &self.cols, at)
@@ -282,7 +295,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 });
                 cx.notify();
             }
-            Drag::Cells | Drag::Columns | Drag::Rows => {
+            Drag::Cells | Drag::Columns | Drag::Rows | Drag::Fill { .. } => {
                 self.pointer = Some(at);
                 self.drag_to(at, cx);
                 self.near_edges(at, cx);
@@ -299,6 +312,10 @@ impl<D: GridDelegate> DataGrid<D> {
         let Some(drag) = self.drag else {
             return;
         };
+        if let Drag::Fill { .. } = drag {
+            self.fill_drag_to(at, cx);
+            return;
+        }
         let cell = self.geometry.nearest_cell(&self.rows, &self.cols, at);
         let last = GridCell::new(
             self.rows.count().saturating_sub(1),
@@ -326,7 +343,7 @@ impl<D: GridDelegate> DataGrid<D> {
                     GridCell::new(cell.row, last.col),
                 )
             }
-            Drag::Resize { .. } | Drag::Point => return,
+            Drag::Resize { .. } | Drag::Point | Drag::Fill { .. } => return,
         };
         self.select(next, cx);
     }
@@ -407,6 +424,9 @@ impl<D: GridDelegate> DataGrid<D> {
         self.auto_scroll = None;
         // The name box shows the active cell again, not the range's size.
         self.sync_edit(cx);
+        if let Drag::Fill { from, to } = drag {
+            self.end_fill(from, to, cx);
+        }
         if let Drag::Resize {
             divider,
             start,

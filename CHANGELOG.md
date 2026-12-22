@@ -22,6 +22,25 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `GridEvent::ColumnsResized` and `RowsResized`; just before the line the
   edge still resizes the shown neighbour. The gallery's sheet hides
   column H.
+- `DataGrid` has Excel's fill handle: a small square at the bottom right of
+  a lone selection's outline, in the outline's colour with a ring of the
+  paper round it, sized with the zoom; not while the grid is only read or a
+  cell is edited, nor where that corner is scrolled away or under frozen
+  panes. Over it the cursor is a cross. Dragged down, up, right or left,
+  whichever way the pointer goes farther past the selection's edge, it
+  outlines in grey dashes the range it reaches, to the line under the
+  pointer (hidden lines passed over, merges taken whole), and scrolls on at
+  the edges; dragged back inside, it washes over the cells it would clear.
+  A double click reaches down as far as the run of filled cells in the
+  column to the left (or, if that is empty there, to the right). Let go
+  of, the grid selects the range reached, keeping the active cell, and
+  sends the new `GridEvent::FillRequested { from, to }`: `from` is the
+  selection as it was, `to` the whole range after the fill (inside `from`
+  for a drag back inside, whose cells outside `to` Excel clears). The grid
+  never fills anything itself: the owner fills by its own rules, or
+  declines and selects `from` again. Escape ends a drag with nothing sent.
+  An editable grid whose owner does not answer the event only sees the
+  selection grow. The gallery's sheet repeats what is selected.
 
 ### Changed
 

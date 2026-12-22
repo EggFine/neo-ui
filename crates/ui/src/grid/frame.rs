@@ -18,6 +18,7 @@ use gpui_kit::{
 use super::axis::AxisSizes;
 use super::cells::Lay;
 use super::delegate::GridDelegate;
+use super::fill::FillHandle;
 use super::hit::{Divider, GRIP, Geometry, Pane};
 use super::types::{GridCell, GridPaper, GridRange};
 use super::{DataGrid, Drag};
@@ -45,6 +46,10 @@ pub(crate) struct Inks {
     pub(crate) tint: Hsla,
     pub(crate) outline: Hsla,
     pub(crate) freeze: Hsla,
+    /// The dashed outline of the range a drag of the fill handle reaches,
+    /// and the wash over the cells a drag back inside it would clear.
+    pub(crate) fill_preview: Hsla,
+    pub(crate) fill_clear: Hsla,
 }
 
 impl Inks {
@@ -76,6 +81,11 @@ impl Inks {
             tint,
             outline: theme.primary,
             freeze: crate::mixed(ink, 0.45, sheet),
+            fill_preview: crate::mixed(ink, 0.55, sheet),
+            fill_clear: Hsla {
+                a: 0.22,
+                ..crate::mixed(ink, 0.5, sheet)
+            },
         }
     }
 }
@@ -156,6 +166,10 @@ pub(crate) struct PaneFrame {
     pub(crate) borders: Vec<(Bounds<Pixels>, Hsla)>,
     pub(crate) marquee: Vec<Bounds<Pixels>>,
     pub(crate) outlines: Vec<Bounds<Pixels>>,
+    /// While the fill handle is dragged: the cells a drag back inside the
+    /// selection would clear, and the dashes round the range it reaches.
+    pub(crate) fill_clears: Vec<Bounds<Pixels>>,
+    pub(crate) fill_preview: Vec<Bounds<Pixels>>,
     /// The references of a formula being typed, in their colours.
     pub(crate) references: Vec<(Bounds<Pixels>, Hsla)>,
 }
@@ -192,7 +206,10 @@ pub(crate) struct Frame {
     pub(crate) freeze_y: Option<Pixels>,
     /// A header edge being dragged: where it will go.
     pub(crate) resize_line: Option<Bounds<Pixels>>,
-    /// Where the pointer grabs a header edge, and the cursor it shows.
+    /// The fill handle at the selection's bottom right, if it shows.
+    pub(crate) fill_handle: Option<FillHandle>,
+    /// Where the pointer grabs a header edge or the fill handle, and the
+    /// cursor it shows.
     pub(crate) grips: Vec<(Bounds<Pixels>, CursorStyle)>,
     /// How many times the delegate was asked for a cell this frame.
     pub(crate) asked: usize,
@@ -255,6 +272,7 @@ impl<D: GridDelegate> DataGrid<D> {
             freeze_x: (self.frozen.1 > 0).then(|| bounds.origin.x + geometry.free_origin().x),
             freeze_y: (self.frozen.0 > 0).then(|| bounds.origin.y + geometry.free_origin().y),
             resize_line: None,
+            fill_handle: None,
             grips: Vec::new(),
             asked: 0,
             animating,
@@ -277,6 +295,12 @@ impl<D: GridDelegate> DataGrid<D> {
         frame.asked = lay.asked.get();
         if self.headers {
             self.prepare_headers(&mut frame, &panes, row_labels, &header_font, window, cx);
+        }
+        // The fill handle, over the cells and taking the pointer from them.
+        frame.fill_handle = self.fill_handle(&geometry, &panes, cx);
+        self.fill_grab = frame.fill_handle.map(|handle| handle.grab);
+        if let Some(handle) = frame.fill_handle {
+            frame.grips.push((handle.grab, CursorStyle::Crosshair));
         }
         if let Some(Drag::Resize {
             divider, size: now, ..

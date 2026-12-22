@@ -127,6 +127,14 @@ impl Geometry {
         )
     }
 
+    /// The cells' part of the grid, under the headers, in the window.
+    pub(crate) fn cells_area(&self) -> Bounds<Pixels> {
+        Bounds::from_corners(
+            self.bounds.origin + point(self.header.width, self.header.height),
+            self.bounds.bottom_right(),
+        )
+    }
+
     /// The unfrozen part that scrolls both ways, in the window.
     pub(crate) fn free_bounds(&self) -> Bounds<Pixels> {
         let origin = self.free_origin();

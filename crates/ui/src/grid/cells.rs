@@ -4,8 +4,8 @@
 
 //! A pane's cells for a frame: each in view asked of the delegate once,
 //! merges as one block, fills, text laid out by Excel's rules (running on
-//! over empty neighbours, from out of view too), borders, and the
-//! selection's tint, outline and marquee.
+//! over empty neighbours, from out of view too), borders, the selection's
+//! tint, outline and marquee, and what a drag of the fill handle reaches.
 
 use std::cell::Cell;
 
@@ -14,7 +14,6 @@ use gpui_kit::{
     StrikethroughStyle, TextAlign, TextRun, UnderlineStyle, Window, point, px, size,
 };
 
-use super::DataGrid;
 use super::axis::AxisSizes;
 use super::delegate::GridDelegate;
 use super::frame::{
@@ -26,6 +25,7 @@ use super::text::{self, Across, Fit, LEAST_TEXT, SPILL_COLUMNS, SPILL_REACH};
 use super::types::{
     BorderStroke, BorderStyle, CellAlign, CellLook, CellVAlign, CellView, GridCell, GridRange,
 };
+use super::{DataGrid, Drag};
 
 /// How many finds of text out of view are kept before they are let go of.
 const SPILL_KEPT: usize = 8192;
@@ -390,6 +390,24 @@ impl<D: GridDelegate> DataGrid<D> {
         if let Some(copied) = self.marquee.filter(|copied| copied.intersects(&lines)) {
             let bounds = clipped_bounds(geometry, &self.rows, &self.cols, copied, pane);
             frame.marquee.extend(dashed_outline(bounds));
+        }
+        // A drag of the fill handle: dashes round what it reaches, and,
+        // dragged back inside, a wash over the cells it would clear.
+        if let Some(Drag::Fill { from, to }) = self.drag
+            && to != from
+        {
+            let reach = clipped_bounds(geometry, &self.rows, &self.cols, to, pane);
+            if from.covers(&to) && from.intersects(&lines) {
+                let whole = clipped_bounds(geometry, &self.rows, &self.cols, from, pane);
+                if to.intersects(&lines) {
+                    frame.fill_clears.extend(subtract(whole, reach));
+                } else {
+                    frame.fill_clears.push(whole);
+                }
+            }
+            if to.intersects(&lines) {
+                frame.fill_preview.extend(dashed_outline(reach));
+            }
         }
         for reference in lay
             .references

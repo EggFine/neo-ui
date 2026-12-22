@@ -28,6 +28,12 @@ smallest table: three columns, a row added by a button, only read.
   colours, so that a light and dark switch reaches the grid.
 - `set_read_only(true, cx)` keeps the cells and headers as they are; leave
   it out and write `commit` to let the user type into the cells.
+- A grid that is not read-only shows Excel's fill handle at the corner of
+  the selection. Dragging it, or a double click on it, selects the range
+  reached and sends `GridEvent::FillRequested { from, to }`: the grid
+  fills nothing itself, so subscribe to its events
+  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own
+  rules, then push the cells or `refresh`.
 
 ## Its words
 
@@ -40,5 +46,5 @@ app's dictionary, as every other word does:
 
 The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
 sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
-`CellEdit`), frozen rows, merges, copy and paste, and pointing at cells
-while a formula is typed.
+`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and
+pointing at cells while a formula is typed.

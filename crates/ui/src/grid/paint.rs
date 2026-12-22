@@ -4,10 +4,11 @@
 
 //! Paints a [`Frame`]: in each pane, clipped to it, the paper, gridlines,
 //! merges as one block and fills (over the gridlines, which they hide),
-//! the selection's tint, text, borders, the copied range's marquee, the
-//! selection's outline and the references of a formula being typed; then
-//! the freeze lines and the headers, with the selected rows and columns
-//! picked out and a double line where hidden ones sit.
+//! the selection's tint, text, borders, the copied range's marquee, what a
+//! drag of the fill handle reaches, the selection's outline and the
+//! references of a formula being typed; then, over the cells, the fill
+//! handle; then the freeze lines and the headers, with the selected rows
+//! and columns picked out and a double line where hidden ones sit.
 
 use gpui_kit::{App, Bounds, ContentMask, Pixels, TextAlign, Window, fill, point, px, size};
 
@@ -20,6 +21,13 @@ pub(crate) fn paint(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, 
         for pane in &frame.panes {
             window.with_content_mask(Some(ContentMask { bounds: pane.clip }), |window| {
                 paint_pane(frame, pane, window, cx);
+            });
+        }
+        if let Some(handle) = frame.fill_handle {
+            let cells = frame.geometry.cells_area();
+            window.with_content_mask(Some(ContentMask { bounds: cells }), |window| {
+                window.paint_quad(fill(handle.ring, inks.paper));
+                window.paint_quad(fill(handle.square, inks.outline));
             });
         }
         if let Some(x) = frame.freeze_x {
@@ -92,8 +100,14 @@ fn paint_pane(frame: &Frame, pane: &PaneFrame, window: &mut Window, cx: &mut App
     for (bounds, colour) in &pane.borders {
         window.paint_quad(fill(*bounds, *colour));
     }
+    for cleared in &pane.fill_clears {
+        window.paint_quad(fill(*cleared, inks.fill_clear));
+    }
     for dash in &pane.marquee {
         window.paint_quad(fill(*dash, inks.outline));
+    }
+    for dash in &pane.fill_preview {
+        window.paint_quad(fill(*dash, inks.fill_preview));
     }
     for side in &pane.outlines {
         window.paint_quad(fill(*side, inks.outline));

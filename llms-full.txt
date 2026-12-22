@@ -947,6 +947,12 @@ impl Render for Ledger {
   colours, so that a light and dark switch reaches the grid.
 - `set_read_only(true, cx)` keeps the cells and headers as they are; leave
   it out and write `commit` to let the user type into the cells.
+- A grid that is not read-only shows Excel's fill handle at the corner of
+  the selection. Dragging it, or a double click on it, selects the range
+  reached and sends `GridEvent::FillRequested { from, to }`: the grid
+  fills nothing itself, so subscribe to its events
+  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own
+  rules, then push the cells or `refresh`.
 
 ### Its words
 
@@ -981,8 +987,8 @@ expenses:
 
 The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
 sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
-`CellEdit`), frozen rows, merges, copy and paste, and pointing at cells
-while a formula is typed.
+`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and
+pointing at cells while a formula is typed.
 
 # API
 
@@ -4886,7 +4892,7 @@ owner sets) and is told the sheet's shape: rows and columns with their
 sizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says
 what each cell shows ([`CellView`], with a [`CellLook`]) and where the
 data ends. It tells the owner what the user asks for with [`GridEvent`]:
-a new selection, columns or rows resized, a menu, a zoom.
+a new selection, columns or rows resized, a menu, a zoom, a fill.
 
 The keys are Excel's: arrows (over hidden lines and out of merges in one
 step), Shift to extend, Ctrl+arrows to the edge of the data, Tab and
@@ -4919,7 +4925,14 @@ Ctrl+C, Ctrl+X and Ctrl+V ask the
 delegate to copy, cut and paste ([`tsv`] writes and reads the text Excel
 puts on the clipboard); a copied range is outlined until Escape.
 
-The fill handle comes later; [`GridDelegate`] has its place.
+A lone selection has Excel's fill handle at the bottom right of its
+outline (not while only read or editing). Dragged down, up, right or
+left, whichever way the pointer goes farther, it outlines the range it
+reaches, scrolling on at the edges; dragged back inside, it marks the
+cells it would clear; a double click reaches down as far as the column
+beside holds data. Let go of, the grid selects that range and asks the
+owner to fill it with [`GridEvent::FillRequested`]: the grid never
+decides what cells hold. Escape ends a drag with nothing asked.
 
 ### `neo_ui::grid::AxisSizes`
 
@@ -5316,7 +5329,7 @@ pub struct DataGrid<D: GridDelegate>
 - `set_paper(&mut self, paper: GridPaper, cx: &mut Context<Self>)` — What the cells are drawn on: white paper until told otherwise.
 - `set_copy_marquee(&mut self, copied: Option<GridRange>, cx: &mut Context<Self>)` — The range that was copied, outlined with dashes until it is let go of. Ctrl+C and Ctrl+X outline the range they copy themselves; Escape, editing a cell and pasting what was cut let go of it.
 - `copy_marquee(&self) -> Option<GridRange>`
-- `set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>)` — Whether the grid is only read: then nothing in it is changed from the keys (no cell is edited, Delete, Ctrl+X and Ctrl+V do nothing) and no header can be resized. What was being typed is let go of.
+- `set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>)` — Whether the grid is only read: then nothing in it is changed from the keys (no cell is edited, Delete, Ctrl+X and Ctrl+V do nothing), no header can be resized and the fill handle does not show. What was being typed, or filled, is let go of.
 - `is_read_only(&self) -> bool`
 - `refresh(&mut self, cx: &mut Context<Self>)` — Draws the cells afresh: what they show changed.
 - `selection(&self) -> &GridSelection`
@@ -5340,7 +5353,7 @@ Emits `GridEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 ### `neo_ui::grid::Direction`
 
@@ -5436,7 +5449,7 @@ pub struct FormulaBar
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 #### Documentation
 
@@ -5551,6 +5564,7 @@ pub enum GridEvent
 - `RowsResized{ rows: Vec<u32>, size: Pixels }` — The same for rows.
 - `ContextMenu{ hit: GridHit, position: Point<Pixels>, }` — A menu is asked for, at `position` in the window: a right click, or Shift+F10 or the Menu key at the active cell.
 - `ZoomBy(f32)` — Ctrl+wheel: zoom in by this many wheel notches (out when below 0); the owner keeps the zoom and sets it.
+- `FillRequested{ from: GridRange, to: GridRange }` — The fill handle, the small square at the bottom right of a lone selection, was dragged and let go of, or clicked twice: fill `to` from `from`, by the owner's own rules (copies, series, formulas moved). The grid never decides what cells hold.
 
 ### `neo_ui::grid::GridHit`
 
@@ -5697,7 +5711,7 @@ pub fn a1_cell(at: GridCell) -> SharedString
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 ### `neo_ui::grid::a1_column`
 
@@ -5725,7 +5739,7 @@ pub fn a1_range(range: GridRange) -> SharedString
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 ### `neo_ui::grid::tsv`
 
@@ -13151,12 +13165,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};
 ```
 
 #### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
 
-The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
 

@@ -16,7 +16,7 @@ use gpui_kit::*;
 use neo_ui::grid::{
     AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook,
     CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate,
-    GridEvent, GridRange, GridSelection, a1_cell, tsv,
+    GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv,
 };
 
 use crate::gallery::Gallery;
@@ -229,6 +229,53 @@ impl Ledger {
             .take(MOST_CELLS as usize)
     }
 
+    /// The fill handle: the cells of `to` outside `from` repeat what `from`
+    /// holds, and dragged back inside, the cells of `from` outside `to`
+    /// are cleared. Only copies: an app has its own rules for series.
+    fn fill(&mut self, from: GridRange, to: GridRange) {
+        let (height, width) = (
+            i64::from(from.end.row - from.start.row) + 1,
+            i64::from(from.end.col - from.start.col) + 1,
+        );
+        let source = |at: GridCell| {
+            let row = (i64::from(at.row) - i64::from(from.start.row)).rem_euclid(height);
+            let col = (i64::from(at.col) - i64::from(from.start.col)).rem_euclid(width);
+            GridCell::new(from.start.row + row as u32, from.start.col + col as u32)
+        };
+        let (outside, filled) = if from.covers(&to) {
+            (from, to)
+        } else {
+            (to, from)
+        };
+        let changed: Vec<(GridCell, String)> = Self::cells_of(&[outside])
+            .filter(|at| !filled.contains(*at))
+            .map(|at| {
+                let text = if outside == to {
+                    self.typed_text(source(at)).to_string()
+                } else {
+                    String::new()
+                };
+                (at, text)
+            })
+            .collect();
+        for (at, text) in changed {
+            self.keep(at, &text);
+        }
+    }
+
+    /// What `at` holds as it would be typed.
+    fn typed_text(&self, at: GridCell) -> SharedString {
+        if let Some(typed) = self.typed.get(&at) {
+            return typed.clone().into();
+        }
+        match self.cells.get(&at) {
+            // A number is edited without its commas.
+            Some(view) if view.kind == CellKind::Number => view.text.replace(',', "").into(),
+            Some(view) => view.text.clone(),
+            None => SharedString::default(),
+        }
+    }
+
     /// Whether `at` holds one of the budget's amounts, which must be
     /// numbers.
     fn is_amount(at: GridCell) -> bool {
@@ -318,6 +365,12 @@ impl Ledger {
                 grid.delegate_mut().said = format!("菜单：{hit:?}").into();
                 cx.notify();
             }
+            GridEvent::FillRequested { from, to } => {
+                let ledger = grid.delegate_mut();
+                ledger.fill(*from, *to);
+                ledger.said = format!("填充：{} → {}", a1_range(*from), a1_range(*to)).into();
+                grid.refresh(cx);
+            }
             _ => {}
         }
     }
@@ -359,15 +412,7 @@ impl GridDelegate for Ledger {
     }
 
     fn edit_text(&self, at: GridCell, _: &App) -> SharedString {
-        if let Some(typed) = self.typed.get(&at) {
-            return typed.clone().into();
-        }
-        match self.cells.get(&at) {
-            // A number is edited without its commas.
-            Some(view) if view.kind == CellKind::Number => view.text.replace(',', "").into(),
-            Some(view) => view.text.clone(),
-            None => SharedString::default(),
-        }
+        self.typed_text(at)
     }
 
     fn commit(

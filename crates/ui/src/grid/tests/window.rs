@@ -1382,3 +1382,482 @@ fn the_double_line_for_hidden_lines_shows_on_the_headers_in_every_look(cx: &mut 
         }
     });
 }
+
+/// Where the fill handle was drawn, if it shows: the selection's corner.
+fn fill_handle(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> Option<Point<Pixels>> {
+    frame(harness, window, cx)
+        .fill_handle
+        .map(|handle| handle.square.center())
+}
+
+fn select(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    selection: GridSelection,
+) {
+    update(harness, window, cx, |grid, cx| {
+        grid.set_selection(selection, cx)
+    });
+    heard(harness, cx);
+}
+
+/// The fill handle taken and held, the pointer moved to `to`.
+fn hold_handle(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    to: Point<Pixels>,
+) {
+    let from = fill_handle(harness, window, cx).expect("the fill handle shows");
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(from, None, cx);
+        window.pointer_down(from, MouseButton::Left, cx);
+        window.pointer_move(to, Some(MouseButton::Left), cx);
+    });
+    settle(window, cx);
+}
+
+fn let_go(window: AnyWindowHandle, cx: &mut TestAppContext, at: Point<Pixels>) {
+    with_window(window, cx, |window, cx| {
+        window.pointer_up(at, MouseButton::Left, cx)
+    });
+    settle(window, cx);
+}
+
+/// The fill handle dragged to `to` and let go of there.
+fn drag_handle(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    to: Point<Pixels>,
+) {
+    hold_handle(harness, window, cx, to);
+    let_go(window, cx, to);
+}
+
+fn double_click(window: AnyWindowHandle, cx: &mut TestAppContext, at: Point<Pixels>) {
+    click_at(window, cx, at, Modifiers::default(), MouseButton::Left, 2);
+}
+
+fn fill(from: GridRange, to: GridRange) -> GridEvent {
+    GridEvent::FillRequested { from, to }
+}
+
+fn range(start: (u32, u32), end: (u32, u32)) -> GridRange {
+    GridRange::new(cell(start.0, start.1), cell(end.0, end.1))
+}
+
+/// The cell the window point `at` is over.
+fn cell_at(harness: &Entity<Harness>, cx: &mut TestAppContext, at: Point<Pixels>) -> GridCell {
+    match read(harness, cx, |grid| grid.hit_test(at)) {
+        Some(GridHit::Cell(found)) => found,
+        other => panic!("{at:?} is over {other:?}"),
+    }
+}
+
+#[gpui_kit::test]
+async fn the_fill_handle_shows_at_a_lone_selections_corner_with_a_cross_where_it_can_be_used(
+    cx: &mut TestAppContext,
+) {
+    use gpui_kit::CursorStyle;
+    let (window, harness) = open(cx).await;
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(3, 2)),
+    );
+    let corner = read(&harness, cx, |grid| grid.cell_bounds(cell(3, 2)))
+        .expect("C4 in view")
+        .bottom_right();
+    let drawn = frame(&harness, window, cx);
+    let handle = drawn.fill_handle.expect("the fill handle shows");
+    assert_eq!(handle.square.center(), corner, "at the outline's corner");
+    assert_eq!(handle.square.size, size(px(6.), px(6.)));
+    assert!(
+        handle.ring.contains(&handle.square.origin) && handle.ring.size.width > px(6.),
+        "a ring of paper round it"
+    );
+    assert!(
+        drawn
+            .grips
+            .iter()
+            .any(|(grip, cursor)| *cursor == CursorStyle::Crosshair && grip.contains(&corner)),
+        "the cursor is a cross over it"
+    );
+    // Twice as large at 200%.
+    update(&harness, window, cx, |grid, cx| grid.set_zoom(2., cx));
+    let doubled = frame(&harness, window, cx)
+        .fill_handle
+        .expect("still shows");
+    assert_eq!(doubled.square.size, size(px(12.), px(12.)));
+    update(&harness, window, cx, |grid, cx| grid.set_zoom(1., cx));
+    // Not for two ranges, nor while only read.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(3, 2)).with_earlier([GridRange::cell(cell(8, 0))]),
+    );
+    assert_eq!(fill_handle(&harness, window, cx), None, "two ranges");
+    select(&harness, window, cx, GridSelection::cell(cell(1, 1)));
+    assert!(fill_handle(&harness, window, cx).is_some());
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_read_only(true, cx)
+    });
+    assert_eq!(fill_handle(&harness, window, cx), None, "only read");
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_read_only(false, cx)
+    });
+    // Not while a cell is edited.
+    let b2 = centre(&harness, cx, cell(1, 1));
+    click(window, cx, b2, Modifiers::default());
+    press("f2", window, cx);
+    let grid_entity = grid(&harness, cx);
+    assert!(cx.update(|cx| grid_entity.read(cx).edit().read(cx).is_editing()));
+    assert_eq!(fill_handle(&harness, window, cx), None, "editing");
+    press("escape", window, cx);
+    assert!(fill_handle(&harness, window, cx).is_some());
+    // A whole column's corner is at the sheet's last row, out of view.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(0, 3), cell(1_048_575, 3)),
+    );
+    assert_eq!(fill_handle(&harness, window, cx), None, "a whole column");
+    // Scrolled away, it goes with the corner.
+    select(&harness, window, cx, GridSelection::cell(cell(1, 1)));
+    update(&harness, window, cx, |grid, _| {
+        grid.scroll.borrow_mut().jump(0., 2000.)
+    });
+    assert_eq!(fill_handle(&harness, window, cx), None, "scrolled away");
+    // Under the frozen rows, it is not seen; in them, it is.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_frozen(3, 0, cx);
+        grid.scroll.borrow_mut().jump(0., 0.);
+    });
+    assert!(
+        fill_handle(&harness, window, cx).is_some(),
+        "in the frozen rows"
+    );
+    select(&harness, window, cx, GridSelection::cell(cell(4, 1)));
+    assert!(fill_handle(&harness, window, cx).is_some());
+    update(&harness, window, cx, |grid, _| {
+        grid.scroll.borrow_mut().jump(0., 40.)
+    });
+    assert_eq!(
+        fill_handle(&harness, window, cx),
+        None,
+        "scrolled under the frozen rows"
+    );
+}
+
+#[gpui_kit::test]
+async fn the_fill_handle_dragged_down_or_right_asks_to_fill_and_selects_what_it_reached(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // Down, from B2:B3 to row 7: the press takes the handle, not the cell
+    // at the corner.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(2, 1)),
+    );
+    let b7 = centre(&harness, cx, cell(6, 1));
+    drag_handle(&harness, window, cx, b7);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (2, 1)), range((1, 1), (6, 1)))]
+    );
+    assert_eq!(selection(&harness, cx).ranges(), &[range((1, 1), (6, 1))]);
+    assert_eq!(active(&harness, cx), (1, 1));
+    // Right, from B2 to E2.
+    select(&harness, window, cx, GridSelection::cell(cell(1, 1)));
+    let e2 = centre(&harness, cx, cell(1, 4));
+    drag_handle(&harness, window, cx, e2);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(1, 1)), range((1, 1), (1, 4)))]
+    );
+    assert_eq!(selection(&harness, cx).ranges(), &[range((1, 1), (1, 4))]);
+    // The active cell stays where it was.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(2, 2)).with_active(cell(2, 1)),
+    );
+    let c5 = centre(&harness, cx, cell(4, 2));
+    drag_handle(&harness, window, cx, c5);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (2, 2)), range((1, 1), (4, 2)))]
+    );
+    assert_eq!(active(&harness, cx), (2, 1));
+    // Up and left go from the selection's top and left edges.
+    select(&harness, window, cx, GridSelection::cell(cell(6, 3)));
+    let d3 = centre(&harness, cx, cell(2, 3));
+    drag_handle(&harness, window, cx, d3);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(6, 3)), range((2, 3), (6, 3)))]
+    );
+    assert_eq!(active(&harness, cx), (6, 3));
+    select(&harness, window, cx, GridSelection::cell(cell(6, 3)));
+    let a7 = centre(&harness, cx, cell(6, 0));
+    drag_handle(&harness, window, cx, a7);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(6, 3)), range((6, 0), (6, 3)))]
+    );
+    // A merge it reaches is taken whole.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_merges(vec![range((8, 1), (9, 2))], cx)
+    });
+    select(&harness, window, cx, GridSelection::cell(cell(6, 1)));
+    let b9 = centre(&harness, cx, cell(8, 1));
+    drag_handle(&harness, window, cx, b9);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(6, 1)), range((6, 1), (9, 2)))]
+    );
+}
+
+#[gpui_kit::test]
+async fn a_diagonal_drag_of_the_fill_handle_goes_the_way_it_moved_farther(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let from = GridSelection::range(cell(1, 1), cell(2, 2));
+    select(&harness, window, cx, from.clone());
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    // Farther right than down: across.
+    let across = corner + point(px(150.), px(30.));
+    let reached = cell_at(&harness, cx, across);
+    drag_handle(&harness, window, cx, across);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (2, 2)), range((1, 1), (2, reached.col)))]
+    );
+    assert!(reached.col > 2 && reached.row > 2);
+    // Farther down than right: down.
+    select(&harness, window, cx, from);
+    let down = corner + point(px(40.), px(100.));
+    let reached = cell_at(&harness, cx, down);
+    drag_handle(&harness, window, cx, down);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (2, 2)), range((1, 1), (reached.row, 2)))]
+    );
+    assert!(reached.row > 2 && reached.col > 2);
+}
+
+#[gpui_kit::test]
+async fn the_fill_handle_dragged_back_inside_asks_to_clear_and_let_go_where_it_began_asks_nothing(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // B2:B6 back up to B4: B5 and B6 are washed over while it is held.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(5, 1)),
+    );
+    let b4 = centre(&harness, cx, cell(3, 1));
+    hold_handle(&harness, window, cx, b4);
+    let drawn = frame(&harness, window, cx);
+    let b5 = read(&harness, cx, |grid| grid.cell_bounds(cell(4, 1))).expect("B5 in view");
+    assert!(
+        drawn.panes.iter().any(|pane| pane
+            .fill_clears
+            .iter()
+            .any(|wash| wash.contains(&b5.center()))),
+        "the cells it would clear are washed over"
+    );
+    assert!(drawn.panes.iter().any(|pane| !pane.fill_preview.is_empty()));
+    let_go(window, cx, b4);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (5, 1)), range((1, 1), (3, 1)))]
+    );
+    assert_eq!(selection(&harness, cx).ranges(), &[range((1, 1), (3, 1))]);
+    assert_eq!(active(&harness, cx), (1, 1));
+    let drawn = frame(&harness, window, cx);
+    assert!(
+        drawn
+            .panes
+            .iter()
+            .all(|pane| pane.fill_clears.is_empty() && pane.fill_preview.is_empty()),
+        "the preview goes once let go of"
+    );
+    // Across: B2:E2 back to C2.
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(1, 4)),
+    );
+    let c2 = centre(&harness, cx, cell(1, 2));
+    drag_handle(&harness, window, cx, c2);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (1, 4)), range((1, 1), (1, 2)))]
+    );
+    // Let go of where it began, or still in the selection's last cell:
+    // nothing is asked and nothing changes.
+    let picked = GridSelection::range(cell(1, 1), cell(2, 1));
+    select(&harness, window, cx, picked.clone());
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    drag_handle(&harness, window, cx, corner);
+    drag_handle(&harness, window, cx, corner - point(px(4.), px(4.)));
+    assert!(heard(&harness, cx).is_empty());
+    assert_eq!(selection(&harness, cx), picked);
+}
+
+#[gpui_kit::test]
+async fn escape_ends_a_drag_of_the_fill_handle_with_nothing_asked(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    focus(&harness, window, cx);
+    select(&harness, window, cx, GridSelection::cell(cell(1, 1)));
+    let b8 = centre(&harness, cx, cell(7, 1));
+    hold_handle(&harness, window, cx, b8);
+    assert!(
+        frame(&harness, window, cx)
+            .panes
+            .iter()
+            .any(|pane| !pane.fill_preview.is_empty()),
+        "what it reaches is outlined"
+    );
+    press("escape", window, cx);
+    assert!(
+        frame(&harness, window, cx)
+            .panes
+            .iter()
+            .all(|pane| pane.fill_preview.is_empty())
+    );
+    let_go(window, cx, b8);
+    assert!(heard(&harness, cx).is_empty());
+    assert_eq!(selection(&harness, cx), GridSelection::cell(cell(1, 1)));
+}
+
+#[gpui_kit::test]
+async fn a_double_click_on_the_fill_handle_fills_down_as_far_as_the_column_beside(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // C2: column B, to its left, is filled from row 2 to row 31.
+    select(&harness, window, cx, GridSelection::cell(cell(1, 2)));
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    double_click(window, cx, corner);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(1, 2)), range((1, 2), (30, 2)))]
+    );
+    assert_eq!(selection(&harness, cx).ranges(), &[range((1, 2), (30, 2))]);
+    assert_eq!(active(&harness, cx), (1, 2));
+    // E3: D, to its left, is empty there, so F, to its right, says how far.
+    update(&harness, window, cx, |grid, _| {
+        for row in 2..=8 {
+            grid.delegate_mut()
+                .put(cell(row, 5), CellView::number(format!("{row}")));
+        }
+    });
+    select(&harness, window, cx, GridSelection::cell(cell(2, 4)));
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    double_click(window, cx, corner);
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(GridRange::cell(cell(2, 4)), range((2, 4), (8, 4)))]
+    );
+    // Already as far down as the run: nothing.
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    double_click(window, cx, corner);
+    assert!(heard(&harness, cx).is_empty());
+    // Nothing beside: nothing.
+    let picked = GridSelection::cell(cell(2, 10));
+    select(&harness, window, cx, picked.clone());
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    double_click(window, cx, corner);
+    assert!(heard(&harness, cx).is_empty());
+    assert_eq!(selection(&harness, cx), picked);
+}
+
+#[gpui_kit::test]
+async fn a_drag_of_the_fill_handle_passes_over_hidden_rows_and_scrolls_on_at_the_edge(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // Row 4 hidden: just past B3 is row 5.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(3, 0.)]), cx)
+    });
+    select(
+        &harness,
+        window,
+        cx,
+        GridSelection::range(cell(1, 1), cell(2, 1)),
+    );
+    let corner = fill_handle(&harness, window, cx).expect("the fill handle shows");
+    drag_handle(&harness, window, cx, corner + point(px(0.), px(6.)));
+    assert_eq!(
+        heard(&harness, cx),
+        [fill(range((1, 1), (2, 1)), range((1, 1), (4, 1)))]
+    );
+    // Held past the bottom, it scrolls on, and only down.
+    select(&harness, window, cx, GridSelection::cell(cell(1, 1)));
+    let bounds = read(&harness, cx, |grid| grid.geometry.bounds);
+    let past = point(
+        centre(&harness, cx, cell(1, 1)).x,
+        bounds.bottom() + px(40.),
+    );
+    hold_handle(&harness, window, cx, past);
+    for _ in 0..10 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    settle(window, cx);
+    assert!(scroll(&harness, cx).1 > 0., "scrolled on");
+    let_go(window, cx, past);
+    match heard(&harness, cx).as_slice() {
+        [GridEvent::FillRequested { from, to }] => {
+            assert_eq!(*from, GridRange::cell(cell(1, 1)));
+            assert_eq!((to.start, to.end.col), (cell(1, 1), 1));
+            assert!(to.end.row > 25, "{to:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[gpui_kit::test]
+fn the_fill_preview_stands_out_from_the_paper_in_every_look(cx: &mut TestAppContext) {
+    use super::super::GridPaper;
+    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use neo_look::{Accent, Mode, Tone};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        let what = format!("{mode:?} {accent:?} {tone:?} {paper:?}");
+                        let dashes = contrast(inks.fill_preview, inks.paper);
+                        assert!(dashes >= MARK_CONTRAST, "{dashes:.2}:1, {what}");
+                    }
+                }
+            }
+        }
+    });
+}

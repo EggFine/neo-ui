@@ -116,6 +116,14 @@ one group named by who said it and when ("Assistant, 9:41"), is told once
 that a reply is done and at once that one failed, and never hears a reply
 piece by piece.
 
+The app's own actions go with these: `.action(ChatAction::new(name, icon,
+label))`, such as "Undo this change" under a reply that edited the
+document, with `.on_click(..)`, `.disabled(..)` and `.tooltip(..)` (what it
+would undo, or why it cannot). Under the newest reply each is a button after
+the message's own, with its label beside the icon when `.show_label(true)`;
+on older messages it is the icon alone in the toolbar, named by its label.
+Its element id is the message's id with `name`.
+
 <!-- snippet: chat.rs -->
 
 ## A whole conversation

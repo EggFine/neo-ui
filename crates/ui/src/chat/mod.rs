@@ -6,7 +6,8 @@
 //! one, from the person ([`ChatRole::User`]), the AI
 //! ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply
 //! that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a
-//! name, a time) and what can be done with it (copy, retry, edit).
+//! name, a time) and what can be done with it (copy, retry, edit, and the
+//! app's own [`ChatAction`]s, such as undoing what a reply changed).
 //!
 //! A reply is a [`Markdown`](crate::markdown::Markdown), and one still
 //! coming in a [`MarkdownState`](crate::markdown::MarkdownState) given to
@@ -82,6 +83,7 @@
 //!     .attach_button(true)
 //! ```
 
+mod action;
 mod attachment;
 mod list;
 mod message;
@@ -100,6 +102,7 @@ mod suggest_tests;
 #[cfg(test)]
 mod tests;
 
+pub use action::ChatAction;
 pub use attachment::{
     AttachmentContent, AttachmentId, AttachmentKind, AttachmentOrigin, AttachmentStatus,
     PromptAttachment, RefusalReason, RefusedAttachment,

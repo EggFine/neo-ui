@@ -142,13 +142,14 @@ neo-ui's controls, window chrome and shell motion.
 
 ### `neo_ui::chat`
 
-A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).
+A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit, and the app's own [`ChatAction`]s, such as undoing what a reply changed).
 
 - `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
 - `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
 - `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
 - `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
 - `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+- `neo_ui::chat::ChatAction` (struct) — One of the app's own actions on a [`ChatMessage`](super::ChatMessage), such as "Undo this change" under a reply that edited a document: an icon and what it doe…
 - `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
 - `neo_ui::chat::PromptCommand` (struct) — A command the person took that [runs](PromptSuggestion::runs).
 - `neo_ui::chat::PromptMention` (struct) — A mention in the words: who or what, and where.

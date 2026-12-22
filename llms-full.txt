@@ -460,9 +460,17 @@ one group named by who said it and when ("Assistant, 9:41"), is told once
 that a reply is done and at once that one failed, and never hears a reply
 piece by piece.
 
+The app's own actions go with these: `.action(ChatAction::new(name, icon,
+label))`, such as "Undo this change" under a reply that edited the
+document, with `.on_click(..)`, `.disabled(..)` and `.tooltip(..)` (what it
+would undo, or why it cannot). Under the newest reply each is a button after
+the message's own, with its label beside the icon when `.show_label(true)`;
+on older messages it is the icon alone in the toolbar, named by its label.
+Its element id is the message's id with `name`.
+
 ```rust
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::prelude::*;
 
@@ -472,6 +480,8 @@ pub struct Conversation {
     answer: Entity<MarkdownState>,
     /// What went wrong, when the answer did not come.
     failed: Option<SharedString>,
+    /// Whether the answer's edits to the document can still be undone.
+    can_undo: bool,
 }
 
 impl Conversation {
@@ -480,6 +490,7 @@ impl Conversation {
             question,
             answer: cx.new(MarkdownState::new),
             failed: None,
+            can_undo: false,
         }
     }
 
@@ -489,6 +500,13 @@ impl Conversation {
         self.answer.update(cx, |answer, cx| answer.clear(cx));
         // Send `self.question` to the model here, and `push` each piece of
         // its answer into `self.answer` as it comes, then `finish` it.
+        cx.notify();
+    }
+
+    /// Undoes, in one step, what the answer changed in the document.
+    fn undo_answer(&mut self, cx: &mut Context<Self>) {
+        // Undo the answer's edits here.
+        self.can_undo = false;
         cx.notify();
     }
 }
@@ -507,6 +525,13 @@ impl Render for Conversation {
                 .reply(&self.answer)
                 .copy_text(self.answer.read(cx).text().to_string())
                 .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+                // The app's own action, after Copy and Retry.
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "Undo this change")
+                        .show_label(true)
+                        .disabled(!self.can_undo)
+                        .on_click(cx.listener(|this, _, _, cx| this.undo_answer(cx))),
+                )
                 .latest(true),
         };
         v_flex()
@@ -1640,6 +1665,7 @@ pub struct ChatAvatar
 
 #### Examples
 
+- `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -1835,6 +1861,8 @@ pub struct ChatMessage
 - `streaming(mut self, streaming: bool) -> Self` — Whether it is still being written. A reply then says so under it, with a small spinner that stands still when the look asks for less motion, and has no actions until it is done; a screen reader is told once that it is done. [`Self::reply`] sets it from its state.
 - `latest(mut self, latest: bool) -> Self` — Whether it is the newest reply, whose actions show all the time, in a row under it, not only in a toolbar under the pointer or the focus.
 - `copy_text(mut self, text: impl Into<SharedString>) -> Self` — The text its copy button puts on the clipboard, such as the reply's Markdown. Without it there is no copy button.
+- `action(mut self, action: ChatAction) -> Self` — One of the app's own actions, after the message's copy, retry and edit and shown with them: in the row under the newest reply, in the toolbar of an older message, in an error's panel. A note shows none.
+- `actions(mut self, actions: impl IntoIterator<Item = ChatAction>) -> Self` — Several of the app's own actions, as [`Self::action`] adds one.
 
 #### Callbacks
 
@@ -1848,6 +1876,7 @@ pub struct ChatMessage
 
 #### Examples
 
+- `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -1884,8 +1913,9 @@ What it shows is any element ([`ParentElement`]), such as a
 [`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
 [`Self::reply`]; a long word breaks rather than runs out of the column.
 
-Its actions (copy, retry, edit) come only when the app gives them. The
-newest reply ([`Self::latest`]) shows them in a row under it, always.
+Its actions (copy, retry, edit, and the app's own, [`Self::action`])
+come only when the app gives them. The newest reply ([`Self::latest`])
+shows them in a row under it, always, which wraps in a narrow column.
 The others show them in a small toolbar at their top right (left of a
 person's bubble), over the space beside the name or the words, while
 the pointer is over the message or the focus is inside it, so Tab
@@ -1920,6 +1950,7 @@ pub enum ChatRole
 
 #### Examples
 
+- `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
@@ -4886,6 +4917,7 @@ pub struct Toast
 
 #### Examples
 
+- `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
@@ -5031,7 +5063,7 @@ buttons.
 
 module · `crates/ui/src/lib.rs`
 
-A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).
+A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit, and the app's own [`ChatAction`]s, such as undoing what a reply changed).
 
 Import: `use neo_ui::chat::..;`.
 
@@ -5046,6 +5078,7 @@ pub mod neo_ui::chat
 - `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
 - `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
 - `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+- `neo_ui::chat::ChatAction` (struct) — One of the app's own actions on a [`ChatMessage`](super::ChatMessage), such as "Undo this change" under a reply that edited a document: an icon and what it doe…
 - `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
 - `neo_ui::chat::PromptCommand` (struct) — A command the person took that [runs](PromptSuggestion::runs).
 - `neo_ui::chat::PromptMention` (struct) — A mention in the words: who or what, and where.
@@ -5062,7 +5095,8 @@ A conversation with an AI, a message at a time: [`ChatMessage`] draws
 one, from the person ([`ChatRole::User`]), the AI
 ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply
 that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a
-name, a time) and what can be done with it (copy, retry, edit).
+name, a time) and what can be done with it (copy, retry, edit, and the
+app's own [`ChatAction`]s, such as undoing what a reply changed).
 
 A reply is a [`Markdown`](crate::markdown::Markdown), and one still
 coming in a [`MarkdownState`](crate::markdown::MarkdownState) given to
@@ -5236,6 +5270,64 @@ pub enum AttachmentStatus
 
 - `is_uploading(&self) -> bool` — Whether it is still going up.
 - `is_failed(&self) -> bool` — Whether it did not go up.
+
+### `neo_ui::chat::ChatAction`
+
+struct · `crates/ui/src/chat/action.rs`
+
+One of the app's own actions on a [`ChatMessage`](super::ChatMessage), such as "Undo this change" under a reply that edited a document: an icon and what it does, shown with the message's own copy, retry and edit and by the same rules.
+
+Import: `use neo_ui::chat::ChatAction;`.
+
+```rust
+pub struct ChatAction
+```
+
+#### Constructors
+
+- `new(name: impl Into<SharedString>, icon: impl Into<Icon>, label: impl Into<SharedString>) -> Self` — An action called `label` ("Undo this change"), drawn as `icon`. `name` tells it from the message's other actions; its element id is the message's id with `name`, as `(message_id, name)`.
+
+#### Builder methods
+
+- `show_label(mut self, show_label: bool) -> Self` — Whether its label is written beside its icon in the row under the newest reply, for an action that matters more than the message's own; default false, the icon alone, as theirs are. In an older message's toolbar it is always the icon alone.
+- `disabled(mut self, disabled: bool) -> Self` — Whether it cannot be pressed now. Say why in [`Self::tooltip`].
+- `tooltip(mut self, tooltip: impl Into<SharedString>) -> Self` — What the pointer resting on it shows, in place of its label: more than its name, such as what it would undo or why it cannot.
+
+#### Callbacks
+
+- `on_click(mut self, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self` — What it does.
+
+#### Examples
+
+- `chat_actions`: The app's own actions — Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+
+#### Documentation
+
+One of the app's own actions on a [`ChatMessage`](super::ChatMessage),
+such as "Undo this change" under a reply that edited a document: an icon
+and what it does, shown with the message's own copy, retry and edit and
+by the same rules.
+
+```ignore
+ChatMessage::new("a-7", ChatRole::Assistant)
+    .reply(&self.reply)
+    .action(
+        ChatAction::new("undo", IconName::Undo2, "Undo this change")
+            .show_label(true)
+            .disabled(!self.can_undo)
+            .tooltip(if self.can_undo { "Undo the 3 edits" } else { "Edited since: undo step by step" })
+            .on_click(cx.listener(|this, _, window, cx| this.undo_reply(window, cx))),
+    )
+    .latest(true)
+```
+
+Under the newest reply ([`ChatMessage::latest`]) it is a button in the
+row that is always in sight, after the message's own, with its label
+beside its icon when [`Self::show_label`] says so. On older messages it
+is the icon alone in the toolbar that shows while the pointer is over the
+message or the focus is inside it, with its label as its tooltip. Tab
+reaches it in either, and a screen reader names it by its label. A
+message being written has none, as it has none of its own.
 
 ### `neo_ui::chat::LONG_PASTE_CHARS`
 
@@ -15102,7 +15194,8 @@ use std::time::Duration;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
-use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
+use gpui_kit::prelude::FluentBuilder as _;
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -15166,10 +15259,74 @@ rounded(cx)
 use std::time::Duration;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
+```
+
+#### `chat_actions`: The app's own actions (page `chat`)
+
+Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+
+State: `chat_undone: bool`.
+
+```rust
+// The app's own actions on a message, after its copy and retry. Under the
+// newest reply they are in the row that is always in sight, with a label
+// where the action matters; on an older message each is an icon in the
+// toolbar that shows under the pointer or with the focus.
+{
+    let undone = self.chat_undone;
+    let said = |what: &'static str| {
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            Toast::info(what).show(window, cx);
+        }
+    };
+    v_flex()
+        .w_full()
+        .child(
+            ChatMessage::new("actions-older", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("10:02")
+                .text("把标题改成了“第二季度经营情况”。")
+                .copy_text("把标题改成了“第二季度经营情况”。")
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                        .on_click(said("撤销：应用在这里撤回标题的修改")),
+                ),
+        )
+        .child(
+            ChatMessage::new("actions-latest", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("10:03")
+                .markdown("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
+                .copy_text("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
+                .on_retry(said("重试：应用在这里重新请求这条回复"))
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                        .show_label(true)
+                        .disabled(undone)
+                        .tooltip(if undone {
+                            "这次修改已经撤销了"
+                        } else {
+                            "一次撤回这条回答改的 3 处"
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.chat_undone = true;
+                            Toast::info("已撤销这次修改").show(window, cx);
+                            cx.notify();
+                        })),
+                )
+                .action(
+                    ChatAction::new("good", IconName::ThumbsUp, "回答得好")
+                        .on_click(said("谢谢反馈")),
+                )
+                .latest(true),
+        )
+}
 ```
 
 #### `chat_conversation`: A conversation (page `chat`)

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -51,6 +51,11 @@ impl Gallery {
                 "chat_stream",
                 include_str!("samples/chat_stream.rs"),
                 include!("samples/chat_stream.rs"),
+            ),
+            Sample::new(
+                "chat_actions",
+                include_str!("samples/chat_actions.rs"),
+                include!("samples/chat_actions.rs"),
             ),
         ]
     }

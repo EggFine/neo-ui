@@ -18,6 +18,7 @@ use neo_look::{
     BODY, CONTROL_2XS, CONTROL_SM, CONTROL_XS, TypeScale as _, radius_lg, radius_md, radius_xl,
 };
 
+use super::action::ChatAction;
 use super::said::{Heard, Urgency};
 use crate::markdown::{Markdown, MarkdownState};
 use crate::{Button, CopyButton, FEEDBACK_DEBOUNCE, Spinner, Tooltip, keyboard_focus, ui_text};
@@ -225,8 +226,9 @@ enum Body {
 /// [`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
 /// [`Self::reply`]; a long word breaks rather than runs out of the column.
 ///
-/// Its actions (copy, retry, edit) come only when the app gives them. The
-/// newest reply ([`Self::latest`]) shows them in a row under it, always.
+/// Its actions (copy, retry, edit, and the app's own, [`Self::action`])
+/// come only when the app gives them. The newest reply ([`Self::latest`])
+/// shows them in a row under it, always, which wraps in a narrow column.
 /// The others show them in a small toolbar at their top right (left of a
 /// person's bubble), over the space beside the name or the words, while
 /// the pointer is over the message or the focus is inside it, so Tab
@@ -256,6 +258,7 @@ pub struct ChatMessage {
     on_copied: Option<CopiedHandler>,
     on_retry: Option<Handler>,
     on_edit: Option<Handler>,
+    actions: Vec<ChatAction>,
     style: StyleRefinement,
 }
 
@@ -280,6 +283,7 @@ impl ChatMessage {
             on_copied: None,
             on_retry: None,
             on_edit: None,
+            actions: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -393,6 +397,20 @@ impl ChatMessage {
         on_edit: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_edit = Some(Rc::new(on_edit));
+        self
+    }
+
+    /// One of the app's own actions, after the message's copy, retry and
+    /// edit and shown with them: in the row under the newest reply, in the
+    /// toolbar of an older message, in an error's panel. A note shows none.
+    pub fn action(mut self, action: ChatAction) -> Self {
+        self.actions.push(action);
+        self
+    }
+
+    /// Several of the app's own actions, as [`Self::action`] adds one.
+    pub fn actions(mut self, actions: impl IntoIterator<Item = ChatAction>) -> Self {
+        self.actions.extend(actions);
         self
     }
 
@@ -797,7 +815,22 @@ impl ChatMessage {
                 .on_click(move |event, window, cx| on_edit(event, window, cx))
                 .into_any_element()
         });
-        [copy, retry, edit].into_iter().flatten().collect()
+        let mut buttons: Vec<AnyElement> = [copy, retry, edit].into_iter().flatten().collect();
+        let theirs = std::mem::take(&mut self.actions);
+        buttons.extend(theirs.into_iter().map(|action| {
+            let id = ElementId::from((self.id.clone(), action.name.clone()));
+            let button = Button::new(id).ghost();
+            let button = if compact {
+                button.compact()
+            } else {
+                button.xsmall()
+            };
+            // Its label beside its icon only in the row that is always in
+            // sight, and only when the app asks for it.
+            let labelled = !compact && action.show_label;
+            their_button(button, action, labelled)
+        }));
+        buttons
     }
 
     /// The newest reply's actions: a row under it, always in sight.
@@ -807,7 +840,8 @@ impl ChatMessage {
             h_flex()
                 .id(self.part("actions"))
                 .test_support()
-                .flex_none()
+                .max_w_full()
+                .flex_wrap()
                 .gap_0p5()
                 .children(buttons)
                 .into_any_element()
@@ -909,9 +943,17 @@ impl ChatMessage {
                     button.on_copied(move |text, window, cx| on_copied(text, window, cx))
                 })
         });
+        let theirs: Vec<AnyElement> = std::mem::take(&mut self.actions)
+            .into_iter()
+            .map(|action| {
+                let id = ElementId::from((self.id.clone(), action.name.clone()));
+                let labelled = action.show_label;
+                their_button(Button::new(id).outline().small(), action, labelled)
+            })
+            .collect();
         // The first line of the words, and the mark on it, sit on the middle
         // of the buttons beside them; more lines run on under it.
-        let buttons = retry.is_some() || copy.is_some();
+        let buttons = retry.is_some() || copy.is_some() || !theirs.is_empty();
         let drop = if buttons {
             Rems((CONTROL_SM.0 - ERROR_LINE.0) / 2.)
         } else {
@@ -968,6 +1010,7 @@ impl ChatMessage {
                         .items_center()
                         .gap_1()
                         .children(copy)
+                        .children(theirs)
                         .children(retry),
                 )
             });
@@ -987,4 +1030,28 @@ impl ChatMessage {
             )
             .into_any_element()
     }
+}
+
+/// The button of one of the app's own actions, from `button`, which has its
+/// id, look and size: its icon, its label beside it when `labelled`, what it
+/// does, and its name for a screen reader.
+fn their_button(button: Button, action: ChatAction, labelled: bool) -> AnyElement {
+    let ChatAction {
+        icon,
+        label,
+        tooltip,
+        disabled,
+        on_click,
+        ..
+    } = action;
+    button
+        .icon(icon)
+        .when(labelled, |button| button.label(label.clone()))
+        .tooltip(tooltip.unwrap_or_else(|| label.clone()))
+        .accessibility_label(label)
+        .disabled(disabled)
+        .when_some(on_click, |button, on_click| {
+            button.on_click(move |event, window, cx| on_click(event, window, cx))
+        })
+        .into_any_element()
 }

@@ -12,6 +12,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- The app's own actions on a chat message: `ChatMessage::action(ChatAction)`
+  and `.actions(..)`, with `ChatAction::new(name, icon, label)`,
+  `.on_click(..)`, `.disabled(..)`, `.tooltip(..)` and `.show_label(..)`,
+  such as "Undo this change" under a reply that edited a document. They come
+  after the message's copy, retry and edit and by the same rules: under the
+  newest reply a button in the row that is always in sight (which now wraps
+  in a narrow column), with its label beside its icon when `show_label` says
+  so; on older messages the icon alone in the toolbar that shows under the
+  pointer or with the focus, its label as its tooltip; in an error's panel
+  an outline button before Retry; none on a note or while a reply is being
+  written. Tab reaches each, and a screen reader names it by its label. Its
+  element id is the message's with `name`. The gallery's Chat message page
+  has a sample, and the AI sidebar's newest reply a "替换原文" button.
 - A split view (`neo_ui::split`): `Split::new(id, &state)` lays panes side
   by side or one over another (`SplitAxis`), each given with `.pane(..)` or
   `.named_pane(name, ..)`, with a divider between each two. A

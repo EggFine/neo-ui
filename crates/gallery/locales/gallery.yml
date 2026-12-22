@@ -666,6 +666,13 @@ sample:
     note:
       en: While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
       zh-CN: 生成时会显示“正在回复”，操作先藏起来；生成完，读屏软件只播报一次。
+  chat_actions:
+    title:
+      en: The app's own actions
+      zh-CN: 应用自己的操作
+    note:
+      en: Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
+      zh-CN: 最新回答下面，它们排在复制和重试后面，“撤销这次修改”带着文字；旧消息上每个都是工具条里的一个图标，读屏软件读它的名字。撤销过一次就变灰。
   chat_list:
     title:
       en: A long conversation

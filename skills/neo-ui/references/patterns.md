@@ -334,9 +334,17 @@ one group named by who said it and when ("Assistant, 9:41"), is told once
 that a reply is done and at once that one failed, and never hears a reply
 piece by piece.
 
+The app's own actions go with these: `.action(ChatAction::new(name, icon,
+label))`, such as "Undo this change" under a reply that edited the
+document, with `.on_click(..)`, `.disabled(..)` and `.tooltip(..)` (what it
+would undo, or why it cannot). Under the newest reply each is a button after
+the message's own, with its label beside the icon when `.show_label(true)`;
+on older messages it is the icon alone in the toolbar, named by its label.
+Its element id is the message's id with `name`.
+
 ```rust
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::prelude::*;
 
@@ -346,6 +354,8 @@ pub struct Conversation {
     answer: Entity<MarkdownState>,
     /// What went wrong, when the answer did not come.
     failed: Option<SharedString>,
+    /// Whether the answer's edits to the document can still be undone.
+    can_undo: bool,
 }
 
 impl Conversation {
@@ -354,6 +364,7 @@ impl Conversation {
             question,
             answer: cx.new(MarkdownState::new),
             failed: None,
+            can_undo: false,
         }
     }
 
@@ -363,6 +374,13 @@ impl Conversation {
         self.answer.update(cx, |answer, cx| answer.clear(cx));
         // Send `self.question` to the model here, and `push` each piece of
         // its answer into `self.answer` as it comes, then `finish` it.
+        cx.notify();
+    }
+
+    /// Undoes, in one step, what the answer changed in the document.
+    fn undo_answer(&mut self, cx: &mut Context<Self>) {
+        // Undo the answer's edits here.
+        self.can_undo = false;
         cx.notify();
     }
 }
@@ -381,6 +399,13 @@ impl Render for Conversation {
                 .reply(&self.answer)
                 .copy_text(self.answer.read(cx).text().to_string())
                 .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+                // The app's own action, after Copy and Retry.
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "Undo this change")
+                        .show_label(true)
+                        .disabled(!self.can_undo)
+                        .on_click(cx.listener(|this, _, _, cx| this.undo_answer(cx))),
+                )
                 .latest(true),
         };
         v_flex()

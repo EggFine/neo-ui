@@ -11,8 +11,9 @@ use std::time::Duration;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
+use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{
-    ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent,
+    ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent,
     PromptInputState, PromptSuggestion, PromptTrigger,
 };
 use neo_ui::icon::IconName;
@@ -31,6 +32,10 @@ const REPLY: &str = "好的。我先读了一遍这一节，下面是改短以�
 > 第二季度收入比上季度多 12%，主要来自华东区的新客户。
 
 要直接替换原文，点回答下面的按钮。";
+
+/// The id of the first entry the person sends here: what came before is the
+/// made-up history.
+const FIRST_SENT: u64 = 6;
 
 /// How long the model thinks before its first words, how many characters
 /// come at a time after that, and how often.
@@ -324,6 +329,14 @@ pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement
             .reply(reply)
             .copy_text(reply.read(cx).text().to_string())
             .on_retry(said("重试：应用在这里重新请求这条回复"))
+            // A reply to what was sent here can replace the paragraph.
+            .when(*id >= FIRST_SENT, |message| {
+                message.action(
+                    ChatAction::new("replace", IconName::Replace, "替换原文")
+                        .show_label(true)
+                        .on_click(said("替换：应用在这里用改短的句子替换第二段")),
+                )
+            })
             .latest(latest)
             .into_any_element(),
         Entry::Failed { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Error)

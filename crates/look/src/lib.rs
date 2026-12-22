@@ -118,6 +118,22 @@ pub const GRID_HEADER: Rems = Rems(1.25);
 /// filter button on a header row): the grid scales it with its zoom.
 pub const GRID_BUTTON: Rems = Rems(0.9375);
 
+/// The fonts that Chinese text falls back on, in order, where the font a
+/// text is set in has no glyph for a character: so that Han characters take
+/// their Simplified Chinese forms whatever the system's language, where the
+/// system on its own may pick a Japanese font. Office's and each system's
+/// own (Windows, macOS, Linux), then the interface's typeface; a family a
+/// system lacks is passed over. A spreadsheet's cells take it.
+pub const CJK_FALLBACKS: &[&str] = &[
+    "DengXian",
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "Noto Sans SC",
+    "WenQuanYi Micro Hei",
+];
+
 /// How wide a formula bar's name box is, and how tall its formula field
 /// grows to when the bar is expanded, in lines.
 pub const NAME_BOX: Rems = Rems(7.);

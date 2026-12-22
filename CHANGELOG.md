@@ -115,6 +115,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   (`filtered_rows`, `is_row_filtered`). The numbers read at 4.5:1 on the
   headers in light and dark, and on a picked header. The gallery's budget
   marks its items.
+- `DataGrid::set_font_fallbacks(families, cx)` (and `font_fallbacks`): the
+  fonts tried, in order, for characters a cell's font lacks, the default's
+  or a look's own, over the cell and in the field it is edited in. Until
+  told otherwise they are the new `neo_look::CJK_FALLBACKS` (DengXian,
+  Microsoft YaHei, PingFang SC, Noto Sans CJK SC and others), so that Han
+  characters take their Chinese forms where the system's language is
+  another and its own choice may be a Japanese font; an empty list leaves
+  it to the system. neo-look had no such list for the interface before.
 
 ### Changed
 

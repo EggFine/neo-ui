@@ -140,6 +140,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MIN` | `u8` | `0` |  |
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
+| `CJK_FALLBACKS` | `&[&str]` | `&["DengXian", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "WenQuanYi Mi…` | The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's lan… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |

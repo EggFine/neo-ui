@@ -295,23 +295,16 @@ impl<D: GridDelegate> DataGrid<D> {
         let zoom = self.zoom;
         let look = self.delegate.cell(cell, cx).and_then(|view| view.look);
         let inks = Inks::new(self.paper, cx);
-        let family = look
-            .as_ref()
-            .and_then(|look| look.font.clone())
-            .or_else(|| self.font.clone())
+        let family = self
+            .font
+            .clone()
             .unwrap_or_else(|| window.text_style().font_family.clone());
         let size = look
             .as_ref()
             .and_then(|look| look.size)
             .unwrap_or(self.font_size)
             * zoom;
-        let mut font = gpui_kit::font(family.clone());
-        if look.as_ref().is_some_and(|look| look.bold) {
-            font.weight = FontWeight::BOLD;
-        }
-        if look.as_ref().is_some_and(|look| look.italic) {
-            font.style = FontStyle::Italic;
-        }
+        let font = self.cell_font(look.as_deref(), family);
         let fill = look
             .as_ref()
             .and_then(|look| look.fill)
@@ -394,11 +387,7 @@ impl<D: GridDelegate> DataGrid<D> {
             .bg(fill)
             .text_color(ink)
             .text_size(size)
-            .font_family(family)
-            .when(font.weight == FontWeight::BOLD, |this| {
-                this.font_weight(FontWeight::BOLD)
-            })
-            .when(font.style == FontStyle::Italic, |this| this.italic())
+            .font(font.clone())
             .line_height(relative(LINE_HEIGHT))
             .border_1()
             .border_color(inks.outline)

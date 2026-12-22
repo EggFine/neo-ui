@@ -862,9 +862,16 @@ impl<D: GridDelegate> DataGrid<D> {
     /// The font, size on screen and colour of text with `look`.
     fn font_of(&self, look: Option<&CellLook>, lay: &Lay) -> (Font, Pixels, Option<Hsla>) {
         let zoom = lay.geometry.zoom;
-        let family = look
-            .and_then(|look| look.font.clone())
-            .unwrap_or_else(|| lay.family.clone());
+        let font = self.cell_font(look, lay.family.clone());
+        let size = look.and_then(|look| look.size).unwrap_or(self.font_size) * zoom;
+        (font, size, look.and_then(|look| look.color))
+    }
+
+    /// The font text with `look` is shaped in, over a cell or in the field
+    /// it is edited in: the look's family, or `family`, the default; bold
+    /// and italic as the look says; and the grid's fallbacks.
+    pub(crate) fn cell_font(&self, look: Option<&CellLook>, family: SharedString) -> Font {
+        let family = look.and_then(|look| look.font.clone()).unwrap_or(family);
         let mut font = gpui_kit::font(family);
         if look.is_some_and(|look| look.bold) {
             font.weight = FontWeight::BOLD;
@@ -872,8 +879,8 @@ impl<D: GridDelegate> DataGrid<D> {
         if look.is_some_and(|look| look.italic) {
             font.style = FontStyle::Italic;
         }
-        let size = look.and_then(|look| look.size).unwrap_or(self.font_size) * zoom;
-        (font, size, look.and_then(|look| look.color))
+        font.fallbacks = self.font_fallbacks.clone();
+        font
     }
 }
 

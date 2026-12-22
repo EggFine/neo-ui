@@ -123,6 +123,9 @@ impl Render for Ledger {
   and a size in pixels, with `with` for the few that differ).
 - Each `set_` call draws the grid again. After a change to what the cells
   show and nothing else, call `grid.refresh(cx)`.
+- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font
+  lacks, so Chinese text keeps Chinese glyphs on any system;
+  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
   colours, so that a light and dark switch reaches the grid.

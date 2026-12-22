@@ -237,6 +237,10 @@ pub struct DataGrid<D: GridDelegate> {
     zoom: f32,
     font: Option<SharedString>,
     font_size: Pixels,
+    /// The fonts tried for what a cell's font lacks, as given and as the
+    /// text system takes them.
+    fallbacks: Vec<SharedString>,
+    font_fallbacks: Option<FontFallbacks>,
     gridlines: bool,
     headers: bool,
     paper: GridPaper,
@@ -307,7 +311,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 grid.offer_names(cx);
             }
         });
-        let grid = Self {
+        let mut grid = Self {
             delegate,
             rows: AxisSizes::uniform(1 << 20, 20.),
             cols: AxisSizes::uniform(1 << 14, 64.),
@@ -316,6 +320,8 @@ impl<D: GridDelegate> DataGrid<D> {
             zoom: 1.,
             font: None,
             font_size: px(14.),
+            fallbacks: Vec::new(),
+            font_fallbacks: None,
             gridlines: true,
             headers: true,
             paper: GridPaper::Document,
@@ -341,6 +347,11 @@ impl<D: GridDelegate> DataGrid<D> {
             _edit_events: edit_events,
         };
         grid.sync_edit(cx);
+        grid.fall_back_on(
+            neo_look::CJK_FALLBACKS
+                .iter()
+                .map(|family| (*family).into()),
+        );
         grid
     }
 
@@ -420,6 +431,33 @@ impl<D: GridDelegate> DataGrid<D> {
         self.font = Some(family.into());
         self.font_size = size.max(px(1.));
         cx.notify();
+    }
+
+    /// The fonts tried, in order, for characters that a cell's font (its
+    /// look's, or the default) has no glyph for, and in the field a cell is
+    /// edited in: [`neo_look::CJK_FALLBACKS`] until told otherwise, so that
+    /// Chinese text takes Chinese glyphs where the system's language is
+    /// another, whose own choice may be a Japanese font. None leaves it to
+    /// the system.
+    pub fn set_font_fallbacks(
+        &mut self,
+        families: impl IntoIterator<Item = impl Into<SharedString>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.fall_back_on(families.into_iter().map(Into::into));
+        self.spill_found.borrow_mut().clear();
+        cx.notify();
+    }
+
+    pub fn font_fallbacks(&self) -> &[SharedString] {
+        &self.fallbacks
+    }
+
+    fn fall_back_on(&mut self, families: impl Iterator<Item = SharedString>) {
+        self.fallbacks = families.collect();
+        self.font_fallbacks = (!self.fallbacks.is_empty()).then(|| {
+            FontFallbacks::from_fonts(self.fallbacks.iter().map(|it| it.to_string()).collect())
+        });
     }
 
     /// Whether the lines between cells show: they do until told otherwise.

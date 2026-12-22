@@ -1091,6 +1091,9 @@ impl Render for Ledger {
   and a size in pixels, with `with` for the few that differ).
 - Each `set_` call draws the grid again. After a change to what the cells
   show and nothing else, call `grid.refresh(cx)`.
+- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font
+  lacks, so Chinese text keeps Chinese glyphs on any system;
+  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
   colours, so that a light and dark switch reaches the grid.
@@ -5839,6 +5842,8 @@ pub struct DataGrid<D: GridDelegate>
 - `set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>)` — How large the grid draws: 1.0 is 100%, from 0.1 to 4. The top left of the view stays where it is.
 - `zoom(&self) -> f32`
 - `set_default_font(&mut self, family: impl Into<SharedString>, size: Pixels, cx: &mut Context<Self>)` — The font and size (logical pixels at 100%) of cells whose look names none: the UI's font at 14 px until told otherwise.
+- `set_font_fallbacks(&mut self, families: impl IntoIterator<Item = impl Into<SharedString>>, cx: &mut Context<Self>)` — The fonts tried, in order, for characters that a cell's font (its look's, or the default) has no glyph for, and in the field a cell is edited in: [`neo_look::CJK_FALLBACKS`] until told otherwise, so that Chinese text takes Chinese glyphs where the system's language is another, whose own choice may be a Japanese font. None leaves it to the system.
+- `font_fallbacks(&self) -> &[SharedString]`
 - `set_gridlines(&mut self, shown: bool, cx: &mut Context<Self>)` — Whether the lines between cells show: they do until told otherwise.
 - `set_headers(&mut self, shown: bool, cx: &mut Context<Self>)` — Whether the row and column headers show: they do until told otherwise.
 - `set_filtered_rows(&mut self, rows: impl IntoIterator<Item = Range<u32>>, cx: &mut Context<Self>)` — The rows a filter is on for, whose numbers the row headers show in the accent, as Excel shows them in blue: for each filter that is on, the rows of its range under the header row (Excel's AutoFilter range less its first row). The rows the filter hides stay hidden as any are (0 tall in [`DataGrid::set_rows`]): those that show are the ones it keeps. Ranges in any order, overlapping or not (one filter: `Some(first..end)`); none, as until told otherwise, once no filter is on.
@@ -10356,6 +10361,20 @@ pub const CHECKER: Rems
 
 Value: `Rems(0.25)`
 
+### `neo_look::CJK_FALLBACKS`
+
+constant · `crates/look/src/lib.rs`
+
+The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's language, where the system on its own may pick a Japanese font. Office's and each system's own (Windows, macOS, Linux), then the interface's typeface; a family a system lacks is passed over. A spreadsheet's cells take it.
+
+Import: `use neo_look::CJK_FALLBACKS;`.
+
+```rust
+pub const CJK_FALLBACKS: &[&str]
+```
+
+Value: `&["DengXian", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "WenQuanYi Micro Hei"]`
+
 ### `neo_look::CONTROL`
 
 constant · `crates/look/src/lib.rs`
@@ -13258,6 +13277,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MIN` | `u8` | `0` |  |
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
+| `CJK_FALLBACKS` | `&[&str]` | `&["DengXian", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "WenQuanYi Mi…` | The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's lan… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |

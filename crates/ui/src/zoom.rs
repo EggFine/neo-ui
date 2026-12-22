@@ -26,6 +26,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::ZOOM_SLIDER;
 
+use crate::focus::{Ring, focus_ring};
 use crate::{Button, DropdownMenu as _, Menu, MenuItem, Tooltip, keyboard_focus, ui_text};
 
 /// The least and the most zoom, in per cent, until told otherwise.
@@ -400,7 +401,6 @@ impl ZoomControl {
         let theme = cx.theme();
         let bar = theme.tokens.slider_bar;
         let thumb_fill = theme.tokens.slider_thumb;
-        let ring = theme.ring;
         let on_key = self.on_change.clone();
         let on_increment = self.on_change.clone();
         let on_decrement = self.on_change.clone();
@@ -510,13 +510,7 @@ impl ZoomControl {
                                     .border_color(bar)
                                     .cursor_pointer()
                                     .when(ringed, |this| {
-                                        this.shadow(vec![BoxShadow {
-                                            color: ring.opacity(0.5),
-                                            offset: point(px(0.), px(0.)),
-                                            blur_radius: px(0.),
-                                            spread_radius: px(3.),
-                                            inset: false,
-                                        }])
+                                        focus_ring(this, Ring::Outside, window, cx)
                                     }),
                             ),
                     ),

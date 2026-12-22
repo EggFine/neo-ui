@@ -431,7 +431,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Select<V> {
         let focused = trigger.is_focused(window);
         let hovered = memory.read(cx).hovered;
         let border_target = if open || focused {
-            theme.primary
+            theme.ring
         } else if hovered && !self.disabled {
             theme.foreground.opacity(if dark { 0.28 } else { 0.22 })
         } else {

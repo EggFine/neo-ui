@@ -66,8 +66,15 @@ pub const CONTROL_2XS: Rems = Rems(1.5);
 /// How thick the edge of a field (a text field, a search field, a select) is
 /// while it has the focus: its border turns the accent and grows inward to
 /// this, so that nothing inside it moves. A field wears no ring outside its
-/// edge; controls without a border of their own (buttons, switches) do.
+/// edge; controls without a border of their own (buttons, switches) wear a
+/// line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one
+/// line of the accent, never a pale band beside another.
 pub const FOCUS_EDGE: Pixels = px(2.);
+
+/// How far the focus line round a control without a border of its own stands
+/// off its edge: what the control sits on shows between the two, so that the
+/// line is told apart from a fill of the same colour, a primary button's.
+pub const FOCUS_GAP: Pixels = px(2.);
 
 /// How big the icon at the start of a field is, a search field's magnifier
 /// above all, so that every search box shows the same one.
@@ -568,7 +575,11 @@ pub fn apply(cx: &mut App) {
         theme.foreground = foreground;
         theme.border = look.border;
         theme.input = look.input;
-        theme.ring = primary;
+        theme.ring = focus_line(&look);
+        // The kit rings a focused control with a pale band outside its
+        // tinted edge: two lines where neo-ui draws one. Without the band a
+        // kit control wears its edge in the accent alone.
+        theme.focus_ring = false;
         theme.caret = foreground;
         theme.selection = primary.opacity(0.25);
         theme.link = primary;
@@ -771,6 +782,29 @@ fn off_track(look: &Tokens) -> Hsla {
     ];
     (0..=40)
         .map(|step| mix(look.foreground, step as f32 / 40., look.background))
+        .find(|tried| {
+            surfaces
+                .iter()
+                .all(|surface| contrast(*tried, *surface) >= CONTROL_EDGE + 0.05)
+        })
+        .unwrap_or(look.foreground)
+}
+
+/// The focus line, a field's edge or the ring round any other control: the
+/// accent, taken towards the text's colour as little as it needs to stand at
+/// [`CONTROL_EDGE`] against every surface a control sits on (the page, a
+/// card, a popover, the sidebar and title bar, a tint). It is the accent
+/// itself in all but the palest accents on the warmest paper.
+fn focus_line(look: &Tokens) -> Hsla {
+    let surfaces = [
+        look.background,
+        look.card,
+        look.popover,
+        look.sidebar,
+        mix(look.muted, look.muted.a, look.background),
+    ];
+    (0..=40)
+        .map(|step| mix(look.foreground, step as f32 / 40., look.primary))
         .find(|tried| {
             surfaces
                 .iter()

@@ -9,10 +9,10 @@
 //!   `0` idle frames).
 //! - Smoothly animates height and opacity (`BASE = 180ms ease_out_quint`) on
 //!   open, close, and mid-flight reversal without resetting child keyed state.
-//! - Drops `ContentMask` clipping completely once settled fully open so outward
-//!   `focus_ring_style` rings on `Input`/`Button` inside expanded sections are
-//!   never clipped, and unmounts the hidden body once fully collapsed (`0`
-//!   layout cost and `0` idle frames).
+//! - Drops `ContentMask` clipping completely once settled fully open so the
+//!   focus rings drawn outside a control (a `Button`'s) inside expanded
+//!   sections are never clipped, and unmounts the hidden body once fully
+//!   collapsed (`0` layout cost and `0` idle frames).
 
 use std::time::{Duration, Instant};
 

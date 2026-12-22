@@ -47,7 +47,7 @@ use gpui_kit::*;
 use neo_look::{BODY, CONTROL_XS, FAST, RIBBON_BODY, RIBBON_LABEL, RIBBON_TAB, radius_md};
 
 use crate::motion::transition_color;
-use crate::{Button, DropdownMenu as _, Menu, keyboard_focus, ui_text};
+use crate::{Button, DropdownMenu as _, Menu, keyboard_focus, ring_inside, ui_text};
 use fit::{SharedFit, Widths};
 use group::OpenChange;
 
@@ -468,15 +468,7 @@ impl Ribbon {
                                 .bg(colour),
                         )
                     })
-                    .focus_visible(move |style| {
-                        style.shadow(vec![BoxShadow {
-                            color: ring,
-                            offset: point(px(0.), px(0.)),
-                            blur_radius: px(0.),
-                            spread_radius: px(2.),
-                            inset: true,
-                        }])
-                    });
+                    .focus_visible(ring_inside(ring));
                 div().h_full().flex_shrink_0().track_focus(&slot).child(tab)
             });
         let list = BaseTabs::new((self.id.clone(), "tabs"))

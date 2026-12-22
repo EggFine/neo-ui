@@ -11,12 +11,13 @@ use std::sync::Arc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, TypeScale as _, card, mix, radius_md, radius_sm, radius_xl};
 
 use super::Press;
+use crate::focus::{Ring, focus_ring};
 use crate::{Tag, Tooltip, keyboard_focus};
 
 /// Extracts crisp 1-2 character uppercase monogram initials from a cluster,
@@ -324,8 +325,8 @@ impl RenderOnce for Crumb {
             .on_click(move |_, window, cx| on_click(window, cx))
             // The text truncates inside, so that the ring round the crumb is
             // not cut off with it.
-            .when(ringed, |this| this.focus_ring_style(window, cx))
             .child(div().truncate().child(self.label))
+            .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx))
     }
 }
 

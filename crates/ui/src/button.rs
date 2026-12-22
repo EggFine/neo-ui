@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::Button as BaseButton;
-use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -17,6 +17,7 @@ use neo_look::{
     radius_control_sm, radius_control_xs, radius_lg,
 };
 
+use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
 use crate::{Spinner, Tooltip, keyboard_focus, mixed};
 
@@ -489,7 +490,14 @@ impl RenderOnce for Button {
 
         button.style().refine(&self.style);
         if ringed {
-            button = button.focus_ring_style(window, cx);
+            // An outline button's own border is the ring, as a field's is;
+            // any other has none, so its ring stands off its fill.
+            let ring = if matches!(self.look, Look::Outline) {
+                Ring::Edge
+            } else {
+                Ring::Outside
+            };
+            button = focus_ring(button, ring, window, cx);
         }
         if let Some(tooltip) = self.tooltip {
             button = button.tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx));

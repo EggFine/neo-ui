@@ -8,11 +8,12 @@
 use std::rc::Rc;
 
 use gpui_kit::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
-use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, FAST, Motion};
 
+use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
@@ -169,7 +170,6 @@ impl RenderOnce for Switch {
                     .flex_shrink_0()
                     .rounded_full()
                     .bg(track_bg)
-                    .when(ringed, |this| this.focus_ring_style(window, cx))
                     .child(
                         SwitchThumb::new(checked)
                             .absolute()
@@ -179,7 +179,8 @@ impl RenderOnce for Switch {
                             .rounded_full()
                             .bg(thumb_bg)
                             .shadow_xs(),
-                    ),
+                    )
+                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
             .children(self.label)
     }

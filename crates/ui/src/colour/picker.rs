@@ -25,7 +25,7 @@ use std::rc::Rc;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::input::{InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -36,6 +36,7 @@ use rust_i18n::t;
 
 use crate::Input;
 use crate::arrows::{Along, move_focus};
+use crate::focus::{Ring, focus_ring};
 use crate::{keyboard_focus, ui_text};
 
 /// The colour was changed, to this.
@@ -643,7 +644,7 @@ impl ColourPicker {
             )
             .child(
                 knob(now.opacity(alpha), alpha, 0.5)
-                    .when(ringed, |this| this.focus_ring_style(window, cx)),
+                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
             .child(self.follows(Part::Alpha, cx))
     }
@@ -800,8 +801,9 @@ impl Render for ColourPicker {
                     ),
             )
             .child(
-                knob(now, self.saturation, 1. - self.value)
-                    .when(plane_ringed, |this| this.focus_ring_style(window, cx)),
+                knob(now, self.saturation, 1. - self.value).when(plane_ringed, |this| {
+                    focus_ring(this, Ring::Outside, window, cx)
+                }),
             )
             .child(self.follows(Part::Plane, cx));
 
@@ -845,10 +847,9 @@ impl Render for ColourPicker {
                         ))
                     })),
             )
-            .child(
-                knob(pure, self.hue / 360., 0.5)
-                    .when(hue_ringed, |this| this.focus_ring_style(window, cx)),
-            )
+            .child(knob(pure, self.hue / 360., 0.5).when(hue_ringed, |this| {
+                focus_ring(this, Ring::Outside, window, cx)
+            }))
             .child(self.follows(Part::Strip, cx));
 
         let alpha_strip = self
@@ -897,7 +898,6 @@ impl Render for ColourPicker {
                     .aria_size_of_set(count)
                     .test_support()
                     .track_focus(&focus.clone().tab_stop(place == stop))
-                    .when(*ringed, |this| this.focus_ring_style(window, cx))
                     .aspect_square()
                     .w_full()
                     .flex()
@@ -917,6 +917,7 @@ impl Render for ColourPicker {
                         this.child(Icon::new(gpui_kit::assets::IconName::Check).size_3().text_color(mark_on(pick)))
                     })
                     .on_click(cx.listener(move |this, _, window, cx| this.pick(pick, window, cx)))
+                    .when(*ringed, |this| focus_ring(this, Ring::Outside, window, cx))
             }));
 
         let shown_alpha = self.alpha.is_some();

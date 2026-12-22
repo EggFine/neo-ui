@@ -14,11 +14,12 @@
 use std::rc::Rc;
 
 use gpui_kit::base::{LayoutDirection, TestSupportExt as _};
-use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{Hex, SWATCH, SWATCH_GAP, picked, radius_sm, standard_colours};
 
+use crate::focus::{Ring, focus_ring};
 use crate::{Tooltip, keyboard_focus, ui_text};
 
 /// What a swatch is called, by its colour.
@@ -258,7 +259,6 @@ impl RenderOnce for ColourSwatches {
                         .aria_size_of_set(count)
                         .test_support()
                         .track_focus(&focus.clone().tab_stop(place == stop))
-                        .when(*ringed, |this| this.focus_ring_style(window, cx))
                         .size(SWATCH)
                         .flex_shrink_0()
                         .rounded(radius)
@@ -275,7 +275,8 @@ impl RenderOnce for ColourSwatches {
                         })
                         .when_some(on_pick, |this, on_pick| {
                             this.on_click(move |_, window, cx| on_pick(colour, window, cx))
-                        });
+                        })
+                        .when(*ringed, |this| focus_ring(this, Ring::Outside, window, cx));
                     StatefulInteractiveElement::tooltip(swatch, move |window, cx| {
                         Tooltip::new(said.clone()).build(window, cx)
                     })

@@ -170,12 +170,12 @@ impl RenderOnce for SearchField {
 
         let theme = cx.theme();
         let dark = theme.is_dark();
-        let (quiet, foreground, wash, edge_rest, primary, bg_light) = (
+        let (quiet, foreground, wash, edge_rest, line, bg_light) = (
             theme.muted_foreground,
             theme.foreground,
             theme.muted,
             theme.input,
-            theme.primary,
+            theme.ring,
             theme.background,
         );
         let entity_key = self.state.entity_id().as_u64();
@@ -186,7 +186,7 @@ impl RenderOnce for SearchField {
         let is_hovered = *hovered_state.read(cx);
 
         let border_target = if focused {
-            primary
+            line
         } else if is_hovered && !self.disabled {
             foreground.opacity(if dark { 0.28 } else { 0.22 })
         } else {

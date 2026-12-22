@@ -129,6 +129,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   pointer's arrow, as the system's own tooltips do: 0.75 rem under it, one
   shown for a pointer on a button's middle touched the button's lower
   edge.
+- The focus line, a field's edge and every control's ring (`theme.ring`),
+  is the accent taken towards the text's colour as little as it needs to
+  stand at 3:1 against the page, a card, a popover, the sidebar and title
+  bar and the look's tint. It is the accent itself except for the orange
+  accent on warm paper in the light mode, where the accent stood at 2.9:1
+  on the sidebar.
+- `Slider` is drawn by neo-ui over the kit's slider parts, in the same
+  shapes and colours, so that its thumb wears neo-ui's focus ring, only
+  when the keyboard put the focus there; the pale band that grew round the
+  thumb under the pointer is gone. Dragging, the keys and what a screen
+  reader hears are as before. The deprecated `slider()` is still the kit's.
 
 ### Fixed
 
@@ -206,6 +217,29 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A key cap (`kbd`) has a thin edge in the border colour, so it still reads as
   a cap inside a search field or on a tinted panel, whose fill was the cap's
   own in dark looks: the `/` of a `SearchField` read as part of its counts.
+- A control the keyboard put the focus on showed two rings, as fields did
+  before: its edge turned the accent and the kit's band of the accent at
+  half strength went round it outside (a `Button` of any look, `Switch`,
+  `Checkbox`, `Segmented` and `Choice`, `Slider`, `ZoomControl`'s thumb,
+  `ColourPicker`'s thumbs and ready colours, `ColourSwatches`,
+  `ColourMenu`'s rows, the appearance panel's theme cards, `EntityHeader`'s
+  crumbs, the title bar's channel pill, a `ThumbnailList`'s current
+  thumbnail). Each now shows one line of the focus line's colour, as thick
+  as a field's edge (`neo_look::FOCUS_EDGE`): on its own edge, grown inward,
+  for a control with a border of its own (an outline button, a `Choice`, a
+  choice of a `Segmented` that is not a `trough`, a `ColourMenu`'s
+  row) and, for one without, `neo_look::FOCUS_GAP` (new, 2 px) off its
+  edge, so that a primary button's fill and the line have the surface
+  between them. A click still shows none. The tabs, the settings sidebar's
+  rows and the caption buttons already drew one line on their edge and
+  keep it. A kit control in an app shows its accent edge without the band
+  (`theme.focus_ring` is off).
+- A `ThumbnailList` the keyboard put the focus on showed nothing while no
+  thumbnail was current. Its first thumbnail now wears the ring, the one an
+  arrow key makes current.
+- The chosen theme card of the appearance panel had a thin accent edge
+  with a pale band of the accent inside it. It now has one edge of the
+  accent, 2 px thick; the focus goes round the card, off its edge.
 
 ## [0.2.0] - 2026-12-22
 

@@ -9,13 +9,14 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Checkbox as BaseCheckbox, CheckboxIndicator};
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, FAST, radius_sm};
 
 pub use gpui_kit::base::CheckboxState;
 
+use crate::focus::{Ring, focus_ring};
 use crate::keyboard_focus;
 use crate::motion::transition_color;
 
@@ -229,8 +230,8 @@ impl RenderOnce for Checkbox {
                     .border_color(box_bd)
                     .bg(box_bg)
                     .text_color(fg_on)
-                    .when(ringed, |this| this.focus_ring_style(window, cx))
-                    .children(mark),
+                    .children(mark)
+                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
             .children(self.label);
         root.style().refine(&self.style);

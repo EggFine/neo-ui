@@ -64,10 +64,10 @@ fn frame(id: ElementId, focused: bool, window: &mut Window, cx: &mut App) -> Inp
 
     let theme = cx.theme();
     let dark = theme.is_dark();
-    let (foreground, input_edge, primary) = (theme.foreground, theme.input, theme.primary);
+    let (foreground, input_edge, line) = (theme.foreground, theme.input, theme.ring);
 
     let border_target = if focused {
-        primary
+        line
     } else if is_hovered {
         foreground.opacity(if dark { 0.28 } else { 0.22 })
     } else {

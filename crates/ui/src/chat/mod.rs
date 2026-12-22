@@ -13,6 +13,11 @@
 //! [`ChatMessage::reply`]: it says it is being written while it is, and a
 //! screen reader is told once that it is done.
 //!
+//! A whole conversation is a [`ChatList`]: it scrolls, builds only the
+//! messages in view of the many a [`ChatListState`] counts, follows the
+//! newest as it comes, and has a button back to it when the person reads
+//! further up.
+//!
 //! ```ignore
 //! use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
 //!
@@ -34,9 +39,11 @@
 //!     )
 //! ```
 
+mod list;
 mod message;
 mod said;
 #[cfg(test)]
 mod tests;
 
+pub use list::{ChatList, ChatListState};
 pub use message::{ChatAvatar, ChatMessage, ChatRole};

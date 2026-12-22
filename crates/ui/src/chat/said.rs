@@ -6,9 +6,35 @@
 //! as it finishes; an error once, as it comes. Never a piece of a reply as
 //! it streams in.
 
+use std::cell::Cell;
+
 use gpui_kit::SharedString;
 
 use super::ChatRole;
+
+thread_local! {
+    /// Whether the messages being drawn are history: in a list, messages
+    /// that were there before it was first drawn, or came in above, or have
+    /// been drawn before and scroll into view again. See [`as_history`].
+    static HISTORY: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Draws (lays out) what `draw` draws with its messages taken as history, or
+/// as news. A message met for the first time as history tells a screen reader
+/// nothing of itself: an error the conversation had for a while is not said
+/// again each time it scrolls into view. It is still heard when it changes,
+/// such as a reply that finishes.
+pub(super) fn as_history<R>(history: bool, draw: impl FnOnce() -> R) -> R {
+    let was = HISTORY.replace(history);
+    let drawn = draw();
+    HISTORY.set(was);
+    drawn
+}
+
+/// Whether the message being drawn is history ([`as_history`]).
+pub(super) fn is_history() -> bool {
+    HISTORY.get()
+}
 
 /// How a screen reader is told something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +104,14 @@ impl Heard {
                 }
                 None
             }
+        }
+    }
+
+    /// Takes in how a message met for the first time as history is drawn,
+    /// so that what it is says nothing; only a change from it is news.
+    pub(super) fn known(&mut self, role: ChatRole, streaming: bool) {
+        if self.last.is_none() {
+            self.last = Some((role, streaming));
         }
     }
 
@@ -184,6 +218,25 @@ mod tests {
             heard.said().map(|said| said.urgency),
             Some(Urgency::Assertive)
         );
+    }
+
+    #[::core::prelude::v1::test]
+    fn history_says_nothing_of_itself_but_a_change_is_news() {
+        let mut heard = Heard::default();
+        heard.known(ChatRole::Error, false);
+        assert_eq!(see(&mut heard, ChatRole::Error, false), None);
+        assert!(heard.said().is_none(), "an old error is not said again");
+
+        let mut heard = Heard::default();
+        heard.known(ChatRole::Assistant, true);
+        assert_eq!(see(&mut heard, ChatRole::Assistant, true), None);
+        see(&mut heard, ChatRole::Assistant, false).expect("its end is news");
+
+        // Known only the first time: a message already met is not reset.
+        let mut heard = Heard::default();
+        see(&mut heard, ChatRole::Assistant, true);
+        heard.known(ChatRole::Assistant, false);
+        see(&mut heard, ChatRole::Assistant, false).expect("still news");
     }
 
     #[::core::prelude::v1::test]

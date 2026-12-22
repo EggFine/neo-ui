@@ -439,3 +439,15 @@ chat:
   edit:
     en: Edit message
     zh-CN: 编辑消息
+  conversation:
+    en: Conversation
+    zh-CN: 对话
+  jump:
+    en: Jump to latest
+    zh-CN: 跳到最新
+  jump_new_one:
+    en: Jump to latest, 1 new message
+    zh-CN: 跳到最新，有 1 条新消息
+  jump_new:
+    en: "Jump to latest, %{count} new messages"
+    zh-CN: "跳到最新，有 %{count} 条新消息"

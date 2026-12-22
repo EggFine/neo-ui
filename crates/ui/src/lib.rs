@@ -87,7 +87,7 @@ pub mod shortcut;
 neo_i18n::define_crate_text_macro!(ui_text);
 
 pub use button::Button;
-pub use chat::{ChatAvatar, ChatMessage, ChatRole};
+pub use chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole};
 pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
 pub use colour::{

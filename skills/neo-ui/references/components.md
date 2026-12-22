@@ -19,7 +19,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::ChatRole` (enum) — Who a message is from, which decides how it is drawn.
 - `neo_ui::Checkbox` (element)
 - `neo_ui::CheckboxState` (reexport)
-- `neo_ui::Choice` (element) — One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).
+- `neo_ui::Choice` (element) — One choice on its own, drawn as an apart [`Segmented`]'s are: separate buttons that wrap, for many options or options that may not fit one row (colors, a long…
 - `neo_ui::ClearFiltersButton` (element) — Standard outline small button for clearing filters or search text (`ClearFiltersButton` in `states.tsx`).
 - `neo_ui::CollapsibleSection` (element)
 - `neo_ui::ColourMenu` (element) — The panel of an Office colour button: parts given by its owner, in this order, each left out until given.
@@ -76,7 +76,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::SaveBar` (element) — Floating bottom bar for pages with unsaved drafts (`settings`, `instance-settings`, `instance` notes, `accounts` wardrobe). Place inside a `.relative()` contai…
 - `neo_ui::ScrollWheelObserver` (element)
 - `neo_ui::SearchField` (element) — Shared search box for toolbars, lists, and filter panels (`SearchField` in `src/components/search-field.tsx`).
-- `neo_ui::Segmented` (element)
+- `neo_ui::Segmented` (element) — One out of a few, side by side, in one of three looks. Which one to use for picking one of several:
 - `neo_ui::Select` (element) — One out of a list that drops down: the select of a form, a toolbar or a ribbon.
 - `neo_ui::SelectOption` (struct) — One choice of a [`Select`]: the value it stands for and the name it is shown and read by.
 - `neo_ui::SelectSize` (enum) — How tall a select or a combo box stands.

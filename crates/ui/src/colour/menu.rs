@@ -5,7 +5,7 @@
 //! What a colour button of Word, Excel or PowerPoint drops (font colour,
 //! fill, outline, a sheet tab's colour): "Automatic", the theme's colours
 //! with their lighter and darker shades, the standard ones, those used
-//! lately, "No colour", and "More colours…", which opens a
+//! lately, "No color", and "More colors…", which opens a
 //! [`ColourPicker`] beside it.
 //!
 //! [`ColourMenu`] is what the panel holds: its owner puts it in the popover
@@ -40,7 +40,7 @@ const ROW: usize = 10;
 /// order, each left out until given.
 ///
 /// [`ColourMenu::on_pick`] is told the colour picked, or `None` for
-/// "Automatic" and for "No colour", and how opaque it is when the menu
+/// "Automatic" and for "No color", and how opaque it is when the menu
 /// [shows that](ColourMenu::alpha) (a swatch is wholly so).
 #[derive(IntoElement)]
 pub struct ColourMenu {
@@ -111,20 +111,20 @@ impl ColourMenu {
     }
 
     /// The colour there is, ringed wherever it is shown; `None` marks
-    /// "Automatic", or else "No colour".
+    /// "Automatic", or else "No color".
     pub fn selected(mut self, selected: Option<Hex>) -> Self {
         self.selected = selected;
         self
     }
 
-    /// Whether the colour has an opacity: the picker behind "More colours…"
+    /// Whether the colour has an opacity: the picker behind "More colors…"
     /// then shows a strip for it, and a pick tells it.
     pub fn alpha(mut self, alpha: bool) -> Self {
         self.alpha = alpha;
         self
     }
 
-    /// A row at the foot ("More colours…") that opens a picker for any
+    /// A row at the foot ("More colors…") that opens a picker for any
     /// colour, with OK and Cancel.
     pub fn more(mut self, label: impl Into<SharedString>) -> Self {
         self.more = Some(label.into());
@@ -138,7 +138,7 @@ impl ColourMenu {
         self
     }
 
-    /// What a screen reader calls the menu: "Colours" until told otherwise.
+    /// What a screen reader calls the menu: "Colors" until told otherwise.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
         self
@@ -251,8 +251,8 @@ fn next_stop(
 }
 
 /// A row of the menu: a mark, then its words, and a check when it is what
-/// there is. "Automatic" and "No colour" are pressed or not, as a toggle
-/// button is; "More colours…" opens its popover, and says so.
+/// there is. "Automatic" and "No color" are pressed or not, as a toggle
+/// button is; "More colors…" opens its popover, and says so.
 #[derive(IntoElement)]
 struct MenuRow {
     id: ElementId,
@@ -376,7 +376,7 @@ fn heading(text: SharedString, muted: Hsla) -> Div {
         .child(text)
 }
 
-/// What the picker behind "More colours…" keeps: the picker, and whether
+/// What the picker behind "More colors…" keeps: the picker, and whether
 /// its popover is open.
 struct More {
     picker: Entity<ColourPicker>,

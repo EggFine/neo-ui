@@ -18,7 +18,9 @@
 //! window chrome, with the options a window drawing its own title bar opens
 //! with) and [`settings`] (the settings pages and their parts).
 //! Everything that was at the root before these modules came stays there
-//! too; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.
+//! too. Of the 0.1 paths `neo_chrome` and `neo_settings`, only four hover
+//! and layout helpers are left, deprecated, until the apps that use them have
+//! moved to [`HoverRow`] and [`settings::Appearance`]'s own theme groups.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
@@ -36,6 +38,7 @@ mod error_localize;
 mod field;
 pub mod format;
 pub mod grid;
+mod hover_row;
 pub mod input;
 mod kbd;
 pub mod markdown;
@@ -100,8 +103,11 @@ pub use colour::{
 };
 pub use confirm::Confirm;
 pub use copy::{Copied, CopyButton};
-pub use error_localize::localize_backend_error;
+pub use error_localize::{
+    BackendErrorKind, LocalizedError, localize_backend_error, localize_backend_error_kind,
+};
 pub use field::{Field, FieldControl, FieldSet, field, field_grid, field_set, fields};
+pub use hover_row::{HoverRow, RowHover, RowSurface};
 pub use input::{Input, Textarea};
 pub use kbd::{
     format_shortcut_chord, format_shortcut_chord_for, kbd, with_shortcut, with_shortcut_for,
@@ -125,8 +131,6 @@ pub use reveal::{
     BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha,
     reveal_should_run,
 };
-#[allow(deprecated)]
-pub use reveal::{reveal_centre, reveal_clip_bounds};
 pub use save_bar::SaveBar;
 pub use scroll::{
     ScrollWheelObserver, SmoothScroll, SmoothScrollExt, SmoothScrollable, SmoothUniformListExt,
@@ -135,15 +139,9 @@ pub use scroll::{
 pub use search_field::SearchField;
 pub use segmented::{Choice, Segmented};
 pub use select::{ComboBox, ComboFilter, Select, SelectOption, SelectSize};
-#[allow(deprecated)]
-pub use select::{select, select_compact, select_small};
 pub use sheet_tabs::{SheetTab, SheetTabs};
 pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::Slider;
-#[allow(deprecated)]
-pub use slider::slider;
-#[allow(deprecated)]
-pub use states::LoadErrorState;
 pub use states::{ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, StateVariant};
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;

@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::catalog::{Catalog, Guide, Item, Kind, Method, Sample};
+use crate::catalog::{Catalog, Guide, Item, Kind, Method, Migration, Sample};
 use crate::generate::{TOKEN_GROUPS, deprecation_line};
 
 /// At most `most` characters of `text`, with an ellipsis when cut.
@@ -504,21 +504,28 @@ pub fn tokens(catalog: &Catalog, group: Option<&str>) -> String {
     out.trim_end().to_string() + "\n"
 }
 
-/// What changed in the API: CHANGELOG's table and the deprecated items.
+/// One "Migrating" section: its intro, its table and the paragraphs under it.
+fn migration_table(out: &mut String, table: &Migration) {
+    let _ = writeln!(out, "## {}\n", table.title);
+    if !table.intro.is_empty() {
+        let _ = writeln!(out, "{}\n", table.intro);
+    }
+    let _ = writeln!(out, "| before | now |\n|---|---|");
+    for row in &table.rows {
+        let _ = writeln!(out, "| {} | {} |", cell(&row.from), cell(&row.to));
+    }
+    out.push('\n');
+    for note in &table.notes {
+        let _ = writeln!(out, "{note}\n");
+    }
+}
+
+/// What changed in the API: CHANGELOG's newest table, the deprecated items,
+/// then the older releases' tables.
 pub fn migration(catalog: &Catalog) -> String {
     let mut out = String::from("# Migrating\n\n");
     match &catalog.migration {
-        Some(table) => {
-            let _ = writeln!(out, "## {}\n", table.title);
-            if !table.intro.is_empty() {
-                let _ = writeln!(out, "{}\n", table.intro);
-            }
-            let _ = writeln!(out, "| before | now |\n|---|---|");
-            for row in &table.rows {
-                let _ = writeln!(out, "| {} | {} |", cell(&row.from), cell(&row.to));
-            }
-            out.push('\n');
-        }
+        Some(table) => migration_table(&mut out, table),
         None => out.push_str("CHANGELOG has no migration table.\n\n"),
     }
     let mut lines = Vec::new();
@@ -556,6 +563,9 @@ pub fn migration(catalog: &Catalog) -> String {
              note names instead.\n\n{}\n",
             lines.join("\n")
         );
+    }
+    for table in &catalog.earlier_migrations {
+        migration_table(&mut out, table);
     }
     out.trim_end().to_string() + "\n"
 }

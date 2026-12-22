@@ -244,9 +244,65 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   characters take their Chinese forms where the system's language is
   another and its own choice may be a Japanese font; an empty list leaves
   it to the system. neo-look had no such list for the interface before.
+- A row whose fill eases in under the pointer, for an app's own lists,
+  trees, rails, palettes and cards: `HoverRow::new(id, window, cx)`, a
+  flexible row as wide as its parent and rounded as neo-ui's rows are, to
+  which the app gives its height, padding and children. Its fill eases in
+  over `neo_look::FAST` and out again, at once when the look asks for less
+  motion, and `hover_state()` gives a `RowHover` (`hovered`, `progress`)
+  while the row is built, for what the row shows under the pointer. It
+  stands on a `RowSurface`: `Sidebar`, the settings sidebar's colours (as
+  `settings::nav_row`), or `Page`, the look's list colours, as a `Select`'s
+  rows have; `hover_fill` gives a fill of the app's own, and a background
+  the app gave the row stays under the fill. A press shows the selected
+  fill, `selected` keeps it, `disabled` quiets its words and takes no
+  clicks. `focusable` makes it a Tab stop of its own and `track_focus`
+  gives it a list's focus; while the keyboard put the focus there it
+  wears the one focus ring on its edge, and Enter and Space press it. A
+  screen reader hears one with `on_click` as a button unless `role` says
+  otherwise, and hears it selected or disabled; `on_hover` hears the
+  pointer too. It takes the place of the deprecated `hover_progress`,
+  `track_hover` and `neo_chrome_row_state` (see Migrating to 0.3). The
+  gallery's Sections and surfaces page has a list of recent files.
+- `Appearance::extra_theme_group(title, cards)`: a group of the app's own
+  theme cards under the built-in ones (its imported themes, say), under
+  its name in a quiet caption, laid out in the built-in cards' columns and
+  as wide as they are at any width of the page; a screen reader hears a
+  group of that name. Each call adds one, and one with no cards is left
+  out. The cards given to `extra_theme_cards` stand among the built-in
+  ones, in the same grid, as before. Either takes the place of the
+  deprecated `neo_theme_grid_columns`, which an app's own grid of cards
+  needed to match the page (see Migrating to 0.3).
+- `localize_backend_error_kind(raw) -> LocalizedError`: the same text
+  `localize_backend_error` gives, with the kind of failure it recognized
+  (`BackendErrorKind`: `Timeout`, `ConnectionRefused`, `ConnectionReset`,
+  `Dns`, `Tls`, `Proxy`, `NetworkUnreachable`, `RateLimited`,
+  `Unauthorized`, `Forbidden`, `HttpNotFound`, `ServerUnavailable`,
+  `FileInUse`, `DiskFull`, `PermissionDenied`, `FileNotFound`,
+  `CorruptArchive` or `Other`), so that an app can add its own next step,
+  such as "try another download source" after a network failure.
+  `is_network()`, `is_server()` and `is_file()` sort the kinds into three
+  groups. The kind is found even where the locale has no text for it; pass
+  the raw message, since a text that is already localized may read as
+  `Other`. `localize_backend_error` is unchanged.
+- `Menu::items(list)`, `Menu::when(condition, |menu| ..)` and
+  `Menu::when_some(option, |menu, value| ..)`: a menu said from the app's
+  state (its recent files, a command only some documents have) stays one
+  chain. `items` takes anything `Menu::item` takes, in order. GPUI's
+  `FluentBuilder` does not reach a `Menu`, which is not an element.
+- `SectionHeader::actions(list)`: a group of buttons at the right of a
+  section header, in order, after any given with `action`.
+- `SettingRow::note_opt(Option<..>)` is public: a setting whose note comes
+  and goes keeps one chain, and `None` takes away a note given before.
+- `TaskRow` is `Styled`: a width, a margin or any other style given to it
+  reaches the row, boxed or not.
 
 ### Changed
 
+- The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
+  and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
+  say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
+  where they said only that each would leave the API.
 - `CellView` has a fourth field, `decoration`: code that writes a
   `CellView { .. }` literal adds `decoration: None` (or
   `..CellView::default()`); `CellView::text`, `number` and the builders are
@@ -337,7 +393,74 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   shapes and colours, so that its thumb wears neo-ui's focus ring, only
   when the keyboard put the focus there; the pale band that grew round the
   thumb under the pointer is gone. Dragging, the keys and what a screen
-  reader hears are as before. The deprecated `slider()` is still the kit's.
+  reader hears are as before. The deprecated `slider()`, which was still
+  the kit's, is gone (see Removed).
+- English text is in American spelling: "Accent color", "Surface color",
+  "Neutral gray", "Behavior", "Minimize" and "Maximize", the color menu's
+  "Colors", "No color", "More colors…" and its other headings, and the
+  gallery's pages and notes. The translation keys and the API's names
+  (`ColourPicker`, `colour`) stay as they were, so an app that finds a
+  control by its English label in a test reads the new word.
+  `check-guardrails.py --strict-en-style` now turns British spellings away
+  in the English strings of `crates/*/locales/*.yml`, outside code names.
+- neo-ui-mcp's migration guide (`get_migration`, `neo-ui://migration`,
+  `skills/neo-ui/references/migration.md` and `llms-full.txt`) carries the
+  older releases' "Migrating" tables after the newest one and the
+  deprecated items, and the paragraphs under each table, so that code two
+  versions behind finds its way; `ai/catalog.json` has them as
+  `earlier_migrations` and each table's `notes`.
+
+### Removed
+
+- **Breaking:** the items deprecated in 0.2.0 that no app still uses (see
+  Migrating to 0.2, under 0.2.0, for what takes each one's place):
+  - `neo_ui::neo_chrome`'s 0.1 names, its `titlebar`, `channel_pill`,
+    `hero`, `layout` and `metrics` paths and the re-exports in them:
+    `NeoTitlebarProps`, `NeoTitlebarCallbacks`, `render_neo_titlebar`,
+    `NeoTitlebarHistory`, `NeoToggleDarkCallback`, the `NEO_TITLEBAR_*`
+    sizes, `ChannelPopoverProps`, `render_channel_popover`,
+    `NeoChannelOpenChangeCallback`, `NeoChannelFooterBuilder`,
+    `NeoHeroBanner`, `NeoEntityHeader`, `NeoEntityIcon`,
+    `NeoStatusIndicator`, `NeoBreadcrumbItem`, `render_neo_hero_banner`,
+    `render_neo_entity_header`, `COMPACT_ENTITY_ICON_PX`,
+    `render_open_section_header`, `NeoKpiItem`, `render_kpi_strip`,
+    `SparklineProps`, `render_sparkline`, `NeoTaskRowProps`,
+    `render_neo_task_row`, `NeoTaskStatus`, `render_neo_task_status_icon`,
+    `build_neo_task_progress`, `NeoChromeCallback`, `keeps_the_press`,
+    `normalize_sparkline_samples` and `sparkline_points`.
+  - `neo_ui::neo_settings`'s 0.1 names, its `about` path and the rest of
+    its `appearance` and `chrome` paths: `NeoAboutProduct`,
+    `NeoAboutActions`, `render_neo_about`, `NeoContact`, `NeoAboutLink`,
+    `NeoAboutIcon`, `NeoAboutChannelStyle`, `NeoAboutActionCallback`,
+    `NeoAboutCopyObserver`, `NeoAboutSectionWrapper`,
+    `fallback_os_summary`, `website_host`, `NeoAppearanceState` (with its
+    `backdrop_strength_slider` and `backdrop_blur_slider`),
+    `NeoAppearanceCallbacks`, `render_neo_appearance` and its callback
+    aliases (`NeoThemeSelectCallback`…), `render_theme_sketch_preview`,
+    `NEO_SETTINGS_WIDE_REMS`, `neo_available_backdrop_kinds`,
+    `neo_theme_preset_label`, `NeoThemePreset`, `NEO_THEME_CUSTOM_ID`,
+    `neo_theme_presets`, `neo_theme_presets_slice`,
+    `find_neo_theme_preset`, `active_neo_theme_preset_id`,
+    `click_reveal_origin`, `pointer_reveal_origin`, `NeoSettingsSidebar`,
+    `render_settings_sidebar`, `NeoSettingsNavItem`, `NeoSettingsHeader`,
+    `render_settings_header`, `neo_setting_named`, `neo_setting_row`,
+    `neo_setting_stacked`, `neo_chrome_row`, `NEO_SETTINGS_SIDEBAR_WIDTH`,
+    `settings_search_placeholder`, `NeoClickCallback` and
+    `NeoNavSelectCallback`.
+  - `select`, `select_small` and `select_compact` over the kit's
+    `SelectState`, and `slider` over its `SliderState`: neo-ui's public
+    signatures name no kit type now, and the guardrails' list of shims
+    allowed to is empty.
+  - `Titlebar::is_dark`, `Dialog::width`, `PageTabs::with_variant` and
+    `on_select`, `EmptyState::with_variant`, `ErrorState::with_variant`,
+    `LoadErrorState`, and `reveal_centre` and `reveal_clip_bounds` (also at
+    `neo_ui::reveal`).
+
+  Four deprecated helpers stay until NeoCraft and NeoServer have moved off
+  them: `neo_chrome::hover_progress` and `track_hover`,
+  `neo_settings::neo_chrome_row_state` (also at `neo_settings::chrome`) and
+  `neo_settings::neo_theme_grid_columns` (also at
+  `neo_settings::appearance`). The modules hold nothing else.
 
 ### Fixed
 
@@ -492,6 +615,24 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   it is out of date, and so does the release before it packages. The macOS
   package also lacked `LICENSE` (it was left beside the app, outside the
   zip); both files are now inside the app, in `Contents/Resources`.
+
+### Migrating to 0.3
+
+What 0.2 code names (a deprecated item, or a helper that is deprecated with
+no replacement until now), and what takes its place. Code still on a 0.1
+name follows "Migrating to 0.2", under 0.2.0, first.
+
+| 0.2 | 0.3 |
+|---|---|
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
+| `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
+| `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
+| `LoadErrorState::new(title)`, `Dialog::width(w)`, `Titlebar::is_dark(dark)` (removed) | `ErrorState::new(title)`, `Dialog::w(w)`; drop `.is_dark(..)`, as the bar reads the theme |
+| `reveal_centre(..)`, `reveal_clip_bounds(..)` (removed) | nothing: the theme reveal works out its circle itself |
+| any other 0.1 name under `neo_chrome` or `neo_settings` (`render_neo_titlebar`, `NeoAboutProduct`, `render_neo_appearance` and the rest; removed) | what "Migrating to 0.2", under 0.2.0, gives for it, which builds on 0.3 as well |
 
 ## [0.2.0] - 2026-12-22
 
@@ -757,18 +898,30 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   On Windows the dialog runs on a thread of its own, so a panic on the UI
   thread does not have its windows handle messages while the box is open.
   A panic after startup is logged as `PANIC`, not `STARTUP_PANIC`.
-- neo-winres reads the release channel from `NEO_RELEASE_CHANNEL`;
-  `NEOCRAFT_RELEASE_CHANNEL` is still read, with a warning. CompanyName and
-  LegalCopyright default to the building package's authors.
+- **Breaking:** neo-winres's defaults name no product of its own. Without
+  `with_company_name`, CompanyName is the building package's authors (the
+  names in its `authors`, without their emails, joined with ", "), where
+  it was "NeoMC"; without `with_legal_copyright`, LegalCopyright is
+  "Copyright (C) " and those names, where it was "Copyright (C) 2026
+  EggFine". A package that lists no authors gets both empty, so an app
+  that relied on the old defaults sets the two itself. The release channel
+  is read from `NEO_RELEASE_CHANNEL` (`DEFAULT_CHANNEL_ENV_VAR`), where it
+  was `NEOCRAFT_RELEASE_CHANNEL`; that name (`LEGACY_CHANNEL_ENV_VAR`) is
+  still read when the new one is unset or blank, with a build warning, and
+  only while the config keeps the default variable.
 - Linux `.desktop` files carry the categories the app gives, and none by
   default, instead of `Game`.
 - An unnamed `TokioBridge` keeps Tokio's own thread names.
-- `common.about.website` is gone from neo-i18n, and so are the strings of
-  an updater and of text-file commands neo-ui never had:
+- **Breaking:** `common.about.website` is gone from neo-i18n, and so are
+  the ten strings of an updater and of text-file commands neo-ui never had:
   `common.update.downloading_stage` and `verified_stage`, and
   `common.errors.path_must_be_absolute`, `not_a_file`,
   `file_too_large_to_read`, `not_utf8_text`, `text_too_large_to_write`,
-  `path_is_folder`, `target_path_empty` and `path_does_not_exist`.
+  `path_is_folder`, `target_path_empty` and `path_does_not_exist`. Nothing
+  warns of it: an app that still asks for one shows the key itself
+  ("common.update.downloading_stage") where the text was, with no error at
+  build or run time, so an app that used them keeps them in its own
+  locale file.
 - Closing a collapse section or the save bar with the focus inside leaves
   the focus with the section or gives it back to where it was; a press on
   the ribbon's or the save bar's background no longer moves the focus.
@@ -1078,6 +1231,22 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `EventPumpConfig { capacity, max_batch }`, `EventBatch { events, dropped_since_last }` | `EventPumpConfig::new(capacity, max_batch)`, `EventBatch::new(events).with_dropped_since_last(dropped)` |
 | `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
 | a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
+
+**`DropdownMenu` and the kit's menus.** neo-ui's `Button` and
+`RibbonButton` no longer carry the kit's trait of the same name
+(`gpui_kit::component::menu::DropdownMenu`): their `.dropdown_menu(..)` is
+neo-ui's (`use neo_ui::prelude::*`, or `use neo_ui::DropdownMenu as _`),
+filled with neo-ui's `Menu` and `MenuItem` from `neo_ui::menu`, not the
+kit's `PopupMenu`. Move an app's menus over together with the buttons: a
+closure that still takes a `PopupMenu` no longer builds on a neo-ui button,
+and the kit's own buttons keep the kit's menus, so a window with both opens
+two kinds of menu. Drop the import of the kit's trait, and write
+`popup.menu(label, Box::new(action))` as
+`menu.item(MenuItem::new(label).on_click(move |_, window, cx|
+window.dispatch_action(action.boxed_clone(), cx)))`; `separator`, `label`,
+`submenu`, `min_w`, `max_w`, `max_h`, `scrollable` and `check_side` keep
+their names. Import `Menu` and `MenuItem` by name: `gpui_kit::*` brings
+GPUI's application menu of the same names.
 
 ## [0.1.1] - 2026-12-21
 

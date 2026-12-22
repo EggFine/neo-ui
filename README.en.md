@@ -42,7 +42,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 ## Highlights
 
 - **One Look for the whole appearance.** Light or dark (pure black included), the accent, the tone, four steps of roundness, the interface size, list density, the typeface and motion all come from a single `Look`. Choose another and every control follows. Five theme presets come with it, and a theme can be saved as a `.neotheme.json` file.
-- **The everyday controls.** Buttons, switches, checkboxes, segmented choices, sliders, a colour picker, fields, a search field, selects, page tabs, menus, tooltips, popovers, progress bars, tags, toasts, dialogs, spinners, skeletons, empty and error states, a save bar, confirm dialogs, form fields and collapsible sections.
+- **The everyday controls.** Buttons, switches, checkboxes, segmented choices, sliders, a color picker, fields, a search field, selects, page tabs, menus, tooltips, popovers, progress bars, tags, toasts, dialogs, spinners, skeletons, empty and error states, a save bar, confirm dialogs, form fields and collapsible sections.
 - **An app shell, ready made.** A title bar, a settings sidebar and header, the appearance settings panel, an About page, entity headers, a welcome banner, figure strips, sparklines and task rows.
 - **Desktop integration.** Single instance with IPC, a tray icon, window effects such as Mica, shortcuts, a crash dialog, and Windows resources (icon, version info, manifest) from `build.rs`.
 - **Chinese and English.** All shared wording comes in both, and sizes, speeds and download counts are written the way each language writes them.

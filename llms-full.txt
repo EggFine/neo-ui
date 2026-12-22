@@ -6,7 +6,7 @@ Use neo-ui's own controls (`neo_ui::Button`, `Select`, `Dialog`…) rather than 
 
 ## Getting started
 
-A whole neo-ui app in one file: the kit initialised, the language and the
+A whole neo-ui app in one file: the kit initialized, the language and the
 look chosen, a window opened with a view that holds a neo-ui `Button`.
 
 ### Add the crates
@@ -295,13 +295,82 @@ impl RenderOnce for Disclosure {
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+### Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colors) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// A list of the app's own: each row's fill eases in under the pointer, the
+/// file that is open keeps it, Tab reaches every row and Enter opens one.
+pub struct RecentFiles {
+    files: Vec<SharedString>,
+    open: usize,
+}
+
+impl Render for RecentFiles {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows: Vec<_> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                // Its hover is kept under its id, so build the id from the
+                // row's own key.
+                let id = (ElementId::from("recent"), name.clone());
+                let row = HoverRow::new(id, window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(ix == self.open)
+                    .focusable()
+                    .aria_label(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open = ix;
+                        cx.notify();
+                    }));
+                // What the row shows only under the pointer.
+                let hover = row.hover_state();
+                row.h(neo_look::CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_color(quiet)
+                                .opacity(hover.progress)
+                                .child("Open"),
+                        )
+                    })
+            })
+            .collect();
+        v_flex().w_full().gap_px().children(rows)
+    }
+}
+```
+
 ### Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 ```rust
 use gpui_kit::*;
@@ -321,6 +390,22 @@ pub fn file_button() -> impl IntoElement {
                 .separator()
                 .item(MenuItem::new("Delete").icon(IconName::Trash).danger())
         })
+}
+
+/// A menu said from the app's state: its recent files, a line when there are
+/// none, and a command only a shared document has.
+pub fn recent_button(recent: Vec<SharedString>, link: Option<SharedString>) -> impl IntoElement {
+    Button::new("recent").label("Recent").caret().dropdown_menu(
+        move |menu: Menu, _: &mut Window, _: &mut App| {
+            menu.items(recent.iter().cloned().map(MenuItem::new))
+                .when(recent.is_empty(), |menu| {
+                    menu.item(MenuItem::new("No recent files").disabled(true))
+                })
+                .when_some(link.clone(), |menu, link| {
+                    menu.separator().item(MenuItem::new("Copy link").hint(link))
+                })
+        },
+    )
 }
 
 /// An icon alone says nothing to a screen reader: give it a name.
@@ -388,7 +473,7 @@ A model's text is not to be trusted, so by itself it does nothing: a link
 does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
 below), an image is never loaded and shows as its alternative text, and raw
 HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
-in a list of earlier ones. Code is coloured by its language when neo-ui's
+in a list of earlier ones. Code is colored by its language when neo-ui's
 `syntax-highlight` feature is on (`neo-ui = { .., features =
 ["syntax-highlight"] }`); it is off by default, as it makes a binary a few
 MB larger.
@@ -439,7 +524,7 @@ impl Render for Reply {
 `neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
 by its `ChatRole`: the person's words (`User`) in a bubble on the right,
 tinted with the accent; the AI's reply (`Assistant`) across the column, with
-no bubble; a note about the conversation (`System`) small and centred; a
+no bubble; a note about the conversation (`System`) small and centered; a
 reply that did not come (`Error`) in a red panel with Retry. It shows
 `.text(..)` for plain words, `.markdown(..)` for a finished reply,
 `.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
@@ -892,8 +977,8 @@ impl Render for SlidesWindow {
 
 Controls take their heights, corners, type sizes and durations from
 `neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
-their colours from the theme (`cx.theme().border`, `.foreground`,
-`.muted_foreground`, `.primary`) or neo-look's colour functions
+their colors from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's color functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
 interface; a window draws it the next time it draws, so call `cx.notify()`
@@ -1267,7 +1352,7 @@ instead.
 
 `gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`
 and more; neo-ui has its own of each, in neo-ui's look and with its keyboard
-and screen-reader behaviour. Use `neo_ui::Button`, not
+and screen-reader behavior. Use `neo_ui::Button`, not
 `gpui_kit::component::button::Button`. `list_components` shows what neo-ui
 has; reach for the kit only for what it does not.
 
@@ -1288,12 +1373,14 @@ name so that they win over the glob.
 
 ### Deprecated APIs
 
-Items marked deprecated still build, with a warning, until the next minor
-release takes them away: `select(..)`, `select_small`, `select_compact` and
-`slider(..)` over the kit's state became `Select::new(id, options)` and
-`Slider::new(id, value)`. `get_migration` lists every deprecated item with
-what replaces it, and CHANGELOG's migration table shows the old and the new
-call side by side.
+Items marked deprecated still build, with a warning, until a later minor
+release takes them away: `neo_chrome::hover_progress`, `track_hover` and
+`neo_settings::neo_chrome_row_state` became `HoverRow::new(id, window, cx)`,
+and `neo_settings::neo_theme_grid_columns` became `Appearance`'s own
+`extra_theme_group`. The 0.1 names deprecated in 0.2 (the `neo_chrome` and
+`neo_settings` paths, the kit's `select(..)` and `slider(..)`) are gone in
+0.3. `get_migration` lists every deprecated item with what replaces it, and
+CHANGELOG's migration table shows the old and the new call side by side.
 
 ### Ids that change or repeat
 
@@ -1309,7 +1396,7 @@ gone by the next. State belongs in the view, or under the element's id with
 `window.use_keyed_state`. And after a view changes its state, `cx.notify()`
 draws it again; without it nothing changes on screen.
 
-### Numbers and colours written out
+### Numbers and colors written out
 
 `.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`
 and `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,
@@ -1463,7 +1550,7 @@ impl Render for Ledger {
   `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
-  colours, so that a light and dark switch reaches the grid.
+  colors, so that a light and dark switch reaches the grid.
 - `set_read_only(true, cx)` keeps the cells and headers as they are; leave
   it out and write `commit` to let the user type into the cells.
 - A grid that is not read-only shows Excel's fill handle at the corner of
@@ -1481,7 +1568,7 @@ impl Render for Ledger {
   `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the
   rows it leaves out (0 tall in `set_rows`) and pass its rows under the
   header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows
-  that show turn the accent colour, as Excel's turn blue.
+  that show turn the accent color, as Excel's turn blue.
 - `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
   subscribe to it for `CellEditEvent::CaretMoved`, and read
   `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
@@ -1555,6 +1642,53 @@ pub const BACKDROP_SETTLE: Duration
 
 Value: `Duration::from_millis(160)`
 
+### `neo_ui::BackendErrorKind`
+
+enum · `crates/ui/src/error_localize.rs`
+
+What kind of failure a backend error message describes, as [`localize_backend_error_kind`] recognized it.
+
+Import: `use neo_ui::BackendErrorKind;`.
+
+```rust
+pub enum BackendErrorKind
+```
+
+#### Variants
+
+- `Timeout` — The request took too long.
+- `ConnectionRefused` — The remote host refused the connection.
+- `ConnectionReset` — The connection broke before the request finished.
+- `Dns` — The server's name could not be resolved.
+- `Tls` — The secure connection (TLS/SSL) failed.
+- `Proxy` — The proxy could not be reached or refused the request.
+- `NetworkUnreachable` — The network or the server could not be reached at all.
+- `RateLimited` — The server asked to slow down (HTTP 429).
+- `Unauthorized` — The sign-in expired or was not accepted (HTTP 401).
+- `Forbidden` — The server denied access (HTTP 403).
+- `HttpNotFound` — The server has no such file or resource (HTTP 404).
+- `ServerUnavailable` — The server failed or is down for now (HTTP 500, 502, 503, 504).
+- `FileInUse` — Another program holds the file.
+- `DiskFull` — The disk has no room left.
+- `PermissionDenied` — The app may not read or write the file or folder.
+- `FileNotFound` — The file or folder does not exist.
+- `CorruptArchive` — A downloaded file or archive is incomplete or damaged.
+- `Other` — None of the above: the text is the message itself, cleaned of prefixes.
+
+#### Methods
+
+- `is_network(self) -> bool` — The connection could not be made or broke: timeout, refused, reset, DNS, TLS, proxy or unreachable network.
+- `is_server(self) -> bool` — The server answered, with an error: rate limit, sign-in, access, not found or a failure of its own.
+- `is_file(self) -> bool` — A file on this computer: in use, disk full, no permission, missing or damaged.
+
+#### Documentation
+
+What kind of failure a backend error message describes, as
+[`localize_backend_error_kind`] recognized it.
+
+An app uses it to add its own next step after the localized text, such as
+"try another download source" after a network failure.
+
 ### `neo_ui::Button`
 
 element builder · `crates/ui/src/button.rs`
@@ -1615,8 +1749,8 @@ pub struct Button
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
 - and 23 more
 
@@ -1962,10 +2096,10 @@ pub struct Checkbox
 
 #### Examples
 
-- `checkbox_all`: Select all — When only some are ticked, the parent shows as indeterminate.
-- `checkbox_basic`: Checkbox — The label is part of the control; clicking it ticks the box.
+- `checkbox_all`: Select all — When only some are checked, the parent shows as indeterminate.
+- `checkbox_basic`: Checkbox — The label is part of the control; clicking it checks the box.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::CheckboxState`
 
@@ -2104,10 +2238,10 @@ pub struct ColourMenu
 - `theme(mut self, rows: Vec<Vec<Hex>>) -> Self` — The theme's colours, in rows: its own colours first, then their shades, as [`theme_shades`] makes them.
 - `standard(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The standard colours, such as `neo_look::standard_colours()`.
 - `recent(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The colours used lately, the latest first: the first ten are shown (see [`ColourMenu::remember`]).
-- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown; `None` marks "Automatic", or else "No colour".
-- `alpha(mut self, alpha: bool) -> Self` — Whether the colour has an opacity: the picker behind "More colours…" then shows a strip for it, and a pick tells it.
-- `more(mut self, label: impl Into<SharedString>) -> Self` — A row at the foot ("More colours…") that opens a picker for any colour, with OK and Cancel.
-- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the menu: "Colours" until told otherwise.
+- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown; `None` marks "Automatic", or else "No color".
+- `alpha(mut self, alpha: bool) -> Self` — Whether the colour has an opacity: the picker behind "More colors…" then shows a strip for it, and a pick tells it.
+- `more(mut self, label: impl Into<SharedString>) -> Self` — A row at the foot ("More colors…") that opens a picker for any colour, with OK and Cancel.
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the menu: "Colors" until told otherwise.
 
 #### Callbacks
 
@@ -2124,7 +2258,7 @@ pub struct ColourMenu
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 #### Documentation
 
@@ -2132,7 +2266,7 @@ The panel of an Office colour button: parts given by its owner, in this
 order, each left out until given.
 
 [`ColourMenu::on_pick`] is told the colour picked, or `None` for
-"Automatic" and for "No colour", and how opaque it is when the menu
+"Automatic" and for "No color", and how opaque it is when the menu
 [shows that](ColourMenu::alpha) (a swatch is wholly so).
 
 ### `neo_ui::ColourPicked`
@@ -2185,7 +2319,7 @@ Emits `AlphaPicked`, `ColourPicked` (`cx.subscribe(&entity, |this, _, event: &E,
 #### Examples
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 
 ### `neo_ui::ColourSwatches`
 
@@ -2208,7 +2342,7 @@ pub struct ColourSwatches
 #### Builder methods
 
 - `selected(mut self, selected: Option<Hex>) -> Self` — The colour chosen, ringed and said to be checked, if it is one of these.
-- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the grid: "Colours" until told otherwise.
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the grid: "Colors" until told otherwise.
 
 #### Callbacks
 
@@ -2221,7 +2355,7 @@ pub struct ColourSwatches
 
 #### Examples
 
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 #### Documentation
 
@@ -2468,7 +2602,6 @@ pub struct Dialog
 - `title(mut self, title: impl Into<SharedString>) -> Self` — The question or the task, such as `Rename "Survival"`. It names the dialog for a screen reader too.
 - `description(mut self, description: impl Into<SharedString>) -> Self` — A line under the title: what follows from going on, or what to fill in. Leave it out when the title says it all.
 - `w(mut self, width: impl Into<AbsoluteLength>) -> Self` — How wide it is, in rems or pixels. Without it, the kit's own width; never wider than the window either way.
-- `width(self, width: impl Into<AbsoluteLength>) -> Self` — The same as [`Self::w`]. **[deprecated since 0.2.0: use `Dialog::w`]**
 - `width_fit(mut self, width: impl Into<AbsoluteLength>) -> Self` — As wide as `width`, and narrower in a narrow window, where it keeps some of the page in sight on both sides.
 - `max_w(mut self, width: impl Into<AbsoluteLength>) -> Self`
 - `centered(mut self) -> Self` — In the middle of the window, up and down, instead of near its top.
@@ -2639,7 +2772,6 @@ pub struct EmptyState
 
 - `inline(mut self) -> Self`
 - `variant(mut self, variant: StateVariant) -> Self` — A page's state or a panel's ([`StateVariant`]).
-- `with_variant(self, variant: StateVariant) -> Self` — The same as [`Self::variant`]. **[deprecated since 0.2.0: use `variant`]**
 - `icon(mut self, icon: impl Into<Icon>) -> Self`
 - `description(mut self, description: impl Into<SharedString>) -> Self`
 - `description_opt(self, description: Option<impl Into<SharedString>>) -> Self`
@@ -2678,7 +2810,6 @@ pub struct ErrorState
 - `inline(mut self) -> Self`
 - `id(mut self, id: impl Into<ElementId>) -> Self` — Its element id, the alert's; without one it is made from the title. Two error states with the same title side by side need one each.
 - `variant(mut self, variant: StateVariant) -> Self` — A page's state or a panel's ([`StateVariant`]).
-- `with_variant(self, variant: StateVariant) -> Self` — The same as [`Self::variant`]. **[deprecated since 0.2.0: use `variant`]**
 - `detail(mut self, detail: impl Into<SharedString>) -> Self`
 - `detail_opt(self, detail: Option<impl Into<SharedString>>) -> Self`
 - `retrying(mut self, retrying: bool) -> Self`
@@ -2818,6 +2949,91 @@ pub struct FieldSet
 
 `ParentElement`, `RenderOnce`
 
+### `neo_ui::HoverRow`
+
+element builder · `crates/ui/src/hover_row.rs`
+
+A row whose background eases in under the pointer, made for an app's own lists: a sidebar or rail, a tree, a list of rows, a command palette, a card. It is a flexible row (`h_flex`, as wide as its parent), rounded as neo-ui's rows are; give it its height, padding and children.
+
+Import: `use neo_ui::HoverRow;` (also in `neo_ui::prelude`).
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct HoverRow
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self` — A row under `id`, which keeps its hover from frame to frame: give it the same id each time it is drawn, and one no other row has.
+
+#### Builder methods
+
+- `surface(mut self, surface: RowSurface) -> Self` — What it stands on ([`RowSurface::Sidebar`] until told otherwise).
+- `hover_fill(mut self, fill: impl Into<Hsla>) -> Self` — The fill it eases to under the pointer, in place of its surface's: for a card with a background of its own, say.
+- `selected(mut self, selected: bool) -> Self` — Whether it is the one chosen: it keeps the selected fill, shows no hover, and a screen reader hears it as selected.
+- `disabled(mut self, disabled: bool) -> Self` — Whether it is out of use: its words are quiet, it takes no clicks, shows no hover, leaves the Tab order and says it is disabled.
+- `focusable(mut self) -> Self` — Makes it a Tab stop of its own, which the keyboard rings and Enter or Space presses.
+- `track_focus(mut self, focus: &FocusHandle) -> Self` — Gives it `focus`, for a list that keeps one Tab stop and moves the focus along its rows with the arrow keys: the row wears the ring while the keyboard put that focus there.
+- `role(mut self, role: Role) -> Self` — What a screen reader hears it as: a button when it has [`HoverRow::on_click`] and nothing else is said.
+
+#### Callbacks
+
+- `on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self` — Called when it is clicked, or pressed with Enter or Space while it has the focus; never while it is disabled.
+- `on_hover(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self` — Called when the pointer comes onto it or leaves it, besides the row keeping its own hover.
+
+#### Methods
+
+- `hover_state(&self) -> RowHover` — How far its hover has come, for what it shows under the pointer.
+
+#### Implements
+
+`InteractiveElement`, `ParentElement`, `RenderOnce`, `Selectable`, `StatefulInteractiveElement`, `Styled`
+
+#### Examples
+
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+#### Documentation
+
+A row whose background eases in under the pointer, made for an app's own
+lists: a sidebar or rail, a tree, a list of rows, a command palette, a
+card. It is a flexible row (`h_flex`, as wide as its parent), rounded as
+neo-ui's rows are; give it its height, padding and children.
+
+- **Hover.** Its fill eases in over [`neo_look::FAST`] and out again, at
+  once when the look asks for less motion, and draws no frames at rest.
+  [`HoverRow::hover_state`] says how far it has come while the row is built.
+  A background the app gave it stays under the fill.
+- **Pressed, selected, disabled.** A press shows the selected fill while
+  the button is down; [`HoverRow::selected`] keeps it, and tells a
+  screen reader; [`HoverRow::disabled`] quiets its words, takes no
+  clicks, shows no hover and says so.
+- **Focus.** [`HoverRow::focusable`] makes it a Tab stop of its own, and
+  [`HoverRow::track_focus`] gives it the focus of a list that moves one
+  stop along its rows with the arrow keys. While the keyboard put the
+  focus there it wears the one focus ring, on its edge, as a row of a
+  list does; Enter and Space press it.
+- **Screen reader.** One with [`HoverRow::on_click`] is a button unless
+  [`HoverRow::role`] says otherwise (a tab, a tree item, a list item);
+  name it with `aria_label`.
+
+```ignore
+let row = HoverRow::new(("instance", ix), window, cx)
+    .surface(RowSurface::Page)
+    .selected(ix == chosen)
+    .focusable()
+    .on_click(move |_, window, cx| open(ix, window, cx));
+let hover = row.hover_state();
+row.h(rems(2.5))
+    .px_2()
+    .gap_2()
+    .aria_label(name.clone())
+    .child(div().flex_1().truncate().child(name))
+    // The row's own button shows while the pointer is over it.
+    .when(hover.hovered, |row| row.child(more_button(..)))
+```
+
 ### `neo_ui::InlineErrorAlert`
 
 element builder · `crates/ui/src/states.rs`
@@ -2898,19 +3114,22 @@ pub struct Input
 - `input_password`: Password — The state is created masked; the field hides what is typed.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
 
-### `neo_ui::LoadErrorState`
+### `neo_ui::LocalizedError`
 
-type alias · `crates/ui/src/states.rs`
+struct · `crates/ui/src/error_localize.rs`
 
-> **Deprecated since 0.2.0: use `ErrorState`.**
+A backend error made fit to show: its [`BackendErrorKind`] and the text, from [`localize_backend_error_kind`].
 
-Type alias matching the exact Web component name in `src/components/states.tsx`.
-
-Import: `use neo_ui::LoadErrorState;`.
+Import: `use neo_ui::LocalizedError;`.
 
 ```rust
-pub type LoadErrorState = ErrorState
+pub struct LocalizedError
 ```
+
+#### Fields
+
+- `kind: BackendErrorKind` — What kind of failure the message describes; [`BackendErrorKind::Other`] when it is none neo-ui knows.
+- `text: SharedString` — The localized sentence for a known kind, else the message cleaned of `[CODE]` and `IoError:`-style prefixes. Empty for an empty message.
 
 ### `neo_ui::Markdown`
 
@@ -3041,7 +3260,8 @@ pub struct Menu
 
 #### Builder methods
 
-- `item(mut self, item: impl Into<MenuItem>) -> Self`
+- `item(mut self, item: impl Into<MenuItem>) -> Self` — One item: a [`MenuItem`], or a label alone (`"Rename"`), which does nothing until the menu gets an [`MenuItem::on_click`].
+- `items<I: Into<MenuItem>>(mut self, items: impl IntoIterator<Item = I>) -> Self` — Each of `items`, in order, as [`Menu::item`] would add it: a list the app keeps, such as its recent files.
 - `separator(mut self) -> Self` — A line between one group of items and the next. One at the top, at the bottom or next to another is left out.
 - `label(mut self, label: impl Into<SharedString>) -> Self` — A quiet heading over the items under it, which cannot be chosen.
 - `min_w(mut self, width: impl Into<AbsoluteLength>) -> Self` — How narrow it may get: `rems(13.)`, or a width in pixels. Eight rems until told otherwise.
@@ -3053,6 +3273,8 @@ pub struct Menu
 
 #### Callbacks
 
+- `when(self, condition: bool, then: impl FnOnce(Self) -> Self) -> Self` — What `then` makes of the menu when `condition` holds, else the menu as it is: an item or a group that only some menus have, in place.
+- `when_some<T>(self, value: Option<T>, then: impl FnOnce(Self, T) -> Self) -> Self` — What `then` makes of the menu and the value when there is one, else the menu as it is.
 - `submenu(self, label: impl Into<SharedString>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> Self` — An item that opens a menu of its own beside this one.
 
 #### Examples
@@ -3290,7 +3512,6 @@ pub struct PageTabs
 
 - `compact(mut self) -> Self` — Shorter `h-11` (`2.75rem`) variant for tabs inside a page or panel.
 - `variant(mut self, variant: PageTabsVariant) -> Self` — How tall it is and where it stands ([`PageTabsVariant`]).
-- `with_variant(self, variant: PageTabsVariant) -> Self` — The same as [`Self::variant`]. **[deprecated since 0.2.0: use `PageTabs::variant`]**
 - `icons_wide_only(mut self, wide_only: bool) -> Self` — When `true` (`icons="wide"` in `page-tabs.tsx`), shows tab icons only while the bar is at least `64rem` wide.
 - `selected_index(mut self, ix: usize) -> Self` — Active tab index (matching the index in the tabs added via `.tab(...)` / `.tabs(...)`).
 - `tab(mut self, tab: PageTab) -> Self`
@@ -3301,7 +3522,6 @@ pub struct PageTabs
 #### Callbacks
 
 - `on_click(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self` — Called with the chosen tab's index when it is activated by the pointer or the keyboard (`Enter`/`Space`).
-- `on_select(self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self` — [`Self::on_click`], handed the index by value. **[deprecated since 0.2.0: use `PageTabs::on_click(|ix: &usize, window, cx| ..)`]**
 
 #### Implements
 
@@ -3423,7 +3643,7 @@ pub struct Popover
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 - `popover_basic`: Popover — Settings that apply at once, under a title that also names the panel for a screen reader.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
 
@@ -3747,7 +3967,7 @@ pub struct Question
 
 #### Examples
 
-- `question_ask`: Question — For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+- `question_ask`: Question — For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 #### Documentation
 
@@ -3805,6 +4025,44 @@ pub enum RevealOrigin
 #### Examples
 
 - `theme_reveal`: Circular theme reveal — The new look opens in a circle from the click. The title bar's toggle and the Appearance page do the same.
+
+### `neo_ui::RowHover`
+
+struct · `crates/ui/src/hover_row.rs`
+
+How far a [`HoverRow`]'s hover has come, read while the row is built ([`HoverRow::hover_state`]), so that it can show more of itself under the pointer: a button that appears, a line of text that brightens.
+
+Import: `use neo_ui::RowHover;`.
+
+```rust
+pub struct RowHover
+```
+
+#### Fields
+
+- `hovered: bool` — Whether the pointer is over the row.
+- `progress: f32` — How far its fill has eased in: 0 at rest, 1 under the pointer, in [`neo_look::FAST`] with `ease_out_quint`, and at once when the look asks for less motion. A selected or disabled row draws no hover fill, but still says how far the hover has come.
+
+### `neo_ui::RowSurface`
+
+enum · `crates/ui/src/hover_row.rs`
+
+What a [`HoverRow`] stands on, which chooses the fills it eases to.
+
+Import: `use neo_ui::RowSurface;` (also in `neo_ui::prelude`).
+
+```rust
+pub enum RowSurface
+```
+
+#### Variants
+
+- `Sidebar` — A sidebar, a rail or the title bar: the settings sidebar's colours ([`crate::settings::nav_row`]). Its words come up from a little quieter under the pointer, and a selected row is the sidebar's accent, its words heavier.
+- `Page` — The page, a card or a popover (a list, a tree, a command palette): the list colours of the look, as a [`crate::Select`]'s rows have, and a selected row in the accent.
+
+#### Examples
+
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 
 ### `neo_ui::SaveBar`
 
@@ -3947,8 +4205,8 @@ pub struct Segmented
 
 - `motion_levels`: How much moves — Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
 - `segmented_basic`: Text choices — In a trough, the thumb slides to the chosen segment.
-- `segmented_kinds`: Kinds — Small, separate buttons (the default, whose colour fades over), joined, and disabled.
-- `segmented_marks`: With icons — An icon in front of each label, for choices people recognise by sight.
+- `segmented_kinds`: Kinds — Small, separate buttons (the default, whose color fades over), joined, and disabled.
+- `segmented_marks`: With icons — An icon in front of each label, for choices people recognize by sight.
 - `setting_rows`: Setting rows — The rows of a settings page; stacked puts the control under the name.
 
 ### `neo_ui::Select`
@@ -4539,7 +4797,7 @@ pub struct Spinner
 #### Examples
 
 - `spinner_label`: With a label — The label says what it waits for, in quieter text sized to the spinner. A screen reader hears the label; without one it hears "Loading".
-- `spinner_sizes`: Sizes — Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+- `spinner_sizes`: Sizes — Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ### `neo_ui::StateVariant`
 
@@ -5510,8 +5768,6 @@ pub struct Breadcrumb
 #### Constructors
 
 - `new(label: impl Into<SharedString>) -> Self` — A segment that says `label`.
-- `label_only(label: impl Into<SharedString>) -> Self` — A segment that only says `label`. **[deprecated since 0.2.0: use `Breadcrumb::new(label)`]**
-- `clickable(label: impl Into<SharedString>, on_click: impl Fn(&mut Window, &mut App) + 'static) -> Self` — A segment that leads back, calling `on_click`. **[deprecated since 0.2.0: use `Breadcrumb::new(label).on_click(on_click)`]**
 
 #### Callbacks
 
@@ -5556,9 +5812,6 @@ element builder · `crates/ui/src/chrome/channel_pill.rs`
 Parameterized interactive capsule trigger for titlebar release-channel popovers (NCL `Beta` / `内测` and NSL `Canary`).
 
 Import: `use neo_ui::chrome::ChannelPill;`.
-
-- Old path `neo_ui::neo_chrome::ChannelPill`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- Old path `neo_ui::neo_chrome::channel_pill::ChannelPill`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 
 An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
 
@@ -5668,10 +5921,6 @@ pub struct Contact
 #### Builder methods
 
 - `copy_tip(mut self, tip: impl Into<SharedString>) -> Self` — The copy button's tooltip, such as "Copy the group number".
-
-#### Implements
-
-`From<NeoContact>`
 
 ### `neo_ui::chrome::EntityHeader`
 
@@ -5801,10 +6050,6 @@ pub struct Kpi
 - `accent(mut self, color: Hsla) -> Self` — The value's colour, in place of the text's.
 - `sparkline(mut self, sparkline: Sparkline) -> Self` — A mini trend beside the value.
 
-#### Implements
-
-`From<NeoKpiItem>`
-
 #### Examples
 
 - `kpi_strip`: Figures — A few figures side by side; a sparkline shows how one has moved.
@@ -5857,6 +6102,7 @@ pub struct SectionHeader
 
 - `subtitle(mut self, subtitle: impl Into<SharedString>) -> Self` — The quiet line under the title; none when blank.
 - `action(mut self, action: impl IntoElement) -> Self` — Puts `action` at the right, after those before it.
+- `actions(mut self, actions: impl IntoIterator<Item = impl IntoElement>) -> Self` — Puts each of `actions` at the right, in order, after those before them: a group of buttons, such as sort and filter, or a list the app builds.
 
 #### Implements
 
@@ -6001,7 +6247,7 @@ pub struct TaskRow
 
 #### Implements
 
-`RenderOnce`
+`RenderOnce`, `Styled`
 
 #### Examples
 
@@ -6100,7 +6346,6 @@ pub struct Titlebar
 - `sidebar_folded(mut self, folded: bool) -> Self` — Whether the sidebar is folded, which the fold button shows.
 - `controls_disabled(mut self, disabled: bool) -> Self` — Disables sidebar fold, navigation history, and command-palette search controls (e.g. while a modal side drawer is open).
 - `history(mut self, history: TitlebarHistory) -> Self` — Which of the back and forward buttons can be pressed.
-- `is_dark(mut self, is_dark: bool) -> Self` — Which way the light/dark button points. It reads the theme (`cx.theme().is_dark()`) by itself. **[deprecated since 0.2.0: the title bar reads `cx.theme().is_dark()` itself: drop the call]**
 - `push_left(mut self, element: impl IntoElement) -> Self` — Puts `element` after the app's name (and its channel), before the sidebar and history buttons: a quick command such as save or undo.
 - `push_right(mut self, element: impl IntoElement) -> Self` — Puts `element` at the right, before the light/dark button.
 - `navigation(mut self, shown: bool) -> Self` — Shows or leaves out the sidebar fold and the back and forward buttons: out for a window with neither a sidebar nor pages to go back through.
@@ -6176,8 +6421,6 @@ function · `crates/ui/src/chrome/hero.rs`
 Extracts crisp 1-2 character uppercase monogram initials from a cluster, node, or instance name (handling ASCII, CJK, and whitespace safely without ever panicking on UTF-8 boundaries). Words are runs of letters and digits, so punctuation around them (`"-abc"`, `"(beta) x"`) is never an initial.
 
 Import: `use neo_ui::chrome::monogram_initials;`.
-
-- Old path `neo_ui::neo_chrome::monogram_initials`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
 
 ```rust
 pub fn monogram_initials(name: &str) -> SharedString
@@ -7721,6 +7964,44 @@ Import: `use neo_ui::localize_backend_error;`.
 pub fn localize_backend_error(raw: &str) -> SharedString
 ```
 
+#### Documentation
+
+Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates
+common raw OS / network / TLS / DNS / HTTP errors into natural localized text.
+
+[`localize_backend_error_kind`] returns the kind of failure too, so that an
+app can add its own next step.
+
+### `neo_ui::localize_backend_error_kind`
+
+function · `crates/ui/src/error_localize.rs`
+
+Like [`localize_backend_error`], and also says what kind of failure the message describes, so that an app can add its own next step:
+
+Import: `use neo_ui::localize_backend_error_kind;`.
+
+```rust
+pub fn localize_backend_error_kind(raw: &str) -> LocalizedError
+```
+
+#### Documentation
+
+Like [`localize_backend_error`], and also says what kind of failure the
+message describes, so that an app can add its own next step:
+
+```
+use neo_ui::{BackendErrorKind, localize_backend_error_kind};
+
+let error = localize_backend_error_kind("dns error: failed to lookup address");
+assert_eq!(error.kind, BackendErrorKind::Dns);
+assert!(error.kind.is_network());
+let shown = format!("{} Or try another download source.", error.text);
+# let _ = shown;
+```
+
+The kind is found even when the locale has no text for it; the text then
+falls back to the cleaned message.
+
 ### `neo_ui::markdown`
 
 module · `crates/ui/src/lib.rs`
@@ -7904,7 +8185,7 @@ module · `crates/ui/src/lib.rs`
 
 > **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
 
-The 0.1 path of [`crate::chrome`], under the 0.1 names, for one release. Each renamed item says what took its place; the items that kept their names are re-exports, which warn nothing.
+The two 0.1 hover helpers still kept under this path, until the apps that use them have moved to [`crate::HoverRow`]. The rest of the 0.1 chrome left in 0.3: see [`crate::chrome`].
 
 Import: `use neo_ui::neo_chrome::..;`.
 
@@ -7914,572 +8195,14 @@ pub mod neo_ui::neo_chrome
 
 #### Items
 
-- `neo_ui::neo_chrome::ChannelPopoverProps` (struct) — Configuration for [`render_channel_popover`], covering both NCL's `Beta` notice popover and NSL's `Canary` preview popover. **[deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTIONS_WIDTH` (const) — Combined width of the three window buttons. **[deprecated since 0.2.0: use `neo_ui::chrome::CAPTIONS_WIDTH`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTION_WIDTH` (const) — Width of each window button. **[deprecated since 0.2.0: use `neo_ui::chrome::CAPTION_WIDTH`]**
-- `neo_ui::neo_chrome::NEO_TITLEBAR_HEIGHT` (const) — The title bar's height. **[deprecated since 0.2.0: use `neo_ui::chrome::TITLEBAR_HEIGHT`]**
-- `neo_ui::neo_chrome::NeoBreadcrumbItem` (type) — One segment in the entity header's breadcrumb trail. **[deprecated since 0.2.0: use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back]**
-- `neo_ui::neo_chrome::NeoChannelFooterBuilder` (type) — Optional custom footer builder rendered beneath a divider inside [`render_channel_popover`]. **[deprecated since 0.2.0: `ChannelPopover::footer` takes `impl Fn(&mut Window, &mut App) -> AnyElement`]**
-- `neo_ui::neo_chrome::NeoChannelOpenChangeCallback` (type) — Callback invoked when a controlled channel popover opens or closes. **[deprecated since 0.2.0: `ChannelPopover::on_open_change` takes `impl Fn(&bool, &mut Window, &mut App)`]**
-- `neo_ui::neo_chrome::NeoChromeCallback` (type) — Zero-argument UI callback shared across the chrome's controls. **[deprecated since 0.2.0: the chrome's setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_chrome::NeoEntityHeader` (type) — Spatial entity header. **[deprecated since 0.2.0: use `neo_ui::chrome::EntityHeader`]**
-- `neo_ui::neo_chrome::NeoEntityIcon` (type) — Icon source rendered in the entity header's tile. **[deprecated since 0.2.0: use `neo_ui::chrome::EntityIcon`]**
-- `neo_ui::neo_chrome::NeoHeroBanner` (type) — Atmospheric overview hero banner. **[deprecated since 0.2.0: use `neo_ui::chrome::HeroBanner`]**
-- `neo_ui::neo_chrome::NeoKpiItem` (struct) — One summary metric cell inside [`render_kpi_strip`]. **[deprecated since 0.2.0: use `neo_ui::chrome::Kpi::new(id, label, value)`, in a `KpiStrip`]**
-- `neo_ui::neo_chrome::NeoStatusIndicator` (type) — Status dot shown beside the entity header's title. **[deprecated since 0.2.0: use `neo_ui::chrome::StatusIndicator`]**
-- `neo_ui::neo_chrome::NeoTaskRowProps` (struct) — Properties for a flat open-editorial (or boxed card) task row rendered by [`render_neo_task_row`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`, with a setter for each field]**
-- `neo_ui::neo_chrome::NeoTaskStatus` (type) — Visual status for the task rows. **[deprecated since 0.2.0: use `neo_ui::chrome::TaskStatus`]**
-- `neo_ui::neo_chrome::NeoTitlebarCallbacks` (struct) — Interactive callbacks wired into [`render_neo_titlebar`]. **[deprecated since 0.2.0: set the callbacks on the element: `Titlebar::on_back`, `on_toggle_dark(&RevealOrigin)`, `on_close`…]**
-- `neo_ui::neo_chrome::NeoTitlebarHistory` (type) — Navigation history availability reflected in the titlebar's `<` and `>` buttons. **[deprecated since 0.2.0: use `neo_ui::chrome::TitlebarHistory`]**
-- `neo_ui::neo_chrome::NeoTitlebarProps` (struct) — Visual state and slots rendered by [`render_neo_titlebar`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field]**
-- `neo_ui::neo_chrome::SparklineProps` (struct) — Configuration for [`render_sparkline`]. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
-- `neo_ui::neo_chrome::build_neo_task_progress` (fn) — Builds a [`Progress`] bar styled for `status` and `progress`. **[deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`]**
-- `neo_ui::neo_chrome::channel_pill` (module) — The 0.1 path of the channel pill. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::hero` (module) — The 0.1 path of the hero banner and the entity header. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::keeps_the_press` (fn) — Occludes native window drag hit-testing and keeps a left press from reaching the title bar under `holder`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::layout` (module) — The 0.1 path of the section header and the summary strip. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::metrics` (module) — The 0.1 path of the sparkline and the task rows. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::normalize_sparkline_samples` (fn) — Normalizes `samples` into `[0.0, 1.0]`, as a sparkline draws them. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::render_channel_popover` (fn) — Renders the channel popover the props describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`]**
-- `neo_ui::neo_chrome::render_kpi_strip` (fn) — Renders a summary strip of the items. **[deprecated since 0.2.0: use the element `neo_ui::chrome::KpiStrip::new(items)`, of `Kpi`s]**
-- `neo_ui::neo_chrome::render_neo_entity_header` (fn) — Renders an entity header. **[deprecated since 0.2.0: `EntityHeader` is an element: give it to `child` as it is]**
-- `neo_ui::neo_chrome::render_neo_hero_banner` (fn) — Renders a hero banner. **[deprecated since 0.2.0: `HeroBanner` is an element: give it to `child` as it is]**
-- `neo_ui::neo_chrome::render_neo_task_row` (fn) — Renders the task row the props describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`]**
-- `neo_ui::neo_chrome::render_neo_task_status_icon` (fn) — Renders the task status icon for `status`. **[deprecated since 0.2.0: use the element `neo_ui::chrome::TaskStatusIcon::new(id, status)`]**
-- `neo_ui::neo_chrome::render_neo_titlebar` (fn) — Renders the title bar the props and callbacks describe. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`: `.history(..).on_back(..).on_close(..)`]**
-- `neo_ui::neo_chrome::render_open_section_header` (fn) — Renders an open-editorial section header. **[deprecated since 0.2.0: use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`]**
-- `neo_ui::neo_chrome::render_sparkline` (fn) — Renders a sparkline. **[deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`]**
-- `neo_ui::neo_chrome::sparkline_points` (fn) — Projects normalized sparkline values into points inside `bounds`. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_chrome::titlebar` (module) — The 0.1 path of the title bar. **[deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-
-### `neo_ui::neo_chrome::ChannelPopoverProps`
-
-struct · `crates/ui/src/chrome/channel_pill.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`.**
-
-Configuration for [`render_channel_popover`], covering both NCL's `Beta` notice popover and NSL's `Canary` preview popover.
-
-Import: `use neo_ui::neo_chrome::ChannelPopoverProps;`; also at `neo_ui::neo_chrome::channel_pill::ChannelPopoverProps`.
-
-```rust
-pub struct ChannelPopoverProps
-```
-
-#### Fields
-
-- `id_prefix: &'static str`
-- `badge_label: SharedString`
-- `aria_label: SharedString`
-- `tooltip: Option<SharedString>`
-- `title: SharedString`
-- `body: SharedString`
-- `width: Rems`
-- `open: Option<bool>`
-- `on_open_change: Option<NeoChannelOpenChangeCallback>`
-- `show_copied_label: bool`
-- `on_copy_notify: Option<Press>`
-- `footer: Option<NeoChannelFooterBuilder>`
-- `contacts: Vec<crate::settings::about::NeoContact>` — Contacts listed with copy buttons under the description.
-
-#### Constructors
-
-- `new(id_prefix: &'static str, badge_label: impl Into<SharedString>, aria_label: impl Into<SharedString>, title: impl Into<SharedString>, body: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `contacts(mut self, contacts: Vec<crate::settings::about::NeoContact>) -> Self` — Contacts listed with copy buttons under the description.
-- `tooltip(mut self, tooltip: impl Into<SharedString>) -> Self`
-- `width(mut self, width: Rems) -> Self`
-- `show_copied_label(mut self, show: bool) -> Self` — Shows the localized "Copied" text next to the check icon after copying a community contact row.
-
-#### Callbacks
-
-- `controlled_open(mut self, open: bool, on_open_change: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self` — Enables controlled popover open state (used when footer actions need to close the popover programmatically).
-- `on_copy_notify(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self` — Optional callback invoked when copy feedback state changes so the parent view can repaint immediately.
-- `footer(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self` — Optional footer element rendered beneath a horizontal divider.
-
-### `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTIONS_WIDTH`
-
-constant · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::CAPTIONS_WIDTH`.**
-
-Combined width of the three window buttons.
-
-Import: `use neo_ui::neo_chrome::NEO_TITLEBAR_CAPTIONS_WIDTH;`; also at `neo_ui::neo_chrome::titlebar::NEO_TITLEBAR_CAPTIONS_WIDTH`.
-
-```rust
-pub const NEO_TITLEBAR_CAPTIONS_WIDTH: Rems
-```
-
-Value: `CAPTIONS_WIDTH`
-
-### `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTION_WIDTH`
-
-constant · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::CAPTION_WIDTH`.**
-
-Width of each window button.
-
-Import: `use neo_ui::neo_chrome::NEO_TITLEBAR_CAPTION_WIDTH;`; also at `neo_ui::neo_chrome::titlebar::NEO_TITLEBAR_CAPTION_WIDTH`.
-
-```rust
-pub const NEO_TITLEBAR_CAPTION_WIDTH: Rems
-```
-
-Value: `CAPTION_WIDTH`
-
-### `neo_ui::neo_chrome::NEO_TITLEBAR_HEIGHT`
-
-constant · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::TITLEBAR_HEIGHT`.**
-
-The title bar's height.
-
-Import: `use neo_ui::neo_chrome::NEO_TITLEBAR_HEIGHT;`; also at `neo_ui::neo_chrome::titlebar::NEO_TITLEBAR_HEIGHT`.
-
-```rust
-pub const NEO_TITLEBAR_HEIGHT: Rems
-```
-
-Value: `TITLEBAR_HEIGHT`
-
-### `neo_ui::neo_chrome::NeoBreadcrumbItem`
-
-type alias · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back.**
-
-One segment in the entity header's breadcrumb trail.
-
-Import: `use neo_ui::neo_chrome::NeoBreadcrumbItem;`.
-
-```rust
-pub type NeoBreadcrumbItem = Breadcrumb
-```
-
-### `neo_ui::neo_chrome::NeoChannelFooterBuilder`
-
-type alias · `crates/ui/src/chrome/channel_pill.rs`
-
-> **Deprecated since 0.2.0: `ChannelPopover::footer` takes `impl Fn(&mut Window, &mut App) -> AnyElement`.**
-
-Optional custom footer builder rendered beneath a divider inside [`render_channel_popover`].
-
-Import: `use neo_ui::neo_chrome::NeoChannelFooterBuilder;`; also at `neo_ui::neo_chrome::channel_pill::NeoChannelFooterBuilder`.
-
-```rust
-pub type NeoChannelFooterBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>
-```
-
-### `neo_ui::neo_chrome::NeoChannelOpenChangeCallback`
-
-type alias · `crates/ui/src/chrome/channel_pill.rs`
-
-> **Deprecated since 0.2.0: `ChannelPopover::on_open_change` takes `impl Fn(&bool, &mut Window, &mut App)`.**
-
-Callback invoked when a controlled channel popover opens or closes.
-
-Import: `use neo_ui::neo_chrome::NeoChannelOpenChangeCallback;`; also at `neo_ui::neo_chrome::channel_pill::NeoChannelOpenChangeCallback`.
-
-```rust
-pub type NeoChannelOpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_chrome::NeoChromeCallback`
-
-type alias · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: the chrome's setters take `impl Fn(&mut Window, &mut App)`.**
-
-Zero-argument UI callback shared across the chrome's controls.
-
-Import: `use neo_ui::neo_chrome::NeoChromeCallback;`.
-
-```rust
-pub type NeoChromeCallback = Rc<dyn Fn(&mut Window, &mut App)>
-```
-
-### `neo_ui::neo_chrome::NeoEntityHeader`
-
-type alias · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::EntityHeader`.**
-
-Spatial entity header.
-
-Import: `use neo_ui::neo_chrome::NeoEntityHeader;`.
-
-```rust
-pub type NeoEntityHeader = EntityHeader
-```
-
-### `neo_ui::neo_chrome::NeoEntityIcon`
-
-type alias · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::EntityIcon`.**
-
-Icon source rendered in the entity header's tile.
-
-Import: `use neo_ui::neo_chrome::NeoEntityIcon;`.
-
-```rust
-pub type NeoEntityIcon = EntityIcon
-```
-
-### `neo_ui::neo_chrome::NeoHeroBanner`
-
-type alias · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::HeroBanner`.**
-
-Atmospheric overview hero banner.
-
-Import: `use neo_ui::neo_chrome::NeoHeroBanner;`; also at `neo_ui::neo_chrome::hero::NeoHeroBanner`.
-
-```rust
-pub type NeoHeroBanner = HeroBanner
-```
-
-### `neo_ui::neo_chrome::NeoKpiItem`
-
-struct · `crates/ui/src/chrome/layout.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::Kpi::new(id, label, value)`, in a `KpiStrip`.**
-
-One summary metric cell inside [`render_kpi_strip`].
-
-Import: `use neo_ui::neo_chrome::NeoKpiItem;`; also at `neo_ui::neo_chrome::layout::NeoKpiItem`.
-
-```rust
-pub struct NeoKpiItem
-```
-
-#### Fields
-
-- `id: SharedString`
-- `label: SharedString`
-- `value: SharedString`
-- `subtext: Option<SharedString>`
-- `accent: Option<Hsla>`
-- `sparkline: Option<SparklineProps>`
-
-#### Constructors
-
-- `new(id: impl Into<SharedString>, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `subtext(mut self, subtext: impl Into<SharedString>) -> Self`
-- `accent(mut self, color: Hsla) -> Self`
-- `sparkline(mut self, sparkline: SparklineProps) -> Self`
-
-### `neo_ui::neo_chrome::NeoStatusIndicator`
-
-type alias · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::StatusIndicator`.**
-
-Status dot shown beside the entity header's title.
-
-Import: `use neo_ui::neo_chrome::NeoStatusIndicator;`.
-
-```rust
-pub type NeoStatusIndicator = StatusIndicator
-```
-
-### `neo_ui::neo_chrome::NeoTaskRowProps`
-
-struct · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`, with a setter for each field.**
-
-Properties for a flat open-editorial (or boxed card) task row rendered by [`render_neo_task_row`].
-
-Import: `use neo_ui::neo_chrome::NeoTaskRowProps;`; also at `neo_ui::neo_chrome::metrics::NeoTaskRowProps`.
-
-```rust
-pub struct NeoTaskRowProps
-```
-
-#### Fields
-
-- `id: SharedString`
-- `status: NeoTaskStatus`
-- `title: SharedString`
-- `title_tooltip: Option<SharedString>`
-- `subtitle: Option<SharedString>`
-- `subtitle_tooltip: Option<SharedString>`
-- `extra_subtitles: Vec<SharedString>`
-- `status_badge: Option<SharedString>`
-- `extra_badges: Vec<AnyElement>`
-- `progress: Option<f32>` — Percentage in `0.0..=100.0`, or `None` for an indeterminate active bar.
-- `bytes_text: Option<SharedString>`
-- `items_text: Option<SharedString>`
-- `speed_text: Option<SharedString>`
-- `eta_text: Option<SharedString>`
-- `sparkline: Option<SparklineProps>`
-- `sparkline_tooltip: Option<SharedString>`
-- `error_text: Option<SharedString>`
-- `error_action: Option<AnyElement>`
-- `actions: Vec<AnyElement>`
-- `extra_footer: Vec<AnyElement>`
-- `show_separator: bool`
-- `boxed: bool`
-
-#### Constructors
-
-- `new(id: impl Into<SharedString>, status: NeoTaskStatus, title: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `title_tooltip(mut self, tip: impl Into<SharedString>) -> Self`
-- `subtitle(mut self, subtitle: impl Into<SharedString>) -> Self`
-- `subtitle_tooltip(mut self, tip: impl Into<SharedString>) -> Self`
-- `extra_subtitle(mut self, note: impl Into<SharedString>) -> Self`
-- `status_badge(mut self, badge: impl Into<SharedString>) -> Self`
-- `extra_badge(mut self, badge: impl IntoElement) -> Self`
-- `progress(mut self, percent: Option<f32>) -> Self`
-- `bytes_text(mut self, text: impl Into<SharedString>) -> Self`
-- `items_text(mut self, text: impl Into<SharedString>) -> Self`
-- `speed_text(mut self, text: impl Into<SharedString>) -> Self`
-- `eta_text(mut self, text: impl Into<SharedString>) -> Self`
-- `sparkline(mut self, sparkline: SparklineProps) -> Self`
-- `sparkline_tooltip(mut self, tip: impl Into<SharedString>) -> Self`
-- `error_text(mut self, error: impl Into<SharedString>) -> Self`
-- `error_action(mut self, action: impl IntoElement) -> Self`
-- `actions(mut self, actions: Vec<AnyElement>) -> Self`
-- `action(mut self, action: impl IntoElement) -> Self`
-- `extra_footer(mut self, element: impl IntoElement) -> Self`
-- `show_separator(mut self, show: bool) -> Self`
-- `boxed(mut self, boxed: bool) -> Self` — Renders the task row inside a rounded tinted card surface (NCL TaskCenter
-
-### `neo_ui::neo_chrome::NeoTaskStatus`
-
-type alias · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::TaskStatus`.**
-
-Visual status for the task rows.
-
-Import: `use neo_ui::neo_chrome::NeoTaskStatus;`; also at `neo_ui::neo_chrome::metrics::NeoTaskStatus`.
-
-```rust
-pub type NeoTaskStatus = TaskStatus
-```
-
-### `neo_ui::neo_chrome::NeoTitlebarCallbacks`
-
-struct · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: set the callbacks on the element: `Titlebar::on_back`, `on_toggle_dark(&RevealOrigin)`, `on_close`….**
-
-Interactive callbacks wired into [`render_neo_titlebar`].
-
-Import: `use neo_ui::neo_chrome::NeoTitlebarCallbacks;`; also at `neo_ui::neo_chrome::titlebar::NeoTitlebarCallbacks`.
-
-```rust
-pub struct NeoTitlebarCallbacks
-```
-
-#### Fields
-
-- `on_toggle_sidebar: Option<Press>`
-- `on_back: Option<Press>`
-- `on_forward: Option<Press>`
-- `on_open_search: Option<Press>`
-- `on_toggle_dark: Option<NeoToggleDarkCallback>`
-- `on_minimize: Option<Press>`
-- `on_maximize: Option<Press>`
-- `on_close: Option<Press>`
-
-#### Constructors
-
-- `new() -> Self`
-
-#### Callbacks
-
-- `on_toggle_sidebar(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_back(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_forward(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_open_search(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_toggle_dark(mut self, f: impl Fn(Option<Point<Pixels>>, &mut Window, &mut App) + 'static) -> Self`
-- `on_minimize(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_maximize(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-
-### `neo_ui::neo_chrome::NeoTitlebarHistory`
-
-type alias · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome::TitlebarHistory`.**
-
-Navigation history availability reflected in the titlebar's `<` and `>` buttons.
-
-Import: `use neo_ui::neo_chrome::NeoTitlebarHistory;`; also at `neo_ui::neo_chrome::titlebar::NeoTitlebarHistory`.
-
-```rust
-pub type NeoTitlebarHistory = TitlebarHistory
-```
-
-### `neo_ui::neo_chrome::NeoTitlebarProps`
-
-struct · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field.**
-
-Visual state and slots rendered by [`render_neo_titlebar`].
-
-Import: `use neo_ui::neo_chrome::NeoTitlebarProps;`; also at `neo_ui::neo_chrome::titlebar::NeoTitlebarProps`.
-
-```rust
-pub struct NeoTitlebarProps
-```
-
-#### Fields
-
-- `app_name: SharedString`
-- `channel_badge: Option<SharedString>`
-- `channel_element: Option<AnyElement>`
-- `icon: AnyElement`
-- `search_placeholder: SharedString`
-- `shortcut_hint: SharedString`
-- `sidebar_folded: bool`
-- `controls_disabled: bool`
-- `history: TitlebarHistory`
-- `is_dark: bool`
-- `extra_left: Vec<AnyElement>` — Quick commands after the app's name, such as save, undo and redo.
-- `extra_right: Vec<AnyElement>`
-- `navigation: bool` — Whether the sidebar fold and the back and forward buttons show.
-- `center: Option<AnyElement>` — What stands in the middle in place of the search pill.
-- `mode_toggle: bool` — Whether the light/dark button shows.
-
-#### Constructors
-
-- `new(app_name: impl Into<SharedString>, icon: impl IntoElement) -> Self`
-
-#### Builder methods
-
-- `channel_badge(mut self, badge: Option<SharedString>) -> Self`
-- `channel_element(mut self, el: AnyElement) -> Self`
-- `search_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self`
-- `shortcut_hint(mut self, hint: impl Into<SharedString>) -> Self`
-- `sidebar_folded(mut self, folded: bool) -> Self`
-- `controls_disabled(mut self, disabled: bool) -> Self`
-- `history(mut self, history: TitlebarHistory) -> Self`
-- `is_dark(mut self, is_dark: bool) -> Self`
-- `push_left(mut self, element: impl IntoElement) -> Self`
-- `extra_right(mut self, elements: Vec<AnyElement>) -> Self`
-- `push_right(mut self, element: impl IntoElement) -> Self`
-- `navigation(mut self, shown: bool) -> Self`
-- `center(mut self, center: impl IntoElement) -> Self`
-- `mode_toggle(mut self, shown: bool) -> Self`
-
-### `neo_ui::neo_chrome::SparklineProps`
-
-struct · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`.**
-
-Configuration for [`render_sparkline`].
-
-Import: `use neo_ui::neo_chrome::SparklineProps;`; also at `neo_ui::neo_chrome::metrics::SparklineProps`.
-
-```rust
-pub struct SparklineProps
-```
-
-#### Fields
-
-- `samples: Vec<f32>`
-- `max_value: Option<f32>`
-- `color: Hsla`
-- `height: Pixels`
-- `fill_alpha: f32`
-
-#### Constructors
-
-- `new(samples: Vec<f32>, color: Hsla) -> Self`
-
-#### Builder methods
-
-- `max_value(mut self, max_value: Option<f32>) -> Self`
-- `height(mut self, height: Pixels) -> Self`
-- `fill_alpha(mut self, alpha: f32) -> Self`
-
-### `neo_ui::neo_chrome::build_neo_task_progress`
-
-function · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`.**
-
-Builds a [`Progress`] bar styled for `status` and `progress`.
-
-Import: `use neo_ui::neo_chrome::build_neo_task_progress;`; also at `neo_ui::neo_chrome::metrics::build_neo_task_progress`.
-
-```rust
-pub fn build_neo_task_progress(id: impl Into<ElementId>, status: TaskStatus, progress: Option<f32>) -> Progress
-```
-
-### `neo_ui::neo_chrome::channel_pill`
-
-module · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the channel pill.
-
-Import: `use neo_ui::neo_chrome::channel_pill::..;`.
-
-```rust
-pub mod neo_ui::neo_chrome::channel_pill
-```
-
-### `neo_ui::neo_chrome::hero`
-
-module · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the hero banner and the entity header.
-
-Import: `use neo_ui::neo_chrome::hero::..;`.
-
-```rust
-pub mod neo_ui::neo_chrome::hero
-```
-
-#### Items
-
-- `neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX` (const) — Pixel size of the icon tile in the entity header's compact mode. **[deprecated since 0.2.0: neo-ui's own: it leaves the API in 0.3]**
-
-### `neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX`
-
-constant · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own: it leaves the API in 0.3.**
-
-Pixel size of the icon tile in the entity header's compact mode.
-
-Import: `use neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX;`.
-
-```rust
-pub const COMPACT_ENTITY_ICON_PX: f32
-```
-
-Value: `COMPACT_ICON_PX`
+- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
+- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
 
 ### `neo_ui::neo_chrome::hover_progress`
 
 function · `crates/ui/src/neo_chrome.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover.**
 
 Samples a hover progress factor (`0.0..=1.0`) keyed to `id`.
 
@@ -8489,239 +8212,11 @@ Import: `use neo_ui::neo_chrome::hover_progress;`.
 pub fn hover_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32, Entity<bool>)
 ```
 
-### `neo_ui::neo_chrome::keeps_the_press`
-
-function · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-Occludes native window drag hit-testing and keeps a left press from reaching the title bar under `holder`.
-
-Import: `use neo_ui::neo_chrome::keeps_the_press;`.
-
-```rust
-pub fn keeps_the_press<E: InteractiveElement>(holder: E) -> E
-```
-
-### `neo_ui::neo_chrome::layout`
-
-module · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the section header and the summary strip.
-
-Import: `use neo_ui::neo_chrome::layout::..;`.
-
-```rust
-pub mod neo_ui::neo_chrome::layout
-```
-
-### `neo_ui::neo_chrome::metrics`
-
-module · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the sparkline and the task rows.
-
-Import: `use neo_ui::neo_chrome::metrics::..;`.
-
-```rust
-pub mod neo_ui::neo_chrome::metrics
-```
-
-### `neo_ui::neo_chrome::normalize_sparkline_samples`
-
-function · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-Normalizes `samples` into `[0.0, 1.0]`, as a sparkline draws them.
-
-Import: `use neo_ui::neo_chrome::normalize_sparkline_samples;`; also at `neo_ui::neo_chrome::metrics::normalize_sparkline_samples`.
-
-```rust
-pub fn normalize_sparkline_samples(samples: &[f32], max_value: Option<f32>) -> Vec<f32>
-```
-
-### `neo_ui::neo_chrome::render_channel_popover`
-
-function · `crates/ui/src/chrome/channel_pill.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`.**
-
-Renders the channel popover the props describe.
-
-Import: `use neo_ui::neo_chrome::render_channel_popover;`; also at `neo_ui::neo_chrome::channel_pill::render_channel_popover`.
-
-```rust
-pub fn render_channel_popover(props: ChannelPopoverProps) -> impl IntoElement + use<>
-```
-
-### `neo_ui::neo_chrome::render_kpi_strip`
-
-function · `crates/ui/src/chrome/layout.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::KpiStrip::new(items)`, of `Kpi`s.**
-
-Renders a summary strip of the items.
-
-Import: `use neo_ui::neo_chrome::render_kpi_strip;`; also at `neo_ui::neo_chrome::layout::render_kpi_strip`.
-
-```rust
-pub fn render_kpi_strip(items: Vec<NeoKpiItem>, cx: &App) -> Div
-```
-
-### `neo_ui::neo_chrome::render_neo_entity_header`
-
-function · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: `EntityHeader` is an element: give it to `child` as it is.**
-
-Renders an entity header.
-
-Import: `use neo_ui::neo_chrome::render_neo_entity_header;`.
-
-```rust
-pub fn render_neo_entity_header(header: EntityHeader, cx: &App) -> Div
-```
-
-### `neo_ui::neo_chrome::render_neo_hero_banner`
-
-function · `crates/ui/src/chrome/hero.rs`
-
-> **Deprecated since 0.2.0: `HeroBanner` is an element: give it to `child` as it is.**
-
-Renders a hero banner.
-
-Import: `use neo_ui::neo_chrome::render_neo_hero_banner;`.
-
-```rust
-pub fn render_neo_hero_banner(banner: HeroBanner, cx: &App) -> Div
-```
-
-### `neo_ui::neo_chrome::render_neo_task_row`
-
-function · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`.**
-
-Renders the task row the props describe.
-
-Import: `use neo_ui::neo_chrome::render_neo_task_row;`; also at `neo_ui::neo_chrome::metrics::render_neo_task_row`.
-
-```rust
-pub fn render_neo_task_row(props: NeoTaskRowProps, cx: &App) -> Div
-```
-
-### `neo_ui::neo_chrome::render_neo_task_status_icon`
-
-function · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::TaskStatusIcon::new(id, status)`.**
-
-Renders the task status icon for `status`.
-
-Import: `use neo_ui::neo_chrome::render_neo_task_status_icon;`; also at `neo_ui::neo_chrome::metrics::render_neo_task_status_icon`.
-
-```rust
-pub fn render_neo_task_status_icon(status: TaskStatus, _: &App) -> AnyElement
-```
-
-### `neo_ui::neo_chrome::render_neo_titlebar`
-
-function · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`: `.history(..).on_back(..).on_close(..)`.**
-
-Renders the title bar the props and callbacks describe.
-
-Import: `use neo_ui::neo_chrome::render_neo_titlebar;`; also at `neo_ui::neo_chrome::titlebar::render_neo_titlebar`.
-
-```rust
-pub fn render_neo_titlebar(props: NeoTitlebarProps, callbacks: NeoTitlebarCallbacks, window: &mut Window, cx: &mut App) -> Stateful<Div>
-```
-
-### `neo_ui::neo_chrome::render_open_section_header`
-
-function · `crates/ui/src/chrome/layout.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.**
-
-Renders an open-editorial section header.
-
-Import: `use neo_ui::neo_chrome::render_open_section_header;`; also at `neo_ui::neo_chrome::layout::render_open_section_header`.
-
-```rust
-pub fn render_open_section_header(title: impl Into<SharedString>, subtitle: Option<SharedString>, right_actions: Vec<AnyElement>, cx: &App) -> Div
-```
-
-### `neo_ui::neo_chrome::render_sparkline`
-
-function · `crates/ui/src/chrome/metrics.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`.**
-
-Renders a sparkline.
-
-Import: `use neo_ui::neo_chrome::render_sparkline;`; also at `neo_ui::neo_chrome::metrics::render_sparkline`.
-
-```rust
-pub fn render_sparkline(id: impl Into<ElementId>, props: SparklineProps) -> AnyElement
-```
-
-### `neo_ui::neo_chrome::sparkline_points`
-
-function · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-Projects normalized sparkline values into points inside `bounds`.
-
-Import: `use neo_ui::neo_chrome::sparkline_points;`; also at `neo_ui::neo_chrome::metrics::sparkline_points`.
-
-```rust
-pub fn sparkline_points(normalized: &[f32], bounds: Bounds<Pixels>, stroke_pad_px: f32) -> Vec<Point<Pixels>>
-```
-
-### `neo_ui::neo_chrome::titlebar`
-
-module · `crates/ui/src/neo_chrome.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the title bar.
-
-Import: `use neo_ui::neo_chrome::titlebar::..;`.
-
-```rust
-pub mod neo_ui::neo_chrome::titlebar
-```
-
-#### Items
-
-- `neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback` (type) — Theme-mode toggle callback receiving optional pointer click coordinates. **[deprecated since 0.2.0: `Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`]**
-
-### `neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback`
-
-type alias · `crates/ui/src/chrome/titlebar.rs`
-
-> **Deprecated since 0.2.0: `Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`.**
-
-Theme-mode toggle callback receiving optional pointer click coordinates.
-
-Import: `use neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback;`.
-
-```rust
-pub type NeoToggleDarkCallback = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &mut App)>
-```
-
 ### `neo_ui::neo_chrome::track_hover`
 
 function · `crates/ui/src/neo_chrome.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too.**
 
 Connects hover state updates on `element` to the entity returned by [`hover_progress`].
 
@@ -8737,7 +8232,7 @@ module · `crates/ui/src/lib.rs`
 
 > **Deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix.**
 
-The 0.1 path of [`crate::settings`], under the 0.1 names, for one release. Each renamed item says what took its place; the items that kept their names are re-exports, which warn nothing.
+The two 0.1 settings helpers still kept under this path (and under its `chrome` and `appearance` paths), until the apps that use them have moved to [`crate::HoverRow`] and [`crate::settings::Appearance`]'s own layout of their theme cards. The rest of the 0.1 settings left in 0.3: see [`crate::settings`].
 
 Import: `use neo_ui::neo_settings::..;`.
 
@@ -8747,776 +8242,10 @@ pub mod neo_ui::neo_settings
 
 #### Items
 
-- `neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH` (const) — Default width of the expanded Settings navigation sidebar. **[deprecated since 0.2.0: use `neo_ui::settings::SIDEBAR_WIDTH`]**
-- `neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS` (const) — Minimum measured content width (in rems) where setting labels and controls share a horizontal row. **[deprecated since 0.2.0: use `neo_ui::settings::WIDE_REMS`]**
-- `neo_ui::neo_settings::NEO_THEME_CUSTOM_ID` (const) — Canonical id of the "Custom" theme card. **[deprecated since 0.2.0: use `neo_look::THEME_PRESET_CUSTOM`]**
-- `neo_ui::neo_settings::NeoAboutActionCallback` (type) — Zero-argument UI action callback for About action buttons. **[deprecated since 0.2.0: `About`'s setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAboutActions` (struct) — Optional interactive slots and button callbacks for [`render_neo_about`]. **[deprecated since 0.2.0: set the slots and callbacks on the element: `About::updates_slot`, `on_open_logs`, `on_copied(&Copied)`…]**
-- `neo_ui::neo_settings::NeoAboutChannelStyle` (type) — Visual tone for the optional release channel pill. **[deprecated since 0.2.0: use `neo_ui::settings::ChannelStyle`]**
-- `neo_ui::neo_settings::NeoAboutCopyObserver` (type) — Optional observer called whenever a copy button copies `(key, payload)`. **[deprecated since 0.2.0: use `About::on_copied(|copied: &Copied, window, cx| ..)`]**
-- `neo_ui::neo_settings::NeoAboutIcon` (type) — App icon source rendered inside the `48x48` Hero squircle. **[deprecated since 0.2.0: use `neo_ui::settings::AboutIcon`]**
-- `neo_ui::neo_settings::NeoAboutLink` (struct) — A link button in the legal section, with a `&'static str` id. **[deprecated since 0.2.0: use `neo_ui::settings::AboutLink::new(id, label, url)`]**
-- `neo_ui::neo_settings::NeoAboutProduct` (struct) — Product identity and host metadata rendered by [`render_neo_about`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoAboutSectionWrapper` (type) — Optional wrapper for named About sections (`"feedback"`, `"computer"`, `"legal"`). **[deprecated since 0.2.0: `About::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`]**
-- `neo_ui::neo_settings::NeoAccentSelectCallback` (type) — Callback for selecting [`Accent`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_accent` takes `impl Fn(&Picked<Accent>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAppearanceActionCallback` (type) — Callback for an action button inside Appearance (e.g. Import Theme). **[deprecated since 0.2.0: `Appearance`'s setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoAppearanceCallbacks` (struct) — Ergonomic callback bundle for [`render_neo_appearance`]. **[deprecated since 0.2.0: set the callbacks on the element: `Appearance::on_select_theme(&Picked<SharedString>)`, `on_select_mode(&Picked<Mode>)`…]**
-- `neo_ui::neo_settings::NeoAppearanceGroupWrapper` (type) — Optional wrapper for named Appearance groups (`"themes"`, `"mode"`, `"accent"`, `"tone"`, `"backdrop"`, `"scale"`, `"language"`, `"motion"`). **[deprecated since 0.2.0: `Appearance::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`]**
-- `neo_ui::neo_settings::NeoAppearanceState` (struct) — Current Appearance state and optional extension slots rendered by [`render_neo_appearance`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoBackdropKindCallback` (type) — Callback for selecting [`BackdropKind`]. **[deprecated since 0.2.0: `Appearance::on_select_backdrop_kind` takes `impl Fn(&BackdropKind, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoClickCallback` (type) — Zero-argument UI action callback for Settings chrome buttons. **[deprecated since 0.2.0: the settings elements' setters take `impl Fn(&mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoContact` (struct) — One way to reach the people behind the app, with a `&'static str` id. **[deprecated since 0.2.0: use `neo_ui::settings::Contact::new(id, label, value).copy_tip(..)`]**
-- `neo_ui::neo_settings::NeoLocaleSelectCallback` (type) — Callback for selecting a canonical locale tag (`"zh-CN"` / `"en"`). **[deprecated since 0.2.0: `Appearance::on_select_locale` takes `impl Fn(&SharedString, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoModeSelectCallback` (type) — Callback for selecting [`Mode`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_mode` takes `impl Fn(&Picked<Mode>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoMotionSelectCallback` (type) — Callback for selecting [`Motion`]. **[deprecated since 0.2.0: `Appearance::on_select_motion` takes `impl Fn(&Motion, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoNavSelectCallback` (type) — Selection callback invoked when a Settings sidebar navigation item is clicked. **[deprecated since 0.2.0: `Sidebar::on_select` takes `impl Fn(&SharedString, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoScaleSelectCallback` (type) — Callback for selecting [`Scale`]. **[deprecated since 0.2.0: `Appearance::on_select_scale` takes `impl Fn(&Scale, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoSettingsHeader` (struct) — Configuration for [`render_settings_header`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`, with a setter for each field]**
-- `neo_ui::neo_settings::NeoSettingsNavItem` (struct) — One navigation entry rendered in [`render_settings_sidebar`]. **[deprecated since 0.2.0: use `neo_ui::settings::NavItem::new(id, icon, label).active(..).dirty(..)`]**
-- `neo_ui::neo_settings::NeoSettingsSidebar` (struct) — Configuration for [`render_settings_sidebar`]. **[deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`]**
-- `neo_ui::neo_settings::NeoThemePreset` (type) — One theme card of the installed catalog. **[deprecated since 0.2.0: use `neo_look::ThemePreset`]**
-- `neo_ui::neo_settings::NeoThemeSelectCallback` (type) — Callback for selecting a theme preset by id with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_theme` takes `impl Fn(&Picked<SharedString>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoToggleCallback` (type) — Callback for toggling Follow System Theme. **[deprecated since 0.2.0: `Appearance::on_toggle_follow_system` takes `impl Fn(&bool, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::NeoToneSelectCallback` (type) — Callback for selecting [`Tone`] with optional circular-reveal click origin. **[deprecated since 0.2.0: `Appearance::on_select_tone` takes `impl Fn(&Picked<Tone>, &mut Window, &mut App)`]**
-- `neo_ui::neo_settings::about` (module) — The 0.1 path of the About page. **[deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_settings::active_neo_theme_preset_id` (fn) — Resolves which preset id of the installed catalog matches `look`. **[deprecated since 0.2.0: use `neo_look::active_theme_preset_id`]**
-- `neo_ui::neo_settings::appearance` (module) — The 0.1 path of the Appearance page. **[deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_settings::chrome` (module) — The 0.1 path of the settings sidebar and header. **[deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix]**
-- `neo_ui::neo_settings::click_reveal_origin` (fn) — The point a click opens the theme reveal from; `None` for a key. **[deprecated since 0.2.0: use `RevealOrigin::from_click(click)`]**
-- `neo_ui::neo_settings::fallback_os_summary` (fn) — A short description of this computer's system. **[deprecated since 0.2.0: use `neo_ui::settings::os_summary`]**
-- `neo_ui::neo_settings::find_neo_theme_preset` (fn) — Finds a canonical theme preset by `id`. **[deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`]**
-- `neo_ui::neo_settings::neo_available_backdrop_kinds` (fn) — Returns the ordered backdrop kinds available for the host OS and product. **[deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`]**
-- `neo_ui::neo_settings::neo_chrome_row` (fn) — Shared chrome navigation row. **[deprecated since 0.2.0: use `neo_ui::settings::nav_row`]**
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_settings::neo_setting_named` (fn) — Setting title and optional explanatory line underneath. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`]**
-- `neo_ui::neo_settings::neo_setting_row` (fn) — Responsive one-line setting row: label on the left aligned with the control on the right when `wide` is `true`, stacked vertically on narrow layouts. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`]**
-- `neo_ui::neo_settings::neo_setting_stacked` (fn) — Setting whose choices always stack cleanly underneath its title. **[deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`]**
-- `neo_ui::neo_settings::neo_theme_grid_columns` (fn) — Responsive theme card grid column count for a measured content width. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-- `neo_ui::neo_settings::neo_theme_preset_label` (fn) — Localized display label for a theme preset. **[deprecated since 0.2.0: use `neo_ui::settings::theme_label`]**
-- `neo_ui::neo_settings::neo_theme_presets` (fn) — Every theme card of the installed catalog in display order, ending with `"custom"`. **[deprecated since 0.2.0: use `neo_look::theme_presets().to_vec()`]**
-- `neo_ui::neo_settings::neo_theme_presets_slice` (fn) — Zero-allocation slice view of the installed theme catalog. **[deprecated since 0.2.0: use `neo_look::theme_presets`]**
-- `neo_ui::neo_settings::pointer_reveal_origin` (fn) — The point the pointer opens the theme reveal from; `None` after a key. **[deprecated since 0.2.0: use `RevealOrigin::from_pointer(window)`]**
-- `neo_ui::neo_settings::render_neo_about` (fn) — Renders the About page the product and actions describe. **[deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`: `.website_url(..).on_copied(..)`]**
-- `neo_ui::neo_settings::render_neo_appearance` (fn) — Renders the shared Neo Settings Appearance page. **[deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`: `.follow_system(..).on_select_theme(..)`]**
-- `neo_ui::neo_settings::render_settings_header` (fn) — Renders NCL's sticky Settings page header bar. **[deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`: `.on_reload(..).on_restore_defaults(..)`]**
-- `neo_ui::neo_settings::render_settings_sidebar` (fn) — Renders NCL's Settings left sidebar. **[deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`]**
-- `neo_ui::neo_settings::render_theme_sketch_preview` (fn) — Draws the miniature window preview of `look`. **[deprecated since 0.2.0: use the element `neo_ui::settings::ThemeSketch::new(&look)`]**
-- `neo_ui::neo_settings::settings_search_placeholder` (fn) — Localized placeholder text for the optional sidebar search input. **[deprecated since 0.2.0: use `neo_ui::settings::search_placeholder`]**
-- `neo_ui::neo_settings::website_host` (fn) — What the About page's website button says when the app names nothing else: the site `url` opens, without scheme, `www.` or path. **[deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3]**
-
-### `neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH`
-
-constant · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::SIDEBAR_WIDTH`.**
-
-Default width of the expanded Settings navigation sidebar.
-
-Import: `use neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH;`; also at `neo_ui::neo_settings::chrome::NEO_SETTINGS_SIDEBAR_WIDTH`.
-
-```rust
-pub const NEO_SETTINGS_SIDEBAR_WIDTH: Rems
-```
-
-Value: `SIDEBAR_WIDTH`
-
-### `neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS`
-
-constant · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::WIDE_REMS`.**
-
-Minimum measured content width (in rems) where setting labels and controls share a horizontal row.
-
-Import: `use neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS;`; also at `neo_ui::neo_settings::appearance::NEO_SETTINGS_WIDE_REMS`.
-
-```rust
-pub const NEO_SETTINGS_WIDE_REMS: f32
-```
-
-Value: `WIDE_REMS`
-
-### `neo_ui::neo_settings::NEO_THEME_CUSTOM_ID`
-
-constant · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::THEME_PRESET_CUSTOM`.**
-
-Canonical id of the "Custom" theme card.
-
-Import: `use neo_ui::neo_settings::NEO_THEME_CUSTOM_ID;`; also at `neo_ui::neo_settings::appearance::NEO_THEME_CUSTOM_ID`.
-
-```rust
-pub const NEO_THEME_CUSTOM_ID: &str
-```
-
-Value: `neo_look::THEME_PRESET_CUSTOM`
-
-### `neo_ui::neo_settings::NeoAboutActionCallback`
-
-type alias · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: `About`'s setters take `impl Fn(&mut Window, &mut App)`.**
-
-Zero-argument UI action callback for About action buttons.
-
-Import: `use neo_ui::neo_settings::NeoAboutActionCallback;`; also at `neo_ui::neo_settings::about::NeoAboutActionCallback`.
-
-```rust
-pub type NeoAboutActionCallback = Rc<dyn Fn(&mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoAboutActions`
-
-struct · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: set the slots and callbacks on the element: `About::updates_slot`, `on_open_logs`, `on_copied(&Copied)`….**
-
-Optional interactive slots and button callbacks for [`render_neo_about`].
-
-Import: `use neo_ui::neo_settings::NeoAboutActions;`; also at `neo_ui::neo_settings::about::NeoAboutActions`.
-
-```rust
-pub struct NeoAboutActions
-```
-
-#### Fields
-
-- `updates_slot: Option<AnyElement>`
-- `on_export_diagnostics: Option<NeoAboutActionCallback>`
-- `exporting_diagnostics: bool`
-- `on_open_logs: Option<NeoAboutActionCallback>`
-- `on_open_data_dir: Option<NeoAboutActionCallback>`
-- `feedback_url: Option<SharedString>`
-- `on_send_feedback: Option<NeoAboutActionCallback>`
-- `on_copy: Option<NeoAboutCopyObserver>`
-- `wrap_section: Option<NeoAboutSectionWrapper>`
-
-#### Constructors
-
-- `new() -> Self`
-
-#### Builder methods
-
-- `updates_slot(mut self, slot: impl IntoElement) -> Self`
-- `feedback_url(mut self, url: impl Into<SharedString>) -> Self`
-
-#### Callbacks
-
-- `on_export_diagnostics(mut self, exporting: bool, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_open_logs(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_open_data_dir(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_send_feedback(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_copy(mut self, f: impl Fn(&str, &str, &mut Window, &mut App) + 'static) -> Self`
-- `wrap_section(mut self, f: impl Fn(&'static str, Div, &App) -> Div + 'static) -> Self`
-
-### `neo_ui::neo_settings::NeoAboutChannelStyle`
-
-type alias · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::ChannelStyle`.**
-
-Visual tone for the optional release channel pill.
-
-Import: `use neo_ui::neo_settings::NeoAboutChannelStyle;`; also at `neo_ui::neo_settings::about::NeoAboutChannelStyle`.
-
-```rust
-pub type NeoAboutChannelStyle = ChannelStyle
-```
-
-### `neo_ui::neo_settings::NeoAboutCopyObserver`
-
-type alias · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `About::on_copied(|copied: &Copied, window, cx| ..)`.**
-
-Optional observer called whenever a copy button copies `(key, payload)`.
-
-Import: `use neo_ui::neo_settings::NeoAboutCopyObserver;`; also at `neo_ui::neo_settings::about::NeoAboutCopyObserver`.
-
-```rust
-pub type NeoAboutCopyObserver = Rc<dyn Fn(&str, &str, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoAboutIcon`
-
-type alias · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::AboutIcon`.**
-
-App icon source rendered inside the `48x48` Hero squircle.
-
-Import: `use neo_ui::neo_settings::NeoAboutIcon;`; also at `neo_ui::neo_settings::about::NeoAboutIcon`.
-
-```rust
-pub type NeoAboutIcon = AboutIcon
-```
-
-### `neo_ui::neo_settings::NeoAboutLink`
-
-struct · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::AboutLink::new(id, label, url)`.**
-
-A link button in the legal section, with a `&'static str` id.
-
-Import: `use neo_ui::neo_settings::NeoAboutLink;`; also at `neo_ui::neo_settings::about::NeoAboutLink`.
-
-```rust
-pub struct NeoAboutLink
-```
-
-#### Fields
-
-- `id: &'static str` — Stable element id of the button.
-- `label: SharedString`
-- `url: SharedString`
-
-#### Constructors
-
-- `new(id: &'static str, label: impl Into<SharedString>, url: impl Into<SharedString>) -> Self`
-
-### `neo_ui::neo_settings::NeoAboutProduct`
-
-struct · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`, with a setter for each field.**
-
-Product identity and host metadata rendered by [`render_neo_about`].
-
-Import: `use neo_ui::neo_settings::NeoAboutProduct;`; also at `neo_ui::neo_settings::about::NeoAboutProduct`.
-
-```rust
-pub struct NeoAboutProduct
-```
-
-#### Fields
-
-- `icon: AboutIcon`
-- `name: SharedString`
-- `version: SharedString`
-- `channel_badge: Option<SharedString>`
-- `channel_style: ChannelStyle`
-- `website_url: SharedString` — Website opened by the hero's button; no button when empty.
-- `website_label: Option<SharedString>` — What the website button says; the site's host when `None`.
-- `os_summary: SharedString`
-- `data_dir_display: Option<SharedString>`
-- `version_report_override: Option<SharedString>`
-- `feedback_desc: Option<SharedString>` — Line under the feedback title.
-- `contacts: Vec<NeoContact>`
-- `legal_lines: Vec<SharedString>` — Legal notices, then [`NeoAboutProduct::legal_links`], then the footnotes.
-- `legal_links: Vec<NeoAboutLink>`
-- `legal_footnotes: Vec<SharedString>`
-
-#### Constructors
-
-- `new(icon: AboutIcon, name: impl Into<SharedString>, version: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `channel_badge(mut self, badge: impl Into<SharedString>, style: ChannelStyle) -> Self`
-- `website_label(mut self, label: impl Into<SharedString>) -> Self`
-- `website_url(mut self, url: impl Into<SharedString>) -> Self`
-- `os_summary(mut self, summary: impl Into<SharedString>) -> Self`
-- `data_dir_display(mut self, path: impl Into<SharedString>) -> Self`
-- `version_report_override(mut self, report: impl Into<SharedString>) -> Self`
-- `feedback_desc(mut self, desc: impl Into<SharedString>) -> Self`
-- `contacts(mut self, contacts: Vec<NeoContact>) -> Self`
-- `legal(mut self, lines: Vec<SharedString>, links: Vec<NeoAboutLink>, footnotes: Vec<SharedString>) -> Self`
-
-#### Methods
-
-- `version_report(&self) -> String` — Formats the plain bug-report string copied by "Copy version info".
-
-### `neo_ui::neo_settings::NeoAboutSectionWrapper`
-
-type alias · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: `About::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`.**
-
-Optional wrapper for named About sections (`"feedback"`, `"computer"`, `"legal"`).
-
-Import: `use neo_ui::neo_settings::NeoAboutSectionWrapper;`; also at `neo_ui::neo_settings::about::NeoAboutSectionWrapper`.
-
-```rust
-pub type NeoAboutSectionWrapper = Rc<dyn Fn(&'static str, Div, &App) -> Div>
-```
-
-### `neo_ui::neo_settings::NeoAccentSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_accent` takes `impl Fn(&Picked<Accent>, &mut Window, &mut App)`.**
-
-Callback for selecting [`Accent`] with optional circular-reveal click origin.
-
-Import: `use neo_ui::neo_settings::NeoAccentSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoAccentSelectCallback`.
-
-```rust
-pub type NeoAccentSelectCallback = Rc<dyn Fn(Accent, Option<Point<Pixels>>, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoAppearanceActionCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance`'s setters take `impl Fn(&mut Window, &mut App)`.**
-
-Callback for an action button inside Appearance (e.g. Import Theme).
-
-Import: `use neo_ui::neo_settings::NeoAppearanceActionCallback;`; also at `neo_ui::neo_settings::appearance::NeoAppearanceActionCallback`.
-
-```rust
-pub type NeoAppearanceActionCallback = Rc<dyn Fn(&mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoAppearanceCallbacks`
-
-struct · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: set the callbacks on the element: `Appearance::on_select_theme(&Picked<SharedString>)`, `on_select_mode(&Picked<Mode>)`….**
-
-Ergonomic callback bundle for [`render_neo_appearance`].
-
-Import: `use neo_ui::neo_settings::NeoAppearanceCallbacks;`; also at `neo_ui::neo_settings::appearance::NeoAppearanceCallbacks`.
-
-```rust
-pub struct NeoAppearanceCallbacks
-```
-
-#### Fields
-
-- `on_select_theme: Option<NeoThemeSelectCallback>`
-- `on_import_theme: Option<NeoAppearanceActionCallback>`
-- `on_select_mode: Option<NeoModeSelectCallback>`
-- `on_toggle_follow_system: Option<NeoToggleCallback>`
-- `on_select_accent: Option<NeoAccentSelectCallback>`
-- `on_select_tone: Option<NeoToneSelectCallback>`
-- `on_select_backdrop_kind: Option<NeoBackdropKindCallback>`
-- `on_select_scale: Option<NeoScaleSelectCallback>`
-- `on_select_locale: Option<NeoLocaleSelectCallback>`
-- `on_select_motion: Option<NeoMotionSelectCallback>`
-- `on_backdrop_strength_change: Option<BackdropAmount>`
-- `on_backdrop_blur_change: Option<BackdropAmount>`
-- `wrap_group: Option<NeoAppearanceGroupWrapper>`
-
-#### Constructors
-
-- `new() -> Self`
-
-#### Callbacks
-
-- `on_select_theme(mut self, f: impl Fn(&str, Option<Point<Pixels>>, &mut Window, &mut App) + 'static) -> Self`
-- `on_import_theme(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_select_mode(mut self, f: impl Fn(Mode, Option<Point<Pixels>>, &mut Window, &mut App) + 'static) -> Self`
-- `on_toggle_follow_system(mut self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_accent(mut self, f: impl Fn(Accent, Option<Point<Pixels>>, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_tone(mut self, f: impl Fn(Tone, Option<Point<Pixels>>, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_backdrop_kind(mut self, f: impl Fn(BackdropKind, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_scale(mut self, f: impl Fn(Scale, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_locale(mut self, f: impl Fn(&'static str, &mut Window, &mut App) + 'static) -> Self`
-- `on_select_motion(mut self, f: impl Fn(Motion, &mut Window, &mut App) + 'static) -> Self`
-- `on_backdrop_strength_change(mut self, f: impl Fn(&u8, &mut Window, &mut App) + 'static) -> Self` — Shows the backdrop's strength slider, standing at the strength given to `NeoAppearanceState::backdrop`, and is called with the strength, in per cent, it is moved to.
-- `on_backdrop_blur_change(mut self, f: impl Fn(&u8, &mut Window, &mut App) + 'static) -> Self` — Shows the backdrop picture's blur slider beside the strength's, standing at the blur given to `NeoAppearanceState::backdrop_image_state`, and is called with the blur, in pixels, it is moved to.
-- `wrap_group(mut self, f: impl Fn(&'static str, Div, &App) -> Div + 'static) -> Self`
-
-### `neo_ui::neo_settings::NeoAppearanceGroupWrapper`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`.**
-
-Optional wrapper for named Appearance groups (`"themes"`, `"mode"`, `"accent"`, `"tone"`, `"backdrop"`, `"scale"`, `"language"`, `"motion"`).
-
-Import: `use neo_ui::neo_settings::NeoAppearanceGroupWrapper;`; also at `neo_ui::neo_settings::appearance::NeoAppearanceGroupWrapper`.
-
-```rust
-pub type NeoAppearanceGroupWrapper = Rc<dyn Fn(&'static str, Div, &App) -> Div>
-```
-
-### `neo_ui::neo_settings::NeoAppearanceState`
-
-struct · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`, with a setter for each field.**
-
-Current Appearance state and optional extension slots rendered by [`render_neo_appearance`].
-
-Import: `use neo_ui::neo_settings::NeoAppearanceState;`; also at `neo_ui::neo_settings::appearance::NeoAppearanceState`.
-
-```rust
-pub struct NeoAppearanceState<'a>
-```
-
-#### Fields
-
-- `look: Look`
-- `follow_system: bool`
-- `locale: SharedString`
-- `active_theme_id: Option<SharedString>`
-- `custom_theme_preview: Option<Look>`
-- `extra_theme_cards: Vec<AnyElement>`
-- `themes_header_actions: Vec<AnyElement>`
-- `custom_accent_slot: Option<AnyElement>`
-- `custom_tone_slot: Option<AnyElement>`
-- `backdrop_kind: BackdropKind`
-- `backdrop_strength: u8`
-- `backdrop_blur: u8`
-- `backdrop_has_image: bool`
-- `backdrop_image_broken: bool`
-- `mica_supported: bool`
-- `win11_22h2_supported: bool`
-- `supports_picture_backdrop: bool`
-- `backdrop_strength_slider: Option<&'a Entity<SliderState>>`
-- `backdrop_blur_slider: Option<&'a Entity<SliderState>>`
-- `backdrop_picture_slot: Option<AnyElement>`
-- `content_width: Option<Pixels>`
-- `extra_slots: Vec<AnyElement>`
-
-#### Constructors
-
-- `new(look: Look) -> Self`
-
-#### Builder methods
-
-- `follow_system(mut self, follow: bool) -> Self`
-- `locale(mut self, locale: impl Into<SharedString>) -> Self`
-- `active_theme_id(mut self, id: impl Into<SharedString>) -> Self`
-- `custom_theme_preview(mut self, look: Look) -> Self`
-- `extra_theme_cards(mut self, cards: Vec<AnyElement>) -> Self`
-- `themes_header_action(mut self, action: impl IntoElement) -> Self`
-- `custom_accent_slot(mut self, slot: impl IntoElement) -> Self`
-- `custom_tone_slot(mut self, slot: impl IntoElement) -> Self`
-- `backdrop(mut self, kind: BackdropKind, strength: u8) -> Self`
-- `backdrop_image_state(mut self, has_image: bool, broken: bool, blur: u8) -> Self`
-- `os_capabilities(mut self, mica_supported: bool, win11_22h2_supported: bool) -> Self`
-- `supports_picture_backdrop(mut self, supported: bool) -> Self`
-- `backdrop_strength_slider(mut self, state: &'a Entity<SliderState>) -> Self` — The kit's slider over `state` for the backdrop's strength. **[deprecated since 0.2.0: use NeoAppearanceCallbacks::on_backdrop_strength_change; the slider stands at `backdrop`'s strength]**
-- `backdrop_blur_slider(mut self, state: &'a Entity<SliderState>) -> Self` — The kit's slider over `state` for the backdrop picture's blur. **[deprecated since 0.2.0: use NeoAppearanceCallbacks::on_backdrop_blur_change; the slider stands at `backdrop_image_state`'s blur]**
-- `backdrop_picture_slot(mut self, slot: impl IntoElement) -> Self`
-- `content_width(mut self, width: Pixels) -> Self`
-- `extra_slot(mut self, slot: impl IntoElement) -> Self`
-
-### `neo_ui::neo_settings::NeoBackdropKindCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_backdrop_kind` takes `impl Fn(&BackdropKind, &mut Window, &mut App)`.**
-
-Callback for selecting [`BackdropKind`].
-
-Import: `use neo_ui::neo_settings::NeoBackdropKindCallback;`; also at `neo_ui::neo_settings::appearance::NeoBackdropKindCallback`.
-
-```rust
-pub type NeoBackdropKindCallback = Rc<dyn Fn(BackdropKind, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoClickCallback`
-
-type alias · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: the settings elements' setters take `impl Fn(&mut Window, &mut App)`.**
-
-Zero-argument UI action callback for Settings chrome buttons.
-
-Import: `use neo_ui::neo_settings::NeoClickCallback;`; also at `neo_ui::neo_settings::chrome::NeoClickCallback`.
-
-```rust
-pub type NeoClickCallback = Rc<dyn Fn(&mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoContact`
-
-struct · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::Contact::new(id, label, value).copy_tip(..)`.**
-
-One way to reach the people behind the app, with a `&'static str` id.
-
-Import: `use neo_ui::neo_settings::NeoContact;`; also at `neo_ui::neo_settings::about::NeoContact`.
-
-```rust
-pub struct NeoContact
-```
-
-#### Fields
-
-- `id: &'static str` — Stable id of the copy button, also passed to the copy observer.
-- `label: SharedString`
-- `value: SharedString`
-- `copy_tip: SharedString` — Tooltip of the copy button.
-
-#### Constructors
-
-- `new(id: &'static str, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `copy_tip(mut self, tip: impl Into<SharedString>) -> Self`
-
-### `neo_ui::neo_settings::NeoLocaleSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_locale` takes `impl Fn(&SharedString, &mut Window, &mut App)`.**
-
-Callback for selecting a canonical locale tag (`"zh-CN"` / `"en"`).
-
-Import: `use neo_ui::neo_settings::NeoLocaleSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoLocaleSelectCallback`.
-
-```rust
-pub type NeoLocaleSelectCallback = Rc<dyn Fn(&'static str, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoModeSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_mode` takes `impl Fn(&Picked<Mode>, &mut Window, &mut App)`.**
-
-Callback for selecting [`Mode`] with optional circular-reveal click origin.
-
-Import: `use neo_ui::neo_settings::NeoModeSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoModeSelectCallback`.
-
-```rust
-pub type NeoModeSelectCallback = Rc<dyn Fn(Mode, Option<Point<Pixels>>, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoMotionSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_motion` takes `impl Fn(&Motion, &mut Window, &mut App)`.**
-
-Callback for selecting [`Motion`].
-
-Import: `use neo_ui::neo_settings::NeoMotionSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoMotionSelectCallback`.
-
-```rust
-pub type NeoMotionSelectCallback = Rc<dyn Fn(Motion, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoNavSelectCallback`
-
-type alias · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: `Sidebar::on_select` takes `impl Fn(&SharedString, &mut Window, &mut App)`.**
-
-Selection callback invoked when a Settings sidebar navigation item is clicked.
-
-Import: `use neo_ui::neo_settings::NeoNavSelectCallback;`; also at `neo_ui::neo_settings::chrome::NeoNavSelectCallback`.
-
-```rust
-pub type NeoNavSelectCallback = Rc<dyn Fn(&str, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoScaleSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_scale` takes `impl Fn(&Scale, &mut Window, &mut App)`.**
-
-Callback for selecting [`Scale`].
-
-Import: `use neo_ui::neo_settings::NeoScaleSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoScaleSelectCallback`.
-
-```rust
-pub type NeoScaleSelectCallback = Rc<dyn Fn(Scale, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoSettingsHeader`
-
-struct · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`, with a setter for each field.**
-
-Configuration for [`render_settings_header`].
-
-Import: `use neo_ui::neo_settings::NeoSettingsHeader;`; also at `neo_ui::neo_settings::chrome::NeoSettingsHeader`.
-
-```rust
-pub struct NeoSettingsHeader
-```
-
-#### Fields
-
-- `title: SharedString`
-- `background: Option<Hsla>`
-- `leading_action: Option<AnyElement>`
-- `on_reload: Option<NeoClickCallback>`
-- `reloading: bool`
-- `just_reloaded: bool`
-- `on_restore_defaults: Option<NeoClickCallback>`
-- `extra_actions: Vec<AnyElement>`
-
-#### Constructors
-
-- `new(title: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `background(mut self, color: Hsla) -> Self`
-- `leading_action(mut self, element: impl IntoElement) -> Self`
-- `reloading(mut self, reloading: bool) -> Self`
-- `just_reloaded(mut self, just_reloaded: bool) -> Self`
-- `extra_action(mut self, element: impl IntoElement) -> Self`
-
-#### Callbacks
-
-- `on_reload(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-- `on_restore_defaults(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self`
-
-### `neo_ui::neo_settings::NeoSettingsNavItem`
-
-struct · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::NavItem::new(id, icon, label).active(..).dirty(..)`.**
-
-One navigation entry rendered in [`render_settings_sidebar`].
-
-Import: `use neo_ui::neo_settings::NeoSettingsNavItem;`; also at `neo_ui::neo_settings::chrome::NeoSettingsNavItem`.
-
-```rust
-pub struct NeoSettingsNavItem
-```
-
-#### Fields
-
-- `id: SharedString`
-- `icon: Lucide`
-- `label: SharedString`
-- `active: bool`
-- `dirty: bool`
-
-#### Constructors
-
-- `new(id: impl Into<SharedString>, icon: Lucide, label: impl Into<SharedString>) -> Self`
-
-#### Builder methods
-
-- `active(mut self, active: bool) -> Self`
-- `dirty(mut self, dirty: bool) -> Self`
-
-### `neo_ui::neo_settings::NeoSettingsSidebar`
-
-struct · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`.**
-
-Configuration for [`render_settings_sidebar`].
-
-Import: `use neo_ui::neo_settings::NeoSettingsSidebar;`; also at `neo_ui::neo_settings::chrome::NeoSettingsSidebar`.
-
-```rust
-pub struct NeoSettingsSidebar<'a>
-```
-
-#### Fields
-
-- `width: Rems`
-- `text_opacity: f32`
-- `back_label: SharedString`
-- `on_back: NeoClickCallback`
-- `search_input: Option<&'a Entity<InputState>>`
-- `items: Vec<NeoSettingsNavItem>`
-- `on_select: NeoNavSelectCallback`
-- `scroll: &'a SmoothScroll`
-- `body_override: Option<AnyElement>`
-
-#### Constructors
-
-- `new(back_label: impl Into<SharedString>, items: Vec<NeoSettingsNavItem>, scroll: &'a SmoothScroll, on_back: impl Fn(&mut Window, &mut App) + 'static, on_select: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self`
-
-#### Builder methods
-
-- `width(mut self, width: Rems) -> Self`
-- `text_opacity(mut self, opacity: f32) -> Self`
-- `search_input(mut self, input: &'a Entity<InputState>) -> Self`
-- `body_override(mut self, body: impl IntoElement) -> Self`
-
-### `neo_ui::neo_settings::NeoThemePreset`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::ThemePreset`.**
-
-One theme card of the installed catalog.
-
-Import: `use neo_ui::neo_settings::NeoThemePreset;`; also at `neo_ui::neo_settings::appearance::NeoThemePreset`.
-
-```rust
-pub type NeoThemePreset = ThemePreset
-```
-
-### `neo_ui::neo_settings::NeoThemeSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_theme` takes `impl Fn(&Picked<SharedString>, &mut Window, &mut App)`.**
-
-Callback for selecting a theme preset by id with optional circular-reveal click origin.
-
-Import: `use neo_ui::neo_settings::NeoThemeSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoThemeSelectCallback`.
-
-```rust
-pub type NeoThemeSelectCallback = Rc<dyn Fn(&str, Option<Point<Pixels>>, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoToggleCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_toggle_follow_system` takes `impl Fn(&bool, &mut Window, &mut App)`.**
-
-Callback for toggling Follow System Theme.
-
-Import: `use neo_ui::neo_settings::NeoToggleCallback;`; also at `neo_ui::neo_settings::appearance::NeoToggleCallback`.
-
-```rust
-pub type NeoToggleCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::NeoToneSelectCallback`
-
-type alias · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: `Appearance::on_select_tone` takes `impl Fn(&Picked<Tone>, &mut Window, &mut App)`.**
-
-Callback for selecting [`Tone`] with optional circular-reveal click origin.
-
-Import: `use neo_ui::neo_settings::NeoToneSelectCallback;`; also at `neo_ui::neo_settings::appearance::NeoToneSelectCallback`.
-
-```rust
-pub type NeoToneSelectCallback = Rc<dyn Fn(Tone, Option<Point<Pixels>>, &mut Window, &mut App)>
-```
-
-### `neo_ui::neo_settings::about`
-
-module · `crates/ui/src/neo_settings.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix.**
-
-The 0.1 path of the About page.
-
-Import: `use neo_ui::neo_settings::about::..;`.
-
-```rust
-pub mod neo_ui::neo_settings::about
-```
-
-### `neo_ui::neo_settings::active_neo_theme_preset_id`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::active_theme_preset_id`.**
-
-Resolves which preset id of the installed catalog matches `look`.
-
-Import: `use neo_ui::neo_settings::active_neo_theme_preset_id;`; also at `neo_ui::neo_settings::appearance::active_neo_theme_preset_id`.
-
-```rust
-pub fn active_neo_theme_preset_id(look: &Look) -> &'static str
-```
+- `neo_ui::neo_settings::appearance` (module) — The 0.1 path of the Appearance page's helper. **[deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix]**
+- `neo_ui::neo_settings::chrome` (module) — The 0.1 path of the settings sidebar's helper. **[deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix]**
+- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
+- `neo_ui::neo_settings::neo_theme_grid_columns` (fn) — Responsive theme card grid column count for a measured content width. **[deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns]**
 
 ### `neo_ui::neo_settings::appearance`
 
@@ -9524,7 +8253,7 @@ module · `crates/ui/src/neo_settings.rs`
 
 > **Deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix.**
 
-The 0.1 path of the Appearance page.
+The 0.1 path of the Appearance page's helper.
 
 Import: `use neo_ui::neo_settings::appearance::..;`.
 
@@ -9538,7 +8267,7 @@ module · `crates/ui/src/neo_settings.rs`
 
 > **Deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix.**
 
-The 0.1 path of the settings sidebar and header.
+The 0.1 path of the settings sidebar's helper.
 
 Import: `use neo_ui::neo_settings::chrome::..;`.
 
@@ -9546,83 +8275,13 @@ Import: `use neo_ui::neo_settings::chrome::..;`.
 pub mod neo_ui::neo_settings::chrome
 ```
 
-### `neo_ui::neo_settings::click_reveal_origin`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `RevealOrigin::from_click(click)`.**
-
-The point a click opens the theme reveal from; `None` for a key.
-
-Import: `use neo_ui::neo_settings::click_reveal_origin;`; also at `neo_ui::neo_settings::appearance::click_reveal_origin`.
-
-```rust
-pub fn click_reveal_origin(click: &ClickEvent) -> Option<Point<Pixels>>
-```
-
-### `neo_ui::neo_settings::fallback_os_summary`
-
-function · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::os_summary`.**
-
-A short description of this computer's system.
-
-Import: `use neo_ui::neo_settings::fallback_os_summary;`; also at `neo_ui::neo_settings::about::fallback_os_summary`.
-
-```rust
-pub fn fallback_os_summary() -> SharedString
-```
-
-### `neo_ui::neo_settings::find_neo_theme_preset`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`.**
-
-Finds a canonical theme preset by `id`.
-
-Import: `use neo_ui::neo_settings::find_neo_theme_preset;`; also at `neo_ui::neo_settings::appearance::find_neo_theme_preset`.
-
-```rust
-pub fn find_neo_theme_preset(id: &str) -> Option<ThemePreset>
-```
-
-### `neo_ui::neo_settings::neo_available_backdrop_kinds`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`.**
-
-Returns the ordered backdrop kinds available for the host OS and product.
-
-Import: `use neo_ui::neo_settings::neo_available_backdrop_kinds;`; also at `neo_ui::neo_settings::appearance::neo_available_backdrop_kinds`.
-
-```rust
-pub fn neo_available_backdrop_kinds(mica_supported: bool, win11_22h2_supported: bool, supports_picture_backdrop: bool) -> Vec<BackdropKind>
-```
-
-### `neo_ui::neo_settings::neo_chrome_row`
-
-function · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::nav_row`.**
-
-Shared chrome navigation row.
-
-Import: `use neo_ui::neo_settings::neo_chrome_row;`; also at `neo_ui::neo_settings::chrome::neo_chrome_row`.
-
-```rust
-pub fn neo_chrome_row(id: impl Into<ElementId>, active: bool, window: &mut Window, cx: &mut App) -> Stateful<Div>
-```
-
 ### `neo_ui::neo_settings::neo_chrome_row_state`
 
-function · `crates/ui/src/settings/sidebar.rs`
+function · `crates/ui/src/neo_settings.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`.**
 
-[`nav_row`], also saying whether the pointer is over it and how far its hover has eased in.
+[`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in.
 
 Import: `use neo_ui::neo_settings::neo_chrome_row_state;`; also at `neo_ui::neo_settings::chrome::neo_chrome_row_state`.
 
@@ -9630,53 +8289,11 @@ Import: `use neo_ui::neo_settings::neo_chrome_row_state;`; also at `neo_ui::neo_
 pub fn neo_chrome_row_state(id: impl Into<ElementId>, active: bool, window: &mut Window, cx: &mut App) -> (Stateful<Div>, bool, f32)
 ```
 
-### `neo_ui::neo_settings::neo_setting_named`
-
-function · `crates/ui/src/settings/row.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`.**
-
-Setting title and optional explanatory line underneath.
-
-Import: `use neo_ui::neo_settings::neo_setting_named;`.
-
-```rust
-pub fn neo_setting_named(label: SharedString, note: Option<SharedString>, cx: &App) -> Div
-```
-
-### `neo_ui::neo_settings::neo_setting_row`
-
-function · `crates/ui/src/settings/row.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`.**
-
-Responsive one-line setting row: label on the left aligned with the control on the right when `wide` is `true`, stacked vertically on narrow layouts.
-
-Import: `use neo_ui::neo_settings::neo_setting_row;`.
-
-```rust
-pub fn neo_setting_row(label: SharedString, note: Option<SharedString>, control: impl IntoElement, wide: bool, cx: &App) -> Div
-```
-
-### `neo_ui::neo_settings::neo_setting_stacked`
-
-function · `crates/ui/src/settings/row.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`.**
-
-Setting whose choices always stack cleanly underneath its title.
-
-Import: `use neo_ui::neo_settings::neo_setting_stacked;`.
-
-```rust
-pub fn neo_setting_stacked(label: SharedString, note: Option<SharedString>, control: impl IntoElement, cx: &App) -> Div
-```
-
 ### `neo_ui::neo_settings::neo_theme_grid_columns`
 
-function · `crates/ui/src/settings/appearance/compat.rs`
+function · `crates/ui/src/neo_settings.rs`
 
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
+> **Deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns.**
 
 Responsive theme card grid column count for a measured content width.
 
@@ -9684,160 +8301,6 @@ Import: `use neo_ui::neo_settings::neo_theme_grid_columns;`; also at `neo_ui::ne
 
 ```rust
 pub fn neo_theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16
-```
-
-### `neo_ui::neo_settings::neo_theme_preset_label`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::theme_label`.**
-
-Localized display label for a theme preset.
-
-Import: `use neo_ui::neo_settings::neo_theme_preset_label;`; also at `neo_ui::neo_settings::appearance::neo_theme_preset_label`.
-
-```rust
-pub fn neo_theme_preset_label(preset: &ThemePreset) -> SharedString
-```
-
-### `neo_ui::neo_settings::neo_theme_presets`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::theme_presets().to_vec()`.**
-
-Every theme card of the installed catalog in display order, ending with `"custom"`.
-
-Import: `use neo_ui::neo_settings::neo_theme_presets;`; also at `neo_ui::neo_settings::appearance::neo_theme_presets`.
-
-```rust
-pub fn neo_theme_presets() -> Vec<ThemePreset>
-```
-
-### `neo_ui::neo_settings::neo_theme_presets_slice`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `neo_look::theme_presets`.**
-
-Zero-allocation slice view of the installed theme catalog.
-
-Import: `use neo_ui::neo_settings::neo_theme_presets_slice;`; also at `neo_ui::neo_settings::appearance::neo_theme_presets_slice`.
-
-```rust
-pub fn neo_theme_presets_slice() -> &'static [ThemePreset]
-```
-
-### `neo_ui::neo_settings::pointer_reveal_origin`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use `RevealOrigin::from_pointer(window)`.**
-
-The point the pointer opens the theme reveal from; `None` after a key.
-
-Import: `use neo_ui::neo_settings::pointer_reveal_origin;`; also at `neo_ui::neo_settings::appearance::pointer_reveal_origin`.
-
-```rust
-pub fn pointer_reveal_origin(window: &Window) -> Option<Point<Pixels>>
-```
-
-### `neo_ui::neo_settings::render_neo_about`
-
-function · `crates/ui/src/settings/about.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`: `.website_url(..).on_copied(..)`.**
-
-Renders the About page the product and actions describe.
-
-Import: `use neo_ui::neo_settings::render_neo_about;`; also at `neo_ui::neo_settings::about::render_neo_about`.
-
-```rust
-pub fn render_neo_about(product: NeoAboutProduct, actions: NeoAboutActions, window: &mut Window, cx: &mut App) -> Div
-```
-
-### `neo_ui::neo_settings::render_neo_appearance`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`: `.follow_system(..).on_select_theme(..)`.**
-
-Renders the shared Neo Settings Appearance page.
-
-Import: `use neo_ui::neo_settings::render_neo_appearance;`; also at `neo_ui::neo_settings::appearance::render_neo_appearance`.
-
-```rust
-pub fn render_neo_appearance(state: NeoAppearanceState<'_>, callbacks: NeoAppearanceCallbacks, window: &mut Window, cx: &mut App) -> Div
-```
-
-### `neo_ui::neo_settings::render_settings_header`
-
-function · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`: `.on_reload(..).on_restore_defaults(..)`.**
-
-Renders NCL's sticky Settings page header bar.
-
-Import: `use neo_ui::neo_settings::render_settings_header;`; also at `neo_ui::neo_settings::chrome::render_settings_header`.
-
-```rust
-pub fn render_settings_header(props: NeoSettingsHeader, cx: &App) -> Div
-```
-
-### `neo_ui::neo_settings::render_settings_sidebar`
-
-function · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`.**
-
-Renders NCL's Settings left sidebar.
-
-Import: `use neo_ui::neo_settings::render_settings_sidebar;`; also at `neo_ui::neo_settings::chrome::render_settings_sidebar`.
-
-```rust
-pub fn render_settings_sidebar(props: NeoSettingsSidebar<'_>, window: &mut Window, cx: &mut App) -> Div
-```
-
-### `neo_ui::neo_settings::render_theme_sketch_preview`
-
-function · `crates/ui/src/settings/appearance/compat.rs`
-
-> **Deprecated since 0.2.0: use the element `neo_ui::settings::ThemeSketch::new(&look)`.**
-
-Draws the miniature window preview of `look`.
-
-Import: `use neo_ui::neo_settings::render_theme_sketch_preview;`; also at `neo_ui::neo_settings::appearance::render_theme_sketch_preview`.
-
-```rust
-pub fn render_theme_sketch_preview(look: &Look) -> Div
-```
-
-### `neo_ui::neo_settings::settings_search_placeholder`
-
-function · `crates/ui/src/settings/sidebar.rs`
-
-> **Deprecated since 0.2.0: use `neo_ui::settings::search_placeholder`.**
-
-Localized placeholder text for the optional sidebar search input.
-
-Import: `use neo_ui::neo_settings::settings_search_placeholder;`; also at `neo_ui::neo_settings::chrome::settings_search_placeholder`.
-
-```rust
-pub fn settings_search_placeholder() -> SharedString
-```
-
-### `neo_ui::neo_settings::website_host`
-
-function · `crates/ui/src/neo_settings.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-What the About page's website button says when the app names nothing else: the site `url` opens, without scheme, `www.` or path.
-
-Import: `use neo_ui::neo_settings::website_host;`; also at `neo_ui::neo_settings::about::website_host`.
-
-```rust
-pub fn website_host(url: &str) -> SharedString
 ```
 
 ### `neo_ui::observe_scroll_wheel`
@@ -10024,34 +8487,6 @@ Import: `use neo_ui::reveal_backdrop_alpha;`; also at `neo_ui::reveal::reveal_ba
 pub fn reveal_backdrop_alpha(target_alpha: f32, revealing: bool, settle_progress: Option<f32>) -> f32
 ```
 
-### `neo_ui::reveal_centre`
-
-function · `crates/ui/src/reveal.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-The centre of the circle for `origin`, kept inside the window.
-
-Import: `use neo_ui::reveal_centre;`; also at `neo_ui::reveal::reveal_centre`.
-
-```rust
-pub fn reveal_centre(origin: RevealOrigin, viewport: Size<Pixels>, rem: Pixels) -> Option<Point<Pixels>>
-```
-
-### `neo_ui::reveal_clip_bounds`
-
-function · `crates/ui/src/reveal.rs`
-
-> **Deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3.**
-
-The square the circle fills at `progress`.
-
-Import: `use neo_ui::reveal_clip_bounds;`; also at `neo_ui::reveal::reveal_clip_bounds`.
-
-```rust
-pub fn reveal_clip_bounds(centre: Point<Pixels>, viewport: Size<Pixels>, progress: f32) -> Bounds<Pixels>
-```
-
 ### `neo_ui::reveal_should_run`
 
 function · `crates/ui/src/reveal.rs`
@@ -10221,7 +8656,7 @@ pub struct Ribbon
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonButton`
 
@@ -10261,7 +8696,7 @@ pub struct RibbonButton
 
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonGallery`
 
@@ -10356,7 +8791,7 @@ pub struct RibbonGroup
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::RibbonSplitButton`
 
@@ -10423,7 +8858,7 @@ pub struct RibbonTab
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::ribbon_row`
 
@@ -10440,7 +8875,7 @@ pub fn ribbon_row() -> Div
 #### Examples
 
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::ribbon::ribbon_rows`
 
@@ -10458,7 +8893,7 @@ pub fn ribbon_rows() -> Div
 
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::scroll`
 
@@ -10493,20 +8928,6 @@ single-frame jumps. Here:
 
 ### `neo_ui::select`
 
-function · `crates/ui/src/select/kit.rs`
-
-> **Deprecated since 0.2.0: use neo_ui::Select::new(id, options).**
-
-A select as tall as a field: for a form.
-
-Import: `use neo_ui::select;`; also at `neo_ui::select::select`.
-
-```rust
-pub fn select<D>(state: &Entity<SelectState<D>>) -> Select<D> where D: SelectDelegate + 'static, <D::Item as SelectItem>::Value: PartialEq + Clone
-```
-
-### `neo_ui::select`
-
 module · `crates/ui/src/lib.rs`
 
 One out of a list that drops down ([`Select`]), and a field that takes a value of its own or one of the suggestions under it ([`ComboBox`]).
@@ -10531,34 +8952,6 @@ drop is drawn here (`list`), and so is typing a choice's name to go to it
 
 A screen reader hears a combo box named by what it is for and valued by
 what is chosen: give each one `.accessibility_label(...)`.
-
-### `neo_ui::select_compact`
-
-function · `crates/ui/src/select/kit.rs`
-
-> **Deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Compact).**
-
-A select as tall as a ribbon's row of compact controls, such as Word's font and font size lists.
-
-Import: `use neo_ui::select_compact;`; also at `neo_ui::select::select_compact`.
-
-```rust
-pub fn select_compact<D>(state: &Entity<SelectState<D>>, cx: &App) -> Select<D> where D: SelectDelegate + 'static, <D::Item as SelectItem>::Value: PartialEq + Clone
-```
-
-### `neo_ui::select_small`
-
-function · `crates/ui/src/select/kit.rs`
-
-> **Deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Small).**
-
-A select as tall as the small controls: for a toolbar.
-
-Import: `use neo_ui::select_small;`; also at `neo_ui::select::select_small`.
-
-```rust
-pub fn select_small<D>(state: &Entity<SelectState<D>>, cx: &App) -> Select<D> where D: SelectDelegate + 'static, <D::Item as SelectItem>::Value: PartialEq + Clone
-```
 
 ### `neo_ui::separator`
 
@@ -10720,10 +9113,6 @@ pub struct AboutLink
 
 - `new(id: impl Into<SharedString>, label: impl Into<SharedString>, url: impl Into<SharedString>) -> Self` — A button called `label` that opens `url`.
 
-#### Implements
-
-`From<NeoAboutLink>`
-
 #### Examples
 
 - `about_page`: About page — The app passes in its name, version, links and legal lines; the page lays them out.
@@ -10752,7 +9141,8 @@ pub struct Appearance
 - `locale(mut self, locale: impl Into<SharedString>) -> Self` — The language chosen (`"zh-CN"`, `"en"`); the current locale until set.
 - `active_theme_id(mut self, id: impl Into<SharedString>) -> Self` — Which theme card is chosen; the one matching the look until set.
 - `custom_theme_preview(mut self, look: Look) -> Self` — The look the custom card shows while it is not chosen.
-- `extra_theme_cards(mut self, cards: impl IntoIterator<Item = AnyElement>) -> Self` — Cards of the app's own after the built-in ones, before the custom one.
+- `extra_theme_cards(mut self, cards: impl IntoIterator<Item = AnyElement>) -> Self` — Cards of the app's own after the built-in ones, before the custom one, in the same grid: as many to a row as the built-in cards, as wide as they are, at any width of the page. Give each card no width of its own.
+- `extra_theme_group(mut self, title: impl Into<SharedString>, cards: impl IntoIterator<Item = AnyElement>) -> Self` — A group of the app's own cards under the built-in ones, called `title` (the app's imported themes, say), laid out in the same columns as the built-in cards, as wide as they are, at any width of the page. Each call adds a group, in order; one with no cards is left out. Give each card no width of its own.
 - `themes_header_action(mut self, action: impl IntoElement) -> Self` — Puts `action` in the themes' header, before "Import".
 - `custom_accent_slot(mut self, slot: impl IntoElement) -> Self` — What stands for the custom accent in place of neo-ui's own choice.
 - `custom_tone_slot(mut self, slot: impl IntoElement) -> Self` — What stands for the custom tone in place of neo-ui's own choice.
@@ -10872,10 +9262,6 @@ pub struct NavItem
 - `active(mut self, active: bool) -> Self` — Whether it is the section shown.
 - `dirty(mut self, dirty: bool) -> Self` — Whether it has unsaved changes, which a dot shows.
 
-#### Implements
-
-`From<NeoSettingsNavItem>`
-
 ### `neo_ui::settings::Picked`
 
 struct · `crates/ui/src/settings/appearance/mod.rs`
@@ -10928,6 +9314,7 @@ pub struct SettingRow
 #### Builder methods
 
 - `note(mut self, note: impl Into<SharedString>) -> Self` — The line under its name, saying more of what it does.
+- `note_opt(mut self, note: Option<impl Into<SharedString>>) -> Self` — The line under its name, if there is one: a setting whose note comes and goes keeps one chain. `None` takes away a note given before.
 - `control(mut self, control: impl IntoElement) -> Self` — The control that sets it.
 - `wide(mut self, wide: bool) -> Self` — Whether the page is wide enough for the name and the control to share the row ([`super::WIDE_REMS`]); one under the other if not.
 - `stacked(mut self) -> Self` — The control under the name, across the row, however wide the page.
@@ -11113,20 +9500,6 @@ Import: `use neo_ui::shortcut::..;`.
 
 ```rust
 pub mod neo_ui::shortcut
-```
-
-### `neo_ui::slider`
-
-function · `crates/ui/src/slider.rs`
-
-> **Deprecated since 0.2.0: use neo_ui::Slider::new(id, value).**
-
-The kit's slider over a state of the caller's, taking the room [`Slider`] takes.
-
-Import: `use neo_ui::slider;`; also at `neo_ui::slider::slider`.
-
-```rust
-pub fn slider(state: &Entity<SliderState>) -> KitSlider
 ```
 
 ### `neo_ui::slider`
@@ -11419,7 +9792,7 @@ pub fn theme_shades(base: &[Hex]) -> Vec<Vec<Hex>>
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 ### `neo_ui::tooltip`
 
@@ -11494,7 +9867,7 @@ pub fn transition_color(id: impl Into<TransitionId>, target: Hsla, duration: Dur
 
 #### Examples
 
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 
 ### `neo_ui::with_shortcut`
 
@@ -11511,7 +9884,7 @@ pub fn with_shortcut(label: impl AsRef<str>, chord: &str) -> SharedString
 #### Examples
 
 - `ribbon_backstage`: Backstage — What the File tab opens. A page item shows its page under its name; a command runs at once. The back arrow and Escape go back to the document.
-- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+- `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 ### `neo_ui::with_shortcut_for`
 
@@ -11769,6 +10142,7 @@ Value: `Rems(0.8125)`
 
 #### Examples
 
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 - `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `switch_rows`: Switches in a list — A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.
 - `tokens_type`: Type sizes — In rem, so they grow with the interface size.
@@ -11832,6 +10206,7 @@ Value: `Rems(2.25)`
 
 #### Examples
 
+- `hover_rows`: Hover rows — An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
 - `tokens_controls`: Control heights — Buttons, fields and selects of one size stand level beside each other.
 
 ### `neo_look::CONTROL_2XS`
@@ -12116,9 +10491,9 @@ pub struct Hex
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::LIST_MENU_MAX`
@@ -12616,7 +10991,7 @@ Value: `Duration::from_millis(260)`
 
 #### Examples
 
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `motion_stage`: Entrance — MotionStage replays its entrance whenever its key changes; the app uses it for pages and tabs.
 - `tokens_motion`: Durations — Hover and press take FAST; things that open and move take BASE or SLOW.
 
@@ -13350,7 +11725,7 @@ pub fn card(cx: &App) -> Hsla
 
 #### Examples
 
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 
 ### `neo_look::checker_inks`
 
@@ -13748,8 +12123,8 @@ pub fn picked(colour: Hex) -> Hsla
 #### Examples
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_picker`: Colour picker — The picker is a view of its own; it emits ColourPicked when the colour changes.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::picker_inks`
@@ -13846,7 +12221,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 #### Examples
 
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
+- `colour_transition`: Color transition — transition_color eases from the color shown to the new one, also from and to transparent.
 - `menu_at_point`: Menu at a point — Opens where its owner says, such as at the text cursor on Shift+F10; here, where the right click landed. The owner keeps it while it is open.
 - `menu_context`: Right-click menu — Opens where the pointer is, or with Shift+F10. Headings and checks for choosing one, a submenu for the rest.
 - `motion_stage`: Entrance — MotionStage replays its entrance whenever its key changes; the app uses it for pages and tabs.
@@ -13854,7 +12229,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 - `skeleton_card`: Shapes of a card — Size and round each shape like what it stands for. The group says "Loading" once for all of them.
 - `skeleton_rows`: Rows — Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
 - `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 - `tokens_radii`: Corners — Four steps, all following the roundness chosen in the look.
 
 ### `neo_look::radius_md`
@@ -14020,8 +12395,8 @@ pub fn standard_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_swatches`: Swatches — A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_look::suggested_neotheme_filename`
@@ -14050,7 +12425,7 @@ pub fn theme_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 ### `neo_look::theme_presets`
 
@@ -14092,7 +12467,7 @@ pub fn warning(cx: &App) -> Hsla
 
 - `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
-- `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
+- `tokens_colours`: Colors — Read them from the theme, never write them out; they change with the look.
 
 
 ## Crate `neo_i18n` (neo-i18n)
@@ -14905,9 +13280,38 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (63), `muted_foreground` (54), `primary` (47), `border` (33), `background` (30), `danger` (28), `muted` (21), `ring` (17), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `switch` (5), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `skeleton` (3), `secondary_foreground` (2), `warning` (2)
+`foreground` (66), `muted_foreground` (56), `primary` (47), `border` (33), `background` (30), `danger` (28), `muted` (21), `ring` (17), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `secondary` (6), `transparent` (6), `accent_foreground` (5), `sidebar_foreground` (5), `switch` (5), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `sidebar_accent` (3), `sidebar_accent_foreground` (3), `skeleton` (3), `list_active` (2), `list_hover` (2), `secondary_foreground` (2), `warning` (2)
 
 ## Migrating
+
+### Migrating to 0.3
+
+What 0.2 code names (a deprecated item, or a helper that is deprecated with no replacement until now), and what takes its place. Code still on a 0.1 name follows "Migrating to 0.2", under 0.2.0, first.
+
+| before | now |
+|---|---|
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
+| `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
+| `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
+| `LoadErrorState::new(title)`, `Dialog::width(w)`, `Titlebar::is_dark(dark)` (removed) | `ErrorState::new(title)`, `Dialog::w(w)`; drop `.is_dark(..)`, as the bar reads the theme |
+| `reveal_centre(..)`, `reveal_clip_bounds(..)` (removed) | nothing: the theme reveal works out its circle itself |
+| any other 0.1 name under `neo_chrome` or `neo_settings` (`render_neo_titlebar`, `NeoAboutProduct`, `render_neo_appearance` and the rest; removed) | what "Migrating to 0.2", under 0.2.0, gives for it, which builds on 0.3 as well |
+
+### Deprecated in the source
+
+They still build, with a warning; use what each note names instead.
+
+- `neo_ui::neo_chrome`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
+- `neo_ui::neo_chrome::hover_progress`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover
+- `neo_ui::neo_chrome::track_hover`: deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too
+- `neo_ui::neo_settings`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
+- `neo_ui::neo_settings::appearance`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
+- `neo_ui::neo_settings::chrome`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
+- `neo_ui::neo_settings::neo_chrome_row_state`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`
+- `neo_ui::neo_settings::neo_theme_grid_columns`: deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns
 
 ### Migrating to 0.2
 
@@ -14970,129 +13374,7 @@ What 0.1 code names (a kit type, or a shell piece's 0.1 name), and what takes it
 | `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
 | a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
 
-### Deprecated in the source
-
-They still build, with a warning; use what each note names instead.
-
-- `neo_ui::Dialog::width`: deprecated since 0.2.0: use `Dialog::w`
-- `neo_ui::EmptyState::with_variant`: deprecated since 0.2.0: use `variant`
-- `neo_ui::ErrorState::with_variant`: deprecated since 0.2.0: use `variant`
-- `neo_ui::LoadErrorState`: deprecated since 0.2.0: use `ErrorState`
-- `neo_ui::PageTabs::with_variant`: deprecated since 0.2.0: use `PageTabs::variant`
-- `neo_ui::PageTabs::on_select`: deprecated since 0.2.0: use `PageTabs::on_click(|ix: &usize, window, cx| ..)`
-- `neo_ui::chrome::Breadcrumb::label_only`: deprecated since 0.2.0: use `Breadcrumb::new(label)`
-- `neo_ui::chrome::Breadcrumb::clickable`: deprecated since 0.2.0: use `Breadcrumb::new(label).on_click(on_click)`
-- `neo_ui::neo_chrome::ChannelPill` (now `neo_ui::chrome::ChannelPill`): deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::channel_pill::ChannelPill` (now `neo_ui::chrome::ChannelPill`): deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::chrome::Titlebar::is_dark`: deprecated since 0.2.0: the title bar reads `cx.theme().is_dark()` itself: drop the call
-- `neo_ui::neo_chrome::monogram_initials` (now `neo_ui::chrome::monogram_initials`): deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::ChannelPopoverProps`: deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTIONS_WIDTH`: deprecated since 0.2.0: use `neo_ui::chrome::CAPTIONS_WIDTH`
-- `neo_ui::neo_chrome::NEO_TITLEBAR_CAPTION_WIDTH`: deprecated since 0.2.0: use `neo_ui::chrome::CAPTION_WIDTH`
-- `neo_ui::neo_chrome::NEO_TITLEBAR_HEIGHT`: deprecated since 0.2.0: use `neo_ui::chrome::TITLEBAR_HEIGHT`
-- `neo_ui::neo_chrome::NeoBreadcrumbItem`: deprecated since 0.2.0: use `neo_ui::chrome::Breadcrumb::new(label)`, with `.on_click(..)` for one that leads back
-- `neo_ui::neo_chrome::NeoChannelFooterBuilder`: deprecated since 0.2.0: `ChannelPopover::footer` takes `impl Fn(&mut Window, &mut App) -> AnyElement`
-- `neo_ui::neo_chrome::NeoChannelOpenChangeCallback`: deprecated since 0.2.0: `ChannelPopover::on_open_change` takes `impl Fn(&bool, &mut Window, &mut App)`
-- `neo_ui::neo_chrome::NeoChromeCallback`: deprecated since 0.2.0: the chrome's setters take `impl Fn(&mut Window, &mut App)`
-- `neo_ui::neo_chrome::NeoEntityHeader`: deprecated since 0.2.0: use `neo_ui::chrome::EntityHeader`
-- `neo_ui::neo_chrome::NeoEntityIcon`: deprecated since 0.2.0: use `neo_ui::chrome::EntityIcon`
-- `neo_ui::neo_chrome::NeoHeroBanner`: deprecated since 0.2.0: use `neo_ui::chrome::HeroBanner`
-- `neo_ui::neo_chrome::NeoKpiItem`: deprecated since 0.2.0: use `neo_ui::chrome::Kpi::new(id, label, value)`, in a `KpiStrip`
-- `neo_ui::neo_chrome::NeoStatusIndicator`: deprecated since 0.2.0: use `neo_ui::chrome::StatusIndicator`
-- `neo_ui::neo_chrome::NeoTaskRowProps`: deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`, with a setter for each field
-- `neo_ui::neo_chrome::NeoTaskStatus`: deprecated since 0.2.0: use `neo_ui::chrome::TaskStatus`
-- `neo_ui::neo_chrome::NeoTitlebarCallbacks`: deprecated since 0.2.0: set the callbacks on the element: `Titlebar::on_back`, `on_toggle_dark(&RevealOrigin)`, `on_close`…
-- `neo_ui::neo_chrome::NeoTitlebarHistory`: deprecated since 0.2.0: use `neo_ui::chrome::TitlebarHistory`
-- `neo_ui::neo_chrome::NeoTitlebarProps`: deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`, with a setter for each field
-- `neo_ui::neo_chrome::SparklineProps`: deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`
-- `neo_ui::neo_chrome::build_neo_task_progress`: deprecated since 0.2.0: use `TaskStatus::progress(status, id, value)`
-- `neo_ui::neo_chrome::channel_pill`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::hero`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::hero::COMPACT_ENTITY_ICON_PX`: deprecated since 0.2.0: neo-ui's own: it leaves the API in 0.3
-- `neo_ui::neo_chrome::hover_progress`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_chrome::keeps_the_press`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_chrome::layout`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::metrics`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::normalize_sparkline_samples`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_chrome::render_channel_popover`: deprecated since 0.2.0: use the element `neo_ui::chrome::ChannelPopover::new(id, badge)`: `.accessibility_label(..).title(..).body(..)`
-- `neo_ui::neo_chrome::render_kpi_strip`: deprecated since 0.2.0: use the element `neo_ui::chrome::KpiStrip::new(items)`, of `Kpi`s
-- `neo_ui::neo_chrome::render_neo_entity_header`: deprecated since 0.2.0: `EntityHeader` is an element: give it to `child` as it is
-- `neo_ui::neo_chrome::render_neo_hero_banner`: deprecated since 0.2.0: `HeroBanner` is an element: give it to `child` as it is
-- `neo_ui::neo_chrome::render_neo_task_row`: deprecated since 0.2.0: use the element `neo_ui::chrome::TaskRow::new(id, status, title)`
-- `neo_ui::neo_chrome::render_neo_task_status_icon`: deprecated since 0.2.0: use the element `neo_ui::chrome::TaskStatusIcon::new(id, status)`
-- `neo_ui::neo_chrome::render_neo_titlebar`: deprecated since 0.2.0: use the element `neo_ui::chrome::Titlebar::new(app_name, icon)`: `.history(..).on_back(..).on_close(..)`
-- `neo_ui::neo_chrome::render_open_section_header`: deprecated since 0.2.0: use the element `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`
-- `neo_ui::neo_chrome::render_sparkline`: deprecated since 0.2.0: use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`
-- `neo_ui::neo_chrome::sparkline_points`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_chrome::titlebar`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::titlebar::NeoToggleDarkCallback`: deprecated since 0.2.0: `Titlebar::on_toggle_dark` takes `impl Fn(&RevealOrigin, &mut Window, &mut App)`
-- `neo_ui::neo_chrome::track_hover`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_settings`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::NEO_SETTINGS_SIDEBAR_WIDTH`: deprecated since 0.2.0: use `neo_ui::settings::SIDEBAR_WIDTH`
-- `neo_ui::neo_settings::NEO_SETTINGS_WIDE_REMS`: deprecated since 0.2.0: use `neo_ui::settings::WIDE_REMS`
-- `neo_ui::neo_settings::NEO_THEME_CUSTOM_ID`: deprecated since 0.2.0: use `neo_look::THEME_PRESET_CUSTOM`
-- `neo_ui::neo_settings::NeoAboutActionCallback`: deprecated since 0.2.0: `About`'s setters take `impl Fn(&mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoAboutActions`: deprecated since 0.2.0: set the slots and callbacks on the element: `About::updates_slot`, `on_open_logs`, `on_copied(&Copied)`…
-- `neo_ui::neo_settings::NeoAboutChannelStyle`: deprecated since 0.2.0: use `neo_ui::settings::ChannelStyle`
-- `neo_ui::neo_settings::NeoAboutCopyObserver`: deprecated since 0.2.0: use `About::on_copied(|copied: &Copied, window, cx| ..)`
-- `neo_ui::neo_settings::NeoAboutIcon`: deprecated since 0.2.0: use `neo_ui::settings::AboutIcon`
-- `neo_ui::neo_settings::NeoAboutLink`: deprecated since 0.2.0: use `neo_ui::settings::AboutLink::new(id, label, url)`
-- `neo_ui::neo_settings::NeoAboutProduct`: deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`, with a setter for each field
-- `neo_ui::neo_settings::NeoAboutSectionWrapper`: deprecated since 0.2.0: `About::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`
-- `neo_ui::neo_settings::NeoAccentSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_accent` takes `impl Fn(&Picked<Accent>, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoAppearanceActionCallback`: deprecated since 0.2.0: `Appearance`'s setters take `impl Fn(&mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoAppearanceCallbacks`: deprecated since 0.2.0: set the callbacks on the element: `Appearance::on_select_theme(&Picked<SharedString>)`, `on_select_mode(&Picked<Mode>)`…
-- `neo_ui::neo_settings::NeoAppearanceGroupWrapper`: deprecated since 0.2.0: `Appearance::wrap_section` takes `impl Fn(&'static str, Div, &App) -> Div`
-- `neo_ui::neo_settings::NeoAppearanceState`: deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`, with a setter for each field
-- `neo_ui::neo_settings::NeoAppearanceState::backdrop_strength_slider`: deprecated since 0.2.0: use NeoAppearanceCallbacks::on_backdrop_strength_change; the slider stands at `backdrop`'s strength
-- `neo_ui::neo_settings::NeoAppearanceState::backdrop_blur_slider`: deprecated since 0.2.0: use NeoAppearanceCallbacks::on_backdrop_blur_change; the slider stands at `backdrop_image_state`'s blur
-- `neo_ui::neo_settings::NeoBackdropKindCallback`: deprecated since 0.2.0: `Appearance::on_select_backdrop_kind` takes `impl Fn(&BackdropKind, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoClickCallback`: deprecated since 0.2.0: the settings elements' setters take `impl Fn(&mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoContact`: deprecated since 0.2.0: use `neo_ui::settings::Contact::new(id, label, value).copy_tip(..)`
-- `neo_ui::neo_settings::NeoLocaleSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_locale` takes `impl Fn(&SharedString, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoModeSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_mode` takes `impl Fn(&Picked<Mode>, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoMotionSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_motion` takes `impl Fn(&Motion, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoNavSelectCallback`: deprecated since 0.2.0: `Sidebar::on_select` takes `impl Fn(&SharedString, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoScaleSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_scale` takes `impl Fn(&Scale, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoSettingsHeader`: deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`, with a setter for each field
-- `neo_ui::neo_settings::NeoSettingsNavItem`: deprecated since 0.2.0: use `neo_ui::settings::NavItem::new(id, icon, label).active(..).dirty(..)`
-- `neo_ui::neo_settings::NeoSettingsSidebar`: deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`
-- `neo_ui::neo_settings::NeoThemePreset`: deprecated since 0.2.0: use `neo_look::ThemePreset`
-- `neo_ui::neo_settings::NeoThemeSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_theme` takes `impl Fn(&Picked<SharedString>, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoToggleCallback`: deprecated since 0.2.0: `Appearance::on_toggle_follow_system` takes `impl Fn(&bool, &mut Window, &mut App)`
-- `neo_ui::neo_settings::NeoToneSelectCallback`: deprecated since 0.2.0: `Appearance::on_select_tone` takes `impl Fn(&Picked<Tone>, &mut Window, &mut App)`
-- `neo_ui::neo_settings::about`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::active_neo_theme_preset_id`: deprecated since 0.2.0: use `neo_look::active_theme_preset_id`
-- `neo_ui::neo_settings::appearance`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::chrome`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::click_reveal_origin`: deprecated since 0.2.0: use `RevealOrigin::from_click(click)`
-- `neo_ui::neo_settings::fallback_os_summary`: deprecated since 0.2.0: use `neo_ui::settings::os_summary`
-- `neo_ui::neo_settings::find_neo_theme_preset`: deprecated since 0.2.0: use `neo_look::find_theme_preset(id).copied()`
-- `neo_ui::neo_settings::neo_available_backdrop_kinds`: deprecated since 0.2.0: use `neo_ui::settings::backdrop_kinds`
-- `neo_ui::neo_settings::neo_chrome_row`: deprecated since 0.2.0: use `neo_ui::settings::nav_row`
-- `neo_ui::neo_settings::neo_chrome_row_state`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_settings::neo_setting_named`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`
-- `neo_ui::neo_settings::neo_setting_row`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`
-- `neo_ui::neo_settings::neo_setting_stacked`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`
-- `neo_ui::neo_settings::neo_theme_grid_columns`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::neo_settings::neo_theme_preset_label`: deprecated since 0.2.0: use `neo_ui::settings::theme_label`
-- `neo_ui::neo_settings::neo_theme_presets`: deprecated since 0.2.0: use `neo_look::theme_presets().to_vec()`
-- `neo_ui::neo_settings::neo_theme_presets_slice`: deprecated since 0.2.0: use `neo_look::theme_presets`
-- `neo_ui::neo_settings::pointer_reveal_origin`: deprecated since 0.2.0: use `RevealOrigin::from_pointer(window)`
-- `neo_ui::neo_settings::render_neo_about`: deprecated since 0.2.0: use the element `neo_ui::settings::About::new(icon, name, version)`: `.website_url(..).on_copied(..)`
-- `neo_ui::neo_settings::render_neo_appearance`: deprecated since 0.2.0: use the element `neo_ui::settings::Appearance::new(look)`: `.follow_system(..).on_select_theme(..)`
-- `neo_ui::neo_settings::render_settings_header`: deprecated since 0.2.0: use the element `neo_ui::settings::Header::new(title)`: `.on_reload(..).on_restore_defaults(..)`
-- `neo_ui::neo_settings::render_settings_sidebar`: deprecated since 0.2.0: use the element `neo_ui::settings::Sidebar::new(&scroll)`: `.back(label, on_back).items(..).on_select(..)`
-- `neo_ui::neo_settings::render_theme_sketch_preview`: deprecated since 0.2.0: use the element `neo_ui::settings::ThemeSketch::new(&look)`
-- `neo_ui::neo_settings::settings_search_placeholder`: deprecated since 0.2.0: use `neo_ui::settings::search_placeholder`
-- `neo_ui::neo_settings::website_host`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::reveal_centre`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::reveal_clip_bounds`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
-- `neo_ui::select`: deprecated since 0.2.0: use neo_ui::Select::new(id, options)
-- `neo_ui::select_compact`: deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Compact)
-- `neo_ui::select_small`: deprecated since 0.2.0: use neo_ui::Select::new(id, options).size(SelectSize::Small)
-- `neo_ui::slider`: deprecated since 0.2.0: use neo_ui::Slider::new(id, value)
+**`DropdownMenu` and the kit's menus.** neo-ui's `Button` and `RibbonButton` no longer carry the kit's trait of the same name (`gpui_kit::component::menu::DropdownMenu`): their `.dropdown_menu(..)` is neo-ui's (`use neo_ui::prelude::*`, or `use neo_ui::DropdownMenu as _`), filled with neo-ui's `Menu` and `MenuItem` from `neo_ui::menu`, not the kit's `PopupMenu`. Move an app's menus over together with the buttons: a closure that still takes a `PopupMenu` no longer builds on a neo-ui button, and the kit's own buttons keep the kit's menus, so a window with both opens two kinds of menu. Drop the import of the kit's trait, and write `popup.menu(label, Box::new(action))` as `menu.item(MenuItem::new(label).on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx)))`; `separator`, `label`, `submenu`, `min_w`, `max_w`, `max_h`, `scrollable` and `check_side` keep their names. Import `Menu` and `MenuItem` by name: `gpui_kit::*` brings GPUI's application menu of the same names.
 
 ## neo-ui examples
 
@@ -15511,7 +13793,7 @@ v_flex()
 
 #### `spinner_sizes`: Sizes (page `spinner`)
 
-Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ```rust
 h_flex()
@@ -15786,7 +14068,7 @@ h_flex()
 
 #### `checkbox_all`: Select all (page `toggles`)
 
-When only some are ticked, the parent shows as indeterminate.
+When only some are checked, the parent shows as indeterminate.
 
 State: `chores: [bool; 3]`.
 
@@ -15823,7 +14105,7 @@ State: `chores: [bool; 3]`.
 
 #### `checkbox_basic`: Checkbox (page `toggles`)
 
-The label is part of the control; clicking it ticks the box.
+The label is part of the control; clicking it checks the box.
 
 State: `agree: bool`.
 
@@ -15866,9 +14148,9 @@ h_flex()
     )
 ```
 
-#### `colour_menu`: Colour menu (page `colour`)
+#### `colour_menu`: Color menu (page `colour`)
 
-What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
 
@@ -15937,9 +14219,9 @@ h_flex()
     )
 ```
 
-#### `colour_picker`: Colour picker (page `colour`)
+#### `colour_picker`: Color picker (page `colour`)
 
-The picker is a view of its own; it emits ColourPicked when the colour changes.
+The picker is a view of its own; it emits ColourPicked when the color changes.
 
 State: `picker: Entity<ColourPicker>`, `picked: Hex`.
 
@@ -15958,7 +14240,7 @@ h_flex()
 
 #### `colour_swatches`: Swatches (page `colour`)
 
-A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 State: `swatch: Option<Hex>`.
 
@@ -16005,7 +14287,7 @@ Segmented::new("view")
 
 #### `segmented_kinds`: Kinds (page `segmented`)
 
-Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+Small, separate buttons (the default, whose color fades over), joined, and disabled.
 
 State: `density: usize`.
 
@@ -16030,7 +14312,7 @@ State: `density: usize`.
 
 #### `segmented_marks`: With icons (page `segmented`)
 
-An icon in front of each label, for choices people recognise by sight.
+An icon in front of each label, for choices people recognize by sight.
 
 State: `align: usize`.
 
@@ -16247,12 +14529,13 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, radius_lg};
+use neo_look::{CAPTION, CONTROL, radius_lg};
 use neo_ui::settings::SettingRow;
 use neo_ui::split::Split;
-use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
+use neo_ui::{Button, Checkbox, CollapsibleSection, HoverRow, Input, RowSurface, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
 #### `collapse_section`: Collapsible section (page `containers`)
@@ -16340,6 +14623,49 @@ field_set("连接")
         fields()
             .child(field().label("地址").control(Input::new(&self.site)))
             .child(field().label("密码").control(Input::new(&self.password))),
+    )
+```
+
+#### `hover_rows`: Hover rows (page `containers`)
+
+An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+State: `recent: usize`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_px()
+    .children(
+        ["周报.knd", "预算.kns", "发布会.knp"]
+            .into_iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                let row = HoverRow::new(("recent-file", ix), window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(self.recent == ix)
+                    .focusable()
+                    .aria_label(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.recent = ix;
+                        cx.notify();
+                    }));
+                // When it was changed shows while the pointer is over the row.
+                let hover = row.hover_state();
+                row.h(CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(Icon::new(IconName::FileText).size_4())
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_size(CAPTION)
+                                .opacity(hover.progress)
+                                .child("昨天修改"),
+                        )
+                    })
+            }),
     )
 ```
 
@@ -16545,9 +14871,9 @@ use neo_look::{Motion, SLOW, radius_lg};
 use neo_ui::{Button, MotionDirection, MotionStage, RevealOrigin, Segmented, transition_color};
 ```
 
-#### `colour_transition`: Colour transition (page `motion`)
+#### `colour_transition`: Color transition (page `motion`)
 
-transition_color eases from the colour shown to the new one, also from and to transparent.
+transition_color eases from the color shown to the new one, also from and to transparent.
 
 State: `warm: bool`.
 
@@ -17564,7 +15890,7 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
 
 #### `ribbon_tabs`: Tabs, groups and folding (page `ribbon`)
 
-The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 State: `ribbon_in_table: bool`, `ribbon_tab: SharedString`, `ribbon_folded: bool`, `ribbon_said: SharedString`.
 
@@ -17825,7 +16151,7 @@ use neo_ui::RevealOrigin;
 use neo_ui::settings::{Appearance, Picked};
 ```
 
-#### `tokens_colours`: Colours (page `tokens`)
+#### `tokens_colours`: Colors (page `tokens`)
 
 Read them from the theme, never write them out; they change with the look.
 
@@ -18139,7 +16465,7 @@ v_flex()
 
 #### `question_ask`: Question (page `saving`)
 
-For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 State: `close_answer: Option<&'static str>`.
 

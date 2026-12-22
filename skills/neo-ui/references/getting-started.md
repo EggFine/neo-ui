@@ -1,6 +1,6 @@
 # Getting started
 
-A whole neo-ui app in one file: the kit initialised, the language and the
+A whole neo-ui app in one file: the kit initialized, the language and the
 look chosen, a window opened with a view that holds a neo-ui `Button`.
 
 ## Add the crates

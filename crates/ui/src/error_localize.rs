@@ -229,27 +229,212 @@ fn match_known_error_key(lower: &str, code_upper: &str) -> Option<&'static str> 
     None
 }
 
+/// What kind of failure a backend error message describes, as
+/// [`localize_backend_error_kind`] recognized it.
+///
+/// An app uses it to add its own next step after the localized text, such as
+/// "try another download source" after a network failure.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BackendErrorKind {
+    /// The request took too long.
+    Timeout,
+    /// The remote host refused the connection.
+    ConnectionRefused,
+    /// The connection broke before the request finished.
+    ConnectionReset,
+    /// The server's name could not be resolved.
+    Dns,
+    /// The secure connection (TLS/SSL) failed.
+    Tls,
+    /// The proxy could not be reached or refused the request.
+    Proxy,
+    /// The network or the server could not be reached at all.
+    NetworkUnreachable,
+    /// The server asked to slow down (HTTP 429).
+    RateLimited,
+    /// The sign-in expired or was not accepted (HTTP 401).
+    Unauthorized,
+    /// The server denied access (HTTP 403).
+    Forbidden,
+    /// The server has no such file or resource (HTTP 404).
+    HttpNotFound,
+    /// The server failed or is down for now (HTTP 500, 502, 503, 504).
+    ServerUnavailable,
+    /// Another program holds the file.
+    FileInUse,
+    /// The disk has no room left.
+    DiskFull,
+    /// The app may not read or write the file or folder.
+    PermissionDenied,
+    /// The file or folder does not exist.
+    FileNotFound,
+    /// A downloaded file or archive is incomplete or damaged.
+    CorruptArchive,
+    /// None of the above: the text is the message itself, cleaned of prefixes.
+    #[default]
+    Other,
+}
+
+impl BackendErrorKind {
+    const KNOWN: [Self; 17] = [
+        Self::Timeout,
+        Self::ConnectionRefused,
+        Self::ConnectionReset,
+        Self::Dns,
+        Self::Tls,
+        Self::Proxy,
+        Self::NetworkUnreachable,
+        Self::RateLimited,
+        Self::Unauthorized,
+        Self::Forbidden,
+        Self::HttpNotFound,
+        Self::ServerUnavailable,
+        Self::FileInUse,
+        Self::DiskFull,
+        Self::PermissionDenied,
+        Self::FileNotFound,
+        Self::CorruptArchive,
+    ];
+
+    /// The connection could not be made or broke: timeout, refused, reset,
+    /// DNS, TLS, proxy or unreachable network.
+    pub fn is_network(self) -> bool {
+        matches!(
+            self,
+            Self::Timeout
+                | Self::ConnectionRefused
+                | Self::ConnectionReset
+                | Self::Dns
+                | Self::Tls
+                | Self::Proxy
+                | Self::NetworkUnreachable
+        )
+    }
+
+    /// The server answered, with an error: rate limit, sign-in, access, not
+    /// found or a failure of its own.
+    pub fn is_server(self) -> bool {
+        matches!(
+            self,
+            Self::RateLimited
+                | Self::Unauthorized
+                | Self::Forbidden
+                | Self::HttpNotFound
+                | Self::ServerUnavailable
+        )
+    }
+
+    /// A file on this computer: in use, disk full, no permission, missing or
+    /// damaged.
+    pub fn is_file(self) -> bool {
+        matches!(
+            self,
+            Self::FileInUse
+                | Self::DiskFull
+                | Self::PermissionDenied
+                | Self::FileNotFound
+                | Self::CorruptArchive
+        )
+    }
+
+    fn key(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Timeout => "errors.timeout",
+            Self::ConnectionRefused => "errors.connection_refused",
+            Self::ConnectionReset => "errors.connection_reset",
+            Self::Dns => "errors.dns",
+            Self::Tls => "errors.tls",
+            Self::Proxy => "errors.proxy",
+            Self::NetworkUnreachable => "errors.network_unreachable",
+            Self::RateLimited => "errors.rate_limited",
+            Self::Unauthorized => "errors.unauthorized",
+            Self::Forbidden => "errors.forbidden",
+            Self::HttpNotFound => "errors.http_not_found",
+            Self::ServerUnavailable => "errors.server_unavailable",
+            Self::FileInUse => "errors.file_in_use",
+            Self::DiskFull => "errors.disk_full",
+            Self::PermissionDenied => "errors.permission_denied",
+            Self::FileNotFound => "errors.file_not_found",
+            Self::CorruptArchive => "errors.corrupt_archive",
+            Self::Other => return None,
+        })
+    }
+
+    fn of_key(key: &str) -> Self {
+        Self::KNOWN
+            .into_iter()
+            .find(|kind| kind.key() == Some(key))
+            .unwrap_or_default()
+    }
+}
+
+/// A backend error made fit to show: its [`BackendErrorKind`] and the text,
+/// from [`localize_backend_error_kind`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LocalizedError {
+    /// What kind of failure the message describes; [`BackendErrorKind::Other`]
+    /// when it is none neo-ui knows.
+    pub kind: BackendErrorKind,
+    /// The localized sentence for a known kind, else the message cleaned of
+    /// `[CODE]` and `IoError:`-style prefixes. Empty for an empty message.
+    pub text: SharedString,
+}
+
 /// Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates
 /// common raw OS / network / TLS / DNS / HTTP errors into natural localized text.
+///
+/// [`localize_backend_error_kind`] returns the kind of failure too, so that an
+/// app can add its own next step.
 pub fn localize_backend_error(raw: &str) -> SharedString {
+    localize_backend_error_kind(raw).text
+}
+
+/// Like [`localize_backend_error`], and also says what kind of failure the
+/// message describes, so that an app can add its own next step:
+///
+/// ```
+/// use neo_ui::{BackendErrorKind, localize_backend_error_kind};
+///
+/// let error = localize_backend_error_kind("dns error: failed to lookup address");
+/// assert_eq!(error.kind, BackendErrorKind::Dns);
+/// assert!(error.kind.is_network());
+/// let shown = format!("{} Or try another download source.", error.text);
+/// # let _ = shown;
+/// ```
+///
+/// The kind is found even when the locale has no text for it; the text then
+/// falls back to the cleaned message.
+pub fn localize_backend_error_kind(raw: &str) -> LocalizedError {
     let (code, cleaned) = strip_all_prefixes(raw);
     if cleaned.is_empty() {
-        return SharedString::default();
+        return LocalizedError::default();
     }
     let lower = cleaned.to_ascii_lowercase();
     let code_upper = code.unwrap_or_default().to_ascii_uppercase();
-    if let Some(key) = match_known_error_key(&lower, &code_upper) {
-        let translated = t!(key).into_owned();
-        if !translated.is_empty() && translated != key {
-            return SharedString::from(translated);
-        }
+    let Some(key) = match_known_error_key(&lower, &code_upper) else {
+        return LocalizedError {
+            kind: BackendErrorKind::Other,
+            text: SharedString::from(cleaned.to_string()),
+        };
+    };
+    let translated = t!(key).into_owned();
+    let text = if !translated.is_empty() && translated != key {
+        translated
+    } else {
+        cleaned.to_string()
+    };
+    LocalizedError {
+        kind: BackendErrorKind::of_key(key),
+        text: SharedString::from(text),
     }
-    SharedString::from(cleaned.to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::localize_backend_error;
+    use super::{
+        BackendErrorKind, LocalizedError, localize_backend_error, localize_backend_error_kind,
+    };
     use rust_i18n::t;
 
     #[::core::prelude::v1::test]
@@ -413,6 +598,78 @@ mod tests {
             localize_backend_error("Network is unreachable (os error 101)").as_ref(),
             "Unable to reach the server. Check your network connection and try again."
         );
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_kind_comes_with_the_same_text_the_plain_function_gives() {
+        use BackendErrorKind as K;
+        let locale = crate::test_locale("en");
+        let cases = [
+            (
+                "[IO_ERROR] Connection refused (os error 10061)",
+                K::ConnectionRefused,
+            ),
+            ("Network error: dns error: failed to lookup address", K::Dns),
+            ("proxy error: 407 Proxy Authentication Required", K::Proxy),
+            ("operation timed out", K::Timeout),
+            ("[HTTP_429] Too Many Requests", K::RateLimited),
+            (
+                "HTTP status server error (503 Service Unavailable)",
+                K::ServerUnavailable,
+            ),
+            (
+                "IO error: Permission denied (os error 5)",
+                K::PermissionDenied,
+            ),
+            ("SHA1 mismatch: expected 401deadbeef", K::CorruptArchive),
+            ("[FILE_MISSING] Missing settings.toml", K::Other),
+            ("文档名称已存在", K::Other),
+        ];
+        for loc in ["en", "zh-CN"] {
+            locale.set(loc);
+            for (raw, kind) in cases {
+                let error = localize_backend_error_kind(raw);
+                assert_eq!(error.kind, kind, "{loc}: {raw}");
+                assert_eq!(error.text, localize_backend_error(raw), "{loc}: {raw}");
+            }
+        }
+        let missing = localize_backend_error_kind("[FILE_MISSING] Missing settings.toml");
+        assert_eq!(missing.text.as_ref(), "Missing settings.toml");
+        assert_eq!(localize_backend_error_kind("  "), LocalizedError::default());
+        assert_eq!(localize_backend_error_kind("").kind, K::Other);
+    }
+
+    #[::core::prelude::v1::test]
+    fn an_already_localized_text_is_kept_and_never_taken_for_another_kind() {
+        let locale = crate::test_locale("en");
+        for loc in ["en", "zh-CN"] {
+            locale.set(loc);
+            for kind in BackendErrorKind::KNOWN {
+                let text = t!(kind.key().unwrap()).into_owned();
+                let again = localize_backend_error_kind(&text);
+                assert_eq!(again.text.as_ref(), text, "{loc}: {kind:?}");
+                let same = again.kind == kind || again.kind == BackendErrorKind::Other;
+                assert!(same, "{loc}: {text} read as {:?}", again.kind);
+            }
+        }
+    }
+
+    #[::core::prelude::v1::test]
+    fn every_known_kind_has_a_text_and_one_group() {
+        let _locale = crate::test_locale("en");
+        for kind in BackendErrorKind::KNOWN {
+            let key = kind.key().expect("a known kind has a text");
+            assert_eq!(BackendErrorKind::of_key(key), kind);
+            assert_ne!(t!(key), key, "{kind:?}");
+            let groups = [kind.is_network(), kind.is_server(), kind.is_file()];
+            let in_groups = groups.iter().filter(|in_group| **in_group).count();
+            assert_eq!(in_groups, 1, "{kind:?}");
+        }
+        let other = BackendErrorKind::Other;
+        assert_eq!(other.key(), None);
+        assert!(!other.is_network() && !other.is_server() && !other.is_file());
+        assert_eq!(BackendErrorKind::of_key("errors.no_such_text"), other);
+        assert!(BackendErrorKind::Proxy.is_network());
     }
 
     #[::core::prelude::v1::test]

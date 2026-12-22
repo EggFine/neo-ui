@@ -67,10 +67,10 @@ a11y:
     en: Clear search
     zh-CN: 清除搜索
   colour_hex:
-    en: Colour (hex)
+    en: Color (hex)
     zh-CN: 颜色值（十六进制）
   quick_colours:
-    en: Quick colours
+    en: Quick colors
     zh-CN: 常用颜色
 
 errors:
@@ -150,10 +150,10 @@ neo_chrome:
       en: Switch to dark mode
       zh-CN: 切换到深色模式
     minimize:
-      en: Minimise
+      en: Minimize
       zh-CN: 最小化
     maximize:
-      en: Maximise
+      en: Maximize
       zh-CN: 最大化
     restore:
       en: Restore
@@ -249,28 +249,28 @@ colour:
     en: Opacity (%)
     zh-CN: 不透明度（%）
   swatches:
-    en: Colours
+    en: Colors
     zh-CN: 颜色
   menu:
-    en: Colours
+    en: Colors
     zh-CN: 颜色
   automatic:
     en: Automatic
     zh-CN: 自动
   none:
-    en: No colour
+    en: No color
     zh-CN: 无颜色
   more:
-    en: More colours…
+    en: More colors…
     zh-CN: 更多颜色…
   theme:
-    en: Theme colours
+    en: Theme colors
     zh-CN: 主题颜色
   standard:
-    en: Standard colours
+    en: Standard colors
     zh-CN: 标准色
   recent:
-    en: Recent colours
+    en: Recent colors
     zh-CN: 最近使用的颜色
   apply:
     en: OK

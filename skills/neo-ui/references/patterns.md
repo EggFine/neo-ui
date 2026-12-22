@@ -169,13 +169,82 @@ impl RenderOnce for Disclosure {
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+## Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colors) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// A list of the app's own: each row's fill eases in under the pointer, the
+/// file that is open keeps it, Tab reaches every row and Enter opens one.
+pub struct RecentFiles {
+    files: Vec<SharedString>,
+    open: usize,
+}
+
+impl Render for RecentFiles {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let quiet = cx.theme().muted_foreground;
+        let rows: Vec<_> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                // Its hover is kept under its id, so build the id from the
+                // row's own key.
+                let id = (ElementId::from("recent"), name.clone());
+                let row = HoverRow::new(id, window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(ix == self.open)
+                    .focusable()
+                    .aria_label(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open = ix;
+                        cx.notify();
+                    }));
+                // What the row shows only under the pointer.
+                let hover = row.hover_state();
+                row.h(neo_look::CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_color(quiet)
+                                .opacity(hover.progress)
+                                .child("Open"),
+                        )
+                    })
+            })
+            .collect();
+        v_flex().w_full().gap_px().children(rows)
+    }
+}
+```
+
 ## Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 ```rust
 use gpui_kit::*;
@@ -195,6 +264,22 @@ pub fn file_button() -> impl IntoElement {
                 .separator()
                 .item(MenuItem::new("Delete").icon(IconName::Trash).danger())
         })
+}
+
+/// A menu said from the app's state: its recent files, a line when there are
+/// none, and a command only a shared document has.
+pub fn recent_button(recent: Vec<SharedString>, link: Option<SharedString>) -> impl IntoElement {
+    Button::new("recent").label("Recent").caret().dropdown_menu(
+        move |menu: Menu, _: &mut Window, _: &mut App| {
+            menu.items(recent.iter().cloned().map(MenuItem::new))
+                .when(recent.is_empty(), |menu| {
+                    menu.item(MenuItem::new("No recent files").disabled(true))
+                })
+                .when_some(link.clone(), |menu, link| {
+                    menu.separator().item(MenuItem::new("Copy link").hint(link))
+                })
+        },
+    )
 }
 
 /// An icon alone says nothing to a screen reader: give it a name.
@@ -262,7 +347,7 @@ A model's text is not to be trusted, so by itself it does nothing: a link
 does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
 below), an image is never loaded and shows as its alternative text, and raw
 HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
-in a list of earlier ones. Code is coloured by its language when neo-ui's
+in a list of earlier ones. Code is colored by its language when neo-ui's
 `syntax-highlight` feature is on (`neo-ui = { .., features =
 ["syntax-highlight"] }`); it is off by default, as it makes a binary a few
 MB larger.
@@ -313,7 +398,7 @@ impl Render for Reply {
 `neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
 by its `ChatRole`: the person's words (`User`) in a bubble on the right,
 tinted with the accent; the AI's reply (`Assistant`) across the column, with
-no bubble; a note about the conversation (`System`) small and centred; a
+no bubble; a note about the conversation (`System`) small and centered; a
 reply that did not come (`Error`) in a red panel with Retry. It shows
 `.text(..)` for plain words, `.markdown(..)` for a finished reply,
 `.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
@@ -766,8 +851,8 @@ impl Render for SlidesWindow {
 
 Controls take their heights, corners, type sizes and durations from
 `neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
-their colours from the theme (`cx.theme().border`, `.foreground`,
-`.muted_foreground`, `.primary`) or neo-look's colour functions
+their colors from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's color functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
 interface; a window draws it the next time it draws, so call `cx.notify()`

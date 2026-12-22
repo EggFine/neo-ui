@@ -21,6 +21,22 @@ pub fn file_button() -> impl IntoElement {
         })
 }
 
+/// A menu said from the app's state: its recent files, a line when there are
+/// none, and a command only a shared document has.
+pub fn recent_button(recent: Vec<SharedString>, link: Option<SharedString>) -> impl IntoElement {
+    Button::new("recent").label("Recent").caret().dropdown_menu(
+        move |menu: Menu, _: &mut Window, _: &mut App| {
+            menu.items(recent.iter().cloned().map(MenuItem::new))
+                .when(recent.is_empty(), |menu| {
+                    menu.item(MenuItem::new("No recent files").disabled(true))
+                })
+                .when_some(link.clone(), |menu, link| {
+                    menu.separator().item(MenuItem::new("Copy link").hint(link))
+                })
+        },
+    )
+}
+
 /// An icon alone says nothing to a screen reader: give it a name.
 pub fn settings_button() -> Button {
     Button::new("settings")

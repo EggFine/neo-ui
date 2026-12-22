@@ -295,7 +295,7 @@ async fn the_plane_and_the_strips_move_from_the_keys_and_say_so(cx: &mut TestApp
     .expect("window is open");
     press("end", window, cx);
     cx.update_window(window, |_, window, _| {
-        let written = window.find_by_label("Colour (hex)");
+        let written = window.find_by_label("Color (hex)");
         assert_eq!(
             written.value().map(str::len),
             Some(6),
@@ -349,7 +349,7 @@ async fn eight_digits_typed_set_the_colour_and_how_opaque(cx: &mut TestAppContex
     let _locale = crate::test_locale("en");
     let (window, harness) = open(cx).await;
     tab_to(window, cx, |window| {
-        window.find_by_label("Colour (hex)").focused() == Some(true)
+        window.find_by_label("Color (hex)").focused() == Some(true)
     });
     press("ctrl-a", window, cx);
     cx.update_window(window, |_, window, cx| window.input("#ff000040", cx))
@@ -362,7 +362,7 @@ async fn eight_digits_typed_set_the_colour_and_how_opaque(cx: &mut TestAppContex
     });
     cx.update_window(window, |_, window, _| {
         assert_eq!(
-            window.find_by_label("Colour (hex)").value(),
+            window.find_by_label("Color (hex)").value(),
             Some("FF000040")
         );
         assert_eq!(window.find_by_label("Opacity (%)").value(), Some("25"));
@@ -376,7 +376,7 @@ async fn eight_digits_typed_set_the_colour_and_how_opaque(cx: &mut TestAppContex
         .expect("window is open");
     settle(window, cx);
     cx.update_window(window, |_, window, _| {
-        assert_eq!(window.find_by_label("Colour (hex)").value(), Some("FF0000"));
+        assert_eq!(window.find_by_label("Color (hex)").value(), Some("FF0000"));
     })
     .expect("window is open");
     assert_eq!(
@@ -392,7 +392,7 @@ async fn the_swatches_are_one_stop_moved_in_two_directions(cx: &mut TestAppConte
     cx.update_window(window, |_, window, _| {
         let grid = window.find("grid");
         assert_eq!(grid.role(), Some(Role::RadioGroup));
-        assert_eq!(grid.label(), Some("Colours"));
+        assert_eq!(grid.label(), Some("Colors"));
         let seventh = window.find(swatch("grid", 7));
         assert_eq!(seventh.role(), Some(Role::RadioButton));
         assert_eq!(seventh.selected(), Some(true));

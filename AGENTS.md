@@ -45,7 +45,7 @@ an existing file keep the diff to the items you touched. Do not run
   (NeoCraft, NeoMC). The guardrails' `ui-layer` and `product-name` checks
   enforce it; an app passes its own names, links and catalogs in.
 - **Values from neo-look.** Heights, radii, type sizes, durations and
-  colours come from `neo_look` and the theme, never as literals.
+  colors come from `neo_look` and the theme, never as literals.
 - **No `unwrap()` or `panic!` in production code** (tests may). No `unsafe`
   in `neo-runtime`, `neo-media`, the gallery or `neo-ui-mcp`, which
   `#![forbid(unsafe_code)]`; platform code that needs it lives in
@@ -57,7 +57,7 @@ an existing file keep the diff to the items you touched. Do not run
   that used it changes. Deprecate before removing (`#[deprecated(since,
   note)]`); deprecated items go in the next minor release.
 - **A production file stays under 1,800 lines** (a warning past 1,200).
-- **Every new source file** starts with the licence header:
+- **Every new source file** starts with the license header:
 
   ```text
   // SPDX-License-Identifier: GPL-3.0-only

@@ -3,14 +3,14 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! The Appearance page's tests: its catalog and sizes, the keyboard, the
-//! backdrop's sliders, and the 0.1 names it keeps for a release.
+//! backdrop's sliders.
 
 mod unit {
     use gpui_kit::px;
     use neo_look::{Accent, BackdropKind, Look, Mode, Motion, Scale, Tone, sketch};
 
     use super::super::cards::{builtin_preset_sketches, cached_sketch_for_look};
-    use super::super::{Appearance, ThemeSketch, backdrop_kinds, theme_grid_columns, theme_label};
+    use super::super::{ThemeSketch, backdrop_kinds, theme_grid_columns, theme_label};
 
     #[::core::prelude::v1::test]
     fn the_theme_presets_expose_all_eight_cards_with_valid_i18n_and_matching() {
@@ -134,69 +134,6 @@ mod unit {
         let drawn = ThemeSketch::new(&look);
         assert_eq!(drawn.sketch, sketch(&look));
         assert_eq!(drawn.roundness, look.roundness());
-        #[allow(deprecated)]
-        let _old = super::super::compat::render_theme_sketch_preview(&look);
-    }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_state_and_callbacks_carry_over_to_the_element() {
-        use super::super::compat::{NeoAppearanceCallbacks, NeoAppearanceState};
-
-        let state = NeoAppearanceState::new(Look::default())
-            .follow_system(true)
-            .locale("en")
-            .active_theme_id("graphite")
-            .backdrop(BackdropKind::Mica, 70)
-            .backdrop_image_state(true, true, 12)
-            .os_capabilities(true, false)
-            .supports_picture_backdrop(true)
-            .content_width(px(640.))
-            .extra_slot(gpui_kit::div());
-        let callbacks = NeoAppearanceCallbacks::new()
-            .on_select_theme(|_, _, _, _| {})
-            .on_select_locale(|_, _, _| {})
-            .wrap_group(|_, content, _| content);
-        let page = Appearance::from_parts(state, callbacks);
-        assert!(page.follow_system);
-        assert_eq!(page.locale.as_ref(), "en");
-        assert_eq!(page.active_theme_id.as_deref(), Some("graphite"));
-        assert_eq!(page.backdrop_kind, BackdropKind::Mica);
-        assert_eq!(page.backdrop_strength, 70);
-        assert!(page.backdrop_has_image && page.backdrop_image_broken);
-        assert_eq!(page.backdrop_blur, 12);
-        assert!(page.mica_supported && !page.win11_22h2_supported);
-        assert!(page.supports_picture_backdrop);
-        assert_eq!(page.content_width, Some(px(640.)));
-        assert_eq!(page.extra_slots.len(), 1);
-        assert!(page.on_select_theme.is_some() && page.on_select_locale.is_some());
-        assert!(page.on_select_mode.is_none() && page.wrap_section.is_some());
-        assert!(page.kit_strength_slider.is_none());
-    }
-
-    #[::core::prelude::v1::test]
-    #[allow(deprecated)]
-    fn the_0_1_catalog_names_forward_to_neo_look() {
-        use super::super::compat::*;
-
-        let _locale = crate::test_locale("en");
-        assert_eq!(neo_theme_presets(), neo_look::theme_presets());
-        assert_eq!(neo_theme_presets_slice(), neo_look::theme_presets());
-        assert_eq!(NEO_THEME_CUSTOM_ID, neo_look::THEME_PRESET_CUSTOM);
-        assert_eq!(NEO_SETTINGS_WIDE_REMS, super::super::WIDE_REMS);
-        let first: NeoThemePreset = neo_look::theme_presets()[0];
-        assert_eq!(find_neo_theme_preset(first.id), Some(first));
-        assert_eq!(neo_theme_preset_label(&first), theme_label(&first));
-        let look = Look::default();
-        assert_eq!(
-            active_neo_theme_preset_id(&look),
-            neo_look::active_theme_preset_id(&look)
-        );
-        assert_eq!(
-            neo_available_backdrop_kinds(true, true, true),
-            backdrop_kinds(true, true, true)
-        );
-        assert_eq!(neo_theme_grid_columns(px(512.), px(16.)), 3);
     }
 }
 
@@ -242,16 +179,10 @@ mod reveal {
         visual.simulate_mouse_move(spot, None, Modifiers::default());
         visual.update(|window, _| {
             assert_eq!(RevealOrigin::from_pointer(window), RevealOrigin::From(spot));
-            #[allow(deprecated)]
-            let old = super::super::compat::pointer_reveal_origin(window);
-            assert_eq!(old, Some(spot));
         });
         visual.simulate_keystrokes("tab");
         visual.update(|window, _| {
             assert_eq!(RevealOrigin::from_pointer(window), RevealOrigin::FromCorner);
-            #[allow(deprecated)]
-            let old = super::super::compat::pointer_reveal_origin(window);
-            assert_eq!(old, None);
         });
     }
 }
@@ -269,18 +200,13 @@ mod keys {
 
     use super::super::{Appearance, Picked};
 
-    /// The Appearance page, and what its choices were asked to do; drawn by
-    /// the 0.1 `render_neo_appearance` when `old`.
+    /// The Appearance page, and what its choices were asked to do.
     struct Page {
         chose: Rc<RefCell<Vec<String>>>,
-        old: bool,
     }
 
     impl Render for Page {
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            if self.old {
-                return div().w_full().child(self.old_page(window, cx));
-            }
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let (theme, accent, tone) =
                 (self.chose.clone(), self.chose.clone(), self.chose.clone());
             let page = Appearance::new(Look::default().with_motion(Motion::Off))
@@ -303,42 +229,7 @@ mod keys {
         }
     }
 
-    impl Page {
-        #[allow(deprecated)]
-        fn old_page(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Div {
-            use super::super::compat::{
-                NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance,
-            };
-
-            let (theme, accent, tone) =
-                (self.chose.clone(), self.chose.clone(), self.chose.clone());
-            let callbacks = NeoAppearanceCallbacks::new()
-                .on_select_theme(move |id, origin, _, _| {
-                    theme.borrow_mut().push(format!("theme {id} {origin:?}"))
-                })
-                .on_select_accent(move |accent_chosen, origin, _, _| {
-                    accent
-                        .borrow_mut()
-                        .push(format!("accent {accent_chosen:?} {origin:?}"))
-                })
-                .on_select_tone(move |tone_chosen, origin, _, _| {
-                    tone.borrow_mut()
-                        .push(format!("tone {tone_chosen:?} {origin:?}"))
-                });
-            let state = NeoAppearanceState::new(Look::default().with_motion(Motion::Off))
-                .content_width(px(900.));
-            render_neo_appearance(state, callbacks, window, cx)
-        }
-    }
-
     async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
-        open_page(false, cx).await
-    }
-
-    async fn open_page(
-        old: bool,
-        cx: &mut TestAppContext,
-    ) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -356,7 +247,7 @@ mod keys {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| cx.new(|_| Page { chose: log, old }),
+                    move |_, cx| cx.new(|_| Page { chose: log }),
                 )
             })
             .await
@@ -475,60 +366,30 @@ mod keys {
             ["accent Custom FromCorner", "tone Custom FromCorner"]
         );
     }
-
-    /// The 0.1 page is the element, its callbacks handed the 0.1 payloads.
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_element_and_forwards_its_choices(cx: &mut TestAppContext) {
-        let _locale = crate::test_locale("en");
-        let (window, chose) = open_page(true, cx).await;
-        let chosen = neo_look::active_theme_preset_id(&Look::default());
-        press("tab", window, cx);
-        assert!(focused(&format!("neo-theme-{chosen}"), window, cx));
-        press("enter", window, cx);
-        tab_to("neo-own-accent-choice", window, cx);
-        press("space", window, cx);
-        tab_to("neo-own-tone-choice", window, cx);
-        press("enter", window, cx);
-        assert_eq!(
-            *chose.borrow(),
-            [
-                format!("theme {chosen} None"),
-                "accent Custom None".to_owned(),
-                "tone Custom None".to_owned()
-            ]
-        );
-    }
 }
 
 mod backdrop {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use gpui_kit::component::slider::SliderState;
     use gpui_kit::test::{TestQueryExt, TestWindowExt};
     use gpui_kit::{
-        AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render,
-        Role, Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role,
+        Styled, TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
     };
     use neo_look::{BackdropKind, Look, Motion};
 
     use super::super::Appearance;
 
-    /// The Appearance page with a picture behind it, its sliders given as
-    /// callbacks or, deprecated, as the kit's slider states.
+    /// The Appearance page with a picture behind it, its sliders told by
+    /// callbacks.
     struct Page {
         moved: Rc<RefCell<Vec<String>>>,
-        kit: Option<(Entity<SliderState>, Entity<SliderState>)>,
     }
 
     impl Render for Page {
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let look = Look::default().with_motion(Motion::Off);
-            if let Some((strength, blur)) = &self.kit {
-                return div()
-                    .w_full()
-                    .child(old_page(look, strength, blur, window, cx));
-            }
             let (strength, blur) = (self.moved.clone(), self.moved.clone());
             let page = Appearance::new(look)
                 .supports_picture_backdrop(true)
@@ -545,34 +406,7 @@ mod backdrop {
         }
     }
 
-    /// The 0.1 page over the kit's slider states, drawn by
-    /// `render_neo_appearance`.
-    #[allow(deprecated)]
-    fn old_page(
-        look: Look,
-        strength: &Entity<SliderState>,
-        blur: &Entity<SliderState>,
-        window: &mut Window,
-        cx: &mut Context<Page>,
-    ) -> gpui_kit::Div {
-        use super::super::compat::{
-            NeoAppearanceCallbacks, NeoAppearanceState, render_neo_appearance,
-        };
-
-        let state = NeoAppearanceState::new(look)
-            .supports_picture_backdrop(true)
-            .backdrop(BackdropKind::Image, 60)
-            .backdrop_image_state(true, false, 8)
-            .content_width(px(900.))
-            .backdrop_strength_slider(strength)
-            .backdrop_blur_slider(blur);
-        render_neo_appearance(state, NeoAppearanceCallbacks::new(), window, cx)
-    }
-
-    async fn open(
-        kit: bool,
-        cx: &mut TestAppContext,
-    ) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
+    async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Rc<RefCell<Vec<String>>>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -590,15 +424,7 @@ mod backdrop {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| {
-                        let kit = kit.then(|| {
-                            (
-                                cx.new(|_| SliderState::new().min(10.).max(80.).default_value(30.)),
-                                cx.new(|_| SliderState::new().min(0.).max(32.).default_value(4.)),
-                            )
-                        });
-                        cx.new(|_| Page { moved: log, kit })
-                    },
+                    move |_, cx| cx.new(|_| Page { moved: log }),
                 )
             })
             .await
@@ -648,25 +474,12 @@ mod backdrop {
         let _locale = crate::test_locale("zh-CN");
         let strength = neo_i18n::text("common.appearance.backdrop.strength");
         let blur = neo_i18n::text("common.appearance.backdrop.blur");
-        let (window, moved) = open(false, cx).await;
+        let (window, moved) = open(cx).await;
         assert_eq!(standing(&strength, window, cx), Some(60.));
         assert_eq!(standing(&blur, window, cx), Some(8.));
         press_on(&strength, "right", window, cx);
         press_on(&blur, "left", window, cx);
         assert_eq!(*moved.borrow(), ["strength 61", "blur 7"]);
-    }
-
-    /// The deprecated setters still draw the kit's slider over the app's own
-    /// states, through the 0.1 page.
-    #[gpui_kit::test]
-    async fn the_deprecated_slider_states_still_draw(cx: &mut TestAppContext) {
-        let _locale = crate::test_locale("zh-CN");
-        let strength = neo_i18n::text("common.appearance.backdrop.strength");
-        let blur = neo_i18n::text("common.appearance.backdrop.blur");
-        let (window, moved) = open(true, cx).await;
-        assert_eq!(standing(&strength, window, cx), Some(30.));
-        assert_eq!(standing(&blur, window, cx), Some(4.));
-        assert!(moved.borrow().is_empty());
     }
 }
 

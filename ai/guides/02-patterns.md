@@ -48,13 +48,32 @@ it (`cx.notify()` on the state) draws the view again.
 `#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
 element builder; give it builder methods that take and give back `self`.
 
+## Rows of your own
+
+A list the app draws itself (a sidebar or rail, a tree, a list of files, a
+command palette, a column of cards) is made of `HoverRow`s: a flexible row
+whose fill eases in under the pointer, keeps the selected fill, and wears
+the one focus ring while the keyboard has it, Enter and Space pressing it.
+Give it its height, padding and children, and a `RowSurface`: `Sidebar`
+(the default, the settings sidebar's colors) or `Page`. While it is built,
+`row.hover_state()` says whether the pointer is over it and how far its
+fill has come, for a button or a line that shows only then. One with
+`on_click` is a button to a screen reader unless `role` says otherwise:
+`Role::Tab` for the sections of a sidebar, `Role::TreeItem` in a tree.
+
+<!-- snippet: rows.rs -->
+
 ## Menus and popovers
 
 `Button` (and anything `Styled + Selectable + InteractiveElement`) gets
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 <!-- snippet: menus.rs -->
 
@@ -83,7 +102,7 @@ A model's text is not to be trusted, so by itself it does nothing: a link
 does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
 below), an image is never loaded and shows as its alternative text, and raw
 HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
-in a list of earlier ones. Code is coloured by its language when neo-ui's
+in a list of earlier ones. Code is colored by its language when neo-ui's
 `syntax-highlight` feature is on (`neo-ui = { .., features =
 ["syntax-highlight"] }`); it is off by default, as it makes a binary a few
 MB larger.
@@ -95,7 +114,7 @@ MB larger.
 `neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
 by its `ChatRole`: the person's words (`User`) in a bubble on the right,
 tinted with the accent; the AI's reply (`Assistant`) across the column, with
-no bubble; a note about the conversation (`System`) small and centred; a
+no bubble; a note about the conversation (`System`) small and centered; a
 reply that did not come (`Error`) in a red panel with Retry. It shows
 `.text(..)` for plain words, `.markdown(..)` for a finished reply,
 `.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
@@ -229,8 +248,8 @@ with `set_size`, `set_sizes` and `set_collapsed`, which tell nobody.
 
 Controls take their heights, corners, type sizes and durations from
 `neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
-their colours from the theme (`cx.theme().border`, `.foreground`,
-`.muted_foreground`, `.primary`) or neo-look's colour functions
+their colors from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's color functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
 interface; a window draws it the next time it draws, so call `cx.notify()`

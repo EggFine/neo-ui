@@ -61,9 +61,10 @@ impl SettingRow {
         self
     }
 
-    /// The line under its name, if there is one.
-    pub(crate) fn note_opt(mut self, note: Option<SharedString>) -> Self {
-        self.note = note;
+    /// The line under its name, if there is one: a setting whose note comes
+    /// and goes keeps one chain. `None` takes away a note given before.
+    pub fn note_opt(mut self, note: Option<impl Into<SharedString>>) -> Self {
+        self.note = note.map(Into::into);
         self
     }
 
@@ -86,9 +87,7 @@ impl SettingRow {
         self
     }
 
-    /// The row itself, as a [`Div`]: what the deprecated
-    /// `neo_setting_named`, `neo_setting_row` and `neo_setting_stacked`
-    /// returned.
+    /// The row itself, as a [`Div`].
     pub(crate) fn into_div(self, cx: &App) -> Div {
         let quiet = cx.theme().muted_foreground;
         let said = v_flex()
@@ -142,55 +141,6 @@ impl RenderOnce for SettingRow {
     }
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_settings` re-exports them.
-
-/// Setting title and optional explanatory line underneath.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::SettingRow::new(label).note(..)`"
-)]
-pub fn neo_setting_named(label: SharedString, note: Option<SharedString>, cx: &App) -> Div {
-    SettingRow::new(label).note_opt(note).into_div(cx)
-}
-
-/// Responsive one-line setting row: label on the left aligned with the control
-/// on the right when `wide` is `true`, stacked vertically on narrow layouts.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`"
-)]
-pub fn neo_setting_row(
-    label: SharedString,
-    note: Option<SharedString>,
-    control: impl IntoElement,
-    wide: bool,
-    cx: &App,
-) -> Div {
-    SettingRow::new(label)
-        .note_opt(note)
-        .control(control)
-        .wide(wide)
-        .into_div(cx)
-}
-
-/// Setting whose choices always stack cleanly underneath its title.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`"
-)]
-pub fn neo_setting_stacked(
-    label: SharedString,
-    note: Option<SharedString>,
-    control: impl IntoElement,
-    cx: &App,
-) -> Div {
-    SettingRow::new(label)
-        .note_opt(note)
-        .control(control)
-        .stacked()
-        .into_div(cx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Layout, SettingRow};
@@ -219,6 +169,16 @@ mod tests {
                 .is_some()
         );
     }
+
+    #[::core::prelude::v1::test]
+    fn an_optional_note_is_given_or_taken_away() {
+        let shown = SettingRow::new("Proxy").note_opt(Some("Used for downloads"));
+        assert_eq!(shown.note.as_deref(), Some("Used for downloads"));
+        let none: Option<&str> = None;
+        assert_eq!(shown.note_opt(none).note, None);
+        let owned = SettingRow::new("Proxy").note_opt(Some(gpui_kit::SharedString::from("On")));
+        assert_eq!(owned.note.as_deref(), Some("On"));
+    }
 }
 
 // Kept apart from `tests`, which would otherwise see GPUI's `test` attribute
@@ -240,14 +200,11 @@ mod shown {
         div().id(id).test_support().w(px(120.)).h(px(24.))
     }
 
-    /// The rows each way, and the same rows drawn by the 0.1 functions.
+    /// The rows each way.
     struct Page;
 
     impl Render for Page {
-        #[allow(deprecated)]
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use super::{neo_setting_row, neo_setting_stacked};
-
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
                 .w(px(600.))
                 .flex()
@@ -264,19 +221,6 @@ mod shown {
                         .control(control("stacked"))
                         .stacked(),
                 )
-                .child(neo_setting_row(
-                    "Old wide".into(),
-                    None,
-                    control("old-wide"),
-                    true,
-                    cx,
-                ))
-                .child(neo_setting_stacked(
-                    "Old stacked".into(),
-                    None,
-                    control("old-stacked"),
-                    cx,
-                ))
         }
     }
 
@@ -312,16 +256,11 @@ mod shown {
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             let left = |id: &'static str| window.find(id).bounds().left();
-            let width = |id: &'static str| window.find(id).bounds().size.width;
             // At the right of the 600px page, its 120px.
             assert_eq!(left("wide"), px(480.));
-            assert_eq!(left("old-wide"), px(480.));
             // Under its name, at the left.
             assert_eq!(left("narrow"), px(0.));
             assert_eq!(left("stacked"), px(0.));
-            assert_eq!(left("old-stacked"), px(0.));
-            // Stacked, it is stretched across the row, as the 0.1 one was.
-            assert_eq!(width("stacked"), width("old-stacked"));
         })
         .expect("window is open");
     }

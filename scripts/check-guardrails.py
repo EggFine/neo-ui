@@ -46,11 +46,12 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      type that neo-ui re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`,
      such as `neo_ui::input::InputState`) is part of neo-ui's API and may be named, except the
      components and handles neo-ui wraps (`KIT_NEVER_REEXPORTED`), which may not be re-exported
-     either. `KIT_API_ALLOWED` lists the deprecated shims that still name one until they go in
-     0.3; each must be `#[deprecated]`.
+     either. `KIT_API_ALLOWED` lists the deprecated shims that may still name one until they
+     go (none since 0.3); each must be `#[deprecated]`.
  14. English UI text (`--strict-en-style`): the `en` strings of `crates/*/locales/*.yml` use
-     British spelling, as neo-ui's API does (`ColourPicker`, `colour`): no `color`, `behavior`,
-     `gray`, `center`, `favorite` or `-ize` forms (`EN_AMERICAN_SPELLINGS`); and a label (a
+     American spelling: no `colour`, `behaviour`, `grey`, `centre`, `favourite`, `cancelled`,
+     `licence` or `-ise` forms (`EN_BRITISH_SPELLINGS`); a code name in the text, such as
+     `ColourPicked` or `theme_colour`, keeps its spelling, as the API's names do; and a label (a
      short string that is not a sentence) is in sentence case: no word after the first is
      capitalised unless it is a name, a key or a product (`EN_LABEL_CAPITALS`), or the whole
      string is a name (`EN_NAMES`, such as a theme's).
@@ -218,22 +219,21 @@ KIT_NEVER_REEXPORTED = (
 )
 RUST_IDENT_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*")
 # Deprecated shims that still name a kit type, by file and item (a struct or trait for what its
-# fields or items name): they go in 0.3, with the kit types they name. Each one must be
-# `#[deprecated]`; add none that is not.
-KIT_API_ALLOWED = {
-    "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
-    "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/settings/appearance/compat.rs": (
-        "backdrop_strength_slider", "backdrop_blur_slider", "NeoAppearanceState",
-    ),
-}
+# fields or items name), until they go with the kit types they name. Each one must be
+# `#[deprecated]`; add none that is not. The last ones (the kit's select and slider over the
+# app's own states) went in 0.3.
+KIT_API_ALLOWED: dict[str, tuple[str, ...]] = {}
 
-# American spellings the English UI text does not use (`--strict-en-style`): neo-ui writes British
-# English, as its API does (`ColourPicker`, `colour`).
-EN_AMERICAN_SPELLINGS = re.compile(
-    r"\b(?:color\w*|behavior\w*|gray(?:s|ed|ish)?|center(?:s|ed|ing)?|favorite\w*|cancel(?:ed|ing)"
-    r"|(?:minimiz|maximiz|customiz|organiz|initializ|recogniz|optimiz|normaliz|synchroniz|prioritiz"
-    r"|summariz|visualiz|analyz|realiz|apologiz)\w*)\b",
+# British spellings the English UI text does not use (`--strict-en-style`): neo-ui's English text is
+# American ("Accent color"), though its API keeps the names it was built with (`ColourPicker`,
+# `colour`), which a text may quote (`en_british_spellings` skips a code name).
+EN_BRITISH_SPELLINGS = re.compile(
+    r"\b(?:colour\w*|behaviour\w*|grey(?:s|ed|ish)?|centre(?:s|d)?|centring|favourite\w*"
+    r"|cancell(?:ed|ing)|labell(?:ed|ing)|modell(?:ed|ing)|travell(?:ed|ing)|licence[sd]?"
+    r"|catalogue[sd]?|honour\w*|neighbour\w*|analys(?:e|es|ed|ing)|metre[sd]?|programme[sd]?"
+    r"|whilst|(?:minimis|maximis|customis|organis|initialis|recognis|optimis|normalis|synchronis"
+    r"|prioritis|summaris|visualis|realis|apologis|authoris|categoris|finalis|localis|personalis"
+    r"|serialis|capitalis|emphasis|standardis|utilis)(?:e|es|ed|ing|ation|ations))\b",
     re.IGNORECASE,
 )
 # Words a label may capitalise after its first: names of keys, systems and products.
@@ -765,7 +765,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--strict-en-style",
         action="store_true",
-        help="Fail if an English UI string uses American spelling or a label is in Title Case",
+        help="Fail if an English UI string uses British spelling or a label is in Title Case",
     )
     parser.add_argument(
         "--strict-skills",
@@ -1017,8 +1017,21 @@ def en_label_capitals(text: str) -> list[str]:
     return [w for w in words if w[0].isupper() and w not in EN_LABEL_CAPITALS]
 
 
+def en_british_spellings(text: str) -> list[str]:
+    """The British spellings in `text`, leaving out code names (`ColourPicked`, `theme_colour`) and
+    anything in backticks, which keep the API's spelling."""
+    prose = re.sub(r"`[^`]*`", " ", text)
+    words = []
+    for m in EN_BRITISH_SPELLINGS.finditer(prose):
+        whole = re.match(r"[\w]+", prose[m.start():]).group(0)
+        if "_" in whole or re.search(r"[a-z][A-Z]", whole):
+            continue
+        words.append(m.group(0))
+    return words
+
+
 def check_en_style(errors: list[str], warnings: list[str], *, strict: bool) -> None:
-    """English UI text: British spelling, and labels in sentence case."""
+    """English UI text: American spelling, and labels in sentence case."""
     found: list[str] = []
     scanned = 0
     for yml in sorted((REPO_ROOT / "crates").glob("*/locales/*.yml")):
@@ -1029,8 +1042,8 @@ def check_en_style(errors: list[str], warnings: list[str], *, strict: bool) -> N
             if en is None:
                 continue
             scanned += 1
-            for m in EN_AMERICAN_SPELLINGS.finditer(en):
-                found.append(f"en-style: {rel}: {key_path}: \"{m.group(0)}\" is American; write it as British English")
+            for word in en_british_spellings(en):
+                found.append(f"en-style: {rel}: {key_path}: \"{word}\" is British; write it as American English")
             if not EN_NAMES.match(key_path):
                 capitals = en_label_capitals(en)
                 if capitals:
@@ -1041,7 +1054,7 @@ def check_en_style(errors: list[str], warnings: list[str], *, strict: bool) -> N
     if found:
         (errors if strict else warnings).extend(found)
     else:
-        print(f"[ok] en-style check: {scanned} English strings, British spelling, labels in sentence case")
+        print(f"[ok] en-style check: {scanned} English strings, American spelling, labels in sentence case")
 
 
 def check_i18n(

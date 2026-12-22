@@ -224,75 +224,15 @@ fn each_module_names_the_roots_items() {
     assert_eq!(reveal::BACKDROP_SETTLE, neo_ui::BACKDROP_SETTLE);
 }
 
-/// The 0.1 paths name what the new modules hold: the same items, under
-/// their old names where they had others.
-#[::core::prelude::v1::test]
-#[allow(deprecated)]
-fn the_0_1_paths_name_the_new_modules_items() {
-    use neo_ui::{chrome, neo_chrome, neo_settings, settings};
-
-    let same = [
-        (
-            type_name::<chrome::ChannelPill>(),
-            type_name::<neo_chrome::ChannelPill>(),
-        ),
-        (
-            type_name::<chrome::Copied>(),
-            type_name::<settings::Copied>(),
-        ),
-        (
-            type_name::<chrome::Contact>(),
-            type_name::<settings::Contact>(),
-        ),
-        (
-            type_name::<chrome::TitlebarHistory>(),
-            type_name::<neo_chrome::NeoTitlebarHistory>(),
-        ),
-        (
-            type_name::<chrome::TitlebarHistory>(),
-            type_name::<neo_chrome::titlebar::NeoTitlebarHistory>(),
-        ),
-        (
-            type_name::<chrome::EntityHeader>(),
-            type_name::<neo_chrome::NeoEntityHeader>(),
-        ),
-        (
-            type_name::<chrome::HeroBanner>(),
-            type_name::<neo_chrome::hero::NeoHeroBanner>(),
-        ),
-        (
-            type_name::<chrome::TaskStatus>(),
-            type_name::<neo_chrome::metrics::NeoTaskStatus>(),
-        ),
-        (
-            type_name::<settings::AboutIcon>(),
-            type_name::<neo_settings::NeoAboutIcon>(),
-        ),
-        (
-            type_name::<settings::ChannelStyle>(),
-            type_name::<neo_settings::about::NeoAboutChannelStyle>(),
-        ),
-    ];
-    for (module, old) in same {
-        assert_eq!(module, old);
-    }
-    assert_eq!(neo_chrome::NEO_TITLEBAR_HEIGHT, chrome::TITLEBAR_HEIGHT);
-    assert_eq!(neo_settings::NEO_SETTINGS_WIDE_REMS, settings::WIDE_REMS);
-    assert_eq!(
-        neo_settings::chrome::NEO_SETTINGS_SIDEBAR_WIDTH,
-        settings::SIDEBAR_WIDTH
-    );
-    assert_eq!(
-        type_name::<neo_settings::NeoThemePreset>(),
-        type_name::<neo_look::ThemePreset>()
-    );
-}
-
-/// The 0.1 functions that neo-ui keeps for itself from 0.3, by name.
+/// The four 0.1 helpers kept until the apps that still use them have moved
+/// to [`neo_ui::HoverRow`] and `Appearance::extra_theme_group`, by name and
+/// by the 0.1 paths they had.
 #[allow(dead_code, unused_imports, deprecated)]
-mod named_until_0_3 {
-    use neo_ui::reveal::{reveal_centre, reveal_clip_bounds};
-    use neo_ui::{reveal_centre as _, reveal_clip_bounds as _};
+mod kept_until_the_apps_move {
+    use neo_ui::neo_chrome::{hover_progress, track_hover};
+    use neo_ui::neo_settings::appearance::neo_theme_grid_columns as _;
+    use neo_ui::neo_settings::chrome::neo_chrome_row_state as _;
+    use neo_ui::neo_settings::{neo_chrome_row_state, neo_theme_grid_columns};
 }
 
 /// The functions and traits the modules hold, by name.
@@ -321,39 +261,4 @@ mod named {
         format_shortcut_chord, format_shortcut_chord_for, kbd, primary_shortcut, with_shortcut,
         with_shortcut_for,
     };
-}
-
-/// What a downstream app's 0.1 title bar writes (Kernova's, as of its
-/// `feat/sheets-and-slides`) still builds through the deprecated forwarders,
-/// with the types it had.
-#[allow(dead_code, deprecated)]
-mod a_0_1_title_bar {
-    use gpui_kit::*;
-    use neo_ui::Button;
-    use neo_ui::neo_chrome::{NeoTitlebarCallbacks, NeoTitlebarProps, render_neo_titlebar};
-
-    fn title_bar(dark: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        let props = NeoTitlebarProps::new("App", div())
-            .navigation(false)
-            .mode_toggle(false)
-            .is_dark(dark)
-            .push_left(Button::new("quick-save").ghost())
-            .center(div().id("document-title"))
-            .push_right(Button::new("find").ghost());
-        render_neo_titlebar(props, window_buttons(), window, cx)
-    }
-
-    fn window_buttons() -> NeoTitlebarCallbacks {
-        NeoTitlebarCallbacks::new()
-            .on_minimize(|window, _| window.minimize_window())
-            .on_maximize(|window, _| window.zoom_window())
-            .on_close(move |window, _| window.remove_window())
-    }
-
-    fn titlebar_options() -> TitlebarOptions {
-        TitlebarOptions {
-            title: Some("App".into()),
-            ..neo_ui::chrome::titlebar_options()
-        }
-    }
 }

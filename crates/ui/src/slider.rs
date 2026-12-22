@@ -17,7 +17,7 @@ use std::rc::Rc;
 use gpui_kit::base::{
     LogicalStyledExt as _, Slider as BaseSlider, SliderIndicator, SliderThumb, SliderTrack,
 };
-use gpui_kit::component::slider::{Slider as KitSlider, SliderEvent, SliderState, SliderValue};
+use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -262,16 +262,8 @@ impl RenderOnce for Slider {
     }
 }
 
-/// The kit's slider over a state of the caller's, taking the room
-/// [`Slider`] takes.
-#[deprecated(since = "0.2.0", note = "use neo_ui::Slider::new(id, value)")]
-pub fn slider(state: &Entity<SliderState>) -> KitSlider {
-    KitSlider::new(state).my(rems(-0.25))
-}
-
 #[cfg(test)]
 mod tests {
-    use gpui_kit::component::slider::SliderState;
     use gpui_kit::test::{TestQueryExt, TestWindowExt};
     use gpui_kit::{
         AnyWindowHandle, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render,
@@ -421,55 +413,5 @@ mod tests {
         press("right", window, cx);
         cx.update(|cx| assert!(view.read(cx).told.is_empty()));
         assert_eq!(standing(window, cx), Some(20.));
-    }
-
-    struct Deprecated {
-        volume: Entity<SliderState>,
-    }
-
-    impl Render for Deprecated {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            #[allow(deprecated)]
-            let slider = super::slider(&self.volume);
-            div().w(px(240.)).child(slider.accessibility_label("音量"))
-        }
-    }
-
-    /// The deprecated `slider` still draws the kit's slider over the state
-    /// it is given.
-    #[gpui_kit::test]
-    async fn the_deprecated_slider_draws_the_state_it_is_given(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
-        });
-        let (window, _) = cx
-            .update(|cx| {
-                gpui_kit::open_window(
-                    WindowOptions {
-                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                            Default::default(),
-                            size(px(360.), px(160.)),
-                        ))),
-                        ..Default::default()
-                    },
-                    cx,
-                    |_, cx| {
-                        cx.new(|cx| Deprecated {
-                            volume: cx
-                                .new(|_| SliderState::new().min(0.).max(100.).default_value(40.)),
-                        })
-                    },
-                )
-            })
-            .await
-            .expect("open test window");
-        cx.update_window(window, |_, window, cx| {
-            window.render_frame(cx);
-            let volume = window.find_by_label("音量");
-            assert_eq!(volume.role(), Some(Role::Slider));
-            assert_eq!(volume.numeric_value(), Some(40.));
-        })
-        .expect("window is open");
     }
 }

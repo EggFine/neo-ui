@@ -27,6 +27,11 @@ mod disclosure {
 }
 
 #[allow(dead_code)]
+mod rows {
+    include!("../../../ai/guides/snippets/rows.rs");
+}
+
+#[allow(dead_code)]
 mod menus {
     include!("../../../ai/guides/snippets/menus.rs");
 }

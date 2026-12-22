@@ -155,8 +155,7 @@ pub(crate) fn sparkline_points(
 }
 
 impl Sparkline {
-    /// The line itself, drawn by `gpui::canvas` and [`PathBuilder`]: what the
-    /// deprecated [`render_sparkline`] returned.
+    /// The line itself, drawn by `gpui::canvas` and [`PathBuilder`].
     fn into_line(self) -> AnyElement {
         let props = self;
         let normalized = normalize_sparkline_samples(&props.samples, props.max_value);
@@ -348,6 +347,7 @@ pub struct TaskRow {
     extra_footer: Vec<AnyElement>,
     show_separator: bool,
     boxed: bool,
+    style: StyleRefinement,
 }
 
 impl TaskRow {
@@ -380,6 +380,7 @@ impl TaskRow {
             extra_footer: Vec::new(),
             show_separator: true,
             boxed: false,
+            style: StyleRefinement::default(),
         }
     }
 
@@ -516,10 +517,10 @@ impl RenderOnce for TaskRow {
 }
 
 impl TaskRow {
-    /// The row itself, as a [`Div`]: what the deprecated
-    /// [`render_neo_task_row`] returned.
+    /// The row itself, as a [`Div`].
     fn into_row(self, cx: &App) -> Div {
-        let props = self;
+        let mut props = self;
+        let style = std::mem::take(&mut props.style);
         let theme = cx.theme();
         let (fg, muted, danger, border, muted_bg) = (
             theme.foreground,
@@ -734,342 +735,23 @@ impl TaskRow {
             .children(error_banner)
             .children(props.extra_footer);
 
-        if props.boxed {
+        let mut row = if props.boxed {
             inner
         } else {
             v_flex()
                 .w_full()
                 .child(inner)
                 .when(props.show_separator, |col| col.child(separator(cx)))
-        }
+        };
+        row.style().refine(&style);
+        row
     }
 }
 
-// The 0.1 names, kept for one release: `neo_ui::neo_chrome` re-exports them.
-
-/// Configuration for [`render_sparkline`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`"
-)]
-#[derive(Clone, Debug, PartialEq)]
-pub struct SparklineProps {
-    pub samples: Vec<f32>,
-    pub max_value: Option<f32>,
-    pub color: Hsla,
-    pub height: Pixels,
-    pub fill_alpha: f32,
-}
-
-#[allow(deprecated)]
-impl SparklineProps {
-    pub fn new(samples: Vec<f32>, color: Hsla) -> Self {
-        Self {
-            samples,
-            max_value: None,
-            color,
-            height: px(24.0),
-            fill_alpha: 0.18,
-        }
+impl Styled for TaskRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
     }
-
-    pub fn max_value(mut self, max_value: Option<f32>) -> Self {
-        self.max_value = max_value;
-        self
-    }
-
-    pub fn height(mut self, height: Pixels) -> Self {
-        self.height = height;
-        self
-    }
-
-    pub fn fill_alpha(mut self, alpha: f32) -> Self {
-        self.fill_alpha = alpha;
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl Sparkline {
-    /// The line the 0.1 props describe, called `id`.
-    pub(crate) fn from_props(id: impl Into<ElementId>, props: SparklineProps) -> Self {
-        Self::new(id, props.samples, props.color)
-            .max_value(props.max_value)
-            .height(props.height)
-            .fill_alpha(props.fill_alpha)
-    }
-}
-
-/// Renders a sparkline.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::Sparkline::new(id, samples, color)`"
-)]
-#[allow(deprecated)]
-pub fn render_sparkline(id: impl Into<ElementId>, props: SparklineProps) -> AnyElement {
-    Sparkline::from_props(id, props).into_line()
-}
-
-/// Visual status for the task rows.
-#[deprecated(since = "0.2.0", note = "use `neo_ui::chrome::TaskStatus`")]
-pub type NeoTaskStatus = TaskStatus;
-
-/// Renders the task status icon for `status`.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::TaskStatusIcon::new(id, status)`"
-)]
-pub fn render_neo_task_status_icon(status: TaskStatus, _: &App) -> AnyElement {
-    TaskStatusIcon::new("neo-task-status", status).into_any_element()
-}
-
-/// Builds a [`Progress`] bar styled for `status` and `progress`.
-#[deprecated(
-    since = "0.2.0",
-    note = "use `TaskStatus::progress(status, id, value)`"
-)]
-pub fn build_neo_task_progress(
-    id: impl Into<ElementId>,
-    status: TaskStatus,
-    progress: Option<f32>,
-) -> Progress {
-    status.progress(id, progress)
-}
-
-/// Properties for a flat open-editorial (or boxed card) task row rendered by
-/// [`render_neo_task_row`].
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::TaskRow::new(id, status, title)`, with a setter for each field"
-)]
-#[allow(deprecated)]
-pub struct NeoTaskRowProps {
-    pub id: SharedString,
-    pub status: NeoTaskStatus,
-    pub title: SharedString,
-    pub title_tooltip: Option<SharedString>,
-    pub subtitle: Option<SharedString>,
-    pub subtitle_tooltip: Option<SharedString>,
-    pub extra_subtitles: Vec<SharedString>,
-    pub status_badge: Option<SharedString>,
-    pub extra_badges: Vec<AnyElement>,
-    /// Percentage in `0.0..=100.0`, or `None` for an indeterminate active bar.
-    pub progress: Option<f32>,
-    pub bytes_text: Option<SharedString>,
-    pub items_text: Option<SharedString>,
-    pub speed_text: Option<SharedString>,
-    pub eta_text: Option<SharedString>,
-    pub sparkline: Option<SparklineProps>,
-    pub sparkline_tooltip: Option<SharedString>,
-    pub error_text: Option<SharedString>,
-    pub error_action: Option<AnyElement>,
-    pub actions: Vec<AnyElement>,
-    pub extra_footer: Vec<AnyElement>,
-    pub show_separator: bool,
-    pub boxed: bool,
-}
-
-#[allow(deprecated)]
-impl NeoTaskRowProps {
-    pub fn new(
-        id: impl Into<SharedString>,
-        status: NeoTaskStatus,
-        title: impl Into<SharedString>,
-    ) -> Self {
-        Self {
-            id: id.into(),
-            status,
-            title: title.into(),
-            title_tooltip: None,
-            subtitle: None,
-            subtitle_tooltip: None,
-            extra_subtitles: Vec::new(),
-            status_badge: None,
-            extra_badges: Vec::new(),
-            progress: None,
-            bytes_text: None,
-            items_text: None,
-            speed_text: None,
-            eta_text: None,
-            sparkline: None,
-            sparkline_tooltip: None,
-            error_text: None,
-            error_action: None,
-            actions: Vec::new(),
-            extra_footer: Vec::new(),
-            show_separator: true,
-            boxed: false,
-        }
-    }
-
-    pub fn title_tooltip(mut self, tip: impl Into<SharedString>) -> Self {
-        let value: SharedString = tip.into();
-        if !value.trim().is_empty() {
-            self.title_tooltip = Some(value);
-        }
-        self
-    }
-
-    pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
-        let value: SharedString = subtitle.into();
-        if !value.trim().is_empty() {
-            self.subtitle = Some(value);
-        }
-        self
-    }
-
-    pub fn subtitle_tooltip(mut self, tip: impl Into<SharedString>) -> Self {
-        let value: SharedString = tip.into();
-        if !value.trim().is_empty() {
-            self.subtitle_tooltip = Some(value);
-        }
-        self
-    }
-
-    pub fn extra_subtitle(mut self, note: impl Into<SharedString>) -> Self {
-        let value: SharedString = note.into();
-        if !value.trim().is_empty() {
-            self.extra_subtitles.push(value);
-        }
-        self
-    }
-
-    pub fn status_badge(mut self, badge: impl Into<SharedString>) -> Self {
-        let value: SharedString = badge.into();
-        if !value.trim().is_empty() {
-            self.status_badge = Some(value);
-        }
-        self
-    }
-
-    pub fn extra_badge(mut self, badge: impl IntoElement) -> Self {
-        self.extra_badges.push(badge.into_any_element());
-        self
-    }
-
-    pub fn progress(mut self, percent: Option<f32>) -> Self {
-        self.progress = percent;
-        self
-    }
-
-    pub fn bytes_text(mut self, text: impl Into<SharedString>) -> Self {
-        self.bytes_text = Some(text.into());
-        self
-    }
-
-    pub fn items_text(mut self, text: impl Into<SharedString>) -> Self {
-        self.items_text = Some(text.into());
-        self
-    }
-
-    pub fn speed_text(mut self, text: impl Into<SharedString>) -> Self {
-        self.speed_text = Some(text.into());
-        self
-    }
-
-    pub fn eta_text(mut self, text: impl Into<SharedString>) -> Self {
-        self.eta_text = Some(text.into());
-        self
-    }
-
-    pub fn sparkline(mut self, sparkline: SparklineProps) -> Self {
-        self.sparkline = Some(sparkline);
-        self
-    }
-
-    pub fn sparkline_tooltip(mut self, tip: impl Into<SharedString>) -> Self {
-        let value: SharedString = tip.into();
-        if !value.trim().is_empty() {
-            self.sparkline_tooltip = Some(value);
-        }
-        self
-    }
-
-    pub fn error_text(mut self, error: impl Into<SharedString>) -> Self {
-        let value: SharedString = error.into();
-        if !value.trim().is_empty() {
-            self.error_text = Some(value);
-        }
-        self
-    }
-
-    pub fn error_action(mut self, action: impl IntoElement) -> Self {
-        self.error_action = Some(action.into_any_element());
-        self
-    }
-
-    pub fn actions(mut self, actions: Vec<AnyElement>) -> Self {
-        self.actions = actions;
-        self
-    }
-
-    pub fn action(mut self, action: impl IntoElement) -> Self {
-        self.actions.push(action.into_any_element());
-        self
-    }
-
-    pub fn extra_footer(mut self, element: impl IntoElement) -> Self {
-        self.extra_footer.push(element.into_any_element());
-        self
-    }
-
-    pub fn show_separator(mut self, show: bool) -> Self {
-        self.show_separator = show;
-        self
-    }
-
-    /// Renders the task row inside a rounded tinted card surface (NCL TaskCenter
-    pub fn boxed(mut self, boxed: bool) -> Self {
-        self.boxed = boxed;
-        self
-    }
-}
-
-#[allow(deprecated)]
-impl TaskRow {
-    /// The row the 0.1 props describe, its sparkline called as it was.
-    fn from_props(props: NeoTaskRowProps) -> Self {
-        let sparkline = props.sparkline.map(|spark| {
-            Sparkline::from_props(
-                ElementId::Name(format!("neo-task-spark-{}", props.id).into()),
-                spark,
-            )
-        });
-        Self {
-            id: props.id,
-            status: props.status,
-            title: props.title,
-            title_tooltip: props.title_tooltip,
-            subtitle: props.subtitle,
-            subtitle_tooltip: props.subtitle_tooltip,
-            extra_subtitles: props.extra_subtitles,
-            status_badge: props.status_badge,
-            extra_badges: props.extra_badges,
-            progress: props.progress,
-            bytes_text: props.bytes_text,
-            items_text: props.items_text,
-            speed_text: props.speed_text,
-            eta_text: props.eta_text,
-            sparkline,
-            sparkline_tooltip: props.sparkline_tooltip,
-            error_text: props.error_text,
-            error_action: props.error_action,
-            actions: props.actions,
-            extra_footer: props.extra_footer,
-            show_separator: props.show_separator,
-            boxed: props.boxed,
-        }
-    }
-}
-
-/// Renders the task row the props describe.
-#[deprecated(
-    since = "0.2.0",
-    note = "use the element `neo_ui::chrome::TaskRow::new(id, status, title)`"
-)]
-#[allow(deprecated)]
-pub fn render_neo_task_row(props: NeoTaskRowProps, cx: &App) -> Div {
-    TaskRow::from_props(props).into_row(cx)
 }
 
 #[cfg(test)]
@@ -1136,7 +818,7 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn a_task_status_gives_its_bar_and_the_0_1_names_forward() {
+    fn a_sparkline_and_a_task_row_keep_what_they_are_told() {
         let colour = hsla(0.5, 0.6, 0.5, 1.);
         let spark = Sparkline::new("trend", vec![1., 2.], colour)
             .max_value(Some(4.))
@@ -1145,16 +827,6 @@ mod tests {
         assert_eq!(spark.max_value, Some(4.));
         assert_eq!(spark.height, px(30.));
         assert!((spark.fill_alpha - 0.3).abs() < f32::EPSILON);
-        #[allow(deprecated)]
-        {
-            let old = SparklineProps::new(vec![1., 2.], colour)
-                .max_value(Some(4.))
-                .height(px(30.))
-                .fill_alpha(0.3);
-            assert_eq!(Sparkline::from_props("trend", old), spark);
-            let status: NeoTaskStatus = TaskStatus::Failed;
-            let _bar = build_neo_task_progress("bar", status, None);
-        }
         assert!(TaskStatus::Running.is_active() && TaskStatus::Pending.is_active());
         assert!(!TaskStatus::Failed.is_active());
         let row = TaskRow::new("pack", TaskStatus::Paused, "安装包")
@@ -1206,45 +878,28 @@ mod names {
 
     use super::{Sparkline, TaskRow, TaskStatus};
 
-    /// A running task's row, as an element or, when `old`, drawn by the 0.1
-    /// `render_neo_task_row`.
-    struct Rows {
-        old: bool,
-    }
+    /// A running task's row.
+    struct Rows;
 
     impl Render for Rows {
-        #[allow(deprecated)]
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            use super::{NeoTaskRowProps, NeoTaskStatus, SparklineProps, render_neo_task_row};
-
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let samples = vec![1., 3., 2., 4.];
             let colour = hsla(0.5, 0.6, 0.5, 1.);
-            if self.old {
-                let row = NeoTaskRowProps::new("pack", NeoTaskStatus::Running, "下载安装包")
-                    .progress(Some(41.))
-                    .sparkline(SparklineProps::new(samples, colour))
-                    .sparkline_tooltip("近一分钟的下载速度");
-                return div().w(px(480.)).child(render_neo_task_row(row, cx));
-            }
             let row = TaskRow::new("pack", TaskStatus::Running, "下载安装包")
                 .progress(Some(41.))
                 .sparkline(Sparkline::new("pack-speed", samples, colour))
                 .sparkline_tooltip("近一分钟的下载速度");
-            div().w(px(480.)).child(row)
+            // Styled: one narrower than the page, and a gap over it.
+            let narrow = TaskRow::new("half", TaskStatus::Running, "解压")
+                .progress(Some(10.))
+                .w(px(240.))
+                .mt(px(12.));
+            div().w(px(480.)).child(row).child(narrow)
         }
     }
 
     #[gpui_kit::test]
     async fn a_task_bar_is_named_by_its_task(cx: &mut TestAppContext) {
-        bars_are_named(false, cx).await;
-    }
-
-    #[gpui_kit::test]
-    async fn the_0_1_render_fn_draws_the_same_row(cx: &mut TestAppContext) {
-        bars_are_named(true, cx).await;
-    }
-
-    async fn bars_are_named(old: bool, cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -1260,7 +915,7 @@ mod names {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| cx.new(|_| Rows { old }),
+                    move |_, cx| cx.new(|_| Rows),
                 )
             })
             .await
@@ -1276,6 +931,15 @@ mod names {
             // A running task's icon is neo-ui's spinner, heard as progress.
             let turning = window.find("neo-task-status-pack");
             assert_eq!(turning.role(), Some(Role::ProgressIndicator));
+            // The style given to a row reaches the row: its bar is as narrow.
+            let wide = window.find("neo-task-bar-pack").bounds();
+            let narrow = window.find("neo-task-bar-half").bounds();
+            assert!(narrow.size.width <= px(240.), "{narrow:?}");
+            assert!(narrow.size.width < wide.size.width, "{narrow:?} {wide:?}");
+            assert!(
+                narrow.top() >= wide.bottom() + px(12.),
+                "{narrow:?} {wide:?}"
+            );
         })
         .expect("window is open");
     }

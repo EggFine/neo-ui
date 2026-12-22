@@ -7,7 +7,7 @@ instead.
 
 `gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`
 and more; neo-ui has its own of each, in neo-ui's look and with its keyboard
-and screen-reader behaviour. Use `neo_ui::Button`, not
+and screen-reader behavior. Use `neo_ui::Button`, not
 `gpui_kit::component::button::Button`. `list_components` shows what neo-ui
 has; reach for the kit only for what it does not.
 
@@ -28,12 +28,14 @@ name so that they win over the glob.
 
 ## Deprecated APIs
 
-Items marked deprecated still build, with a warning, until the next minor
-release takes them away: `select(..)`, `select_small`, `select_compact` and
-`slider(..)` over the kit's state became `Select::new(id, options)` and
-`Slider::new(id, value)`. `get_migration` lists every deprecated item with
-what replaces it, and CHANGELOG's migration table shows the old and the new
-call side by side.
+Items marked deprecated still build, with a warning, until a later minor
+release takes them away: `neo_chrome::hover_progress`, `track_hover` and
+`neo_settings::neo_chrome_row_state` became `HoverRow::new(id, window, cx)`,
+and `neo_settings::neo_theme_grid_columns` became `Appearance`'s own
+`extra_theme_group`. The 0.1 names deprecated in 0.2 (the `neo_chrome` and
+`neo_settings` paths, the kit's `select(..)` and `slider(..)`) are gone in
+0.3. `get_migration` lists every deprecated item with what replaces it, and
+CHANGELOG's migration table shows the old and the new call side by side.
 
 ## Ids that change or repeat
 
@@ -49,7 +51,7 @@ gone by the next. State belongs in the view, or under the element's id with
 `window.use_keyed_state`. And after a view changes its state, `cx.notify()`
 draws it again; without it nothing changes on screen.
 
-## Numbers and colours written out
+## Numbers and colors written out
 
 `.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`
 and `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,

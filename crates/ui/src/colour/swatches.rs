@@ -87,7 +87,7 @@ impl ColourSwatches {
         self
     }
 
-    /// What a screen reader calls the grid: "Colours" until told otherwise.
+    /// What a screen reader calls the grid: "Colors" until told otherwise.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
         self

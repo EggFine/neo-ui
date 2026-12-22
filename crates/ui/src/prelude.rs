@@ -24,9 +24,9 @@ pub use crate::menu::{ContextMenuExt, DropdownMenu, PointMenu};
 pub use crate::scroll::{SmoothScrollExt, SmoothUniformListExt};
 pub use crate::{
     Button, Checkbox, CheckboxState, Choice, ClearFiltersButton, CollapsibleSection, ColourPicker,
-    Confirm, CopyButton, Dialog, DialogFooter, EmptyState, ErrorState, Field, FieldSet,
+    Confirm, CopyButton, Dialog, DialogFooter, EmptyState, ErrorState, Field, FieldSet, HoverRow,
     InlineErrorAlert, Input, PageTab, PageTabs, PageTabsVariant, Popover, Progress, Question,
-    SaveBar, SearchField, Segmented, Skeleton, SkeletonGroup, Spinner, StateVariant, Switch, Tag,
-    Textarea, Toast, ToastKind, Tooltip, field, field_grid, field_set, fields, floating, inset,
-    separator, tooltip,
+    RowSurface, SaveBar, SearchField, Segmented, Skeleton, SkeletonGroup, Spinner, StateVariant,
+    Switch, Tag, Textarea, Toast, ToastKind, Tooltip, field, field_grid, field_set, fields,
+    floating, inset, separator, tooltip,
 };

@@ -415,7 +415,7 @@ v_flex()
 
 ### `spinner_sizes`: Sizes (page `spinner`)
 
-Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a colour it takes the text colour around it.
+Extra small and small go with captions and body text, the default with a part of a page, large with a whole page. Without a color it takes the text color around it.
 
 ```rust
 h_flex()
@@ -690,7 +690,7 @@ h_flex()
 
 ### `checkbox_all`: Select all (page `toggles`)
 
-When only some are ticked, the parent shows as indeterminate.
+When only some are checked, the parent shows as indeterminate.
 
 State: `chores: [bool; 3]`.
 
@@ -727,7 +727,7 @@ State: `chores: [bool; 3]`.
 
 ### `checkbox_basic`: Checkbox (page `toggles`)
 
-The label is part of the control; clicking it ticks the box.
+The label is part of the control; clicking it checks the box.
 
 State: `agree: bool`.
 
@@ -770,9 +770,9 @@ h_flex()
     )
 ```
 
-### `colour_menu`: Colour menu (page `colour`)
+### `colour_menu`: Color menu (page `colour`)
 
-What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
 
 State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
 
@@ -841,9 +841,9 @@ h_flex()
     )
 ```
 
-### `colour_picker`: Colour picker (page `colour`)
+### `colour_picker`: Color picker (page `colour`)
 
-The picker is a view of its own; it emits ColourPicked when the colour changes.
+The picker is a view of its own; it emits ColourPicked when the color changes.
 
 State: `picker: Entity<ColourPicker>`, `picked: Hex`.
 
@@ -862,7 +862,7 @@ h_flex()
 
 ### `colour_swatches`: Swatches (page `colour`)
 
-A grid of ready colours, one stop for Tab; the arrow keys move in two directions and Enter picks.
+A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 
 State: `swatch: Option<Hex>`.
 
@@ -909,7 +909,7 @@ Segmented::new("view")
 
 ### `segmented_kinds`: Kinds (page `segmented`)
 
-Small, separate buttons (the default, whose colour fades over), joined, and disabled.
+Small, separate buttons (the default, whose color fades over), joined, and disabled.
 
 State: `density: usize`.
 
@@ -934,7 +934,7 @@ State: `density: usize`.
 
 ### `segmented_marks`: With icons (page `segmented`)
 
-An icon in front of each label, for choices people recognise by sight.
+An icon in front of each label, for choices people recognize by sight.
 
 State: `align: usize`.
 
@@ -1151,12 +1151,13 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, radius_lg};
+use neo_look::{CAPTION, CONTROL, radius_lg};
 use neo_ui::settings::SettingRow;
 use neo_ui::split::Split;
-use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
+use neo_ui::{Button, Checkbox, CollapsibleSection, HoverRow, Input, RowSurface, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
 ### `collapse_section`: Collapsible section (page `containers`)
@@ -1244,6 +1245,49 @@ field_set("连接")
         fields()
             .child(field().label("地址").control(Input::new(&self.site)))
             .child(field().label("密码").control(Input::new(&self.password))),
+    )
+```
+
+### `hover_rows`: Hover rows (page `containers`)
+
+An app's own list, tree or rail: the row's fill eases in under the pointer, the chosen one keeps it, and Tab rings it. The row can show more while the pointer is over it.
+
+State: `recent: usize`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_px()
+    .children(
+        ["周报.knd", "预算.kns", "发布会.knp"]
+            .into_iter()
+            .enumerate()
+            .map(|(ix, name)| {
+                let row = HoverRow::new(("recent-file", ix), window, cx)
+                    .surface(RowSurface::Page)
+                    .selected(self.recent == ix)
+                    .focusable()
+                    .aria_label(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.recent = ix;
+                        cx.notify();
+                    }));
+                // When it was changed shows while the pointer is over the row.
+                let hover = row.hover_state();
+                row.h(CONTROL)
+                    .px_3()
+                    .gap_2()
+                    .child(Icon::new(IconName::FileText).size_4())
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .when(hover.hovered, |row| {
+                        row.child(
+                            div()
+                                .text_size(CAPTION)
+                                .opacity(hover.progress)
+                                .child("昨天修改"),
+                        )
+                    })
+            }),
     )
 ```
 
@@ -1449,9 +1493,9 @@ use neo_look::{Motion, SLOW, radius_lg};
 use neo_ui::{Button, MotionDirection, MotionStage, RevealOrigin, Segmented, transition_color};
 ```
 
-### `colour_transition`: Colour transition (page `motion`)
+### `colour_transition`: Color transition (page `motion`)
 
-transition_color eases from the colour shown to the new one, also from and to transparent.
+transition_color eases from the color shown to the new one, also from and to transparent.
 
 State: `warm: bool`.
 
@@ -2468,7 +2512,7 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
 
 ### `ribbon_tabs`: Tabs, groups and folding (page `ribbon`)
 
-The File tab runs its own command; a contextual tab shows in the accent colour while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
+The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
 State: `ribbon_in_table: bool`, `ribbon_tab: SharedString`, `ribbon_folded: bool`, `ribbon_said: SharedString`.
 
@@ -2729,7 +2773,7 @@ use neo_ui::RevealOrigin;
 use neo_ui::settings::{Appearance, Picked};
 ```
 
-### `tokens_colours`: Colours (page `tokens`)
+### `tokens_colours`: Colors (page `tokens`)
 
 Read them from the theme, never write them out; they change with the look.
 
@@ -3043,7 +3087,7 @@ v_flex()
 
 ### `question_ask`: Question (page `saving`)
 
-For more answers than yes and no, such as Save, Don't Save and Cancel. Name what each one does, and say which answer Escape gives.
+For more answers than yes and no, such as Save, Don't save and Cancel. Name what each one does, and say which answer Escape gives.
 
 State: `close_answer: Option<&'static str>`.
 

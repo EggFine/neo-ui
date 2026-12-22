@@ -187,6 +187,13 @@ page:
     summary:
       en: A whole conversation that scrolls, thousands of messages long, that follows the newest and has a way back to it.
       zh-CN: 可以滚动的整段对话，几千条消息也流畅，跟着最新的消息走，往上翻了也能一下回到最新。
+  prompt:
+    title:
+      en: Prompt input
+      zh-CN: 消息输入框
+    summary:
+      en: The box a prompt to an AI is written in. Enter sends, Shift+Enter starts a new line, and the send button stops a reply being written. Files pasted, dropped or chosen go with the words; / lists commands and @ people and files to mention.
+      zh-CN: 给 AI 写消息的输入框：Enter 发送，Shift+Enter 换行，回复生成时发送按钮变成停止。粘贴、拖进来或者选的文件会跟着消息一起发出去；输入 / 列出命令，输入 @ 列出可以提及的人和文件。
   select:
     title:
       en: Select
@@ -649,6 +656,20 @@ sample:
     note:
       en: "Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near."
       zh-CN: "先生成一条回复，写的时候往上翻，再来一条新消息：列表停在你看的地方，圆形按钮数着来了几条。快翻到顶时会加载更早的消息。"
+  prompt_conversation:
+    title:
+      en: Under a conversation
+      zh-CN: 对话下面的输入框
+    note:
+      en: Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
+      zh-CN: 按 Enter 发送，会有一条演示回复一点点写出来，这时发送按钮可以停止它。把文件粘贴或拖到框里，或者点回形针添加；粘贴很长的文字会变成一个单独的附件。在开头输入 / 选命令（/清空对话 会清掉上面的消息），输入 @ 提及同事或文件：它们像从服务器查来的一样要等一下，也能用拼音首字母找，比如 zw；用上下键和 Enter 选。
+  prompt_attachments:
+    title:
+      en: Attachments as they go up
+      zh-CN: 附件的上传状态
+    note:
+      en: Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
+      zh-CN: 每个附件显示名字、大小和上传进度；上传失败的可以重试。所有附件都准备好之前不能发送。
   select_basic:
     title:
       en: Select

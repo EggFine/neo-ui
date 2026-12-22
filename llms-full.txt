@@ -623,6 +623,183 @@ impl Render for Conversation {
 }
 ```
 
+### The prompt box
+
+`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn
+from a `PromptInputState` the view makes once (`cx.new(|cx|
+PromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends
+and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,
+and an Enter that ends an input method's composition only ends it. A send is
+`PromptInputEvent::Send` with the words and the attachments, and the box is
+emptied: put a prompt the model would not take back with `restore`, or make
+the box keep its words with `.clear_on_send(false)` and `clear` it once the
+prompt went through. The text grows to `neo_look::PROMPT_LINES` lines
+(`.max_lines(n)`) and then scrolls inside.
+
+While a reply comes, say so (`.running(true)` on the element, or
+`set_running` on the state): the send button is then a stop button, Escape
+stops too, and each is `PromptInputEvent::Stop`; nothing is sent until the
+view says the reply is done.
+
+Files pasted or dropped on the box, or chosen with `.attach_button(true)`'s
+paperclip (the platform's file dialog, `pick_files`), are attached as
+`PromptAttachment`s, drawn as chips above the words, each a
+`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long
+pasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,
+`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in
+one `PromptInputEvent::Refused`, for the view to say why. The view says how an
+upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
+nothing is sent while one is uploading or has failed, and a failed one's chip
+asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
+(a model picker) in the row under the words.
+
+Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
+opens a list as `/` is typed at the very start of the box (and as a Chinese
+input method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is
+typed after a space or Chinese text, not after a letter as in an e-mail
+address. What follows up to the caret is the query. Give a trigger its
+`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,
+`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the
+box filters them by label and alias; or make it `.asynchronous(true)` and
+answer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,
+found, cx)`: a row says it is loading until then, and an answer for a query no
+longer typed is dropped (`PromptSuggestion::matches` filters as the box does).
+The words keep the focus: Up and Down go round the list, Enter or Tab takes
+one and Enter never sends while it is open, Escape closes it without stopping
+a reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,
+with `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for
+the view to run. A mention becomes a chip the caret passes and Backspace takes
+whole, and goes with the prompt as `PromptSubmission::mentions` (value, label
+and byte range in `text`); `restore` puts them back as chips. A screen reader
+hears how many suggestions there are, the row the keys move to and what was
+taken.
+
+```rust
+use gpui_kit::*;
+use neo_ui::Toast;
+use neo_ui::chat::{
+    PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, PromptSuggestion,
+    PromptTrigger, SuggestionQuery,
+};
+use neo_ui::prelude::*;
+
+/// The box at the foot of a conversation, and whether a reply is coming.
+pub struct Composer {
+    prompt: Entity<PromptInputState>,
+    replying: bool,
+    _events: Subscription,
+}
+
+impl Composer {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let prompt = cx.new(|cx| {
+            PromptInputState::new(window, cx)
+                .placeholder("Ask anything")
+                .accept_extensions(["png", "jpg", "pdf", "txt", "md"])
+                .max_attachments(10)
+                // `/` at the start: the app's commands, filtered as typed.
+                .trigger(PromptTrigger::commands('/').suggestions([
+                    PromptSuggestion::new("summarise", "summarise")
+                        .description("Sum up the conversation"),
+                    PromptSuggestion::new("clear", "clear")
+                        .description("Start again")
+                        .runs(true),
+                ]))
+                // `@`: people, which the app looks up as the query changes.
+                .trigger(PromptTrigger::mentions('@').asynchronous(true))
+        });
+        let heard = cx.subscribe_in(&prompt, window, Self::heard);
+        Self {
+            prompt,
+            replying: false,
+            _events: heard,
+        }
+    }
+
+    /// What the box said.
+    fn heard(
+        &mut self,
+        prompt: &Entity<PromptInputState>,
+        event: &PromptInputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            PromptInputEvent::Send(sent) => self.ask(sent.clone(), cx),
+            PromptInputEvent::Stop => self.stop(cx),
+            PromptInputEvent::Command(command) if command.value == "clear" => self.clear(cx),
+            PromptInputEvent::Suggest(asked) => Self::find_people(prompt, asked, cx),
+            PromptInputEvent::Refused(refused) => {
+                let names: Vec<String> = refused
+                    .iter()
+                    .map(|refused| refused.attachment.name().to_string())
+                    .collect();
+                Toast::warning(format!("Not attached: {}", names.join(", "))).show(window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// The people whose name or alias holds what was typed after `@`: from
+    /// the app's directory, which may answer later; an answer for a query no
+    /// longer typed is not shown.
+    fn find_people(prompt: &Entity<PromptInputState>, asked: &SuggestionQuery, cx: &mut App) {
+        let people = [
+            PromptSuggestion::new("u-1", "张伟").search_aliases(["zhangwei", "zw"]),
+            PromptSuggestion::new("u-2", "Ada Lovelace").description("Engineer"),
+        ];
+        let found: Vec<PromptSuggestion> = people
+            .into_iter()
+            .filter(|person| person.matches(&asked.query))
+            .collect();
+        prompt.update(cx, |prompt, cx| {
+            prompt.set_suggestions(asked.trigger, &asked.query, found, cx);
+        });
+    }
+
+    /// `/clear`: the conversation starts again.
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        self.replying = false;
+        cx.notify();
+    }
+
+    /// What was sent: the box is empty again by now.
+    fn ask(&mut self, sent: PromptSubmission, cx: &mut Context<Self>) {
+        // Send `sent.text`, `sent.attachments` and who `sent.mentions` names
+        // to the model here, and set `replying` back to false when its reply
+        // is done.
+        let _ = sent;
+        self.replying = true;
+        cx.notify();
+    }
+
+    /// The model would not take it: the words and files go back in the box.
+    pub fn failed(&mut self, sent: PromptSubmission, window: &mut Window, cx: &mut Context<Self>) {
+        self.replying = false;
+        self.prompt
+            .update(cx, |prompt, cx| prompt.restore(sent, window, cx));
+        cx.notify();
+    }
+
+    /// The stop button or Escape: stop the model's reply here.
+    fn stop(&mut self, cx: &mut Context<Self>) {
+        self.replying = false;
+        cx.notify();
+    }
+}
+
+impl Render for Composer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        PromptInput::new(&self.prompt)
+            .accessibility_label("Message the assistant")
+            // The send button is a stop button while a reply comes.
+            .running(self.replying)
+            .attach_button(true)
+            .tool(Button::new("model").ghost().small().label("Fast model").caret())
+    }
+}
+```
+
 ### The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from
@@ -1336,7 +1513,7 @@ pub struct Button
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
-- and 22 more
+- and 23 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -1361,6 +1538,7 @@ pub struct ChatAvatar
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 #### Documentation
 
@@ -1568,6 +1746,7 @@ pub struct ChatMessage
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 #### Documentation
 
@@ -1639,6 +1818,7 @@ pub enum ChatRole
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 ### `neo_ui::Checkbox`
 
@@ -3200,6 +3380,237 @@ pub struct Progress
 - `progress_kinds`: Working, failed and paused — Loading runs a piece along the bar when nobody can say how far.
 - `progress_value`: How far — The value is out of a hundred.
 
+### `neo_ui::PromptAttachment`
+
+struct · `crates/ui/src/chat/attachment.rs`
+
+Something that goes with a prompt besides its words: a file, a picture, or a long text that was pasted in. It is drawn as a chip above the text, with its name, its size, an icon (a thumbnail for a picture) and a button that takes it away.
+
+Import: `use neo_ui::PromptAttachment;`; also at `neo_ui::chat::PromptAttachment`.
+
+```rust
+pub struct PromptAttachment
+```
+
+#### Constructors
+
+- `file(path: impl Into<PathBuf>) -> Self` — The file at `path`, named by its file name, a picture when its extension is a picture's, and as large as the file system says it is now (no size when it cannot say).
+- `image(image: Arc<Image>, name: impl Into<SharedString>) -> Self` — A picture's bytes, named `name`.
+- `text(text: impl Into<SharedString>) -> Self` — A text, kept apart from the words typed: "Pasted text", with how many characters it has.
+
+#### Builder methods
+
+- `with_name(mut self, name: impl Into<SharedString>) -> Self` — The same attachment under another name.
+- `with_size(mut self, bytes: u64) -> Self` — The same attachment, `bytes` large.
+- `with_status(mut self, status: AttachmentStatus) -> Self` — The same attachment, in `status`.
+
+#### Methods
+
+- `id(&self) -> AttachmentId` — Which attachment it is.
+- `name(&self) -> &SharedString` — Its name, as its chip shows it.
+- `size(&self) -> Option<u64>` — How large it is, in bytes, when that is known.
+- `kind(&self) -> AttachmentKind` — What it holds.
+- `content(&self) -> &AttachmentContent` — Where its content is.
+- `path(&self) -> Option<&Path>` — The file it is, for one on disk.
+- `status(&self) -> &AttachmentStatus` — Where it is on its way to the model.
+- `origin(&self) -> AttachmentOrigin` — How it came to be in the box.
+
+#### Documentation
+
+Something that goes with a prompt besides its words: a file, a picture,
+or a long text that was pasted in. It is drawn as a chip above the text,
+with its name, its size, an icon (a thumbnail for a picture) and a
+button that takes it away.
+
+```ignore
+PromptAttachment::file("/home/ada/report.pdf")         // name and size from the file
+PromptAttachment::image(Arc::new(image), "chart.png")  // a picture's bytes
+PromptAttachment::text(long_text)                       // "Pasted text, 3,214 characters"
+```
+
+### `neo_ui::PromptInput`
+
+element builder · `crates/ui/src/chat/prompt/element.rs`
+
+The box a prompt to an AI is written in, at the foot of a conversation: the words, growing from one line to a few and then scrolling; what is attached, as chips above them; and a row under them with the app's own tools on the left and the send button on the right.
+
+Import: `use neo_ui::PromptInput;`; also at `neo_ui::chat::PromptInput`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct PromptInput
+```
+
+#### Constructors
+
+- `new(state: &Entity<PromptInputState>) -> Self`
+
+#### Builder methods
+
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — The name a screen reader gives the words, such as "Message Claude". Without it they are named by the placeholder.
+- `placeholder(mut self, placeholder: impl Into<SharedString>) -> Self` — What the empty box says, in place of its state's ([`PromptInputState::placeholder`]).
+- `running(mut self, running: bool) -> Self` — Whether a reply is being written, from the view's own flag: the same as [`PromptInputState::set_running`], told on every frame.
+- `attach_button(mut self, shown: bool) -> Self` — Whether the row under the words starts with a paperclip button that opens the platform's dialog for choosing files to attach ([`PromptInputState::pick_files`]).
+- `tool(mut self, tool: impl IntoElement) -> Self` — One of the app's own controls in the row under the words, on the left, after the attach button: a model picker, a tool switch. Small ghost buttons ([`Button::ghost`], [`Button::small`]) sit best there.
+- `tools(mut self, tools: impl IntoIterator<Item = impl IntoElement>) -> Self` — Several of the app's own controls, as [`Self::tool`] puts one.
+
+#### Implements
+
+`RenderOnce`, `Styled`
+
+#### Examples
+
+- `prompt_attachments`: Attachments as they go up — Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
+- `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
+
+#### Documentation
+
+The box a prompt to an AI is written in, at the foot of a conversation:
+the words, growing from one line to a few and then scrolling; what is
+attached, as chips above them; and a row under them with the app's own
+tools on the left and the send button on the right.
+
+Enter sends and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on
+macOS) sends too. While an input method is composing, Enter takes what
+it composed instead. While a reply is being written
+([`PromptInputState::set_running`], or [`Self::running`]) the send
+button is a stop button, and Escape stops too. Files pasted or dropped
+on the box are attached, and so is a picture pasted alone; Backspace in
+an empty box takes the last attachment away. A trigger the state was
+given ([`PromptInputState::trigger`]) opens a list of suggestions under
+it, or over the box when there is no room below; while it is open, Up,
+Down, Page Up, Page Down, Enter, Tab and Escape are the list's, and Enter
+never sends.
+
+```ignore
+PromptInput::new(&self.prompt)
+    .accessibility_label("Message Claude")
+    .running(self.replying)
+    .attach_button(true)
+    .tool(model_picker)
+```
+
+A screen reader meets the words as a field of several lines, named by
+[`Self::accessibility_label`] or the placeholder; the attachments as a
+list, each one by its name, size and state; and each button by what it
+does. It is told when something is attached or taken away. While a list
+of suggestions is open the words say they are expanded, and the list is a
+list box of options, each named by its label and description; it is told
+how many there are, the row the keys move to and what was taken.
+
+### `neo_ui::PromptInputEvent`
+
+enum · `crates/ui/src/chat/prompt/mod.rs`
+
+What the person did in the box.
+
+Import: `use neo_ui::PromptInputEvent;`; also at `neo_ui::chat::PromptInputEvent`.
+
+```rust
+pub enum PromptInputEvent
+```
+
+#### Variants
+
+- `Send(PromptSubmission)` — Sent, with Enter, Ctrl+Enter (Cmd+Enter on macOS) or the send button. The box is cleared, unless it was made not to be ([`PromptInputState::clear_on_send`]).
+- `Stop` — Asked to stop the reply being written, with the stop button or Escape. The box stays running until the app says it stopped ([`PromptInputState::set_running`]).
+- `Changed` — The words changed.
+- `Added(PromptAttachment)` — The person attached something: pasted, dropped or chose it.
+- `Removed(PromptAttachment)` — The person took an attachment away: with its button, or with Backspace in an empty box.
+- `Refused(Vec<RefusedAttachment>)` — What the person offered and the box did not take, and why: the app says so to them.
+- `Retry(PromptAttachment)` — The person asked for an attachment that failed to be tried again.
+- `Suggest(SuggestionQuery)` — A list of suggestions whose trigger is [asynchronous](super::PromptTrigger::asynchronous) asks what to show for what is typed: the app answers with [`PromptInputState::set_suggestions`].
+- `Command(PromptCommand)` — The person took a command that runs, such as `/clear`: what was typed for it is cleared, and the app runs it.
+
+### `neo_ui::PromptInputState`
+
+entity · `crates/ui/src/chat/prompt/mod.rs`
+
+The state of a [`PromptInput`]: the words, what is attached, whether a reply is being written, and what the box takes. The app makes it once, keeps it, and hears it through [`PromptInputEvent`]s.
+
+Import: `use neo_ui::PromptInputState;`; also at `neo_ui::chat::PromptInputState`.
+
+An entity: make it once with `cx.new(|cx| ..)`, keep the `Entity<_>` in your view, draw it with `.child(entity.clone())`, and hear it with `cx.subscribe` or `cx.observe`.
+
+```rust
+pub struct PromptInputState
+```
+
+#### Constructors
+
+- `new(window: &mut Window, cx: &mut Context<Self>) -> Self` — An empty box that grows to [`PROMPT_LINES`] lines, takes any file, and is cleared when it sends. The first one binds Escape in the box's key context (`PromptInput`).
+
+#### Builder methods
+
+- `placeholder(mut self, placeholder: impl Into<SharedString>) -> Self` — What the empty box says, such as "Ask anything": "Write a message…" without it. A screen reader names the box by it too, unless the box is given a name ([`PromptInput::accessibility_label`]).
+- `max_lines(mut self, lines: usize) -> Self` — How many lines the text grows to before it scrolls inside the box: [`PROMPT_LINES`] without this, and never fewer than one.
+- `clear_on_send(mut self, clear: bool) -> Self` — Whether sending empties the box (it does without this). An app that keeps the words until it knows the prompt went through makes it `false` and calls [`Self::clear`] once it does; one that lets it be cleared puts a prompt that failed back with [`Self::restore`].
+- `long_paste_as_attachment(mut self, attach: bool) -> Self` — Whether a pasted text longer than [`Self::long_paste_chars`] ([`LONG_PASTE_CHARS`] without it) becomes an attachment ("Pasted text, 3,214 characters") instead of going into the words, as some chat apps do. It does not without this.
+- `long_paste_chars(mut self, chars: usize) -> Self` — How long a pasted text is, in characters, before it becomes an attachment, once [`Self::long_paste_as_attachment`] asks for that.
+- `accept_extensions(mut self, extensions: impl IntoIterator<Item = impl AsRef<str>>) -> Self` — The extensions of the files the box takes, such as `["png", "pdf"]` (with or without the dot, in any case); a pasted picture is taken by its format's (`png`). It takes any file without this. What it does not take is [refused](PromptInputEvent::Refused).
+- `max_attachments(mut self, count: usize) -> Self` — How many attachments the box holds at most: what the person offers past that is [refused](PromptInputEvent::Refused).
+- `max_attachment_size(mut self, bytes: u64) -> Self` — How large, in bytes, an attachment may be: a larger one is [refused](PromptInputEvent::Refused). One whose size is not known is taken.
+- `trigger(mut self, trigger: PromptTrigger) -> Self` — Adds `trigger`, a character that opens a list of suggestions as it is typed, in place of one on the same character.
+
+#### Methods
+
+- `set_running(&mut self, running: bool, cx: &mut Context<Self>)` — Whether a reply is being written: the send button is then a stop button, Escape stops, and nothing is sent. The app sets it when it asks the model and clears it when the reply is done or stopped.
+- `is_running(&self) -> bool` — Whether a reply is being written.
+- `text(&self, cx: &App) -> SharedString` — The words, as they are written.
+- `set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>)` — Puts `text` in the box in place of its words, with the caret at the start; it cannot be undone.
+- `clear(&mut self, window: &mut Window, cx: &mut Context<Self>)` — Empties the box: its words and its attachments, with no events for them.
+- `restore(&mut self, submission: PromptSubmission, window: &mut Window, cx: &mut Context<Self>)` — Puts a prompt that was sent back in the box, its words (with its mentions as chips) and its attachments, as after a send that failed.
+- `focus(&self, window: &mut Window, cx: &mut App)` — Moves the focus to the words.
+- `attachments(&self) -> &[PromptAttachment]` — What is attached, in the order it was attached.
+- `add_attachment(&mut self, attachment: PromptAttachment, cx: &mut Context<Self>) -> AttachmentId` — Attaches `attachment` as the app's own: as it is, whatever the box takes from the person, and with no event.
+- `remove_attachment(&mut self, id: AttachmentId, cx: &mut Context<Self>) -> Option<PromptAttachment>` — Takes the attachment `id` away, with no event; what it was, if it was there.
+- `set_attachment_status(&mut self, id: AttachmentId, status: AttachmentStatus, cx: &mut Context<Self>) -> bool` — Says where the attachment `id` is on its way: going up, failed, or ready. False when there is no such attachment.
+- `attach_paths(&mut self, paths: impl IntoIterator<Item = impl Into<PathBuf>>, cx: &mut Context<Self>)` — Attaches the files at `paths` as if the person had chosen them, from a button or a menu of the app's own: what the box does not take is refused, and each one attached is [`PromptInputEvent::Added`] and told to a screen reader.
+- `pick_files(&mut self, window: &mut Window, cx: &mut Context<Self>)` — Opens the platform's dialog for choosing files, and attaches those chosen as [`Self::attach_paths`] does. The attach button ([`PromptInput::attach_button`]) does this.
+- `can_send(&self, cx: &App) -> bool` — Whether the box would send now: it has words or attachments, no reply is being written, and every attachment is ready.
+- `send(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool` — Sends what is in the box, as Enter does, when it can ([`Self::can_send`]): [`PromptInputEvent::Send`], and the box emptied unless it keeps its words. Whether it sent.
+- `stop(&mut self, cx: &mut Context<Self>) -> bool` — Asks for the reply being written to stop, as the stop button and Escape do: [`PromptInputEvent::Stop`]. Whether one was being written.
+- `cursor(&self, cx: &App) -> usize` — Where the caret is in the words, in bytes: for a list of suggestions the app opens as the person types (`/` for commands, `@` for people or files), with [`Self::caret_bounds`] and [`Self::replace_range`].
+- `caret_bounds(&self, cx: &App) -> Option<Bounds<Pixels>>` — Where the caret was drawn in the last frame, in the window: the place to open a list of suggestions under or over. None before the box is drawn.
+- `replace_range(&mut self, range: Range<usize>, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>)` — Writes `text` over the words in `range` (in bytes), with the caret after it, as a suggestion taken does; it can be undone.
+- `set_trigger(&mut self, trigger: PromptTrigger, cx: &mut Context<Self>)` — Adds or replaces a trigger once the box is made, as when the people who can be mentioned change; the list open on it closes.
+- `remove_trigger(&mut self, character: char, cx: &mut Context<Self>) -> bool` — Takes the trigger on `character` away, closing the list if one is open; whether there was one.
+- `set_suggestions(&mut self, trigger: char, query: &str, suggestions: impl IntoIterator<Item = PromptSuggestion>, cx: &mut Context<Self>) -> bool` — Answers [`PromptInputEvent::Suggest`]: the list open on `trigger` shows `suggestions`, best first, if `query` is still what is typed after it. Whether they are shown; an answer for a query no longer typed is not.
+- `suggesting(&self) -> Option<SuggestionQuery>` — The list open now, if one is: its trigger's character and what is typed after it.
+- `close_suggestions(&mut self, cx: &mut Context<Self>)` — Closes the list of suggestions, if one is open; it opens again as the person types another trigger.
+- `mentions(&self, cx: &App) -> Vec<PromptMention>` — The mentions in the words now, in their order.
+
+#### Events
+
+Emits `PromptInputEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
+
+#### Implements
+
+`EventEmitter<PromptInputEvent>`, `Focusable`
+
+#### Documentation
+
+The state of a [`PromptInput`]: the words, what is attached, whether a
+reply is being written, and what the box takes. The app makes it once,
+keeps it, and hears it through [`PromptInputEvent`]s.
+
+```ignore
+let prompt = cx.new(|cx| {
+    PromptInputState::new(window, cx)
+        .placeholder("Ask anything")
+        .accept_extensions(["png", "jpg", "pdf", "txt"])
+        .max_attachments(10)
+});
+cx.subscribe_in(&prompt, window, |this, prompt, event, window, cx| match event {
+    PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),
+    PromptInputEvent::Stop => this.stop_reply(cx),
+    PromptInputEvent::Refused(refused) => this.say_why(refused, window, cx),
+    _ => {}
+})
+.detach();
+```
+
 ### `neo_ui::Question`
 
 struct · `crates/ui/src/question.rs`
@@ -4145,6 +4556,7 @@ pub struct Tag
 
 #### Examples
 
+- `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 - `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `tag_small`: Small — Beside a name in a list row.
 
@@ -4521,6 +4933,23 @@ Import: `use neo_ui::chat::..;`.
 pub mod neo_ui::chat
 ```
 
+#### Items
+
+- `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
+- `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
+- `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
+- `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
+- `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+- `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
+- `neo_ui::chat::PromptCommand` (struct) — A command the person took that [runs](PromptSuggestion::runs).
+- `neo_ui::chat::PromptMention` (struct) — A mention in the words: who or what, and where.
+- `neo_ui::chat::PromptSubmission` (struct) — What the person sent: the words, with what was attached.
+- `neo_ui::chat::PromptSuggestion` (struct) — One thing a list of suggestions offers: a command, a person or a file.
+- `neo_ui::chat::PromptTrigger` (struct) — A character that opens a list of suggestions as it is typed in a prompt box, given to the box with [`PromptInputState::trigger`].
+- `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
+- `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
+- `neo_ui::chat::SuggestionQuery` (struct) — What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::se…
+
 #### Documentation
 
 A conversation with an AI, a message at a time: [`ChatMessage`] draws
@@ -4538,6 +4967,19 @@ A whole conversation is a [`ChatList`]: it scrolls, builds only the
 messages in view of the many a [`ChatListState`] counts, follows the
 newest as it comes, and has a button back to it when the person reads
 further up.
+
+The person writes to the AI in a [`PromptInput`], drawn from a
+[`PromptInputState`] the app keeps: Enter sends ([`PromptInputEvent::Send`]),
+the send button turns into a stop button while a reply is written, and
+files pasted, dropped or chosen go with the words as
+[`PromptAttachment`]s, each drawn as a chip above them.
+
+The box opens a list of suggestions as a [`PromptTrigger`] is typed: the
+app's commands under `/`, people and files to mention under `@`. Each is
+a [`PromptSuggestion`] from a list the app gave, or one it answers with
+when asked ([`PromptInputEvent::Suggest`]); a command taken writes its
+text or runs ([`PromptInputEvent::Command`]), and a mention becomes a
+chip in the words that goes with the prompt as a [`PromptMention`].
 
 ```ignore
 use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
@@ -4559,6 +5001,331 @@ v_flex()
             .latest(true),
     )
 ```
+
+```ignore
+use neo_ui::chat::{
+    PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger,
+};
+
+// Made once, with the view.
+let prompt = cx.new(|cx| {
+    PromptInputState::new(window, cx)
+        .placeholder("Ask anything")
+        .trigger(PromptTrigger::commands('/').suggestions([
+            PromptSuggestion::new("summarise", "summarise").description("Sum up the thread"),
+            PromptSuggestion::new("clear", "clear").runs(true),
+        ]))
+        .trigger(PromptTrigger::mentions('@').asynchronous(true))
+});
+cx.subscribe_in(&prompt, window, |this, prompt, event, _, cx| match event {
+    PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),
+    PromptInputEvent::Stop => this.stop_reply(cx),
+    PromptInputEvent::Command(command) if command.value == "clear" => this.clear(cx),
+    PromptInputEvent::Suggest(asked) => this.find_people(prompt.clone(), asked.clone(), cx),
+    _ => {}
+})
+.detach();
+
+// Drawn every frame, under the conversation.
+PromptInput::new(&self.prompt)
+    .running(self.replying)
+    .attach_button(true)
+```
+
+### `neo_ui::chat::AttachmentContent`
+
+enum · `crates/ui/src/chat/attachment.rs`
+
+Where an attachment's content is.
+
+Import: `use neo_ui::chat::AttachmentContent;`.
+
+```rust
+pub enum AttachmentContent
+```
+
+#### Variants
+
+- `File(PathBuf)` — A file on disk, which the app reads when it sends it.
+- `Image(Arc<Image>)` — A picture's bytes, as the clipboard gave them.
+- `Text(SharedString)` — A text, as it was pasted.
+
+### `neo_ui::chat::AttachmentId`
+
+struct · `crates/ui/src/chat/attachment.rs`
+
+Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
+
+Import: `use neo_ui::chat::AttachmentId;`.
+
+```rust
+pub struct AttachmentId(u64)
+```
+
+#### Methods
+
+- `as_u64(self) -> u64` — The number it is, to key an app's own records by.
+
+### `neo_ui::chat::AttachmentKind`
+
+enum · `crates/ui/src/chat/attachment.rs`
+
+What an attachment holds, which decides its icon.
+
+Import: `use neo_ui::chat::AttachmentKind;`.
+
+```rust
+pub enum AttachmentKind
+```
+
+#### Variants
+
+- `Image` — A picture: a file with a picture's extension, or one pasted in.
+- `File` — Any other file.
+- `Text` — A long text that was pasted, kept apart from the words typed.
+
+### `neo_ui::chat::AttachmentOrigin`
+
+enum · `crates/ui/src/chat/attachment.rs`
+
+How an attachment came to be in the box.
+
+Import: `use neo_ui::chat::AttachmentOrigin;`.
+
+```rust
+pub enum AttachmentOrigin
+```
+
+#### Variants
+
+- `App` — The app put it there ([`PromptInputState::add_attachment`](super::PromptInputState::add_attachment)).
+- `Pasted` — Pasted from the clipboard.
+- `Dropped` — Dropped on the box.
+- `Picked` — Chosen in the platform's file dialog.
+
+### `neo_ui::chat::AttachmentStatus`
+
+enum · `crates/ui/src/chat/attachment.rs`
+
+Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+
+Import: `use neo_ui::chat::AttachmentStatus;`.
+
+```rust
+pub enum AttachmentStatus
+```
+
+#### Variants
+
+- `Ready` — Ready to go with the prompt.
+- `Uploading{ progress: Option<f32>, }` — Going up: how far, from 0 to 1, when the app knows. Nothing is sent while one is.
+- `Failed{ reason: Option<SharedString>, }` — It did not go up: why, in words the person can read, when the app knows. Its chip offers to try again; nothing is sent while one has failed.
+
+#### Constructors
+
+- `uploading(progress: Option<f32>) -> Self` — Going up, `progress` (0 to 1) of the way when it is known.
+- `failed(reason: Option<SharedString>) -> Self` — Did not go up, for `reason` when there is one.
+
+#### Methods
+
+- `is_uploading(&self) -> bool` — Whether it is still going up.
+- `is_failed(&self) -> bool` — Whether it did not go up.
+
+### `neo_ui::chat::LONG_PASTE_CHARS`
+
+constant · `crates/ui/src/chat/prompt/mod.rs`
+
+How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]).
+
+Import: `use neo_ui::chat::LONG_PASTE_CHARS;`.
+
+```rust
+pub const LONG_PASTE_CHARS: usize
+```
+
+Value: `2_000`
+
+### `neo_ui::chat::PromptCommand`
+
+struct · `crates/ui/src/chat/suggest/mod.rs`
+
+A command the person took that [runs](PromptSuggestion::runs).
+
+Import: `use neo_ui::chat::PromptCommand;`.
+
+```rust
+pub struct PromptCommand
+```
+
+#### Fields
+
+- `trigger: char` — The trigger's character, as the app gave it.
+- `value: SharedString` — The suggestion's value.
+- `label: SharedString` — The suggestion's label.
+
+### `neo_ui::chat::PromptMention`
+
+struct · `crates/ui/src/chat/suggest/mod.rs`
+
+A mention in the words: who or what, and where.
+
+Import: `use neo_ui::chat::PromptMention;`.
+
+```rust
+pub struct PromptMention
+```
+
+#### Fields
+
+- `trigger: char` — The trigger's character, as the app gave it.
+- `value: SharedString` — The suggestion's value (its label, if it had none).
+- `label: SharedString` — The suggestion's label, which the chip shows after the trigger.
+- `range: Range<usize>` — Where the chip's text (`@Ada Lovelace`) is in the words, in bytes: in [`PromptSubmission::text`](super::PromptSubmission::text), for a mention sent.
+
+### `neo_ui::chat::PromptSubmission`
+
+struct · `crates/ui/src/chat/prompt/mod.rs`
+
+What the person sent: the words, with what was attached.
+
+Import: `use neo_ui::chat::PromptSubmission;`.
+
+```rust
+pub struct PromptSubmission
+```
+
+#### Fields
+
+- `text: SharedString` — The words, without the blank lines before them or the space after. Empty when only attachments were sent.
+- `attachments: Vec<PromptAttachment>` — What went with them, in the order they were attached.
+- `mentions: Vec<PromptMention>` — Who and what the words mention, as chips, in their order, each with where its text is in [`Self::text`].
+
+### `neo_ui::chat::PromptSuggestion`
+
+struct · `crates/ui/src/chat/suggest/mod.rs`
+
+One thing a list of suggestions offers: a command, a person or a file.
+
+Import: `use neo_ui::chat::PromptSuggestion;`.
+
+```rust
+pub struct PromptSuggestion
+```
+
+#### Constructors
+
+- `new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self` — A suggestion shown as `label`, which gives the app back `value` when it is taken: a command's name, a person's id, a file's path.
+
+#### Builder methods
+
+- `description(mut self, description: impl Into<SharedString>) -> Self` — A few words after the label, quieter: what a command does, a person's role, a file's folder.
+- `icon(mut self, icon: impl Into<Icon>) -> Self` — An icon before the label.
+- `search_aliases(mut self, aliases: impl IntoIterator<Item = impl Into<SharedString>>) -> Self` — Other names it is found by, which are not shown: a Chinese name's pinyin and its initials (`"zhangwei"`, `"zw"`), a command's English name.
+- `insert_text(mut self, text: impl Into<SharedString>) -> Self` — For a command: what it writes in place of what was typed, such as `"/summarise "`. Without it, the trigger, the label and a space.
+- `runs(mut self, runs: bool) -> Self` — For a command: whether it runs when taken, as `/clear` does, rather than writing anything. What was typed is cleared, and the app hears [`PromptInputEvent::Command`].
+
+#### Methods
+
+- `value(&self) -> &SharedString` — What the app gets back when it is taken.
+- `label(&self) -> &SharedString` — What it is shown as.
+- `matches(&self, query: &str) -> bool` — Whether `query` finds it, as the box filters a list it was given: its label or one of its search aliases holds `query`, case aside. For an app that answers [asynchronously](PromptTrigger::asynchronous) from a list of its own.
+
+#### Implements
+
+`Debug`
+
+### `neo_ui::chat::PromptTrigger`
+
+struct · `crates/ui/src/chat/suggest/mod.rs`
+
+A character that opens a list of suggestions as it is typed in a prompt box, given to the box with [`PromptInputState::trigger`].
+
+Import: `use neo_ui::chat::PromptTrigger;`.
+
+```rust
+pub struct PromptTrigger
+```
+
+#### Constructors
+
+- `commands(character: char) -> Self` — The app's commands under `character`, such as `/`. The list opens only when it is typed at the very start of the box, as most chat apps do; a command taken writes its text in place of what was typed, or, if it [runs](PromptSuggestion::runs), clears it and is [`PromptInputEvent::Command`].
+- `mentions(character: char) -> Self` — What can be mentioned under `character`, such as `@` for people and files, or `#` for channels. The list opens when it is typed at the start of the box, after a space or a line's start, or after Chinese, Japanese or Korean text or an opening bracket, but not after a letter or a digit, as in an e-mail address. One taken becomes a chip in the words, which goes with the prompt as a [`PromptMention`].
+
+#### Builder methods
+
+- `alternatives(mut self, characters: impl IntoIterator<Item = char>) -> Self` — The other characters that open the list as its own does, in place of those it comes with: none, to open it on its own character alone.
+- `at_start_only(mut self, at_start: bool) -> Self` — Whether the list opens only when the character is typed at the very start of the box: commands' do, mentions' do not.
+- `suggestions(mut self, suggestions: impl IntoIterator<Item = PromptSuggestion>) -> Self` — What the list offers: those that hold what is typed after the character in their label or one of their search aliases, case aside, those that start with it first.
+- `asynchronous(mut self, asynchronous: bool) -> Self` — Whether the app answers what the list shows, each time what is typed changes: the box asks with [`PromptInputEvent::Suggest`], shows a row that says it is loading until [`PromptInputState::set_suggestions`] answers, and shows the answer as it is given. An answer for a query no longer typed is not shown.
+- `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the list, such as "People": "Commands" or "Mentions" without it.
+- `max_rows(mut self, rows: usize) -> Self` — How many rows the list shows before it scrolls: [`PROMPT_SUGGESTIONS`] without this, and never fewer than one.
+
+#### Methods
+
+- `character(&self) -> char` — The character the list opens on, as the app gave it.
+
+#### Documentation
+
+A character that opens a list of suggestions as it is typed in a prompt
+box, given to the box with [`PromptInputState::trigger`].
+
+```ignore
+PromptInputState::new(window, cx)
+    .trigger(PromptTrigger::commands('/').suggestions(commands))
+    .trigger(PromptTrigger::mentions('@').asynchronous(true))
+```
+
+### `neo_ui::chat::RefusalReason`
+
+enum · `crates/ui/src/chat/attachment.rs`
+
+Why something the person offered was not attached.
+
+Import: `use neo_ui::chat::RefusalReason;`.
+
+```rust
+pub enum RefusalReason
+```
+
+#### Variants
+
+- `Kind` — Not one of the kinds the box takes ([`PromptInputState::accept_extensions`](super::PromptInputState::accept_extensions)), or a folder.
+- `TooMany` — The box holds as many as it takes ([`PromptInputState::max_attachments`](super::PromptInputState::max_attachments)).
+- `TooLarge` — Larger than the box takes ([`PromptInputState::max_attachment_size`](super::PromptInputState::max_attachment_size)).
+
+### `neo_ui::chat::RefusedAttachment`
+
+struct · `crates/ui/src/chat/attachment.rs`
+
+Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
+
+Import: `use neo_ui::chat::RefusedAttachment;`.
+
+```rust
+pub struct RefusedAttachment
+```
+
+#### Fields
+
+- `attachment: PromptAttachment` — What was offered, as it would have been attached.
+- `reason: RefusalReason` — Why it was not.
+
+### `neo_ui::chat::SuggestionQuery`
+
+struct · `crates/ui/src/chat/suggest/mod.rs`
+
+What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::set_suggestions`], giving back the same two.
+
+Import: `use neo_ui::chat::SuggestionQuery;`.
+
+```rust
+pub struct SuggestionQuery
+```
+
+#### Fields
+
+- `trigger: char` — The trigger's character, as the app gave it (`@`, even when `＠` was typed).
+- `query: SharedString` — What is typed after it, up to the caret: empty as the list opens.
 
 ### `neo_ui::chrome`
 
@@ -10348,6 +11115,20 @@ pub fn zoom_to_fraction(percent: f32, least: f32, centre: f32, most: f32) -> f32
 
 neo-ui's look, on top of the kit's light and dark themes: the colours, the size of a rem, the radii, the typeface and how much moves.
 
+### `neo_look::ATTACHMENT_CHIP`
+
+constant · `crates/look/src/lib.rs`
+
+The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.
+
+Import: `use neo_look::ATTACHMENT_CHIP;`.
+
+```rust
+pub const ATTACHMENT_CHIP: Rems
+```
+
+Value: `Rems(15.)`
+
 ### `neo_look::Accent`
 
 enum · `crates/look/src/choices.rs`
@@ -11132,6 +11913,48 @@ pub const PAGE_TITLE: Rems
 ```
 
 Value: `Rems(1.75)`
+
+### `neo_look::PROMPT_LINES`
+
+constant · `crates/look/src/lib.rs`
+
+The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.
+
+Import: `use neo_look::PROMPT_LINES;`.
+
+```rust
+pub const PROMPT_LINES: usize
+```
+
+Value: `8`
+
+### `neo_look::PROMPT_SUGGESTIONS`
+
+constant · `crates/look/src/lib.rs`
+
+The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most.
+
+Import: `use neo_look::PROMPT_SUGGESTIONS;`.
+
+```rust
+pub const PROMPT_SUGGESTIONS: usize
+```
+
+Value: `6`
+
+### `neo_look::PROMPT_SUGGESTIONS_WIDTH`
+
+constant · `crates/look/src/lib.rs`
+
+The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most.
+
+Import: `use neo_look::PROMPT_SUGGESTIONS_WIDTH;`.
+
+```rust
+pub const PROMPT_SUGGESTIONS_WIDTH: Rems
+```
+
+Value: `Rems(20.)`
 
 ### `neo_look::RIBBON_ARROW`
 
@@ -13419,6 +14242,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `ATTACHMENT_CHIP` | `Rems` | `Rems(15.)` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
+| `PROMPT_SUGGESTIONS_WIDTH` | `Rems` | `Rems(20.)` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
 | `CAPTION` | `Rems` | `Rems(0.8125)` | The small type size (the web interface's `--text-xs`): second lines and counts. |
 | `BODY` | `Rems` | `Rems(0.8824)` | The type size controls and labels are written in (`--text-sm`). |
 | `HEADING` | `Rems` | `Rems(1.)` | The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it. |
@@ -13527,6 +14352,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
 | `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `PROMPT_LINES` | `usize` | `8` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
+| `PROMPT_SUGGESTIONS` | `usize` | `6` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
 | `THEME_PRESET_GRAPHITE` | `&str` | `"graphite"` | Canonical preset identifier for the Graphite theme. |
@@ -13543,7 +14370,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (51), `primary` (39), `border` (28), `danger` (25), `background` (23), `muted` (20), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (57), `muted_foreground` (54), `primary` (42), `border` (29), `danger` (28), `background` (26), `muted` (21), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
@@ -15788,6 +16615,87 @@ div()
             .primary()
             .label("发布")
             .disabled(true),
+    )
+```
+
+### `crates/gallery/src/pages/prompt.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason, SuggestionQuery};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, Tag, Toast};
+```
+
+#### `prompt_attachments`: Attachments as they go up (page `prompt`)
+
+Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
+
+State: `prompt_demo: pages::prompt::PromptDemo`.
+
+```rust
+// What the app says about each attachment: going up (with how far, when it
+// knows), failed (with why, and a button to try again), or ready. Nothing is
+// sent while one is going up or has failed. Backspace in the empty box takes
+// the last one away.
+PromptInput::new(&self.prompt_demo.chips).attach_button(true)
+```
+
+#### `prompt_conversation`: Under a conversation (page `prompt`)
+
+Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
+
+State: `prompt_demo: pages::prompt::PromptDemo`.
+
+```rust
+// A conversation over the box. Enter sends what is written, and a made-up
+// reply comes in a few words at a time, while the send button turns into a
+// stop button (Esc stops too). Paste or drop files on the box, or press the
+// paperclip: each one goes up for a moment before it can be sent.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(v_flex().w_full().children(self.prompt_demo.turns.iter().map(
+        |turn| match turn {
+            Turn::Asked { id, text, files } => {
+                ChatMessage::new(("prompt-asked", *id), ChatRole::User)
+                    .text(text.clone())
+                    // What went with the words, under them in the bubble.
+                    .when(!files.is_empty(), |message| {
+                        message.child(
+                            h_flex().flex_wrap().justify_end().gap_1().pt_1().children(
+                                files
+                                    .iter()
+                                    .map(|file| Tag::outline().small().child(file.clone())),
+                            ),
+                        )
+                    })
+            }
+            Turn::Answered { id, reply } => {
+                ChatMessage::new(("prompt-answer", *id), ChatRole::Assistant)
+                    .avatar(ChatAvatar::icon(IconName::Bot))
+                    .name("助手")
+                    .reply(reply)
+            }
+        },
+    )))
+    .child(
+        PromptInput::new(&self.prompt_demo.prompt)
+            .accessibility_label("给助手发消息")
+            // The send button is a stop button while this is true.
+            .running(self.prompt_demo.replying)
+            .attach_button(true)
+            .tool(
+                Button::new("prompt-model")
+                    .ghost()
+                    .small()
+                    .label("快速模型")
+                    .caret(),
+            ),
     )
 ```
 

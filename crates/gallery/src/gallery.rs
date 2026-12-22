@@ -161,6 +161,7 @@ pub struct Gallery {
     pub(crate) chat_replying: bool,
     pub(crate) chat_log: Entity<pages::chat_list::ChatLog>,
     pub(crate) chat_list: Entity<neo_ui::chat::ChatListState>,
+    pub(crate) prompt_demo: pages::prompt::PromptDemo,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -229,6 +230,8 @@ impl Gallery {
             grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
             cx.notify();
         }));
+        let (prompt_demo, prompt_subscriptions) = pages::prompt::PromptDemo::new(window, cx);
+        subscriptions.extend(prompt_subscriptions);
 
         Self {
             page,
@@ -385,6 +388,7 @@ impl Gallery {
             chat_replying: false,
             chat_log,
             chat_list,
+            prompt_demo,
 
             _subscriptions: subscriptions,
         }

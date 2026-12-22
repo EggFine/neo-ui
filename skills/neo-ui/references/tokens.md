@@ -36,6 +36,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `ATTACHMENT_CHIP` | `Rems` | `Rems(15.)` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
+| `PROMPT_SUGGESTIONS_WIDTH` | `Rems` | `Rems(20.)` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
 | `CAPTION` | `Rems` | `Rems(0.8125)` | The small type size (the web interface's `--text-xs`): second lines and counts. |
 | `BODY` | `Rems` | `Rems(0.8824)` | The type size controls and labels are written in (`--text-sm`). |
 | `HEADING` | `Rems` | `Rems(1.)` | The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it. |
@@ -144,6 +146,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
 | `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `PROMPT_LINES` | `usize` | `8` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
+| `PROMPT_SUGGESTIONS` | `usize` | `6` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
 | `THEME_PRESET_GRAPHITE` | `&str` | `"graphite"` | Canonical preset identifier for the Graphite theme. |
@@ -160,4 +164,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (51), `primary` (39), `border` (28), `danger` (25), `background` (23), `muted` (20), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (57), `muted_foreground` (54), `primary` (42), `border` (29), `danger` (28), `background` (26), `muted` (21), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)

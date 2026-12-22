@@ -17,6 +17,7 @@ pub(crate) mod markdown;
 mod motion;
 pub(crate) mod office;
 mod overlay;
+pub(crate) mod prompt;
 mod ribbon;
 mod shell;
 mod start;
@@ -52,6 +53,7 @@ pub fn render(
         Page::Markdown => gallery.markdown_samples(cx),
         Page::Chat => gallery.chat_samples(cx),
         Page::ChatList => gallery.chat_list_samples(cx),
+        Page::Prompt => gallery.prompt_samples(),
         Page::Select => gallery.select_samples(cx),
         Page::Combobox => gallery.combobox_samples(cx),
         Page::Tabs => gallery.tab_samples(cx),

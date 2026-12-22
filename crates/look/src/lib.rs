@@ -143,6 +143,17 @@ pub const GRID_HEADER: Rems = Rems(1.25);
 pub const NAME_BOX: Rems = Rems(7.);
 pub const FORMULA_BAR_LINES: usize = 4;
 
+/// The box a prompt to an AI is written in: how many lines its text grows
+/// to before it scrolls inside, and how wide the chip of a file attached to
+/// it gets.
+pub const PROMPT_LINES: usize = 8;
+pub const ATTACHMENT_CHIP: Rems = Rems(15.);
+
+/// The list of suggestions a prompt box opens under `/` or `@`: how many
+/// rows it shows before it scrolls, and how wide it is at most.
+pub const PROMPT_SUGGESTIONS: usize = 6;
+pub const PROMPT_SUGGESTIONS_WIDTH: Rems = Rems(20.);
+
 /// How long a pause between keys starts typing a choice's name afresh, in a
 /// select that is not searched (the web's and Windows' one second).
 pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);

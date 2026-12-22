@@ -497,6 +497,183 @@ impl Render for Conversation {
 }
 ```
 
+## The prompt box
+
+`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn
+from a `PromptInputState` the view makes once (`cx.new(|cx|
+PromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends
+and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,
+and an Enter that ends an input method's composition only ends it. A send is
+`PromptInputEvent::Send` with the words and the attachments, and the box is
+emptied: put a prompt the model would not take back with `restore`, or make
+the box keep its words with `.clear_on_send(false)` and `clear` it once the
+prompt went through. The text grows to `neo_look::PROMPT_LINES` lines
+(`.max_lines(n)`) and then scrolls inside.
+
+While a reply comes, say so (`.running(true)` on the element, or
+`set_running` on the state): the send button is then a stop button, Escape
+stops too, and each is `PromptInputEvent::Stop`; nothing is sent until the
+view says the reply is done.
+
+Files pasted or dropped on the box, or chosen with `.attach_button(true)`'s
+paperclip (the platform's file dialog, `pick_files`), are attached as
+`PromptAttachment`s, drawn as chips above the words, each a
+`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long
+pasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,
+`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in
+one `PromptInputEvent::Refused`, for the view to say why. The view says how an
+upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
+nothing is sent while one is uploading or has failed, and a failed one's chip
+asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
+(a model picker) in the row under the words.
+
+Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
+opens a list as `/` is typed at the very start of the box (and as a Chinese
+input method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is
+typed after a space or Chinese text, not after a letter as in an e-mail
+address. What follows up to the caret is the query. Give a trigger its
+`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,
+`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the
+box filters them by label and alias; or make it `.asynchronous(true)` and
+answer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,
+found, cx)`: a row says it is loading until then, and an answer for a query no
+longer typed is dropped (`PromptSuggestion::matches` filters as the box does).
+The words keep the focus: Up and Down go round the list, Enter or Tab takes
+one and Enter never sends while it is open, Escape closes it without stopping
+a reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,
+with `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for
+the view to run. A mention becomes a chip the caret passes and Backspace takes
+whole, and goes with the prompt as `PromptSubmission::mentions` (value, label
+and byte range in `text`); `restore` puts them back as chips. A screen reader
+hears how many suggestions there are, the row the keys move to and what was
+taken.
+
+```rust
+use gpui_kit::*;
+use neo_ui::Toast;
+use neo_ui::chat::{
+    PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, PromptSuggestion,
+    PromptTrigger, SuggestionQuery,
+};
+use neo_ui::prelude::*;
+
+/// The box at the foot of a conversation, and whether a reply is coming.
+pub struct Composer {
+    prompt: Entity<PromptInputState>,
+    replying: bool,
+    _events: Subscription,
+}
+
+impl Composer {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let prompt = cx.new(|cx| {
+            PromptInputState::new(window, cx)
+                .placeholder("Ask anything")
+                .accept_extensions(["png", "jpg", "pdf", "txt", "md"])
+                .max_attachments(10)
+                // `/` at the start: the app's commands, filtered as typed.
+                .trigger(PromptTrigger::commands('/').suggestions([
+                    PromptSuggestion::new("summarise", "summarise")
+                        .description("Sum up the conversation"),
+                    PromptSuggestion::new("clear", "clear")
+                        .description("Start again")
+                        .runs(true),
+                ]))
+                // `@`: people, which the app looks up as the query changes.
+                .trigger(PromptTrigger::mentions('@').asynchronous(true))
+        });
+        let heard = cx.subscribe_in(&prompt, window, Self::heard);
+        Self {
+            prompt,
+            replying: false,
+            _events: heard,
+        }
+    }
+
+    /// What the box said.
+    fn heard(
+        &mut self,
+        prompt: &Entity<PromptInputState>,
+        event: &PromptInputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            PromptInputEvent::Send(sent) => self.ask(sent.clone(), cx),
+            PromptInputEvent::Stop => self.stop(cx),
+            PromptInputEvent::Command(command) if command.value == "clear" => self.clear(cx),
+            PromptInputEvent::Suggest(asked) => Self::find_people(prompt, asked, cx),
+            PromptInputEvent::Refused(refused) => {
+                let names: Vec<String> = refused
+                    .iter()
+                    .map(|refused| refused.attachment.name().to_string())
+                    .collect();
+                Toast::warning(format!("Not attached: {}", names.join(", "))).show(window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// The people whose name or alias holds what was typed after `@`: from
+    /// the app's directory, which may answer later; an answer for a query no
+    /// longer typed is not shown.
+    fn find_people(prompt: &Entity<PromptInputState>, asked: &SuggestionQuery, cx: &mut App) {
+        let people = [
+            PromptSuggestion::new("u-1", "张伟").search_aliases(["zhangwei", "zw"]),
+            PromptSuggestion::new("u-2", "Ada Lovelace").description("Engineer"),
+        ];
+        let found: Vec<PromptSuggestion> = people
+            .into_iter()
+            .filter(|person| person.matches(&asked.query))
+            .collect();
+        prompt.update(cx, |prompt, cx| {
+            prompt.set_suggestions(asked.trigger, &asked.query, found, cx);
+        });
+    }
+
+    /// `/clear`: the conversation starts again.
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        self.replying = false;
+        cx.notify();
+    }
+
+    /// What was sent: the box is empty again by now.
+    fn ask(&mut self, sent: PromptSubmission, cx: &mut Context<Self>) {
+        // Send `sent.text`, `sent.attachments` and who `sent.mentions` names
+        // to the model here, and set `replying` back to false when its reply
+        // is done.
+        let _ = sent;
+        self.replying = true;
+        cx.notify();
+    }
+
+    /// The model would not take it: the words and files go back in the box.
+    pub fn failed(&mut self, sent: PromptSubmission, window: &mut Window, cx: &mut Context<Self>) {
+        self.replying = false;
+        self.prompt
+            .update(cx, |prompt, cx| prompt.restore(sent, window, cx));
+        cx.notify();
+    }
+
+    /// The stop button or Escape: stop the model's reply here.
+    fn stop(&mut self, cx: &mut Context<Self>) {
+        self.replying = false;
+        cx.notify();
+    }
+}
+
+impl Render for Composer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        PromptInput::new(&self.prompt)
+            .accessibility_label("Message the assistant")
+            // The send button is a stop button while a reply comes.
+            .running(self.replying)
+            .attach_button(true)
+            .tool(Button::new("model").ghost().small().label("Fast model").caret())
+    }
+}
+```
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

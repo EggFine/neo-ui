@@ -451,3 +451,98 @@ chat:
   jump_new:
     en: "Jump to latest, %{count} new messages"
     zh-CN: "跳到最新，有 %{count} 条新消息"
+
+prompt:
+  placeholder:
+    en: Write a message…
+    zh-CN: 输入消息…
+  send:
+    en: Send
+    zh-CN: 发送
+  stop:
+    en: Stop
+    zh-CN: 停止
+  wait_uploads:
+    en: Wait for the attachments to finish uploading
+    zh-CN: 等附件上传完再发送
+  fix_failed:
+    en: Remove or retry the attachment that didn't upload
+    zh-CN: 先移除或重新上传没传上去的附件
+  attach:
+    en: Attach files
+    zh-CN: 添加附件
+  attachments:
+    en: Attachments
+    zh-CN: 附件
+  remove_short:
+    en: Remove
+    zh-CN: 移除
+  remove:
+    en: "Remove %{name}"
+    zh-CN: "移除%{name}"
+  retry:
+    en: "Upload %{name} again"
+    zh-CN: "重新上传%{name}"
+  uploading:
+    en: Uploading…
+    zh-CN: 正在上传…
+  uploading_part:
+    en: "Uploading, %{percent}%"
+    zh-CN: "正在上传，%{percent}%"
+  uploading_name:
+    en: "Uploading %{name}"
+    zh-CN: "正在上传%{name}"
+  failed:
+    en: Didn't upload
+    zh-CN: 上传失败
+  separator:
+    en: ", "
+    zh-CN: "，"
+  pasted_text:
+    en: Pasted text
+    zh-CN: 粘贴的文字
+  pasted_image:
+    en: Pasted image
+    zh-CN: 粘贴的图片
+  characters:
+    en: "%{count} characters"
+    zh-CN: "%{count} 个字符"
+  one_character:
+    en: 1 character
+    zh-CN: 1 个字符
+  added:
+    en: "Attachment added: %{name}"
+    zh-CN: "已添加附件：%{name}"
+  added_many:
+    en: "%{count} attachments added"
+    zh-CN: "已添加 %{count} 个附件"
+  removed:
+    en: "Attachment removed: %{name}"
+    zh-CN: "已移除附件：%{name}"
+  commands:
+    en: Commands
+    zh-CN: 命令
+  mentions:
+    en: Mentions
+    zh-CN: 可提及的对象
+  suggestions:
+    en: "%{count} suggestions"
+    zh-CN: "%{count} 个建议"
+  one_suggestion:
+    en: 1 suggestion
+    zh-CN: 1 个建议
+  no_matches:
+    en: No matches
+    zh-CN: 没有匹配的结果
+  loading_suggestions:
+    en: Loading suggestions…
+    zh-CN: 正在加载建议…
+  inserted:
+    en: "Inserted %{name}"
+    zh-CN: "已插入%{name}"
+  mentioned:
+    en: "Mentioned %{name}"
+    zh-CN: "已提及%{name}"
+  chose:
+    en: "Chose %{name}"
+    zh-CN: "已选择%{name}"

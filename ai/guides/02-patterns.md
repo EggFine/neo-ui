@@ -149,6 +149,59 @@ or scrolls back into view, does not announce itself again.
 
 <!-- snippet: chat_list.rs -->
 
+## The prompt box
+
+`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn
+from a `PromptInputState` the view makes once (`cx.new(|cx|
+PromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends
+and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,
+and an Enter that ends an input method's composition only ends it. A send is
+`PromptInputEvent::Send` with the words and the attachments, and the box is
+emptied: put a prompt the model would not take back with `restore`, or make
+the box keep its words with `.clear_on_send(false)` and `clear` it once the
+prompt went through. The text grows to `neo_look::PROMPT_LINES` lines
+(`.max_lines(n)`) and then scrolls inside.
+
+While a reply comes, say so (`.running(true)` on the element, or
+`set_running` on the state): the send button is then a stop button, Escape
+stops too, and each is `PromptInputEvent::Stop`; nothing is sent until the
+view says the reply is done.
+
+Files pasted or dropped on the box, or chosen with `.attach_button(true)`'s
+paperclip (the platform's file dialog, `pick_files`), are attached as
+`PromptAttachment`s, drawn as chips above the words, each a
+`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long
+pasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,
+`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in
+one `PromptInputEvent::Refused`, for the view to say why. The view says how an
+upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
+nothing is sent while one is uploading or has failed, and a failed one's chip
+asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
+(a model picker) in the row under the words.
+
+Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
+opens a list as `/` is typed at the very start of the box (and as a Chinese
+input method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is
+typed after a space or Chinese text, not after a letter as in an e-mail
+address. What follows up to the caret is the query. Give a trigger its
+`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,
+`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the
+box filters them by label and alias; or make it `.asynchronous(true)` and
+answer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,
+found, cx)`: a row says it is loading until then, and an answer for a query no
+longer typed is dropped (`PromptSuggestion::matches` filters as the box does).
+The words keep the focus: Up and Down go round the list, Enter or Tab takes
+one and Enter never sends while it is open, Escape closes it without stopping
+a reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,
+with `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for
+the view to run. A mention becomes a chip the caret passes and Backspace takes
+whole, and goes with the prompt as `PromptSubmission::mentions` (value, label
+and byte range in `text`); `restore` puts them back as chips. A screen reader
+hears how many suggestions there are, the row the keys move to and what was
+taken.
+
+<!-- snippet: prompt.rs -->
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

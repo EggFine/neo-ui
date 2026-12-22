@@ -56,9 +56,9 @@ pub(crate) fn field_accessibility(
         .with_placeholder(placeholder)
 }
 
-/// The frame both fields share: a rounded outline that smoothly transitions
-/// its border between rest, hover, and focus.
-fn frame(id: ElementId, focused: bool, window: &mut Window, cx: &mut App) -> InputBase {
+/// The frame both fields share, and the prompt box: a rounded outline that
+/// smoothly transitions its border between rest, hover, and focus.
+pub(crate) fn frame(id: ElementId, focused: bool, window: &mut Window, cx: &mut App) -> InputBase {
     let hovered_state = window.use_keyed_state((id.clone(), "hover"), cx, |_, _| false);
     let is_hovered = *hovered_state.read(cx);
 

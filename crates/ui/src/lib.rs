@@ -18,9 +18,9 @@
 //! window chrome, with the options a window drawing its own title bar opens
 //! with) and [`settings`] (the settings pages and their parts).
 //! Everything that was at the root before these modules came stays there
-//! too. Of the 0.1 paths `neo_chrome` and `neo_settings`, only four hover
-//! and layout helpers are left, deprecated, until the apps that use them have
-//! moved to [`HoverRow`] and [`settings::Appearance`]'s own theme groups.
+//! too. The 0.1 paths `neo_chrome` and `neo_settings` are gone: [`HoverRow`]
+//! and [`settings::Appearance`]'s own theme groups took the place of the
+//! last helpers they held.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
@@ -43,16 +43,6 @@ pub mod input;
 mod kbd;
 pub mod markdown;
 pub mod motion;
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::chrome`, whose items lost the `Neo` prefix"
-)]
-pub mod neo_chrome;
-#[deprecated(
-    since = "0.2.0",
-    note = "use `neo_ui::settings`, whose items lost the `Neo` prefix"
-)]
-pub mod neo_settings;
 mod overlay_motion;
 mod overlays;
 mod page_tabs;
@@ -277,3 +267,32 @@ pub fn keyboard_focus(id: &ElementId, window: &mut Window, cx: &mut App) -> (Foc
     let ringed = focus.is_focused(window) && window.last_input_was_keyboard();
     (focus, ringed)
 }
+
+/// The 0.1 paths `neo_chrome` and `neo_settings`, and the last four helpers
+/// they held, are gone in 0.3; each of these fails to build, so that none
+/// of them comes back by mistake.
+///
+/// ```compile_fail,E0432
+/// use neo_ui::neo_chrome::hover_progress;
+/// ```
+///
+/// ```compile_fail,E0432
+/// use neo_ui::neo_chrome::track_hover;
+/// ```
+///
+/// ```compile_fail,E0432
+/// use neo_ui::neo_settings::neo_chrome_row_state;
+/// ```
+///
+/// ```compile_fail,E0432
+/// use neo_ui::neo_settings::neo_theme_grid_columns;
+/// ```
+///
+/// What took their place builds:
+///
+/// ```
+/// use neo_ui::HoverRow;
+/// use neo_ui::settings::{Appearance, nav_row};
+/// ```
+#[cfg(doctest)]
+struct RemovedIn0_3;

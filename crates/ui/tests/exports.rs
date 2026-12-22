@@ -224,17 +224,6 @@ fn each_module_names_the_roots_items() {
     assert_eq!(reveal::BACKDROP_SETTLE, neo_ui::BACKDROP_SETTLE);
 }
 
-/// The four 0.1 helpers kept until the apps that still use them have moved
-/// to [`neo_ui::HoverRow`] and `Appearance::extra_theme_group`, by name and
-/// by the 0.1 paths they had.
-#[allow(dead_code, unused_imports, deprecated)]
-mod kept_until_the_apps_move {
-    use neo_ui::neo_chrome::{hover_progress, track_hover};
-    use neo_ui::neo_settings::appearance::neo_theme_grid_columns as _;
-    use neo_ui::neo_settings::chrome::neo_chrome_row_state as _;
-    use neo_ui::neo_settings::{neo_chrome_row_state, neo_theme_grid_columns};
-}
-
 /// The functions and traits the modules hold, by name.
 #[allow(dead_code, unused_imports)]
 mod named {

@@ -185,21 +185,8 @@ pub fn nav_row(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    nav_row_state(id, active, window, cx).0
-}
-
-/// [`nav_row`], also saying whether the pointer is over it and how far its
-/// hover has eased in (`0..=1`), for a row that shows more on hover without
-/// a second `on_hover` of its own.
-pub(crate) fn nav_row_state(
-    id: impl Into<ElementId>,
-    active: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> (Stateful<Div>, bool, f32) {
     let id = id.into();
     let (hover_t, hovered) = hover_progress(&id, window, cx);
-    let is_hovered = *hovered.read(cx);
 
     let theme = cx.theme();
     let hover = chrome_hover(cx);
@@ -223,7 +210,7 @@ pub(crate) fn nav_row_state(
             .when(hover_t > 0.001, |d| d.bg(hover.opacity(hover_t)))
             .active(move |s| s.bg(fill).text_color(plain))
     };
-    (track_hover(styled, hovered), is_hovered, hover_t)
+    track_hover(styled, hovered)
 }
 
 impl Sidebar {

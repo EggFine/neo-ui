@@ -330,18 +330,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   wears the one focus ring on its edge, and Enter and Space press it. A
   screen reader hears one with `on_click` as a button unless `role` says
   otherwise, and hears it selected or disabled; `on_hover` hears the
-  pointer too. It takes the place of the deprecated `hover_progress`,
-  `track_hover` and `neo_chrome_row_state` (see Migrating to 0.3). The
-  gallery's Sections and surfaces page has a list of recent files.
+  pointer too. It takes the place of `hover_progress`, `track_hover` and
+  `neo_chrome_row_state`, which are gone (see Removed and Migrating to
+  0.3). The gallery's Sections and surfaces page has a list of recent
+  files.
 - `Appearance::extra_theme_group(title, cards)`: a group of the app's own
   theme cards under the built-in ones (its imported themes, say), under
   its name in a quiet caption, laid out in the built-in cards' columns and
   as wide as they are at any width of the page; a screen reader hears a
   group of that name. Each call adds one, and one with no cards is left
   out. The cards given to `extra_theme_cards` stand among the built-in
-  ones, in the same grid, as before. Either takes the place of the
-  deprecated `neo_theme_grid_columns`, which an app's own grid of cards
-  needed to match the page (see Migrating to 0.3).
+  ones, in the same grid, as before. Either takes the place of
+  `neo_theme_grid_columns`, which an app's own grid of cards needed to
+  match the page, and which is gone (see Removed and Migrating to 0.3).
 - `localize_backend_error_kind(raw) -> LocalizedError`: the same text
   `localize_backend_error` gives, with the kind of failure it recognized
   (`BackendErrorKind`: `Timeout`, `ConnectionRefused`, `ConnectionReset`,
@@ -390,10 +391,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
-  and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
-  say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
-  where they said only that each would leave the API.
 - The chat fits a column as narrow as an AI sidebar's (340 pixels): a
   Markdown code block narrower than four times the room its language and
   copy button take beside its first line puts them in a band over the code,
@@ -581,12 +578,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     `on_select`, `EmptyState::with_variant`, `ErrorState::with_variant`,
     `LoadErrorState`, and `reveal_centre` and `reveal_clip_bounds` (also at
     `neo_ui::reveal`).
-
-  Four deprecated helpers stay until NeoCraft and NeoServer have moved off
-  them: `neo_chrome::hover_progress` and `track_hover`,
-  `neo_settings::neo_chrome_row_state` (also at `neo_settings::chrome`) and
-  `neo_settings::neo_theme_grid_columns` (also at
-  `neo_settings::appearance`). The modules hold nothing else.
+- **Breaking:** the last four deprecated helpers, which no app uses any
+  more, and with them the 0.1 paths `neo_ui::neo_chrome` and
+  `neo_ui::neo_settings` (and its `chrome` and `appearance` paths), which
+  held nothing else: `neo_chrome::hover_progress` and `track_hover` and
+  `neo_settings::neo_chrome_row_state`, for which a `HoverRow` keeps its
+  own hover and eases its own fill (`hover_state()` gives `hovered` and
+  `progress`), and `neo_settings::neo_theme_grid_columns`, for which
+  `Appearance::extra_theme_group(title, cards)` and
+  `Appearance::extra_theme_cards(cards)` lay an app's own theme cards out
+  in the built-in cards' columns. Migrating to 0.3 has the calls side by
+  side. neo-ui has no deprecated item left.
 
 ### Fixed
 
@@ -761,9 +763,9 @@ name follows "Migrating to 0.2", under 0.2.0, first.
 
 | 0.2 | 0.3 |
 |---|---|
-| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
-| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
-| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (removed) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (removed) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (removed) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
 | `ColourMenu::new(id).selected(colour).on_pick(\|colour, alpha, window, cx\| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed) | `.on_pick(\|pick: &ColourPick, window, cx\| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |

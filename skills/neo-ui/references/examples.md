@@ -287,6 +287,63 @@ h_flex()
     )
 ```
 
+## `crates/gallery/src/pages/grid.rs`
+
+```rust
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+use std::sync::Arc;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::*;
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, tsv};
+```
+
+### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
+
+The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+
+State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_2()
+    .child({
+        // The formula bar shares the grid's editing: one field, here or
+        // over the cell.
+        let edit = self.ledger.read(cx).edit();
+        let (go_to, insert) = (self.ledger.clone(), self.ledger.clone());
+        let gallery = cx.entity();
+        neo_ui::grid::FormulaBar::new("ledger-bar", &edit)
+            .names(Ledger::names())
+            .on_go_to(move |name, _, cx| go_to.update(cx, |grid, cx| Ledger::go_to(grid, name, cx)))
+            .on_insert_function(move |window, cx| {
+                insert.update(cx, |grid, cx| grid.begin_edit(Some("=SUM(".into()), window, cx));
+            })
+            .expanded(self.ledger_bar_expanded)
+            .on_expand_change(move |expanded, _, cx| {
+                gallery.update(cx, |this, cx| {
+                    this.ledger_bar_expanded = expanded;
+                    cx.notify();
+                })
+            })
+    })
+    .child(div().w_full().h(rems(28.)).child(self.ledger.clone()))
+    .child({
+        let grid = self.ledger.read(cx);
+        let picked = grid.selection();
+        let mode = grid.edit().read(cx).mode();
+        h_flex()
+            .gap_4()
+            .text_sm()
+            .child(edit_mode(mode))
+            .child(format!("选中 {}", neo_ui::grid::a1_range(picked.bounds())))
+            .child(format!("活动单元格 {}", neo_ui::grid::a1_cell(picked.active())))
+            .child(format!("缩放 {:.0}%", grid.zoom() * 100.))
+            .child(grid.delegate().said.clone())
+    })
+```
+
 ## `crates/gallery/src/pages/input.rs`
 
 ```rust
@@ -520,7 +577,7 @@ h_flex()
                     .standard(neo_look::standard_colours())
                     .recent(self.fill_recent.clone())
                     .none("无填充")
-                    .more("其他颜色…")
+                    .more("更多颜色…")
                     .selected(self.fill)
                     .on_pick({
                         let view = cx.weak_entity();
@@ -802,7 +859,7 @@ h_flex()
 use gpui_kit::assets::IconName;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};
+use neo_ui::settings::SettingRow;
 use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
@@ -852,7 +909,7 @@ State: `name: Entity<InputState>`.
 field()
     .label("显示名称")
     .description("别人看到的名字，随时可以改。")
-    .child(Input::new(&self.name).accessibility_label("显示名称"))
+    .control(Input::new(&self.name))
     .w(rems(24.))
 ```
 
@@ -868,9 +925,8 @@ v_flex().w(rems(26.)).child(
         .horizontal()
         .label("无线网络")
         .description("连接附近的网络")
-        .child(
+        .control(
             Switch::new("wifi-field")
-                .accessibility_label("无线网络")
                 .checked(self.wifi)
                 .on_click(cx.listener(|this, on: &bool, _, cx| {
                     this.wifi = *on;
@@ -890,8 +946,8 @@ State: `site: Entity<InputState>`, `password: Entity<InputState>`.
 field_set("连接")
     .child(
         fields()
-            .child(field().label("地址").child(Input::new(&self.site).accessibility_label("地址")))
-            .child(field().label("密码").child(Input::new(&self.password).accessibility_label("密码"))),
+            .child(field().label("地址").control(Input::new(&self.site)))
+            .child(field().label("密码").control(Input::new(&self.password))),
     )
 ```
 
@@ -905,33 +961,36 @@ State: `wifi: bool`, `density: usize`.
 v_flex()
     .w_full()
     .gap_4()
-    .child(neo_setting_row(
-        "自动检查更新".into(),
-        Some("有新版本时在后台下载，下次启动时安装。".into()),
-        Switch::new("auto-update")
-            .accessibility_label("自动检查更新")
-            .checked(self.wifi)
-            .on_click(cx.listener(|this, on: &bool, _, cx| {
-                this.wifi = *on;
-                cx.notify();
-            })),
-        true,
-        cx,
-    ))
-    .child(neo_setting_stacked(
-        "界面密度".into(),
-        Some("列表和表格的行距。".into()),
-        Segmented::new("row-density")
-            .child("紧凑")
-            .child("标准")
-            .child("宽松")
-            .selected_index(self.density)
-            .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                this.density = *ix;
-                cx.notify();
-            })),
-        cx,
-    ))
+    .child(
+        SettingRow::new("自动检查更新")
+            .note("有新版本时在后台下载，下次启动时安装。")
+            .control(
+                Switch::new("auto-update")
+                    .accessibility_label("自动检查更新")
+                    .checked(self.wifi)
+                    .on_click(cx.listener(|this, on: &bool, _, cx| {
+                        this.wifi = *on;
+                        cx.notify();
+                    })),
+            )
+            .wide(true),
+    )
+    .child(
+        SettingRow::new("界面密度")
+            .note("列表和表格的行距。")
+            .control(
+                Segmented::new("row-density")
+                    .child("紧凑")
+                    .child("标准")
+                    .child("宽松")
+                    .selected_index(self.density)
+                    .on_click(cx.listener(|this, ix: &usize, _, cx| {
+                        this.density = *ix;
+                        cx.notify();
+                    })),
+            )
+            .stacked(),
+    )
 ```
 
 ### `surfaces`: Surfaces (page `containers`)
@@ -2019,8 +2078,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use neo_ui::Button;
-use neo_ui::neo_chrome::{NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoKpiItem, NeoStatusIndicator, NeoTaskRowProps, NeoTaskStatus, SparklineProps, render_kpi_strip, render_neo_entity_header, render_neo_hero_banner, render_neo_task_row, render_open_section_header, render_sparkline};
-use neo_ui::neo_settings::{NeoAboutActions, NeoAboutIcon, NeoAboutLink, NeoAboutProduct, render_neo_about};
+use neo_ui::chrome::{Breadcrumb, EntityHeader, EntityIcon, HeroBanner, Kpi, KpiStrip, SectionHeader, Sparkline, StatusIndicator, TaskRow, TaskStatus};
+use neo_ui::settings::{About, AboutLink};
 ```
 
 ### `about_page`: About page (page `about`)
@@ -2028,27 +2087,18 @@ use neo_ui::neo_settings::{NeoAboutActions, NeoAboutIcon, NeoAboutLink, NeoAbout
 The app passes in its name, version, links and legal lines; the page lays them out.
 
 ```rust
-render_neo_about(
-    NeoAboutProduct::new(
-        NeoAboutIcon::from_image(app_icon()),
-        "neo-ui Gallery",
-        env!("CARGO_PKG_VERSION"),
-    )
+About::new(app_icon(), "neo-ui Gallery", env!("CARGO_PKG_VERSION"))
     .website_url("https://github.com/EggFine/neo-ui")
     .website_label("github.com/EggFine/neo-ui")
     .legal(
         vec!["neo-ui 和这个展示程序都按 GPL-3.0-only 发布。".into()],
-        vec![NeoAboutLink::new(
+        vec![AboutLink::new(
             "license",
             "许可证",
             "https://github.com/EggFine/neo-ui/blob/main/LICENSE",
         )],
         vec![],
-    ),
-    NeoAboutActions::new(),
-    window,
-    cx,
-)
+    )
 ```
 
 ### `entity_header`: Entity header (page `headers`)
@@ -2056,22 +2106,19 @@ render_neo_about(
 The top of a detail page, with its status, version and actions.
 
 ```rust
-render_neo_entity_header(
-    NeoEntityHeader::new(
-        "示例项目",
-        NeoEntityIcon::monogram("示例项目", cx.theme().primary),
-    )
-    .breadcrumb(NeoBreadcrumbItem::label_only("全部项目"))
-    .status(NeoStatusIndicator::new(cx.theme().success).tooltip("运行中"))
-    .core_tag("v1.2.0")
-    .metadata("3 分钟前更新")
-    .primary_action(
-        Button::new("run").primary().icon(IconName::Play).label("运行"),
-    )
-    .secondary_action(
-        Button::new("more").ghost().icon(IconName::Ellipsis).tooltip("更多"),
-    ),
-    cx,
+EntityHeader::new(
+    "示例项目",
+    EntityIcon::monogram("示例项目", cx.theme().primary),
+)
+.breadcrumb(Breadcrumb::new("全部项目"))
+.status(StatusIndicator::new(cx.theme().success).tooltip("运行中"))
+.core_tag("v1.2.0")
+.metadata("3 分钟前更新")
+.primary_action(
+    Button::new("run").primary().icon(IconName::Play).label("运行"),
+)
+.secondary_action(
+    Button::new("more").ghost().icon(IconName::Ellipsis).tooltip("更多"),
 )
 ```
 
@@ -2080,14 +2127,11 @@ render_neo_entity_header(
 The first thing on a home page.
 
 ```rust
-render_neo_hero_banner(
-    NeoHeroBanner::new("欢迎回来")
-        .eyebrow("今天")
-        .subtitle("继续上次的工作，或者从一个新项目开始。")
-        .primary_cta(Button::new("hero-continue").primary().label("继续"))
-        .secondary_cta(Button::new("hero-new").outline().label("新建项目")),
-    cx,
-)
+HeroBanner::new("欢迎回来")
+    .eyebrow("今天")
+    .subtitle("继续上次的工作，或者从一个新项目开始。")
+    .primary_cta(Button::new("hero-continue").primary().label("继续"))
+    .secondary_cta(Button::new("hero-new").outline().label("新建项目"))
 ```
 
 ### `kpi_strip`: Figures (page `metrics`)
@@ -2095,21 +2139,19 @@ render_neo_hero_banner(
 A few figures side by side; a sparkline shows how one has moved.
 
 ```rust
-render_kpi_strip(
-    vec![
-        NeoKpiItem::new("cpu", "处理器", "23%")
-            .subtext("8 核")
-            .sparkline(SparklineProps::new(
-                vec![12., 18., 15., 22., 30., 26., 23.],
-                cx.theme().primary,
-            )),
-        NeoKpiItem::new("memory", "内存", "5.2 GB").subtext("共 16 GB"),
-        NeoKpiItem::new("players", "在线", "12")
-            .subtext("上限 20")
-            .accent(cx.theme().success),
-    ],
-    cx,
-)
+KpiStrip::new(vec![
+    Kpi::new("cpu", "处理器", "23%")
+        .subtext("8 核")
+        .sparkline(Sparkline::new(
+            "cpu-trend",
+            vec![12., 18., 15., 22., 30., 26., 23.],
+            cx.theme().primary,
+        )),
+    Kpi::new("memory", "内存", "5.2 GB").subtext("共 16 GB"),
+    Kpi::new("players", "在线", "12")
+        .subtext("上限 20")
+        .accent(cx.theme().success),
+])
 ```
 
 ### `section_header`: Section header (page `headers`)
@@ -2117,18 +2159,9 @@ render_kpi_strip(
 The heading over a run of cards, with actions on the right.
 
 ```rust
-render_open_section_header(
-    "最近使用",
-    Some("按打开时间排列".into()),
-    vec![
-        Button::new("see-all")
-            .ghost()
-            .small()
-            .label("查看全部")
-            .into_any_element(),
-    ],
-    cx,
-)
+SectionHeader::new("最近使用")
+    .subtitle("按打开时间排列")
+    .action(Button::new("see-all").ghost().small().label("查看全部"))
 ```
 
 ### `sparkline`: Sparkline (page `metrics`)
@@ -2136,15 +2169,15 @@ render_open_section_header(
 A line of recent values, scaled to the largest.
 
 ```rust
-div().w(rems(16.)).child(render_sparkline(
-    "traffic",
-    SparklineProps::new(
+div().w(rems(16.)).child(
+    Sparkline::new(
+        "traffic",
         vec![3., 5., 4., 8., 6., 9., 12., 10., 14., 11.],
         cx.theme().primary,
     )
     .height(px(48.))
     .fill_alpha(0.18),
-))
+)
 ```
 
 ### `task_rows`: Task rows (page `metrics`)
@@ -2154,25 +2187,22 @@ A task at work shows its progress, speed and time left; a failed one says why.
 ```rust
 v_flex()
     .w_full()
-    .child(render_neo_task_row(
-        NeoTaskRowProps::new("download", NeoTaskStatus::Running, "下载资源包")
+    .child(
+        TaskRow::new("download", TaskStatus::Running, "下载资源包")
             .subtitle("assets.zip")
             .progress(Some(41.))
             .bytes_text("12.4 MB / 30 MB")
             .speed_text("2.1 MB/s")
             .eta_text("8 秒"),
-        cx,
-    ))
-    .child(render_neo_task_row(
-        NeoTaskRowProps::new("verify", NeoTaskStatus::Completed, "校验文件")
+    )
+    .child(
+        TaskRow::new("verify", TaskStatus::Completed, "校验文件")
             .subtitle("1,204 个文件"),
-        cx,
-    ))
-    .child(render_neo_task_row(
-        NeoTaskRowProps::new("upload", NeoTaskStatus::Failed, "上传备份")
+    )
+    .child(
+        TaskRow::new("upload", TaskStatus::Failed, "上传备份")
             .error_text("服务器拒绝了连接"),
-        cx,
-    ))
+    )
 ```
 
 ## `crates/gallery/src/pages/start.rs`
@@ -2181,8 +2211,9 @@ v_flex()
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BASE, BODY, CAPTION, CONTROL, CONTROL_LG, CONTROL_SM, CONTROL_XS, FAST, HEADING, Look, SLOW, SLOWER, card, radius_lg, radius_md, radius_sm, radius_xl};
+use neo_look::{Accent, Mode, Motion, Scale, Tone};
 use neo_ui::RevealOrigin;
-use neo_ui::neo_settings::{NEO_THEME_CUSTOM_ID, NeoAppearanceCallbacks, NeoAppearanceState, active_neo_theme_preset_id, find_neo_theme_preset, render_neo_appearance};
+use neo_ui::settings::{Appearance, Picked};
 ```
 
 ### `tokens_colours`: Colours (page `tokens`)
@@ -2855,7 +2886,7 @@ State: `inner_tab: usize`.
 
 ```rust
 PageTabs::new("inner-tabs")
-    .with_variant(PageTabsVariant::Compact)
+    .variant(PageTabsVariant::Compact)
     .tab(PageTab::new("summary", "摘要"))
     .tab(PageTab::new("changes", "改动").count(3))
     .tab(PageTab::new("history", "历史"))

@@ -32,6 +32,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `THUMB_NUMBER` | `Rems` | `Rems(1.75)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
+| `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
+| `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `CAPTION` | `Rems` | `Rems(0.8125)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
 | `BODY` | `Rems` | `Rems(0.8824)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
 | `HEADING` | `Rems` | `Rems(1.)` | The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`): second lines and counts; what a control and a label are written in; a heading over a group of fields. |
@@ -136,6 +138,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MIN` | `u8` | `0` |  |
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
+| `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
 | `THEME_PRESET_GRAPHITE` | `&str` | `"graphite"` | Canonical preset identifier for the Graphite theme. |
@@ -152,4 +155,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (45), `muted_foreground` (41), `primary` (31), `border` (21), `danger` (18), `input` (16), `muted` (16), `background` (12), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `primary_hover` (4), `secondary` (4), `danger_foreground` (3), `popover` (3), `popover_foreground` (3), `sidebar_foreground` (3), `accent` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (48), `muted_foreground` (43), `primary` (36), `border` (25), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)

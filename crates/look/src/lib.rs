@@ -164,6 +164,15 @@ struct Chosen {
 
 impl Global for Chosen {}
 
+/// The chosen look's primary colour as its light mode has it, whatever the
+/// mode now: an accent made to read on white, for what stays white in a
+/// dark interface too, such as a spreadsheet's paper.
+pub fn light_primary(cx: &App) -> Hsla {
+    cx.try_global::<Chosen>()
+        .map(|chosen| chosen.light.primary)
+        .unwrap_or_else(|| palette::tokens(&Look::default(), false).primary)
+}
+
 /// The look as it is chosen now.
 pub fn chosen(cx: &App) -> Look {
     cx.try_global::<Chosen>()

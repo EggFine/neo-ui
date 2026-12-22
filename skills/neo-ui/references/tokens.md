@@ -65,6 +65,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 |---|---|---|---|
 | `generated_cover_tint` | `Hex` | `generated_cover_tint(..)` | Dominant vivid colour of the generated cover for `seed`, matching `generatedCoverTint` in `src/lib/generated-cover.ts`. |
 | `sample_picture_tint` | `Option<Hex>` | `sample_picture_tint(..)` | Samples the dominant hue-binned vivid colour from an image file on disk (`32×18` thumbnail, 12 hue bins weighted by `weight²`, deepened to `>= 0.45` saturation), matching `samplePictureTint` in `src/… |
+| `light_primary` | `Hsla` | `light_primary(cx)` | The chosen look's primary colour as its light mode has it, whatever the mode now: an accent made to read on white, for what stays white in a dark interface too, such as a spreadsheet's paper. |
 | `accent_dot` | `Background` | `accent_dot(cx)` | What fills the dot that stands for an accent in the settings: the colour its buttons take in the mode that is on; for Neo the mark's own run of colours, and for Mono its two sides, the dark and the l… |
 | `tone_dot` | `Option<Hsla>` | `tone_dot(..)` | A ready-made tone's own colour, for its dot. `Auto` has none. |
 | `picked` | `Hsla` | `picked(..)` | A picked colour, as it is. |
@@ -155,4 +156,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (48), `muted_foreground` (43), `primary` (36), `border` (25), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (49), `muted_foreground` (43), `primary` (36), `border` (25), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)

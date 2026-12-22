@@ -39,7 +39,12 @@ pub(crate) struct Inks {
     pub(crate) header_line: Hsla,
     pub(crate) header_picked: Hsla,
     pub(crate) header_whole: Hsla,
+    /// The line under a picked header, towards the cells: on the headers,
+    /// which stand in the interface's colours.
+    pub(crate) header_mark: Hsla,
     pub(crate) picked_text: Hsla,
+    /// The selection's tint and outline, on the paper: in the paper's own
+    /// accent, so that white paper in a dark interface keeps a visible one.
     pub(crate) tint: Hsla,
     pub(crate) outline: Hsla,
     pub(crate) freeze: Hsla,
@@ -48,16 +53,25 @@ pub(crate) struct Inks {
 impl Inks {
     pub(crate) fn new(paper: GridPaper, cx: &App) -> Self {
         let theme = cx.theme();
-        let (sheet, ink, gridline) = match paper {
+        // White paper keeps the accent of the look's light mode, which is
+        // made to read on white; the theme's paper takes the theme's own.
+        let (sheet, ink, gridline, accent) = match paper {
             GridPaper::Document => (
                 rgb(0xffffff).into(),
                 rgb(0x000000).into(),
                 rgb(0xd9d9d9).into(),
+                neo_look::light_primary(cx),
             ),
-            GridPaper::Theme => (theme.background, theme.foreground, theme.border),
+            GridPaper::Theme => (
+                theme.background,
+                theme.foreground,
+                theme.border,
+                theme.primary,
+            ),
         };
+        let accent = readable_on(accent, sheet, ink);
         let header = crate::mixed(theme.foreground, 0.04, theme.background);
-        let mut tint = theme.primary;
+        let mut tint = accent;
         tint.a = 0.14;
         Self {
             desk: theme.background,
@@ -69,12 +83,48 @@ impl Inks {
             header_line: theme.border,
             header_picked: crate::mixed(theme.primary, 0.16, header),
             header_whole: crate::mixed(theme.primary, 0.32, header),
+            header_mark: readable_on(theme.primary, header, theme.foreground),
             picked_text: theme.foreground,
             tint,
-            outline: theme.primary,
+            outline: accent,
             freeze: crate::mixed(ink, 0.45, sheet),
         }
     }
+}
+
+/// The contrast of two colours, as WCAG reckons it: from 1 (the same) to 21
+/// (black on white).
+pub(crate) fn contrast(one: Hsla, other: Hsla) -> f32 {
+    let luminance = |colour: Hsla| {
+        let rgba = gpui_kit::Rgba::from(colour);
+        let linear = |part: f32| {
+            if part <= 0.04045 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(rgba.r) + 0.7152 * linear(rgba.g) + 0.0722 * linear(rgba.b)
+    };
+    let (a, b) = (luminance(one), luminance(other));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// What a line or a frame needs against what is behind it (WCAG's 3:1 for
+/// the parts of a control).
+pub(crate) const MARK_CONTRAST: f32 = 3.;
+
+/// `accent`, taken towards `ink` until it stands out from `paper` as a line
+/// must; an accent that already does is kept as it is.
+fn readable_on(accent: Hsla, paper: Hsla, ink: Hsla) -> Hsla {
+    let mut accent = Hsla { a: 1., ..accent };
+    for step in 1..=10 {
+        if contrast(accent, paper) >= MARK_CONTRAST {
+            break;
+        }
+        accent = crate::mixed(ink, step as f32 / 10., accent);
+    }
+    accent
 }
 
 /// A line in view: which, and where on screen (window pixels).

@@ -230,7 +230,7 @@ fn paint_header(
                     point(bounds.left(), bounds.bottom() - px(2.)),
                     size(bounds.size.width, px(2.)),
                 ),
-                inks.outline,
+                inks.header_mark,
             ));
         }
     } else {
@@ -247,7 +247,7 @@ fn paint_header(
                     point(bounds.right() - px(2.), bounds.top()),
                     size(px(2.), bounds.size.height),
                 ),
-                inks.outline,
+                inks.header_mark,
             ));
         }
     }

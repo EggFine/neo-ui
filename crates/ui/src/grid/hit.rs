@@ -127,6 +127,14 @@ impl Geometry {
         )
     }
 
+    /// The cells' part of the grid, under the headers, in the window.
+    pub(crate) fn cells_area(&self) -> Bounds<Pixels> {
+        Bounds::from_corners(
+            self.bounds.origin + point(self.header.width, self.header.height),
+            self.bounds.bottom_right(),
+        )
+    }
+
     /// The unfrozen part that scrolls both ways, in the window.
     pub(crate) fn free_bounds(&self) -> Bounds<Pixels> {
         let origin = self.free_origin();
@@ -219,6 +227,8 @@ impl Geometry {
 
     /// The header edge the window point `at` is on, if it is near one: the
     /// right edge of a column header or the bottom edge of a row header.
+    /// Where hidden lines sit, just past the edge belongs to the last of
+    /// them, as in Excel, so a drag there opens it.
     pub(crate) fn divider(
         &self,
         rows: &AxisSizes,
@@ -230,29 +240,30 @@ impl Geometry {
         }
         let local = at - self.bounds.origin;
         let (x, y) = (f64::from(local.x), f64::from(local.y));
-        let grip = f64::from(GRIP);
+        let z = self.zoom();
         if local.y < self.header.height && local.x >= self.header.width {
-            let col = self.col_at(cols, x)?;
-            let left = self.col_left(cols, col);
-            let right = left + f64::from(cols.size(col)) * self.zoom();
-            if (right - x).abs() <= grip {
-                return Some(Divider::Column(col));
-            }
-            if (x - left).abs() <= grip {
-                return cols.next_shown(col, false).map(Divider::Column);
-            }
+            let along = Along {
+                axis: cols,
+                zoom: z,
+                frozen: self.frozen.1,
+                freeze: f64::from(self.header.width) + self.frozen_width * z,
+            };
+            along
+                .edge_at(x, self.col_at(cols, x), |col| self.col_left(cols, col))
+                .map(Divider::Column)
         } else if local.x < self.header.width && local.y >= self.header.height {
-            let row = self.row_at(rows, y)?;
-            let top = self.row_top(rows, row);
-            let bottom = top + f64::from(rows.size(row)) * self.zoom();
-            if (bottom - y).abs() <= grip {
-                return Some(Divider::Row(row));
-            }
-            if (y - top).abs() <= grip {
-                return rows.next_shown(row, false).map(Divider::Row);
-            }
+            let along = Along {
+                axis: rows,
+                zoom: z,
+                frozen: self.frozen.0,
+                freeze: f64::from(self.header.height) + self.frozen_height * z,
+            };
+            along
+                .edge_at(y, self.row_at(rows, y), |row| self.row_top(rows, row))
+                .map(Divider::Row)
+        } else {
+            None
         }
-        None
     }
 
     /// The lines one direction of a pane shows: `frozen` of them from the
@@ -363,5 +374,72 @@ impl Geometry {
             count(rows, self.frozen_height, self.scroll_y, view_y),
             count(cols, self.frozen_width, self.scroll_x, view_x),
         )
+    }
+}
+
+/// One direction of the headers, for finding the edge the pointer is on.
+struct Along<'a> {
+    axis: &'a AxisSizes,
+    zoom: f64,
+    /// How many lines are frozen, and where the frozen part ends on screen,
+    /// from the grid's top left.
+    frozen: u32,
+    freeze: f64,
+}
+
+impl Along<'_> {
+    /// The line whose edge the pointer at `pos` (on screen, from the grid's
+    /// top left) grabs, if it is near one: `over` is the line under it, or
+    /// none past the last, and `start_of` where a line starts on screen.
+    ///
+    /// A line's own edge is its end; near its start, the edge is the shown
+    /// line's before it, or, just past the start, the last of the hidden
+    /// lines between them, which a drag opens.
+    fn edge_at(&self, pos: f64, over: Option<u32>, start_of: impl Fn(u32) -> f64) -> Option<u32> {
+        let axis = self.axis;
+        let grip = f64::from(GRIP);
+        let Some(line) = over else {
+            // Past the last shown line: the lines hidden after it open from
+            // just beyond its end.
+            let last = axis.last_shown()?;
+            let past = pos - (start_of(last) + f64::from(axis.size(last)) * self.zoom);
+            let hidden_after = last + 1 < axis.count();
+            return (hidden_after && past > 0. && past <= grip).then(|| axis.count() - 1);
+        };
+        let start = start_of(line);
+        let end = start + f64::from(axis.size(line)) * self.zoom;
+        let (from_start, to_end) = (pos - start, end - pos);
+        // A start scrolled under the frozen part is no edge.
+        let start_shown = line < self.frozen || start >= self.freeze - 0.5;
+        let hidden_before = line
+            .checked_sub(1)
+            .is_some_and(|before| axis.is_hidden(before));
+        if start_shown
+            && hidden_before
+            && from_start > 0.
+            && from_start <= grip
+            && !(to_end <= grip && to_end < from_start)
+        {
+            return Some(line - 1);
+        }
+        // Hidden lines at the end of the frozen part, the rest scrolled on:
+        // they open from just past where the frozen part ends.
+        let past_freeze = pos - self.freeze;
+        if self.frozen > 0
+            && line >= self.frozen
+            && axis.is_hidden(self.frozen - 1)
+            && past_freeze > 0.
+            && past_freeze <= grip
+            && !(to_end <= grip && to_end < past_freeze)
+        {
+            return Some(self.frozen - 1);
+        }
+        if to_end.abs() <= grip {
+            return Some(line);
+        }
+        if start_shown && from_start.abs() <= grip {
+            return axis.next_shown(line, false);
+        }
+        None
     }
 }

@@ -295,12 +295,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};
 ```
 
 ### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
 
-The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text.
+The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
 

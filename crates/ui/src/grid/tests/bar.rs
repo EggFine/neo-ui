@@ -5,10 +5,10 @@
 //! A formula bar over a grid: what it shows as the selection moves, typing
 //! there and moving between it and the cell, ✓ ✗ and the name box.
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{
     ElementId, InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Role, TestAppContext,
+    MouseUpEvent, Role, TestAppContext, px,
 };
 
 use super::super::{CommitMove, EditMode, EditSurface};
@@ -83,8 +83,10 @@ async fn the_name_box_and_the_field_follow_the_selection(cx: &mut TestAppContext
     with_window(window, cx, |window, _| {
         assert_eq!(window.find_by_label("编辑栏").value(), Some("=A1&\"派\""));
     });
+    // A range picked (A1:B2) shows its active cell, as Excel's name box
+    // does.
     press("shift-down shift-left", window, cx);
-    assert_eq!(name(&harness, cx), "A1:B2");
+    assert_eq!(name(&harness, cx), "B1");
 
     // While a range is dragged out, its size.
     let grid = grid(&harness, cx);
@@ -141,7 +143,85 @@ async fn the_name_box_and_the_field_follow_the_selection(cx: &mut TestAppContext
         );
     });
     settle(window, cx);
-    assert_eq!(name(&harness, cx), "A3:B5");
+    assert_eq!(name(&harness, cx), "A3", "let go: the active cell");
+}
+
+/// Presses the left button at `at` and moves it, held, to `to`.
+fn drag_to(
+    window: gpui_kit::AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: gpui_kit::Point<gpui_kit::Pixels>,
+    to: gpui_kit::Point<gpui_kit::Pixels>,
+) {
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(at, None, cx);
+        window.pointer_down(at, MouseButton::Left, cx);
+        window.pointer_move(to, Some(MouseButton::Left), cx);
+    });
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn whole_columns_rows_and_the_sheet_show_their_active_cell_in_the_name_box(
+    cx: &mut TestAppContext,
+) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx, true).await;
+    let grid = grid(&harness, cx);
+    let (geometry, [a1, b1, d1, a5, c3]) = cx.update(|cx| {
+        let grid = grid.read(cx);
+        let centre = |at| grid.cell_bounds(at).expect("in view").center();
+        (
+            grid.geometry.clone(),
+            [(0, 0), (0, 1), (0, 3), (4, 0), (2, 2)].map(|(row, col)| centre(cell(row, col))),
+        )
+    });
+    let in_columns = |x| gpui_kit::point(x, geometry.bounds.top() + geometry.header.height / 2.);
+    // Column D: "D1", not "D1:D1048576".
+    click_point(window, cx, in_columns(d1.x));
+    assert_eq!(name(&harness, cx), "D1");
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find_by_label("名称框").value(), Some("D1"));
+    });
+    // Row 5: "A5".
+    let row_5 = gpui_kit::point(geometry.bounds.left() + geometry.header.width / 2., a5.y);
+    click_point(window, cx, row_5);
+    assert_eq!(name(&harness, cx), "A5");
+    // The corner, from A1: everything, and "A1".
+    click_point(window, cx, a1);
+    click_point(
+        window,
+        cx,
+        geometry.bounds.origin
+            + gpui_kit::point(geometry.header.width / 2., geometry.header.height / 2.),
+    );
+    assert_eq!(name(&harness, cx), "A1");
+    // Ctrl+A keeps the active cell, as in Excel, and the box shows it.
+    click_point(window, cx, c3);
+    press("secondary-a", window, cx);
+    assert_eq!(name(&harness, cx), "C3");
+    // While columns B to D are dragged out, their size; let go, "B1".
+    drag_to(window, cx, in_columns(b1.x), in_columns(d1.x));
+    assert_eq!(name(&harness, cx), "1048576 行 × 3 列");
+    with_window(window, cx, |window, cx| {
+        window.pointer_up(in_columns(d1.x), MouseButton::Left, cx)
+    });
+    settle(window, cx);
+    assert_eq!(name(&harness, cx), "B1");
+    // A merged cell shows its top left, wherever it is clicked.
+    cx.update(|cx| {
+        grid.update(cx, |grid, cx| {
+            grid.set_merges(
+                vec![super::super::GridRange::new(cell(6, 1), cell(7, 2))],
+                cx,
+            )
+        })
+    });
+    settle(window, cx);
+    let c8 = cx.update(|cx| grid.read(cx).cell_bounds(cell(7, 2)).expect("in view"));
+    let corner = c8.bottom_right() - gpui_kit::point(px(3.), px(3.));
+    click_point(window, cx, corner);
+    assert_eq!(name(&harness, cx), "B7");
 }
 
 #[gpui_kit::test]

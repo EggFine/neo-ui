@@ -185,10 +185,7 @@ pub fn walk_data_edge<D: GridDelegate>(
     cx: &App,
 ) -> GridCell {
     let used = delegate.used_range(cx);
-    let filled = |at: GridCell| {
-        used.is_none_or(|used| used.contains(at))
-            && delegate.cell(at, cx).is_some_and(|cell| !cell.is_blank())
-    };
+    let filled = |at: GridCell| is_filled(delegate, used, at, cx);
     // Along the line that is walked: the position, and how far the data
     // reaches either way.
     let (along, (low, high)) = match dir {
@@ -263,4 +260,17 @@ pub fn walk_data_edge<D: GridDelegate>(
     }
     // As far as the walk went.
     at(look)
+}
+
+/// Whether the cell `at` holds anything, as Ctrl+arrows and a double click
+/// on the fill handle see it: inside `used` (the delegate's
+/// [`GridDelegate::used_range`]) and not blank.
+pub(crate) fn is_filled<D: GridDelegate>(
+    delegate: &D,
+    used: Option<GridRange>,
+    at: GridCell,
+    cx: &App,
+) -> bool {
+    used.is_none_or(|used| used.contains(at))
+        && delegate.cell(at, cx).is_some_and(|cell| !cell.is_blank())
 }

@@ -291,8 +291,8 @@ impl CellEdit {
         }
     }
 
-    /// What the name box shows: "B3", "B3:D7", or "3R × 2C" while a range
-    /// is dragged out.
+    /// What the name box shows: the active cell ("B3"), or "3R × 2C" while
+    /// a range is dragged out.
     pub fn name(&self) -> SharedString {
         self.name.clone()
     }

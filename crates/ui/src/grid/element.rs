@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use super::delegate::GridDelegate;
 use super::frame::Frame;
-use super::{DataGrid, paint};
+use super::{DataGrid, Drag, paint};
 
 /// Paints a [`DataGrid`]: see [`paint`] for what goes on in which order.
 pub(crate) struct GridElement<D: GridDelegate> {
@@ -102,11 +102,21 @@ impl<D: GridDelegate> Element for GridElement<D> {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let read_only = self.grid.read(cx).is_read_only();
+        let (read_only, filling) = {
+            let grid = self.grid.read(cx);
+            (
+                grid.is_read_only(),
+                matches!(grid.drag, Some(Drag::Fill { .. })),
+            )
+        };
         if !read_only {
             for (grip, cursor) in &state.grips {
                 window.set_cursor_style(*cursor, grip);
             }
+        }
+        // The fill handle's cross stays while it is dragged.
+        if filling {
+            window.set_window_cursor_style(CursorStyle::Crosshair);
         }
         if state.frame.animating {
             window.request_animation_frame();

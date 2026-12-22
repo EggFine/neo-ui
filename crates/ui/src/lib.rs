@@ -242,6 +242,14 @@ pub(crate) fn test_locale(locale: &str) -> TestLocale {
 /// `color-mix` does.
 pub(crate) use neo_look::mix as mixed;
 
+/// The track a value moves along, the part not yet reached: a progress
+/// bar's, a slider's and the zoom control's alike, one quiet grey (the
+/// look's `skeleton`, which reads on the page and on a card in every look).
+pub(crate) fn track(cx: &gpui_kit::App) -> gpui_kit::Hsla {
+    use gpui_kit::component::ActiveTheme as _;
+    cx.theme().skeleton
+}
+
 /// The focus ring drawn inside a control's edge, for `focus_visible`: for a
 /// control where the ring outside it would be cut off, such as a row of a
 /// scrolled list or a button at the window's edge. It is the edge a field

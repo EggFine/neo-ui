@@ -658,9 +658,10 @@ pub fn apply(cx: &mut App) {
         theme.popover_foreground = foreground;
         theme.group_box = look.card;
         theme.group_box_foreground = foreground;
-        // A shape that stands for what is loading, and a progress bar's
-        // track: the text's colour, a little of it over whatever it sits on,
-        // enough for the shape to read at a glance.
+        // A shape that stands for what is loading, and the track a value
+        // moves along (a progress bar's, a slider's): the text's colour, a
+        // little of it over whatever it sits on, enough for the shape to
+        // read at a glance.
         theme.skeleton = foreground.opacity(0.17);
 
         theme.danger = destructive;

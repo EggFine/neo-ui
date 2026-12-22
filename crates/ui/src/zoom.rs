@@ -401,6 +401,7 @@ impl ZoomControl {
         let theme = cx.theme();
         let bar = theme.tokens.slider_bar;
         let thumb_fill = theme.tokens.slider_thumb;
+        let track = crate::track(cx);
         let on_key = self.on_change.clone();
         let on_increment = self.on_change.clone();
         let on_decrement = self.on_change.clone();
@@ -477,7 +478,7 @@ impl ZoomControl {
                             .w_full()
                             .h(rems(0.25))
                             .rounded_full_style(cx)
-                            .bg(bar.opacity(0.2))
+                            .bg(track)
                             // The middle, where 100% is.
                             .child(
                                 div()

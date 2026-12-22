@@ -189,6 +189,9 @@ impl RenderOnce for Slider {
         let fraction = slider.read(cx).percentage().end;
         let theme = cx.theme();
         let (bar, thumb_fill) = (theme.tokens.slider_bar, theme.tokens.slider_thumb);
+        // The one track a value moves along, a progress bar's too; a little
+        // more of the text's colour while it is pressed.
+        let (track, pressed) = (crate::track(cx), theme.foreground.opacity(0.26));
         let thumb = SliderThumb::new(&slider)
             .disabled(disabled)
             .absolute()
@@ -240,8 +243,8 @@ impl RenderOnce for Slider {
                             .w_full()
                             .h_1p5()
                             .rounded_full_style(cx)
-                            .bg(bar.opacity(0.2))
-                            .active(move |style| style.bg(bar.opacity(0.4)))
+                            .bg(track)
+                            .active(move |style| style.bg(pressed))
                             .child(
                                 div()
                                     .absolute()

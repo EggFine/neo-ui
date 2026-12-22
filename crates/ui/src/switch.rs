@@ -296,11 +296,11 @@ mod names {
     }
 }
 
-/// A switch that is off, a skeleton and a progress bar's track in every
-/// look: the off switch's outline and thumb stand at 3:1 against whatever a
-/// switch sits on, its own light fill included, while that fill stays light,
-/// not a solid grey; and the quiet shapes read at a glance on the page and a
-/// card.
+/// A switch that is off, a skeleton and the track a value moves along (a
+/// progress bar's, a slider's, the zoom control's: one colour) in every look:
+/// the off switch's outline and thumb stand at 3:1 against whatever a switch
+/// sits on, its own light fill included, while that fill stays light, not a
+/// solid grey; and the quiet shapes read at a glance on the page and a card.
 #[cfg(test)]
 mod contrast {
     use gpui_kit::component::ActiveTheme as _;
@@ -373,6 +373,7 @@ mod contrast {
                                 "an off switch {edge:.2}:1 on the {name}, {what}"
                             );
                         }
+                        assert_eq!(crate::track(cx), theme.skeleton, "one quiet grey");
                         for (name, surface) in &surfaces[..2] {
                             let shape = contrast(laid(theme.skeleton, *surface), *surface);
                             if shape < least[1].0 {

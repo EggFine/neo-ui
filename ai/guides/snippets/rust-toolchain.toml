@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+# Licensed under GPL-3.0; see LICENSE.
+
+# Beside the app's Cargo.toml: rustup then builds with the Rust neo-ui needs.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]

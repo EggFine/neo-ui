@@ -1,0 +1,31 @@
+# neo-ui
+
+> neo-ui 0.1.1 is a desktop UI layer for Rust on GPUI Kit 1.1 (gpui-fast): its own controls (`neo_ui`), the look and design tokens (`neo_look`), desktop integration (`neo_desktop`), shared i18n (`neo_i18n`), runtime helpers (`neo_runtime`), images (`neo_media`) and Windows resources (`neo_winres`). GPL-3.0-only, or a commercial licence.
+
+Use neo-ui's own controls (`neo_ui::Button`, `Select`, `Dialog`…) rather than the kit's `gpui_kit::component` ones; import `gpui_kit::*` and `neo_ui::prelude::*`; take sizes, corners and durations from `neo_look`; give every interactive element a stable id; write UI text in locale files (en and zh-CN).
+
+## Guides
+
+- [Getting started](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/getting-started.md): A whole neo-ui app in one file: the kit initialised, the language and the look chosen, a window opened with a view that holds a neo-ui `Button`.
+- [Patterns](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/patterns.md): How neo-ui code is written: views that keep state, element builders made afresh every frame, ids, state kept under an id, callbacks, the look's tokens, menus and dialogs.
+- [i18n](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/i18n.md): Every word the interface shows comes from a locale file, in English (`en`) and Simplified Chinese (`zh-CN`), never from a string written in the code.
+- [Keyboard and screen readers](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/accessibility.md): neo-ui's controls can be reached and used from the keyboard and say what they are to a screen reader. Code built on them keeps that true.
+- [Testing](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/testing.md): GPUI tests run headless with `#[gpui_kit::test]` (the kit's `test-support` feature, as a dev-dependency): open a window on the `TestAppContext`, draw a frame, then find controls by id and read them a…
+- [Common mistakes](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/common-mistakes.md): What goes wrong most often when code is written for neo-ui, and what to do instead.
+- [The data grid](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/data-grid.md): `neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel draws one. The app keeps the data; the grid asks it, through a `GridDelegate`, for the cells in view on every frame. This gui…
+
+## Reference
+
+- [Components](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/components.md): every public item, at the path an app imports it by, one line each
+- [Examples](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/examples.md): the gallery's samples, code that compiles, by page
+- [Design tokens](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/tokens.md): neo-look's sizes, durations, radii, colours and Look options
+- [Migration](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/references/migration.md): what changed in the API and what deprecated items became
+- [Agent Skill](https://raw.githubusercontent.com/EggFine/neo-ui/main/skills/neo-ui/SKILL.md): the Skill for coding assistants: when to use neo-ui and how
+
+## Optional
+
+- [Everything in one file](https://raw.githubusercontent.com/EggFine/neo-ui/main/llms-full.txt): the guides, every item in full, the tokens, the migration table and the examples
+- [Catalog](https://raw.githubusercontent.com/EggFine/neo-ui/main/ai/catalog.json): the same as JSON, which the MCP server `neo-ui-mcp` serves
+- [Architecture](https://raw.githubusercontent.com/EggFine/neo-ui/main/docs/ARCHITECTURE.md): the crates and what each is for (in Chinese)
+- [Changelog](https://raw.githubusercontent.com/EggFine/neo-ui/main/CHANGELOG.md): what changed, release by release
+- [Working on neo-ui](https://raw.githubusercontent.com/EggFine/neo-ui/main/AGENTS.md): build, test and guardrail commands for changing neo-ui itself

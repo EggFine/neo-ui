@@ -171,7 +171,9 @@ pub fn chosen(cx: &App) -> Look {
         .unwrap_or_default()
 }
 
-/// Makes this the look of the whole interface, from now on.
+/// Makes this the look of the whole interface, from now on. A window draws
+/// it the next time it draws: call `cx.notify()` in the view that chose it,
+/// or `cx.refresh_windows()` for every window.
 pub fn choose(look: Look, cx: &mut App) {
     let (light, dark) = (palette::tokens(&look, false), palette::tokens(&look, true));
     let goes_dark = look.mode().is_dark();
@@ -940,11 +942,13 @@ pub trait TypeScale: Styled + Sized {
 
 impl<T: Styled> TypeScale for T {}
 
-/// The web interface's type sizes (`--text-xs`, `--text-sm`, `--text-base`):
-/// second lines and counts; what a control and a label are written in; a
-/// heading over a group of fields.
+/// The small type size (the web interface's `--text-xs`): second lines and
+/// counts.
 pub const CAPTION: Rems = Rems(0.8125);
+/// The type size controls and labels are written in (`--text-sm`).
 pub const BODY: Rems = Rems(0.8824);
+/// The type size of a heading over a group of fields or a section
+/// (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it.
 pub const HEADING: Rems = Rems(1.);
 
 #[cfg(test)]

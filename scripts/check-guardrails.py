@@ -54,7 +54,13 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      short string that is not a sentence) is in sentence case: no word after the first is
      capitalised unless it is a name, a key or a product (`EN_LABEL_CAPITALS`), or the whole
      string is a name (`EN_NAMES`, such as a theme's).
- 15. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
+ 15. Agent Skills (`--strict-skills`): every `skills/<name>/SKILL.md` follows the Agent Skills
+     format (agentskills.io): YAML frontmatter whose `name` (1-64 characters of `a-z`, `0-9` and
+     single hyphens, not at either end) is the folder's name, a `description` of 1-1,024
+     characters, an optional `compatibility` of at most 500 and `metadata` of string values; a
+     body under 500 lines (a warning past about 5,000 tokens); and every file it links to inside
+     the Skill exists, one level down at most (`references/x.md`).
+ 16. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
 from __future__ import annotations
@@ -74,8 +80,10 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # What this repository holds; the checks below read their crate lists from here.
 REPO_CONFIG = {
-    'forbid_unsafe': ['runtime', 'media', 'gallery'],
-    'ui_layer': {'winres': 'neo-winres', 'desktop': 'neo-desktop', 'runtime': 'neo-runtime', 'i18n': 'neo-i18n', 'look': 'neo-look', 'media': 'neo-media', 'ui': 'neo-ui', 'gallery': 'neo-gallery'},
+    'forbid_unsafe': ['runtime', 'media', 'gallery', 'mcp'],
+    'ui_layer': {'winres': 'neo-winres', 'desktop': 'neo-desktop', 'runtime': 'neo-runtime', 'i18n': 'neo-i18n', 'look': 'neo-look', 'media': 'neo-media', 'ui': 'neo-ui', 'gallery': 'neo-gallery', 'mcp': 'neo-ui-mcp'},
+    # Agent Skills (agentskills.io), one folder each.
+    'skills_dir': 'skills',
     'common_dictionary': 'neo-i18n',
     'mc_dictionary': None,
     'arch': [],
@@ -758,6 +766,11 @@ def parse_args() -> argparse.Namespace:
         help="Fail if an English UI string uses American spelling or a label is in Title Case",
     )
     parser.add_argument(
+        "--strict-skills",
+        action="store_true",
+        help="Fail if a `skills/<name>/SKILL.md` breaks the Agent Skills format or links to a missing file",
+    )
+    parser.add_argument(
         "--strict-svg",
         action="store_true",
         help="Treat unreferenced `.svg` files under `assets/` as errors rather than warnings",
@@ -769,7 +782,7 @@ def parse_args() -> argparse.Namespace:
             "Enable all permanent Phase 3 strict gates (--strict-no-nsl-backend --strict-no-nsl-sqlite "
             "--strict-no-ui-core --strict-no-dup-assets --strict-no-i18n-bypass --strict-file-size "
             "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer "
-            "--strict-product-names --strict-no-kit-in-api --strict-en-style)"
+            "--strict-product-names --strict-no-kit-in-api --strict-en-style --strict-skills)"
         ),
     )
     parser.add_argument(
@@ -793,6 +806,7 @@ def parse_args() -> argparse.Namespace:
         args.strict_product_names = True
         args.strict_no_kit_in_api = True
         args.strict_en_style = True
+        args.strict_skills = True
     return args
 
 
@@ -1868,6 +1882,117 @@ def check_lf(errors: list[str], warnings: list[str], *, strict: bool) -> None:
     else:
         print(f"[ok] line-endings check: {scanned} files scanned, 0 CRLF")
 
+SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SKILL_LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
+SKILL_MAX_BODY_LINES = 500
+SKILL_WARN_BODY_TOKENS = 5000
+
+
+def skill_frontmatter(text: str) -> tuple[dict[str, object], str] | None:
+    """The `---` block at the top of a SKILL.md, as top-level keys (a nested map for
+    `metadata`), and the body after it; `None` if there is no such block."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        return None
+    fields: dict[str, object] = {}
+    current_map: dict[str, str] | None = None
+    for line in lines[1:end]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indented = line[0] in " \t"
+        key, sep, value = line.strip().partition(":")
+        if not sep:
+            fields.setdefault("__invalid__", []).append(line)  # type: ignore[union-attr]
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if indented and current_map is not None:
+            current_map[key.strip()] = value
+            continue
+        current_map = None
+        if value == "":
+            current_map = {}
+            fields[key.strip()] = current_map
+        else:
+            fields[key.strip()] = value
+    return fields, "\n".join(lines[end + 1 :])
+
+
+def check_skills(errors: list[str], warnings: list[str], *, strict: bool) -> None:
+    """Every Skill under `skills/` follows the Agent Skills format, and what it links to exists."""
+    base = REPO_ROOT / REPO_CONFIG.get("skills_dir", "skills")
+    if not base.is_dir():
+        print("[ok] skills: no skills folder in this repository")
+        return
+    found: list[str] = []
+    checked = 0
+    for folder in sorted(path for path in base.iterdir() if path.is_dir()):
+        rel = folder.relative_to(REPO_ROOT).as_posix()
+        page = folder / "SKILL.md"
+        if not page.is_file():
+            found.append(f"skills: {rel} has no SKILL.md")
+            continue
+        checked += 1
+        text = page.read_text(encoding="utf-8")
+        parsed = skill_frontmatter(text)
+        if parsed is None:
+            found.append(f"skills: {rel}/SKILL.md does not start with a `---` frontmatter block")
+            continue
+        fields, body = parsed
+        for line in fields.get("__invalid__", []):  # type: ignore[union-attr]
+            found.append(f"skills: {rel}/SKILL.md frontmatter line is not `key: value`: {line.strip()[:60]}")
+        name = fields.get("name")
+        if not isinstance(name, str) or not name:
+            found.append(f"skills: {rel}/SKILL.md has no `name`")
+        else:
+            if len(name) > 64 or not SKILL_NAME_RE.match(name):
+                found.append(
+                    f"skills: {rel}/SKILL.md `name` {name!r} must be 1-64 characters of a-z, 0-9 and single hyphens, not at either end"
+                )
+            if name != folder.name:
+                found.append(f"skills: {rel}/SKILL.md `name` {name!r} is not its folder's name {folder.name!r}")
+        description = fields.get("description")
+        if not isinstance(description, str) or not description.strip():
+            found.append(f"skills: {rel}/SKILL.md has no `description`")
+        elif len(description) > 1024:
+            found.append(f"skills: {rel}/SKILL.md `description` is {len(description)} characters, more than 1024")
+        compatibility = fields.get("compatibility")
+        if compatibility is not None and (not isinstance(compatibility, str) or not 1 <= len(compatibility) <= 500):
+            found.append(f"skills: {rel}/SKILL.md `compatibility` must be 1-500 characters")
+        metadata = fields.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            found.append(f"skills: {rel}/SKILL.md `metadata` must be a map of strings")
+        known = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+        for key in sorted(set(fields) - known - {"__invalid__"}):
+            found.append(f"skills: {rel}/SKILL.md frontmatter has `{key}`, which the format does not define")
+        body_lines = body.strip("\n").count("\n") + 1
+        if body_lines >= SKILL_MAX_BODY_LINES:
+            found.append(f"skills: {rel}/SKILL.md body is {body_lines} lines; keep it under {SKILL_MAX_BODY_LINES}")
+        tokens = len(body) // 4
+        if tokens > SKILL_WARN_BODY_TOKENS:
+            warnings.append(f"skills: {rel}/SKILL.md body is about {tokens} tokens; about {SKILL_WARN_BODY_TOKENS} is the guide")
+        for target in SKILL_LINK_RE.findall(body):
+            if re.match(r"^[a-z]+:", target) or target.startswith("#"):
+                continue
+            path = target.split("#", 1)[0]
+            parts = pathlib.PurePosixPath(path).parts
+            if path.startswith("/") or ".." in parts:
+                found.append(f"skills: {rel}/SKILL.md links outside the Skill: {target}")
+                continue
+            if len(parts) > 2:
+                found.append(f"skills: {rel}/SKILL.md links more than one level down: {target}")
+            if not (folder / path).is_file():
+                found.append(f"skills: {rel}/SKILL.md links to a missing file: {target}")
+    if found:
+        (errors if strict else warnings).extend(found)
+    else:
+        print(f"[ok] skills: {checked} Agent Skill(s) follow the format, and every file they link to exists")
+
 
 def main() -> int:
     args = parse_args()
@@ -1907,6 +2032,7 @@ def main() -> int:
     check_product_names(parsed_files, errors, warnings, strict=args.strict_product_names)
     check_no_kit_in_api(parsed_files, errors, warnings, strict=args.strict_no_kit_in_api)
     check_en_style(errors, warnings, strict=args.strict_en_style)
+    check_skills(errors, warnings, strict=args.strict_skills)
 
     if args.strict_no_nsl_backend or args.strict_no_nsl_sqlite or args.strict_no_ui_core:
         for package, forbidden, reason in REPO_CONFIG["arch"]:

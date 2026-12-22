@@ -4471,7 +4471,7 @@ pub struct SearchField
 
 element builder · `crates/ui/src/segmented.rs`
 
-One out of a few, side by side, in one of three looks. Which one to use for picking one of several:
+One out of several choices side by side, in one of three looks, each for one kind of choice.
 
 Import: `use neo_ui::Segmented;` (also in `neo_ui::prelude`).
 
@@ -4519,8 +4519,10 @@ pub struct Segmented
 
 #### Documentation
 
-One out of a few, side by side, in one of three looks. Which one to use
-for picking one of several:
+One out of several choices side by side, in one of three looks, each
+for one kind of choice.
+
+Which look picks what:
 
 - **Joined** ([`Segmented::joined`]): one short value picked from two to
   five short options that fit on one row, such as light or dark, or a

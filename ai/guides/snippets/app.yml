@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+# Licensed under GPL-3.0; see LICENSE.
+
+_version: 2
+
+app:
+  greeting:
+    en: "Hello, %{name}"
+    zh-CN: "你好，%{name}"

@@ -112,8 +112,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   is told politely what was attached or taken away. `cursor`,
   `caret_bounds` and `replace_range` are there for a list of `/` and `@`
   suggestions. neo-look has `PROMPT_LINES` and `ATTACHMENT_CHIP` (how wide
-  a chip gets). The gallery has a Prompt input page, and the patterns
-  guide a section on the prompt box.
+  a chip gets). With the focus its edge turns the accent and 2 px thick,
+  as a field's does, with no ring round it. The gallery has a Prompt input
+  page, and the patterns guide a section on the prompt box.
 - Commands and mentions in the prompt box: a `PromptTrigger` given to the
   state (`trigger`, `set_trigger`, `remove_trigger`) opens a list of
   `PromptSuggestion`s (a label, a value the app gets back, an optional

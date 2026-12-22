@@ -14,7 +14,7 @@ use gpui_kit::base::{
     ElementExt as _, RoleOverride, TestSupportExt as _, Textarea as BaseTextarea,
 };
 use gpui_kit::component::live_region::LiveRegion;
-use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::radius_xl;
@@ -22,6 +22,7 @@ use neo_look::radius_xl;
 use super::super::attachment::{AttachmentOrigin, ChipActions, PromptAttachment, chip};
 use super::super::suggest::{ListKey, mention_chip, popup};
 use super::{Hold, KEY_CONTEXT, PromptInputState, StopReply, part};
+use crate::focus::field_focus;
 use crate::input::{field_accessibility, frame};
 use crate::{Button, ui_text, with_shortcut};
 
@@ -414,7 +415,12 @@ impl RenderOnce for PromptInput {
             .child(row)
             .children(said)
             .children(suggestions);
+        // A border the app coloured keeps its colour with the focus.
+        let edge = self.style.border_color;
         root.style().refine(&self.style);
-        root.when(focused, |root| root.focus_ring_style(window, cx))
+        // One edge inside the border, as every field wears, and no ring
+        // round it.
+        let key = part("neo-prompt-focus", entity);
+        field_focus(root, key, focused, edge, window, cx)
     }
 }

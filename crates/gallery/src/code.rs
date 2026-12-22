@@ -128,7 +128,8 @@ fn keyed(key: &str, part: &str) -> ElementId {
 
 /// The panel a sample's source sits in: the code, and a button that copies it.
 /// It is drawn as neo-ui's Markdown draws a code block, on the same fill with
-/// the same copy button, so that the two kinds on one page look like one.
+/// the same copy button and with long lines wrapped, so that the two kinds on
+/// one page look like one.
 pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let source = SharedString::from(source.trim().to_string());
@@ -146,12 +147,13 @@ pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
                 .id(keyed(key, "code"))
                 .flex_1()
                 .min_w_0()
-                .overflow_x_scroll()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(CAPTION)
                 .line_height(rems(1.35))
                 .text_color(theme.foreground)
-                .whitespace_nowrap()
+                // A line too long for the panel wraps, as in Markdown's code
+                // blocks: one cut off under the copy button reads as all
+                // there is.
                 .child(highlighted(source.clone(), cx)),
         )
         .child(

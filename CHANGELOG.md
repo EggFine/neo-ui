@@ -97,6 +97,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   sliver with a narrow plane, its ready colours squeezed to dots and its
   hex field cut to "3DD5". It is now 14 rem wide at least
   (`neo_look::COLOUR_PICKER_MIN`, new), whatever the row gives it.
+- In a `FormulaBar`, one line of the formula sat a few pixels higher than
+  the name in the name box and ✗ ✓ fx beside it. Each part of the bar is
+  now as tall as the name box at least and centres what it holds, so they
+  share a line; an expanded bar still keeps its lines at the top.
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

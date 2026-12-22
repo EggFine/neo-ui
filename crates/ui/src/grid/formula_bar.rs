@@ -313,11 +313,15 @@ impl RenderOnce for FormulaBar {
             .text_size(BODY)
             .child(div().w(NAME_BOX).flex_shrink_0().child(name_box))
             .child(rule())
+            // Each part is as tall as the name box at least and centres what
+            // it holds, so that one line of the formula, the name and the
+            // buttons sit on one line; the bar keeps to the top as it opens.
             .child(
                 div()
                     .flex()
                     .items_center()
                     .flex_shrink_0()
+                    .min_h(CONTROL_SM)
                     .text_color(quiet)
                     .child(cancel)
                     .child(enter)
@@ -329,12 +333,20 @@ impl RenderOnce for FormulaBar {
                     .flex()
                     .flex_1()
                     .min_w_0()
+                    .min_h(CONTROL_SM)
                     .items_center()
                     .px_1()
                     .line_height(relative(1.45))
                     .child(field),
             )
-            .child(toggle);
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
+                    .min_h(CONTROL_SM)
+                    .child(toggle),
+            );
         bar.style().refine(&self.style);
         bar
     }

@@ -615,6 +615,60 @@ async fn a_long_list_scrolls_and_a_wide_one_grows_past_its_select(cx: &mut TestA
     assert!(scroll_bar_shown(window, cx), "forty options do not all fit");
 }
 
+/// A box's list of many suggestions shows a scroll bar, though it is no
+/// wider than the box.
+#[gpui_kit::test]
+async fn a_boxs_long_list_scrolls(cx: &mut TestAppContext) {
+    struct Sizes {
+        size: SharedString,
+        sizes: Rc<[SharedString]>,
+    }
+    impl Render for Sizes {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().p_4().child(
+                ComboBox::new("sizes", self.size.clone())
+                    .suggestions(self.sizes.clone())
+                    .w(rems(5.)),
+            )
+        }
+    }
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let sizes: Rc<[SharedString]> = (6..40).map(|n| SharedString::from(n.to_string())).collect();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(640.), px(560.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, cx| {
+                    cx.new(|_| Sizes {
+                        size: "12".into(),
+                        sizes,
+                    })
+                },
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    let toggle: ElementId = (ElementId::from("sizes"), "combobox-toggle").into();
+    cx.update_window(window, |_, window, cx| window.click(toggle, cx))
+        .expect("window is open");
+    settle(window, cx);
+    assert!(
+        scroll_bar_shown(window, cx),
+        "34 suggestions do not all fit"
+    );
+}
+
 #[gpui_kit::test]
 async fn a_searchable_select_types_into_its_search(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("zh-CN");

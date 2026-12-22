@@ -433,6 +433,35 @@ mod keys {
         );
     }
 
+    /// The chosen theme with the keyboard's focus shows one line of the
+    /// accent, the focus ring; its own accent edge comes back once the focus
+    /// leaves, and the check mark says it is chosen all along.
+    #[gpui_kit::test]
+    async fn a_chosen_theme_card_with_the_keyboards_focus_shows_one_line(cx: &mut TestAppContext) {
+        let (window, _) = open(cx).await;
+        let drawn = |selector: &'static str, cx: &mut TestAppContext| {
+            gpui_kit::VisualTestContext::from_window(window, cx).debug_bounds(selector)
+        };
+        let chosen = neo_look::active_theme_preset_id(&Look::default());
+        let card = format!("neo-theme-{chosen}");
+        assert!(
+            drawn("neo-theme-chosen-edge", cx).is_some(),
+            "chosen, unfocused"
+        );
+        assert_eq!(drawn("neo-focus-ring", cx), None);
+        press("tab", window, cx);
+        assert!(focused(&card, window, cx), "Tab starts on the chosen theme");
+        let ring = drawn("neo-focus-ring", cx).expect("the focused card wears the ring");
+        assert_eq!(
+            drawn("neo-theme-chosen-edge", cx),
+            None,
+            "no accent edge inside the ring {ring:?}"
+        );
+        press("tab", window, cx);
+        assert!(!focused(&card, window, cx));
+        assert!(drawn("neo-theme-chosen-edge", cx).is_some(), "chosen again");
+    }
+
     #[gpui_kit::test]
     async fn the_own_accent_and_tone_are_pressed_from_the_keyboard(cx: &mut TestAppContext) {
         let _locale = crate::test_locale("en");

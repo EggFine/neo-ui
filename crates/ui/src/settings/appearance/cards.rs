@@ -297,7 +297,7 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
         .when(dashed, |this| this.border_dashed())
         .bg(card(cx))
         .map(|this| {
-            if chosen {
+            if chosen && !keys.ringed {
                 this.border_color(primary)
             } else if dashed {
                 this.border_color(strong.opacity(0.25))
@@ -385,10 +385,15 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
                 ),
         )
         // Chosen, its edge is one line of the accent as thick as a field's
-        // focused edge, not a pale band inside a thin one.
-        .when(chosen, |this| {
+        // focused edge, not a pale band inside a thin one. While the keyboard
+        // has it, the focus ring alone is drawn, the check mark in the corner
+        // saying it is the chosen one: never two lines of the accent.
+        .when(chosen && !keys.ringed, |this| {
             this.child(
                 div()
+                    .when(cfg!(test), |this| {
+                        this.debug_selector(|| "neo-theme-chosen-edge".into())
+                    })
                     .absolute()
                     .top_0()
                     .left_0()

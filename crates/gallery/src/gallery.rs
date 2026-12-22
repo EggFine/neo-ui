@@ -958,7 +958,7 @@ mod tests {
             .await
             .expect("open the gallery");
         let resize = |width: f32, cx: &mut TestAppContext| {
-            cx.simulate_window_resize(window.into(), size(px(width), px(560.)));
+            cx.simulate_window_resize(window, size(px(width), px(560.)));
             for _ in 0..3 {
                 cx.update_window(window, |_, window, cx| {
                     gpui_kit::base::test_support::begin_frame(window);

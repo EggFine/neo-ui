@@ -2598,6 +2598,7 @@
       "signature": "pub fn close() -> SharedString",
       "samples": [
         "dialog_choice",
+        "dialog_fields",
         "dialog_form"
       ]
     },
@@ -2792,6 +2793,7 @@
       "signature": "pub fn open() -> SharedString",
       "samples": [
         "dialog_choice",
+        "dialog_fields",
         "dialog_form",
         "menu_at_point"
       ]
@@ -8996,6 +8998,7 @@
         "colour_transition",
         "confirm_ask",
         "dialog_choice",
+        "dialog_fields",
         "dialog_form",
         "empty_state",
         "entity_header",
@@ -10279,7 +10282,7 @@
         {
           "name": "description",
           "signature": "pub fn description(mut self, description: impl Into<SharedString>) -> Self",
-          "summary": "A line under the title: what follows from going on, or what to fill in. Leave it out when the title says it all.",
+          "summary": "A line under the title: what follows from going on, or what to fill in. Leave it out when the title says it all. A dialog that says one thing and asks no more says it here, not in a child: the line stands as close under the title as a [`crate::Confirm`]'s, and what the dialog holds a rem under it.",
           "receiver": "self",
           "builder": true
         },
@@ -10368,6 +10371,7 @@
       ],
       "samples": [
         "dialog_choice",
+        "dialog_fields",
         "dialog_form"
       ]
     },
@@ -10433,6 +10437,7 @@
       ],
       "samples": [
         "dialog_choice",
+        "dialog_fields",
         "dialog_form"
       ]
     },
@@ -11081,6 +11086,7 @@
         "Styled"
       ],
       "samples": [
+        "dialog_fields",
         "dialog_form",
         "field_basic",
         "field_set",
@@ -16832,6 +16838,7 @@
       "signature": "pub fn field() -> Field",
       "in_prelude": true,
       "samples": [
+        "dialog_fields",
         "field_basic",
         "field_horizontal",
         "field_set"
@@ -16873,6 +16880,7 @@
       "signature": "pub fn fields() -> Div",
       "in_prelude": true,
       "samples": [
+        "dialog_fields",
         "field_set"
       ]
     },
@@ -22468,7 +22476,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "state": [
         {
@@ -22484,6 +22492,49 @@
         "neo_ui::Button",
         "neo_ui::Dialog",
         "neo_ui::DialogFooter"
+      ]
+    },
+    {
+      "id": "dialog_fields",
+      "title": {
+        "en": "Fields with labels",
+        "zh-CN": "带标签的几项"
+      },
+      "note": {
+        "en": "What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.",
+        "zh-CN": "每个对话框里，内容离标题一样远，所以最上面的标签读起来是第一项的，不像标题下的一行字。"
+      },
+      "page": "dialog",
+      "page_title": {
+        "en": "Dialogs",
+        "zh-CN": "对话框"
+      },
+      "page_file": "crates/gallery/src/pages/feedback.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};",
+        "use gpui_kit::prelude::FluentBuilder as _;",
+        "use gpui_kit::*;",
+        "use neo_look::{radius_lg, radius_sm};",
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
+      ],
+      "state": [
+        {
+          "name": "shared_with",
+          "ty": "SharedString",
+          "summary": ""
+        }
+      ],
+      "code": "h_flex()\n    .items_center()\n    .gap_3()\n    .child(\n        Button::new(\"share-open\")\n            .label(\"共享相册…\")\n            .on_click(cx.listener(|this, _, window, cx| {\n                let (to, note) = (this.share_to.clone(), this.share_note.clone());\n                let view = cx.weak_entity();\n                Dialog::open(window, cx, move |dialog, _, _| {\n                    let (to_value, view) = (to.clone(), view.clone());\n                    let send = Button::new(\"share-send\")\n                        .primary()\n                        .label(\"共享\")\n                        .on_click(move |_, window, cx| {\n                            let who = to_value.read(cx).value().trim().to_string();\n                            if who.is_empty() {\n                                return;\n                            }\n                            let _ = view.update(cx, |this, cx| {\n                                this.shared_with = who.into();\n                                cx.notify();\n                            });\n                            Dialog::close(window, cx);\n                        });\n                    dialog\n                        .title(\"共享“春游”\")\n                        .w(rems(28.))\n                        // A label at the top stands as far under the title\n                        // as a field without one would.\n                        .child(\n                            fields()\n                                .child(field().label(\"共享给\").control(Input::new(&to)))\n                                .child(\n                                    field()\n                                        .label(\"附言\")\n                                        .control(Input::new(&note))\n                                        .description(\"对方打开相册时会看到。\"),\n                                ),\n                        )\n                        .footer(DialogFooter::new().cancel(\"share-cancel\").child(send))\n                });\n                this.share_to.update(cx, |state, cx| state.focus(window, cx));\n            })),\n    )\n    .when(!self.shared_with.is_empty(), |row| {\n        row.child(format!(\"已共享给：{}\", self.shared_with))\n    })",
+      "uses": [
+        "neo_i18n::common::close",
+        "neo_i18n::common::open",
+        "neo_ui::Button",
+        "neo_ui::Dialog",
+        "neo_ui::DialogFooter",
+        "neo_ui::Input",
+        "neo_ui::field",
+        "neo_ui::fields"
       ]
     },
     {
@@ -22508,7 +22559,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "state": [
         {
@@ -24510,7 +24561,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "code": "// Shaped like a profile card: its picture, its name, a line under it.\nSkeletonGroup::new(\"profile-loading\")\n    .flex_row()\n    .items_center()\n    .gap_3()\n    .w(rems(20.))\n    .child(\n        Skeleton::new()\n            .size_12()\n            .flex_shrink_0()\n            .rounded(radius_lg(cx)),\n    )\n    .child(\n        v_flex()\n            .flex_1()\n            .gap_1p5()\n            .child(Skeleton::new().h_3p5().w_32().rounded(radius_sm(cx)))\n            .child(Skeleton::new().h_3().w_24().rounded(radius_sm(cx))),\n    )",
       "uses": [
@@ -24542,7 +24593,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "state": [
         {
@@ -24684,7 +24735,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "code": "v_flex()\n    .gap_3()\n    .child(Spinner::new(\"versions-loading\").small().label(\"正在加载版本…\"))\n    .child(Spinner::new(\"upload-queued\").xsmall().label(\"正在排队，前面还有 2 个\"))\n    .child(\n        // A part of a page that loads by itself.\n        h_flex()\n            .h(rems(6.))\n            .justify_center()\n            .child(Spinner::new(\"page-loading\").label(\"正在读取相册…\")),\n    )",
       "uses": [
@@ -24713,7 +24764,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "code": "h_flex()\n    .items_center()\n    .gap_6()\n    .child(Spinner::new(\"spin-xs\").xsmall())\n    .child(Spinner::new(\"spin-sm\").small())\n    .child(Spinner::new(\"spin-md\"))\n    .child(Spinner::new(\"spin-lg\").large())\n    .child(Spinner::new(\"spin-accent\").color(cx.theme().primary))",
       "uses": [
@@ -25195,7 +25246,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "state": [
         {
@@ -25232,7 +25283,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_look::{radius_lg, radius_sm};",
-        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};"
+        "use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};"
       ],
       "code": "// Pushed onto the window: they show at its top right.\nh_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(\n        Button::new(\"toast-success\")\n            .label(\"成功\")\n            .on_click(|_, window, cx| {\n                Toast::success(\"设置已保存\").show(window, cx);\n            }),\n    )\n    .child(\n        Button::new(\"toast-info\")\n            .label(\"提示\")\n            .on_click(|_, window, cx| {\n                Toast::info(\"有 3 个文件可以更新\").show(window, cx);\n            }),\n    )\n    .child(\n        Button::new(\"toast-warning\")\n            .label(\"警告\")\n            .on_click(|_, window, cx| {\n                Toast::warning(\"有 1 个文件没能复制\").show(window, cx);\n            }),\n    )\n    .child(\n        Button::new(\"toast-error\")\n            .label(\"失败\")\n            .on_click(|_, window, cx| {\n                Toast::error(\"磁盘空间不足，清理后再试一次。\")\n                    .title(\"没能导出\")\n                    .show(window, cx);\n            }),\n    )",
       "uses": [

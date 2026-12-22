@@ -472,7 +472,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{radius_lg, radius_sm};
-use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};
+use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};
 ```
 
 ### `dialog_choice`: A choice (page `dialog`)
@@ -521,6 +521,63 @@ h_flex()
     )
     .when(!self.answer.is_empty(), |row| {
         row.child(format!("选了：{}", self.answer))
+    })
+```
+
+### `dialog_fields`: Fields with labels (page `dialog`)
+
+What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
+
+State: `shared_with: SharedString`.
+
+```rust
+h_flex()
+    .items_center()
+    .gap_3()
+    .child(
+        Button::new("share-open")
+            .label("共享相册…")
+            .on_click(cx.listener(|this, _, window, cx| {
+                let (to, note) = (this.share_to.clone(), this.share_note.clone());
+                let view = cx.weak_entity();
+                Dialog::open(window, cx, move |dialog, _, _| {
+                    let (to_value, view) = (to.clone(), view.clone());
+                    let send = Button::new("share-send")
+                        .primary()
+                        .label("共享")
+                        .on_click(move |_, window, cx| {
+                            let who = to_value.read(cx).value().trim().to_string();
+                            if who.is_empty() {
+                                return;
+                            }
+                            let _ = view.update(cx, |this, cx| {
+                                this.shared_with = who.into();
+                                cx.notify();
+                            });
+                            Dialog::close(window, cx);
+                        });
+                    dialog
+                        .title("共享“春游”")
+                        .w(rems(28.))
+                        // A label at the top stands as far under the title
+                        // as a field without one would.
+                        .child(
+                            fields()
+                                .child(field().label("共享给").control(Input::new(&to)))
+                                .child(
+                                    field()
+                                        .label("附言")
+                                        .control(Input::new(&note))
+                                        .description("对方打开相册时会看到。"),
+                                ),
+                        )
+                        .footer(DialogFooter::new().cancel("share-cancel").child(send))
+                });
+                this.share_to.update(cx, |state, cx| state.focus(window, cx));
+            })),
+    )
+    .when(!self.shared_with.is_empty(), |row| {
+        row.child(format!("已共享给：{}", self.shared_with))
     })
 ```
 

@@ -97,6 +97,47 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   suggestions. neo-look has `PROMPT_LINES` and `ATTACHMENT_CHIP` (how wide
   a chip gets). The gallery has a Prompt input page, and the patterns
   guide a section on the prompt box.
+- Commands and mentions in the prompt box: a `PromptTrigger` given to the
+  state (`trigger`, `set_trigger`, `remove_trigger`) opens a list of
+  `PromptSuggestion`s (a label, a value the app gets back, an optional
+  description, icon and `search_aliases`) as its character is typed, with
+  what follows up to the caret as the query. `PromptTrigger::commands('/')`
+  opens only at the very start of the box, also on a Chinese input method's
+  `／` and `、`; `PromptTrigger::mentions('@')` after a space, a line's start,
+  an opening bracket or Chinese, Japanese or Korean text, but not after a
+  letter or a digit as in an e-mail address, also on `＠`; `at_start_only`
+  and `alternatives` change either. A trigger's own list (`suggestions`) is
+  filtered by label and alias, case aside, those that start with the query
+  first, with the part typed drawn heavier in the accent's ink; an
+  `asynchronous` one asks with `PromptInputEvent::Suggest` and shows a
+  loading row until `set_suggestions(trigger, query, items)` answers,
+  dropping an answer for a query no longer typed
+  (`PromptSuggestion::matches` filters as the box does). The list opens
+  under the trigger, or over the box when there is no room below; the words
+  keep the focus, Up and Down go round it, Page Up and Page Down go a list's
+  height, Enter, Ctrl+Enter (Cmd+Enter on macOS) or Tab take one (Enter
+  never sends while it is open), Escape closes it and leaves a running reply
+  alone, the pointer lights a row and a click takes it; a space, the caret
+  leaving the word, the trigger deleted or the focus leaving close it, and
+  "No matches" says when nothing is found. A command taken writes its text
+  (the trigger, its label and a space, or `insert_text`), or with
+  `runs(true)` clears what was typed and is `PromptInputEvent::Command`
+  (`PromptCommand`). A mention taken becomes a chip in the words (the kit's
+  inline tokens), which the caret passes and Backspace takes away whole;
+  `PromptSubmission::mentions` carries each as a `PromptMention` (trigger,
+  value, label and byte range in the text sent), `mentions` gives those in
+  the box, and `restore` puts them back as chips. `suggesting` and
+  `close_suggestions` let the app see and close the list. A screen reader
+  meets the words as expanded while the list is open, the list as a list box
+  named "Commands" or "Mentions" (or `accessibility_label`) whose options
+  are named by label and description and say which one the keys are on, and
+  is told politely how many suggestions there are as it opens or the count
+  changes, the row the keys move to and what was taken. With less motion the
+  list comes in without sliding. neo-look has `PROMPT_SUGGESTIONS` (6 rows
+  before it scrolls, or `max_rows`) and `PROMPT_SUGGESTIONS_WIDTH`. The
+  gallery's prompt box offers commands under `/` (one clears the
+  conversation) and colleagues and files under `@`, found a moment later and
+  by pinyin initials, and the patterns guide says how.
 
 ### Changed
 

@@ -148,9 +148,14 @@ A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from 
 - `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
 - `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
 - `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
+- `neo_ui::chat::PromptCommand` (struct) — A command the person took that [runs](PromptSuggestion::runs).
+- `neo_ui::chat::PromptMention` (struct) — A mention in the words: who or what, and where.
 - `neo_ui::chat::PromptSubmission` (struct) — What the person sent: the words, with what was attached.
+- `neo_ui::chat::PromptSuggestion` (struct) — One thing a list of suggestions offers: a command, a person or a file.
+- `neo_ui::chat::PromptTrigger` (struct) — A character that opens a list of suggestions as it is typed in a prompt box, given to the box with [`PromptInputState::trigger`].
 - `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
 - `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
+- `neo_ui::chat::SuggestionQuery` (struct) — What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::se…
 
 ### `neo_ui::chrome`
 
@@ -468,6 +473,8 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::OnPicture` (struct) — The colours of what is drawn on top of a picture: the same in either mode, since the picture is what they have to be read against.
 - `neo_look::PAGE_TITLE` (const) — A backstage, the page a ribbon's application tab opens: how wide its column of commands is, and how large the name over the page it shows.
 - `neo_look::PROMPT_LINES` (const) — The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.
+- `neo_look::PROMPT_SUGGESTIONS` (const) — The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most.
+- `neo_look::PROMPT_SUGGESTIONS_WIDTH` (const) — The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most.
 - `neo_look::RIBBON_ARROW` (const) — How wide an arrow beside a button is (a split button's, a gallery's "more"), and how large the launcher at the end of a group's name is.
 - `neo_look::RIBBON_BODY` (const) — A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's…
 - `neo_look::RIBBON_ICON` (const) — A large ribbon button's icon, and how narrow such a button gets.

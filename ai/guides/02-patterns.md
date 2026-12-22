@@ -146,9 +146,28 @@ one `PromptInputEvent::Refused`, for the view to say why. The view says how an
 upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
 nothing is sent while one is uploading or has failed, and a failed one's chip
 asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
-(a model picker) in the row under the words. For a list of suggestions under
-the caret (`/` for commands, `@` for people), the state gives `cursor`,
-`caret_bounds` and `replace_range`.
+(a model picker) in the row under the words.
+
+Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
+opens a list as `/` is typed at the very start of the box (and as a Chinese
+input method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is
+typed after a space or Chinese text, not after a letter as in an e-mail
+address. What follows up to the caret is the query. Give a trigger its
+`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,
+`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the
+box filters them by label and alias; or make it `.asynchronous(true)` and
+answer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,
+found, cx)`: a row says it is loading until then, and an answer for a query no
+longer typed is dropped (`PromptSuggestion::matches` filters as the box does).
+The words keep the focus: Up and Down go round the list, Enter or Tab takes
+one and Enter never sends while it is open, Escape closes it without stopping
+a reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,
+with `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for
+the view to run. A mention becomes a chip the caret passes and Backspace takes
+whole, and goes with the prompt as `PromptSubmission::mentions` (value, label
+and byte range in `text`); `restore` puts them back as chips. A screen reader
+hears how many suggestions there are, the row the keys move to and what was
+taken.
 
 <!-- snippet: prompt.rs -->
 

@@ -1948,7 +1948,7 @@ use std::time::Duration;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, RefusalReason};
+use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason, SuggestionQuery};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Tag, Toast};
@@ -1970,7 +1970,7 @@ PromptInput::new(&self.prompt_demo.chips).attach_button(true)
 
 ### `prompt_conversation`: Under a conversation (page `prompt`)
 
-Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own.
+Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 State: `prompt_demo: pages::prompt::PromptDemo`.
 

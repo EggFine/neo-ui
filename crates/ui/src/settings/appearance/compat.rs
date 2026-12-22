@@ -69,7 +69,7 @@ pub fn active_neo_theme_preset_id(look: &Look) -> &'static str {
 /// Responsive theme card grid column count for a measured content width.
 #[deprecated(
     since = "0.2.0",
-    note = "neo-ui's own helper: it leaves the API in 0.3"
+    note = "give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns"
 )]
 pub fn neo_theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16 {
     super::theme_grid_columns(content_width, rem)

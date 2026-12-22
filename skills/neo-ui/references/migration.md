@@ -8,6 +8,7 @@ What 0.2 code names (a deprecated item, or a helper that is deprecated with no r
 |---|---|
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
 
 ## Deprecated in the source
 
@@ -114,7 +115,7 @@ They still build, with a warning; use what each note names instead.
 - `neo_ui::neo_settings::neo_setting_named`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..)`
 - `neo_ui::neo_settings::neo_setting_row`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).wide(wide)`
 - `neo_ui::neo_settings::neo_setting_stacked`: deprecated since 0.2.0: use the element `neo_ui::settings::SettingRow::new(label).note(..).control(..).stacked()`
-- `neo_ui::neo_settings::neo_theme_grid_columns`: deprecated since 0.2.0: neo-ui's own helper: it leaves the API in 0.3
+- `neo_ui::neo_settings::neo_theme_grid_columns`: deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns
 - `neo_ui::neo_settings::neo_theme_preset_label`: deprecated since 0.2.0: use `neo_ui::settings::theme_label`
 - `neo_ui::neo_settings::neo_theme_presets`: deprecated since 0.2.0: use `neo_look::theme_presets().to_vec()`
 - `neo_ui::neo_settings::neo_theme_presets_slice`: deprecated since 0.2.0: use `neo_look::theme_presets`

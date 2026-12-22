@@ -264,6 +264,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   pointer too. It takes the place of the deprecated `hover_progress`,
   `track_hover` and `neo_chrome_row_state` (see Migrating to 0.3). The
   gallery's Sections and surfaces page has a list of recent files.
+- `Appearance::extra_theme_group(title, cards)`: a group of the app's own
+  theme cards under the built-in ones (its imported themes, say), under
+  its name in a quiet caption, laid out in the built-in cards' columns and
+  as wide as they are at any width of the page; a screen reader hears a
+  group of that name. Each call adds one, and one with no cards is left
+  out. The cards given to `extra_theme_cards` stand among the built-in
+  ones, in the same grid, as before. Either takes the place of the
+  deprecated `neo_theme_grid_columns`, which an app's own grid of cards
+  needed to match the page (see Migrating to 0.3).
 
 ### Changed
 
@@ -482,6 +491,7 @@ name follows "Migrating to 0.2", under 0.2.0, first.
 |---|---|
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
 
 ## [0.2.0] - 2026-12-22
 

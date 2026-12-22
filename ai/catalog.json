@@ -21853,7 +21853,7 @@
       "signature": "pub fn neo_theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16",
       "deprecated": {
         "since": "0.2.0",
-        "note": "neo-ui's own helper: it leaves the API in 0.3"
+        "note": "give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns"
       }
     },
     {
@@ -23230,7 +23230,14 @@
         {
           "name": "extra_theme_cards",
           "signature": "pub fn extra_theme_cards(mut self, cards: impl IntoIterator<Item = AnyElement>) -> Self",
-          "summary": "Cards of the app's own after the built-in ones, before the custom one.",
+          "summary": "Cards of the app's own after the built-in ones, before the custom one, in the same grid: as many to a row as the built-in cards, as wide as they are, at any width of the page. Give each card no width of its own.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "extra_theme_group",
+          "signature": "pub fn extra_theme_group(mut self, title: impl Into<SharedString>, cards: impl IntoIterator<Item = AnyElement>) -> Self",
+          "summary": "A group of the app's own cards under the built-in ones, called `title` (the app's imported themes, say), laid out in the same columns as the built-in cards, as wide as they are, at any width of the page. Each call adds a group, in order; one with no cards is left out. Give each card no width of its own.",
           "receiver": "self",
           "builder": true
         },
@@ -29568,6 +29575,10 @@
       {
         "from": "`let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated)",
         "to": "`let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop"
+      },
+      {
+        "from": "`div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated)",
+        "to": "`Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width"
       }
     ]
   }

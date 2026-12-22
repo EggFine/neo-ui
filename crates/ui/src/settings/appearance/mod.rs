@@ -18,6 +18,8 @@
 mod cards;
 pub(crate) mod compat;
 #[cfg(test)]
+mod own_cards;
+#[cfg(test)]
 mod tests;
 
 pub use cards::ThemeSketch;
@@ -25,6 +27,7 @@ pub use cards::ThemeSketch;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -76,6 +79,38 @@ fn setting_stacked(
 /// it brought one, otherwise its `i18n_key` in the shared dictionary.
 pub fn theme_label(preset: &ThemePreset) -> SharedString {
     neo_look::installed_theme_label(preset).unwrap_or_else(|| neo_i18n::text(preset.i18n_key))
+}
+
+/// A group of the app's own theme cards under the built-in ones: its name,
+/// quiet, over a grid of `columns`, the built-in cards' own.
+fn theme_group(
+    place: usize,
+    title: SharedString,
+    cards: Vec<AnyElement>,
+    columns: u16,
+    quiet: Hsla,
+) -> Div {
+    v_flex()
+        .gap_2()
+        .pt_1()
+        .child(
+            div()
+                .text_size(CAPTION)
+                .font_medium()
+                .text_color(quiet)
+                .child(title.clone()),
+        )
+        .child(
+            div()
+                .id(("neo-theme-group", place))
+                .test_support()
+                .role(Role::Group)
+                .aria_label(title)
+                .grid()
+                .grid_cols(columns)
+                .gap_3()
+                .children(cards),
+        )
 }
 
 pub(crate) fn theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16 {
@@ -216,6 +251,7 @@ pub struct Appearance {
     active_theme_id: Option<SharedString>,
     custom_theme_preview: Option<Look>,
     extra_theme_cards: Vec<AnyElement>,
+    extra_theme_groups: Vec<(SharedString, Vec<AnyElement>)>,
     themes_header_actions: Vec<AnyElement>,
     custom_accent_slot: Option<AnyElement>,
     custom_tone_slot: Option<AnyElement>,
@@ -268,6 +304,7 @@ impl Appearance {
             active_theme_id: None,
             custom_theme_preview: None,
             extra_theme_cards: Vec::new(),
+            extra_theme_groups: Vec::new(),
             themes_header_actions: Vec::new(),
             custom_accent_slot: None,
             custom_tone_slot: None,
@@ -326,9 +363,29 @@ impl Appearance {
         self
     }
 
-    /// Cards of the app's own after the built-in ones, before the custom one.
+    /// Cards of the app's own after the built-in ones, before the custom one,
+    /// in the same grid: as many to a row as the built-in cards, as wide as
+    /// they are, at any width of the page. Give each card no width of its
+    /// own.
     pub fn extra_theme_cards(mut self, cards: impl IntoIterator<Item = AnyElement>) -> Self {
         self.extra_theme_cards = cards.into_iter().collect();
+        self
+    }
+
+    /// A group of the app's own cards under the built-in ones, called
+    /// `title` (the app's imported themes, say), laid out in the same
+    /// columns as the built-in cards, as wide as they are, at any width of
+    /// the page. Each call adds a group, in order; one with no cards is left
+    /// out. Give each card no width of its own.
+    pub fn extra_theme_group(
+        mut self,
+        title: impl Into<SharedString>,
+        cards: impl IntoIterator<Item = AnyElement>,
+    ) -> Self {
+        let cards: Vec<AnyElement> = cards.into_iter().collect();
+        if !cards.is_empty() {
+            self.extra_theme_groups.push((title.into(), cards));
+        }
         self
     }
 
@@ -674,7 +731,10 @@ impl Appearance {
                         .children(state.themes_header_actions)
                         .children(import_btn),
                 )
-                .child(cards_grid),
+                .child(cards_grid)
+                .children(state.extra_theme_groups.into_iter().enumerate().map(
+                    |(place, (title, cards))| theme_group(place, title, cards, theme_cols, quiet),
+                )),
         );
 
         // 2. Mode (Light / Dark / Black) & Follow System

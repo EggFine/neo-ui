@@ -12,7 +12,9 @@
 //! it slides in and out (none at all when motion is reduced). This dresses it:
 //! a title that also names it for a screen reader, a line under the title
 //! that says what follows, one switch that holds it open while work runs, and
-//! [`DialogFooter`], the row of buttons at the bottom.
+//! [`DialogFooter`], the row of buttons at the bottom. What a dialog holds
+//! starts as far under its title in every dialog, a rem, so it needs no
+//! room of its own at the top.
 
 use std::rc::Rc;
 
@@ -28,6 +30,20 @@ use crate::{Button, ui_text};
 /// How much of a narrow window a dialog given [`Dialog::width_fit`] takes
 /// at most.
 const FIT_SHARE: f32 = 0.88;
+
+/// How far the line under the title ([`Dialog::description`]) stands under
+/// it: as close as in [`crate::Confirm`] and [`crate::Question`], so that a
+/// dialog of one sentence looks the same whichever of them it is.
+const DESCRIPTION_GAP: Rems = Rems(0.25);
+
+/// How far what a dialog holds stands under its title, or under the line
+/// under the title: further than that line, so that the title heads the
+/// whole form and a label at the top does not read as part of it, and less
+/// than [`crate::fields`] stand from each other.
+const CONTENT_GAP: Rems = Rems(1.);
+
+/// How far the kit's dialog puts its body under its title (`gap_y_2`).
+const KIT_TITLE_GAP: Rems = Rems(0.5);
 
 type OkHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;
 type CloseHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -132,7 +148,10 @@ impl Dialog {
     }
 
     /// A line under the title: what follows from going on, or what to fill
-    /// in. Leave it out when the title says it all.
+    /// in. Leave it out when the title says it all. A dialog that says one
+    /// thing and asks no more says it here, not in a child: the line stands
+    /// as close under the title as a [`crate::Confirm`]'s, and what the
+    /// dialog holds a rem under it.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
@@ -230,9 +249,19 @@ impl Dialog {
                 .min(window.viewport_size().width * FIT_SHARE),
         });
         let max_width = self.max_width.map(|width| width.to_pixels(rem));
+        let titled = self.title.is_some();
+        let described = self.description.is_some();
         let description = self.description.map(|text| {
             div()
                 .id("dialog-description")
+                // The kit's body starts further under the title than the
+                // line under it stands.
+                .when(titled, |line| {
+                    line.mt(rems(DESCRIPTION_GAP.0 - KIT_TITLE_GAP.0))
+                })
+                .when(cfg!(test), |line| {
+                    line.debug_selector(|| "dialog-description".into())
+                })
                 // Drawn as plain text, which a screen reader would not meet.
                 .role(Role::Label)
                 .aria_value(text.clone())
@@ -240,6 +269,15 @@ impl Dialog {
                 .text_color(cx.theme().muted_foreground)
                 .child(text)
         });
+        // What the dialog holds starts as far under the title, or the line
+        // under it, in every dialog: a form, a choice, a list.
+        let lead = match (described, titled) {
+            (true, _) => Some(CONTENT_GAP),
+            (false, true) => Some(rems(CONTENT_GAP.0 - KIT_TITLE_GAP.0)),
+            (false, false) => None,
+        }
+        .filter(|_| !self.children.is_empty())
+        .map(|height| div().flex_none().h(height));
         let open = !self.busy;
         kit.when_some(self.title, |kit, title| kit.title(title))
             .when_some(width, |kit, width| kit.w(width))
@@ -260,6 +298,7 @@ impl Dialog {
                 kit.on_close(move |event, window, cx| on_close(event, window, cx))
             })
             .children(description)
+            .children(lead)
             .children(self.children)
             .when_some(self.footer, |kit, footer| kit.footer(footer))
     }
@@ -410,8 +449,8 @@ mod tests {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
         AnyWindowHandle, App, AppContext, Bounds, Context, InteractiveElement, IntoElement,
-        ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, WindowBounds,
-        WindowOptions, div, px, size,
+        ParentElement, Pixels, Render, Styled, TestAppContext, VisualTestContext, Window,
+        WindowBounds, WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
 
@@ -807,5 +846,82 @@ mod tests {
         };
         assert!(has("Dialog", "重命名“生存”"), "{tree}");
         assert!(has("Label", "新名字会显示在列表里。"), "{tree}");
+    }
+
+    /// Where the panel, the line under the title, what the dialog holds and
+    /// its row of buttons were drawn, for a dialog with a title and, as
+    /// asked, a line under it and a block to hold.
+    async fn spacing(
+        line: bool,
+        holds: bool,
+        cx: &mut TestAppContext,
+    ) -> [Option<Bounds<Pixels>>; 4] {
+        let window = open(800., cx).await;
+        cx.update_window(window, |_, window, cx| {
+            Dialog::open(window, cx, move |dialog, _, _| {
+                let mut dialog = dialog.title("共享“春游”").w(px(420.));
+                if line {
+                    dialog = dialog.description("对方打开相册时会看到。");
+                }
+                if holds {
+                    dialog = dialog.child(div().debug_selector(|| "held".into()).h(px(40.)));
+                }
+                dialog.footer(div().debug_selector(|| "buttons".into()).h(px(32.)))
+            });
+        })
+        .expect("window is open");
+        settle(window, cx);
+        let mut visual = VisualTestContext::from_window(window, cx);
+        ["dialog-0", "dialog-description", "held", "buttons"].map(|name| visual.debug_bounds(name))
+    }
+
+    /// Two distances that a pixel's rounding apart are the same.
+    #[track_caller]
+    fn near(got: Pixels, want: f32, what: &str) {
+        assert!(
+            (got - px(want)).abs() <= px(1.),
+            "{what}: {got:?}, not about {want}px"
+        );
+    }
+
+    #[gpui_kit::test]
+    async fn what_a_dialog_holds_starts_as_far_under_its_title_in_every_dialog(
+        cx: &mut TestAppContext,
+    ) {
+        let [bare_panel, _, bare_held, _] = spacing(false, true, cx).await;
+        let [panel, line, held, _] = spacing(true, true, cx).await;
+        let (bare_panel, bare_held) = (bare_panel.expect("panel"), bare_held.expect("block"));
+        let (panel, line, held) = (
+            panel.expect("panel"),
+            line.expect("line under the title"),
+            held.expect("block"),
+        );
+        // The title stands as high in both: the line under it 4px below
+        // it, as in a Confirm, and a block with no line a rem below it.
+        near(
+            (bare_held.top() - bare_panel.top()) - (line.top() - panel.top()),
+            12.,
+            "a block under the title alone stands a rem under it, the line 4px",
+        );
+        near(
+            held.top() - line.bottom(),
+            16.,
+            "a block under the line stands a rem under it",
+        );
+    }
+
+    #[gpui_kit::test]
+    async fn a_dialog_of_one_line_puts_nothing_more_under_it(cx: &mut TestAppContext) {
+        let [_, line, held, buttons] = spacing(true, false, cx).await;
+        let (line, buttons) = (
+            line.expect("line under the title"),
+            buttons.expect("buttons"),
+        );
+        assert!(held.is_none());
+        near(
+            buttons.top() - line.bottom(),
+            16.,
+            "the buttons stand where the kit puts them, with no room left for a block",
+        );
     }
 }

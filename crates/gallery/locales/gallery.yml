@@ -1129,6 +1129,13 @@ sample:
     note:
       en: Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
       zh-CN: 输入框的状态要在打开前建好，对话框每次绘制时只读取它。DialogFooter 把“取消”放在回答前面。
+  dialog_fields:
+    title:
+      en: Fields with labels
+      zh-CN: 带标签的几项
+    note:
+      en: What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
+      zh-CN: 每个对话框里，内容离标题一样远，所以最上面的标签读起来是第一项的，不像标题下的一行字。
   dialog_choice:
     title:
       en: A choice

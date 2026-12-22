@@ -1986,7 +1986,7 @@ pub struct Button
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
-- and 27 more
+- and 28 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -2848,7 +2848,7 @@ pub struct Dialog
 #### Builder methods
 
 - `title(mut self, title: impl Into<SharedString>) -> Self` — The question or the task, such as `Rename "Survival"`. It names the dialog for a screen reader too.
-- `description(mut self, description: impl Into<SharedString>) -> Self` — A line under the title: what follows from going on, or what to fill in. Leave it out when the title says it all.
+- `description(mut self, description: impl Into<SharedString>) -> Self` — A line under the title: what follows from going on, or what to fill in. Leave it out when the title says it all. A dialog that says one thing and asks no more says it here, not in a child: the line stands as close under the title as a [`crate::Confirm`]'s, and what the dialog holds a rem under it.
 - `w(mut self, width: impl Into<AbsoluteLength>) -> Self` — How wide it is, in rems or pixels. Without it, the kit's own width; never wider than the window either way.
 - `width_fit(mut self, width: impl Into<AbsoluteLength>) -> Self` — As wide as `width`, and narrower in a narrow window, where it keeps some of the page in sight on both sides.
 - `max_w(mut self, width: impl Into<AbsoluteLength>) -> Self`
@@ -2876,6 +2876,7 @@ pub struct Dialog
 #### Examples
 
 - `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
+- `dialog_fields`: Fields with labels — What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
 - `dialog_form`: A short form — Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
 
 ### `neo_ui::DialogFooter`
@@ -2911,6 +2912,7 @@ pub struct DialogFooter
 #### Examples
 
 - `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
+- `dialog_fields`: Fields with labels — What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
 - `dialog_form`: A short form — Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
 
 #### Documentation
@@ -3356,6 +3358,7 @@ pub struct Input
 
 #### Examples
 
+- `dialog_fields`: Fields with labels — What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
 - `dialog_form`: A short form — Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
 - `field_basic`: Field — A label over the control and a description under it.
 - `field_set`: Field set — Fields that belong together, under one heading.
@@ -6979,6 +6982,7 @@ pub fn field() -> Field
 
 #### Examples
 
+- `dialog_fields`: Fields with labels — What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
 - `field_basic`: Field — A label over the control and a description under it.
 - `field_horizontal`: Side by side — The label on the left and the control on the right, for switches.
 - `field_set`: Field set — Fields that belong together, under one heading.
@@ -7025,6 +7029,7 @@ pub fn fields() -> Div
 
 #### Examples
 
+- `dialog_fields`: Fields with labels — What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
 - `field_set`: Field set — Fields that belong together, under one heading.
 
 ### `neo_ui::floating`
@@ -14365,7 +14370,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{radius_lg, radius_sm};
-use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast};
+use neo_ui::{Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field, fields};
 ```
 
 #### `dialog_choice`: A choice (page `dialog`)
@@ -14414,6 +14419,63 @@ h_flex()
     )
     .when(!self.answer.is_empty(), |row| {
         row.child(format!("选了：{}", self.answer))
+    })
+```
+
+#### `dialog_fields`: Fields with labels (page `dialog`)
+
+What a dialog holds starts as far under its title in every dialog, so a label at the top reads as the first field's, not as a line under the title.
+
+State: `shared_with: SharedString`.
+
+```rust
+h_flex()
+    .items_center()
+    .gap_3()
+    .child(
+        Button::new("share-open")
+            .label("共享相册…")
+            .on_click(cx.listener(|this, _, window, cx| {
+                let (to, note) = (this.share_to.clone(), this.share_note.clone());
+                let view = cx.weak_entity();
+                Dialog::open(window, cx, move |dialog, _, _| {
+                    let (to_value, view) = (to.clone(), view.clone());
+                    let send = Button::new("share-send")
+                        .primary()
+                        .label("共享")
+                        .on_click(move |_, window, cx| {
+                            let who = to_value.read(cx).value().trim().to_string();
+                            if who.is_empty() {
+                                return;
+                            }
+                            let _ = view.update(cx, |this, cx| {
+                                this.shared_with = who.into();
+                                cx.notify();
+                            });
+                            Dialog::close(window, cx);
+                        });
+                    dialog
+                        .title("共享“春游”")
+                        .w(rems(28.))
+                        // A label at the top stands as far under the title
+                        // as a field without one would.
+                        .child(
+                            fields()
+                                .child(field().label("共享给").control(Input::new(&to)))
+                                .child(
+                                    field()
+                                        .label("附言")
+                                        .control(Input::new(&note))
+                                        .description("对方打开相册时会看到。"),
+                                ),
+                        )
+                        .footer(DialogFooter::new().cancel("share-cancel").child(send))
+                });
+                this.share_to.update(cx, |state, cx| state.focus(window, cx));
+            })),
+    )
+    .when(!self.shared_with.is_empty(), |row| {
+        row.child(format!("已共享给：{}", self.shared_with))
     })
 ```
 

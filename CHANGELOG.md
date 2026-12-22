@@ -368,6 +368,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- What a `Dialog` holds starts a rem under its title, or under the line
+  under the title, in every dialog: it stood half a rem under the title and
+  right under the line, so a label at the top of a form read as a second
+  line of the title. The line (`Dialog::description`) stands 4 pixels under
+  the title, as close as in `Confirm` and `Question`, so a dialog of one
+  sentence looks the same whichever it is. Content that put room of its own
+  over itself can drop it. The gallery's Dialogs page shows a form whose
+  fields have labels.
 - The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
   and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
   say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),

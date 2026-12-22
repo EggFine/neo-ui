@@ -10,7 +10,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{radius_lg, radius_sm};
 use neo_ui::{
-    Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast,
+    Button, Dialog, DialogFooter, Input, Skeleton, SkeletonGroup, Spinner, Switch, Toast, field,
+    fields,
 };
 
 use crate::gallery::Gallery;
@@ -38,6 +39,11 @@ impl Gallery {
                 "dialog_form",
                 include_str!("samples/dialog_form.rs"),
                 include!("samples/dialog_form.rs"),
+            ),
+            Sample::new(
+                "dialog_fields",
+                include_str!("samples/dialog_fields.rs"),
+                include!("samples/dialog_fields.rs"),
             ),
             Sample::new(
                 "dialog_choice",

@@ -689,6 +689,41 @@ async fn a_press_on_a_divider_leaves_the_focus_where_it_was_and_the_ring_is_the_
     });
 }
 
+/// The keyboard's focus on a divider is the one focus ring, on the edge of
+/// its band; the pointer's press shows none.
+#[gpui_kit::test]
+async fn the_keyboards_focus_rings_a_dividers_band_once(cx: &mut TestAppContext) {
+    let (window, _) = open(three(), cx).await;
+    let ring = |cx: &mut TestAppContext| {
+        VisualTestContext::from_window(window, cx).debug_bounds("neo-focus-ring")
+    };
+    assert_eq!(ring(cx), None, "nothing has the focus");
+    for _ in 0..12 {
+        if with_window(window, cx, |window, _| focused(&divider(0), window)) {
+            break;
+        }
+        with_window(window, cx, |window, cx| window.press("tab", cx));
+        settle(window, cx);
+    }
+    let band = with_window(window, cx, |window, _| {
+        assert!(focused(&divider(0), window), "Tab reaches the divider");
+        window.find(divider(0)).bounds()
+    });
+    let drawn = ring(cx).expect("the divider wears a ring");
+    let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.5);
+    assert!(
+        near(drawn.left(), band.left())
+            && near(drawn.top(), band.top())
+            && near(drawn.right(), band.right())
+            && near(drawn.bottom(), band.bottom()),
+        "the ring {drawn:?} is on the band {band:?}"
+    );
+    tab_to(button(1), window, cx);
+    with_window(window, cx, |window, cx| window.click(divider(0), cx));
+    settle(window, cx);
+    assert_eq!(ring(cx), None, "a press wears no ring");
+}
+
 #[gpui_kit::test]
 async fn a_screen_reader_hears_a_splitter_with_its_pane_its_value_and_its_way(
     cx: &mut TestAppContext,

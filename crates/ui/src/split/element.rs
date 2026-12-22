@@ -14,6 +14,7 @@ use gpui_kit::*;
 use neo_look::{SPLIT_BAR, SPLIT_GRIP, SPLIT_STEP, SPLIT_STEP_LARGE};
 
 use super::state::{SplitAxis, SplitEvent, SplitState};
+use crate::focus::{Ring, focus_ring};
 use crate::{keyboard_focus, ui_text};
 
 /// The hairline a divider draws between two panes: it takes this much room.
@@ -46,7 +47,8 @@ pub(crate) struct DividerInks {
     pub(crate) bar: Option<Hsla>,
     /// The bar the pointer brings while over it.
     pub(crate) hover: Hsla,
-    /// The focus ring round its band, when the keyboard brought the focus:
+    /// The focus ring round its band, when the keyboard brought the focus
+    /// (the theme's, which [`focus_ring`](crate::focus::focus_ring) draws):
     /// the hairline shows inside it, so it reads apart from the bar.
     pub(crate) ring: Option<Hsla>,
 }
@@ -386,15 +388,6 @@ fn divider(
                     .cursor_row_resize()
             }
         })
-        .when_some(inks.ring, |this, ring| {
-            this.shadow(vec![BoxShadow {
-                color: ring,
-                offset: point(px(0.), px(0.)),
-                blur_radius: px(0.),
-                spread_radius: px(2.),
-                inset: true,
-            }])
-        })
         .child(
             div()
                 .absolute()
@@ -507,6 +500,9 @@ fn divider(
                 }
             });
         })
+        // The one focus ring, on the band's edge, the hairline showing inside
+        // it; drawn last, over the bar.
+        .when(inks.ring.is_some(), |this| focus_ring(this, Ring::Edge, window, cx))
         .into_any_element()
 }
 

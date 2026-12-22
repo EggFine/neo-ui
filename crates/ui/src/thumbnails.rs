@@ -1543,6 +1543,44 @@ mod window_tests {
             assert!(window.try_find(thumb(1)).is_none());
         });
     }
+    /// Where the focus ring was drawn in the last frame, if anywhere.
+    fn ring(window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<Bounds<Pixels>> {
+        gpui_kit::VisualTestContext::from_window(window, cx).debug_bounds("neo-focus-ring")
+    }
+
+    /// The keyboard's focus is one ring, round the whole of the thumbnail the
+    /// keys act on, number and all, on its own edge: the first while none is
+    /// current, then the one an arrow key makes current. A click shows none.
+    #[gpui_kit::test]
+    async fn the_keyboards_focus_is_one_ring_round_the_whole_thumbnail(cx: &mut TestAppContext) {
+        let (window, _, _) = open(5, cx).await;
+        assert_eq!(ring(window, cx), None, "nothing has the focus");
+        for _ in 0..6 {
+            if with_window(window, cx, |window, _| {
+                window.find("thumbnails").focused() == Some(true)
+            }) {
+                break;
+            }
+            press("tab", window, cx);
+        }
+        let near = |a: Bounds<Pixels>, b: Bounds<Pixels>| {
+            (a.left() - b.left()).abs() < px(0.5)
+                && (a.top() - b.top()).abs() < px(0.5)
+                && (a.right() - b.right()).abs() < px(0.5)
+                && (a.bottom() - b.bottom()).abs() < px(0.5)
+        };
+        for (keys, key) in [("", 1), ("down", 1), ("down", 2)] {
+            press(keys, window, cx);
+            let whole = with_window(window, cx, |window, _| window.find(thumb(key)).bounds());
+            let drawn = ring(window, cx).unwrap_or_else(|| panic!("{key} wears no ring"));
+            assert!(
+                near(drawn, whole),
+                "the ring {drawn:?} is on {key}'s edge {whole:?}"
+            );
+        }
+        click(4, Modifiers::default(), window, cx);
+        assert_eq!(ring(window, cx), None, "a click wears no ring");
+    }
 }
 
 // The marks' colours in every look, kept apart from `tests` as the window's

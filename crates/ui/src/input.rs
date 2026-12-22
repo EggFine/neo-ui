@@ -30,6 +30,7 @@ use rust_i18n::t;
 
 use crate::focus::field_focus;
 use crate::motion::transition_color;
+use crate::{Button, ui_text};
 
 /// What a field tells assistive technology: a text field of `role` (a
 /// password field when its text is hidden), named by `said`, else by its
@@ -108,6 +109,8 @@ pub struct Input {
     prefix: Option<AnyElement>,
     suffix: Option<AnyElement>,
     cleanable: bool,
+    /// The eye at the end that shows and hides a password's text.
+    mask_toggle: bool,
     /// What assistive technology calls it, when not its placeholder.
     said: Option<SharedString>,
     style: StyleRefinement,
@@ -122,6 +125,7 @@ impl Input {
             prefix: None,
             suffix: None,
             cleanable: false,
+            mask_toggle: false,
             said: None,
             style: StyleRefinement::default(),
         }
@@ -164,6 +168,19 @@ impl Input {
     /// A cross at the end, while there is text, that takes it all away.
     pub fn cleanable(mut self, cleanable: bool) -> Self {
         self.cleanable = cleanable;
+        self
+    }
+
+    /// An eye at the end of a password field (a state made
+    /// [`masked`](InputState::masked)) that shows what is typed, and hides
+    /// it again: "Show password", then "Hide password", in its tooltip and
+    /// for a screen reader, which then reads the field as a text field. Off
+    /// by default, as in the kit: a field whose text the app never shows
+    /// asks for it. Tab reaches it after the text; pressed with the pointer
+    /// it leaves the focus, the caret and the selection where they were. The
+    /// value never changes, only how it is drawn.
+    pub fn mask_toggle(mut self, shown: bool) -> Self {
+        self.mask_toggle = shown;
         self
     }
 }
@@ -217,6 +234,32 @@ impl RenderOnce for Input {
                     });
                 })
         });
+        let reveal = self.mask_toggle.then(|| {
+            let masked = self.state.read(cx).presentation().is_masked();
+            let label = if masked {
+                ui_text!("input.show_password")
+            } else {
+                ui_text!("input.hide_password")
+            };
+            let state = self.state.clone();
+            Button::new(ElementId::NamedInteger("reveal-field".into(), entity))
+                .ghost()
+                .compact()
+                .icon(if masked {
+                    IconName::Eye
+                } else {
+                    IconName::EyeOff
+                })
+                .tooltip(label.clone())
+                .accessibility_label(label)
+                .text_color(quiet)
+                // Pressed with the pointer, the focus stays in the text, with
+                // its caret and selection.
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(move |_, window, cx| {
+                    state.update(cx, |state, cx| state.set_masked(!masked, window, cx));
+                })
+        });
         let small_radius = radius_control_sm(cx);
         let state_for_prefix = self.state.clone();
         let id = ElementId::NamedInteger("field".into(), entity);
@@ -260,6 +303,7 @@ impl RenderOnce for Input {
                     .child(BaseInput::new(&self.state)),
             )
             .children(clear)
+            .children(reveal)
             .children(self.suffix);
         // A border the app coloured keeps its colour with the focus.
         let edge = self.style.border_color;
@@ -546,5 +590,195 @@ mod plain {
             assert_eq!(named.placeholder(), Some("页眉"));
         })
         .expect("window is open");
+    }
+}
+
+#[cfg(test)]
+mod reveal {
+    use gpui_kit::base::input::InputState;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, App, AppContext, Bounds, Context, ElementId, Entity, Focusable,
+        IntoElement, ParentElement, Render, Role, Styled, TestAppContext, Window, WindowBounds,
+        WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::Input;
+
+    struct Fields {
+        secret: Entity<InputState>,
+        plain_secret: Entity<InputState>,
+    }
+
+    impl Render for Fields {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(320.))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Input::new(&self.secret)
+                        .accessibility_label("API key")
+                        .mask_toggle(true),
+                )
+                .child(Input::new(&self.plain_secret).accessibility_label("PIN"))
+        }
+    }
+
+    fn reveal(state: &Entity<InputState>) -> ElementId {
+        ElementId::NamedInteger("reveal-field".into(), state.entity_id().as_u64())
+    }
+
+    fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| {
+                gpui_kit::base::test_support::begin_frame(window);
+                window.render_frame(cx);
+            })
+            .expect("window is open");
+            cx.run_until_parked();
+        }
+    }
+
+    fn with_window<R>(
+        window: AnyWindowHandle,
+        cx: &mut TestAppContext,
+        f: impl FnOnce(&mut Window, &mut App) -> R,
+    ) -> R {
+        cx.update_window(window, |_, window, cx| f(window, cx))
+            .expect("window is open")
+    }
+
+    /// The role and name of the field the typing goes into, and of the
+    /// button.
+    fn field_role(window: AnyWindowHandle, cx: &mut TestAppContext) -> (bool, bool) {
+        with_window(window, cx, |window, _| {
+            let named = |role: Role| {
+                window
+                    .find_all_by_role(role)
+                    .iter()
+                    .any(|found| found.label() == Some("API key"))
+            };
+            (named(Role::PasswordInput), named(Role::TextInput))
+        })
+    }
+
+    #[gpui_kit::test]
+    async fn the_eye_shows_and_hides_a_password_without_changing_it(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, fields) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(320.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        cx.new(|cx| Fields {
+                            secret: cx.new(|cx| {
+                                InputState::new(window, cx)
+                                    .masked(true)
+                                    .default_value("sk-hunter2")
+                            }),
+                            plain_secret: cx.new(|cx| {
+                                InputState::new(window, cx).masked(true).default_value("1234")
+                            }),
+                        })
+                    },
+                )
+            })
+            .await
+            .expect("open test window");
+        settle(window, cx);
+        let (secret, plain) = cx.update(|cx| {
+            let fields = fields.read(cx);
+            (fields.secret.clone(), fields.plain_secret.clone())
+        });
+        let state = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                let secret = secret.read(cx);
+                (
+                    secret.value().to_string(),
+                    secret.presentation().is_masked(),
+                    secret.selected_range(),
+                )
+            })
+        };
+        let label = |cx: &mut TestAppContext| {
+            with_window(window, cx, |window, _| {
+                window.find(reveal(&secret)).label().map(str::to_string)
+            })
+        };
+
+        // Off unless asked for.
+        assert!(with_window(window, cx, |window, _| window
+            .try_find(reveal(&plain))
+            .is_none()));
+        assert_eq!(field_role(window, cx), (true, false), "a password field");
+        assert_eq!(label(cx).as_deref(), Some("Show password"));
+
+        // Focused, with a part of it selected.
+        with_window(window, cx, |window, cx| {
+            secret.update(cx, |secret, cx| {
+                secret.focus(window, cx);
+                secret.select_all(window, cx);
+            })
+        });
+        settle(window, cx);
+        let before = state(cx);
+        assert_eq!(before.0, "sk-hunter2");
+        assert!(before.1);
+
+        // The pointer shows it, and the focus, caret and selection stay.
+        with_window(window, cx, |window, cx| window.click(reveal(&secret), cx));
+        settle(window, cx);
+        let shown = state(cx);
+        assert_eq!(shown.0, "sk-hunter2", "the value never changes");
+        assert!(!shown.1, "shown");
+        assert_eq!(shown.2, before.2, "the selection stays");
+        let handle = cx.update(|cx| secret.read(cx).focus_handle(cx));
+        assert!(
+            with_window(window, cx, |window, _| handle.is_focused(window)),
+            "the focus stays in the text"
+        );
+        assert_eq!(field_role(window, cx), (false, true), "read as text now");
+        assert_eq!(label(cx).as_deref(), Some("Hide password"));
+
+        // Tab reaches it, and Space hides it again.
+        with_window(window, cx, |window, cx| window.press("tab", cx));
+        settle(window, cx);
+        assert_eq!(
+            with_window(window, cx, |window, _| window.find(reveal(&secret)).focused()),
+            Some(true)
+        );
+        with_window(window, cx, |window, cx| window.press("space", cx));
+        settle(window, cx);
+        let hidden = state(cx);
+        assert_eq!(hidden.0, "sk-hunter2");
+        assert!(hidden.1, "hidden again");
+        assert_eq!(label(cx).as_deref(), Some("Show password"));
+        assert_eq!(field_role(window, cx), (true, false));
+    }
+
+    #[gpui_kit::test]
+    async fn the_eyes_words_are_in_each_language(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("zh-CN");
+        assert_eq!(crate::ui_text!("input.show_password").as_ref(), "显示密码");
+        assert_eq!(crate::ui_text!("input.hide_password").as_ref(), "隐藏密码");
+        drop(_locale);
+        let _locale = crate::test_locale("en");
+        assert_eq!(crate::ui_text!("input.show_password").as_ref(), "Show password");
+        assert_eq!(crate::ui_text!("input.hide_password").as_ref(), "Hide password");
+        let _ = cx;
     }
 }

@@ -77,6 +77,11 @@ mod locale_lock {
 }
 
 #[allow(dead_code)]
+mod password {
+    include!("../../../ai/guides/snippets/password.rs");
+}
+
+#[allow(dead_code)]
 mod split {
     include!("../../../ai/guides/snippets/split.rs");
 }

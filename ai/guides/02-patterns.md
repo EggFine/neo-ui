@@ -215,6 +215,19 @@ taken.
 
 <!-- snippet: prompt.rs -->
 
+## A password or key field
+
+A field whose text is a secret, such as a password or an AI service's key,
+is an `Input` on an `InputState` made `.masked(true)`: it draws dots, a
+screen reader meets it as a password field and reads none of it.
+`.mask_toggle(true)` puts an eye at its end that shows what is typed and
+hides it again ("Show password", "Hide password"); off by default, so turn
+it on where the person may need to check what they pasted. Tab reaches it,
+a press with the pointer leaves the focus and the selection in the text,
+and the value never changes, only how it is drawn.
+
+<!-- snippet: password.rs -->
+
 ## Panes the user resizes
 
 `neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or

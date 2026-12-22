@@ -840,6 +840,52 @@ impl Render for Composer {
 }
 ```
 
+### A password or key field
+
+A field whose text is a secret, such as a password or an AI service's key,
+is an `Input` on an `InputState` made `.masked(true)`: it draws dots, a
+screen reader meets it as a password field and reads none of it.
+`.mask_toggle(true)` puts an eye at its end that shows what is typed and
+hides it again ("Show password", "Hide password"); off by default, so turn
+it on where the person may need to check what they pasted. Tab reaches it,
+a press with the pointer leaves the focus and the selection in the text,
+and the value never changes, only how it is drawn.
+
+```rust
+use gpui_kit::*;
+use neo_ui::Input;
+use neo_ui::input::InputState;
+
+/// Where the person pastes the key of an AI service, hidden as it is typed.
+pub struct KeyForm {
+    key: Entity<InputState>,
+}
+
+impl KeyForm {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            // Masked: the field draws dots, and is a password field to a
+            // screen reader.
+            key: cx.new(|cx| InputState::new(window, cx).masked(true)),
+        }
+    }
+
+    /// The key as typed, whether it is shown or hidden.
+    pub fn key(&self, cx: &App) -> SharedString {
+        self.key.read(cx).value()
+    }
+}
+
+impl Render for KeyForm {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Input::new(&self.key)
+            .accessibility_label("API key")
+            // An eye at the end shows what is typed, and hides it again.
+            .mask_toggle(true)
+    }
+}
+```
+
 ### Panes the user resizes
 
 `neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or
@@ -2930,6 +2976,7 @@ pub struct Input
 - `prefix(mut self, prefix: impl IntoElement) -> Self` — Something before the text, in the quiet colour: the glass of a search field.
 - `suffix(mut self, suffix: impl IntoElement) -> Self` — Something after the text.
 - `cleanable(mut self, cleanable: bool) -> Self` — A cross at the end, while there is text, that takes it all away.
+- `mask_toggle(mut self, shown: bool) -> Self` — An eye at the end of a password field (a state made [`masked`](InputState::masked)) that shows what is typed, and hides it again: "Show password", then "Hide password", in its tooltip and for a screen reader, which then reads the field as a text field. Off by default, as in the kit: a field whose text the app never shows asks for it. Tab reaches it after the text; pressed with the pointer it leaves the focus, the caret and the selection where they were. The value never changes, only how it is drawn.
 
 #### Implements
 
@@ -2942,7 +2989,7 @@ pub struct Input
 - `field_set`: Field set — Fields that belong together, under one heading.
 - `input_affixes`: Prefix, suffix and clearing — The clear button shows once there is text.
 - `input_basic`: Text field — The text lives in an InputState the view creates once and keeps.
-- `input_password`: Password — The state is created masked; the field hides what is typed.
+- `input_password`: Password — The state is created masked, so the field hides what is typed; the eye at its end shows it and hides it again, and Tab reaches it.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
 
 ### `neo_ui::LoadErrorState`
@@ -18593,7 +18640,7 @@ Input::new(&self.name).w(rems(18.))
 
 #### `input_password`: Password (page `input`)
 
-The state is created masked; the field hides what is typed.
+The state is created masked, so the field hides what is typed; the eye at its end shows it and hides it again, and Tab reaches it.
 
 State: `password: Entity<InputState>`.
 
@@ -18601,6 +18648,8 @@ State: `password: Entity<InputState>`.
 Input::new(&self.password)
     .accessibility_label("密码")
     .prefix(Icon::new(IconName::KeyRound).xsmall())
+    // The eye at the end shows what is typed, and hides it again.
+    .mask_toggle(true)
     .w(rems(18.))
 ```
 

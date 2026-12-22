@@ -12,6 +12,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- `Input::mask_toggle(true)`: an eye at the end of a password field (a
+  state made `masked`) that shows what is typed and hides it again, as the
+  kit's own field offers. Its icon is Eye while the text is hidden and
+  EyeOff while it is shown, and its tooltip and name for a screen reader say
+  "Show password" or "Hide password" ("显示密码", "隐藏密码"); the field is a
+  password field to a screen reader while hidden and a text field while
+  shown. Unlike the kit's, Tab reaches it after the text; a press with the
+  pointer leaves the focus, the caret and the selection in the text. The
+  value never changes. Off by default, as in the kit. The gallery's
+  password sample has it, and the patterns guide a section.
 - `PromptInput::context(control)`: a row at the top of the prompt box, over
   the attachments and the words, for the app's own controls that say what
   goes with the prompt, such as how much of a document to send (the

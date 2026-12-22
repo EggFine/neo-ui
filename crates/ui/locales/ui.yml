@@ -44,6 +44,13 @@ shortcut:
     en: "%{label} (%{keys})"
     zh-CN: "%{label}（%{keys}）"
 
+input:
+  show_password:
+    en: Show password
+    zh-CN: 显示密码
+  hide_password:
+    en: Hide password
+    zh-CN: 隐藏密码
 search_field:
   placeholder:
     en: Search

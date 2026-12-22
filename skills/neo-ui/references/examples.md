@@ -3388,7 +3388,7 @@ Input::new(&self.name).w(rems(18.))
 
 ### `input_password`: Password (page `input`)
 
-The state is created masked; the field hides what is typed.
+The state is created masked, so the field hides what is typed; the eye at its end shows it and hides it again, and Tab reaches it.
 
 State: `password: Entity<InputState>`.
 
@@ -3396,6 +3396,8 @@ State: `password: Entity<InputState>`.
 Input::new(&self.password)
     .accessibility_label("密码")
     .prefix(Icon::new(IconName::KeyRound).xsmall())
+    // The eye at the end shows what is typed, and hides it again.
+    .mask_toggle(true)
     .w(rems(18.))
 ```
 

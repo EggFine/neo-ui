@@ -622,8 +622,8 @@ sample:
       en: Password
       zh-CN: 密码
     note:
-      en: The state is created masked; the field hides what is typed.
-      zh-CN: 状态创建时设成 masked，输入的内容会被隐藏。
+      en: The state is created masked, so the field hides what is typed; the eye at its end shows it and hides it again, and Tab reaches it.
+      zh-CN: 状态创建时设成 masked，输入的内容会被隐藏；点末尾的眼睛可以显示、再点一下又藏起来，按 Tab 也能到它。
   textarea_basic:
     title:
       en: Textarea

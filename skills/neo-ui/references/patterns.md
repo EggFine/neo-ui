@@ -714,6 +714,52 @@ impl Render for Composer {
 }
 ```
 
+## A password or key field
+
+A field whose text is a secret, such as a password or an AI service's key,
+is an `Input` on an `InputState` made `.masked(true)`: it draws dots, a
+screen reader meets it as a password field and reads none of it.
+`.mask_toggle(true)` puts an eye at its end that shows what is typed and
+hides it again ("Show password", "Hide password"); off by default, so turn
+it on where the person may need to check what they pasted. Tab reaches it,
+a press with the pointer leaves the focus and the selection in the text,
+and the value never changes, only how it is drawn.
+
+```rust
+use gpui_kit::*;
+use neo_ui::Input;
+use neo_ui::input::InputState;
+
+/// Where the person pastes the key of an AI service, hidden as it is typed.
+pub struct KeyForm {
+    key: Entity<InputState>,
+}
+
+impl KeyForm {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            // Masked: the field draws dots, and is a password field to a
+            // screen reader.
+            key: cx.new(|cx| InputState::new(window, cx).masked(true)),
+        }
+    }
+
+    /// The key as typed, whether it is shown or hidden.
+    pub fn key(&self, cx: &App) -> SharedString {
+        self.key.read(cx).value()
+    }
+}
+
+impl Render for KeyForm {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Input::new(&self.key)
+            .accessibility_label("API key")
+            // An eye at the end shows what is typed, and hides it again.
+            .mask_toggle(true)
+    }
+}
+```
+
 ## Panes the user resizes
 
 `neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or

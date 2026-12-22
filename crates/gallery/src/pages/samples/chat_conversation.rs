@@ -40,7 +40,7 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)
-                .text("要中途停下，不再推送，调用 finish 就行。")
+                .text("中途要停，不再推送就是了，已经推送的字会留着。")
                 .copy_text(answer)
                 .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
                 .on_retry(said("重试：应用在这里重新请求这条回复")),

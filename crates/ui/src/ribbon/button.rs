@@ -47,7 +47,9 @@ fn large_icon(icon: Icon, id: &ElementId) -> Div {
     let selector = cfg!(test).then(|| SharedString::from(format!("{id}-icon")));
     div()
         .flex_none()
-        .when_some(selector, |this, name| this.debug_selector(move || name.to_string()))
+        .when_some(selector, |this, name| {
+            this.debug_selector(move || name.to_string())
+        })
         .child(icon.size(RIBBON_ICON).flex_shrink_0())
 }
 
@@ -65,7 +67,9 @@ fn label_line(label: SharedString, caret_shown: bool, id: &ElementId) -> Div {
         .line_height(LABEL_LINE)
         .text_size(CAPTION)
         .whitespace_nowrap()
-        .when_some(selector, |this, name| this.debug_selector(move || name.to_string()))
+        .when_some(selector, |this, name| {
+            this.debug_selector(move || name.to_string())
+        })
         .child(label)
         .when(caret_shown, |line| line.child(caret()))
 }

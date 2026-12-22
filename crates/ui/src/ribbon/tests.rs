@@ -1623,7 +1623,11 @@ impl Render for LargeFaces {
         gpui_kit::component::h_flex()
             .items_start()
             .gap_2()
-            .child(RibbonButton::new("plain", IconName::MessageSquarePlus, "新建批注"))
+            .child(RibbonButton::new(
+                "plain",
+                IconName::MessageSquarePlus,
+                "新建批注",
+            ))
             .child(RibbonButton::new("drop", IconName::Eye, "显示批注").caret())
             .child(
                 RibbonSplitButton::new("split", IconName::ClipboardPaste, "粘贴")
@@ -1708,7 +1712,11 @@ async fn large_faces_put_their_icons_on_one_line_and_their_names_on_another(
         assert_eq!(bounds.size.height, plain.size.height);
     }
     assert_eq!(body.top(), plain.top());
-    assert_eq!(body.bottom(), arrow.top(), "the arrow starts where the body ends");
+    assert_eq!(
+        body.bottom(),
+        arrow.top(),
+        "the arrow starts where the body ends"
+    );
     assert_eq!(arrow.bottom(), plain.bottom());
     assert!(
         body.bottom() > icons[2].bottom() && body.bottom() < names[2].top(),

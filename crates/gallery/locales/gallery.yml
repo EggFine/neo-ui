@@ -498,6 +498,13 @@ sample:
     note:
       en: Small, separate buttons (the default, whose color fades over), joined, and disabled.
       zh-CN: 小号、独立按钮（默认样式，选中时颜色渐变）、相连和禁用。
+  segmented_described:
+    title:
+      en: Notes on hover
+      zh-CN: 悬停说明
+    note:
+      en: Each choice can carry a note, shown while the pointer rests on it and read by a screen reader after its name, such as the path an interpreter version stands for.
+      zh-CN: 每个选项都可以带一条说明，指针停在上面时显示，读屏软件也会在名称后读出，比如解释器版本对应的路径。
   slider_basic:
     title:
       en: Continuous

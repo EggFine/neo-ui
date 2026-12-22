@@ -365,6 +365,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and goes keeps one chain, and `None` takes away a note given before.
 - `TaskRow` is `Styled`: a width, a margin or any other style given to it
   reaches the row, boxed or not.
+- `Segmented::description(text)`, for the choice added just before it, and
+  `Choice::description(text)`: a note on one choice, shown in neo-ui's
+  tooltip while the pointer rests on it and read by a screen reader after
+  its name, such as the path an interpreter version stands for. A choice
+  without one has no tooltip and no description, as before; `description`
+  before any choice is added does nothing. The gallery's Segmented page
+  shows one.
 
 ### Changed
 

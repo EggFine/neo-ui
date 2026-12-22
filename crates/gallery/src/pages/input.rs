@@ -97,6 +97,11 @@ impl Gallery {
                 include_str!("samples/segmented_kinds.rs"),
                 include!("samples/segmented_kinds.rs"),
             ),
+            Sample::new(
+                "segmented_described",
+                include_str!("samples/segmented_described.rs"),
+                include!("samples/segmented_described.rs"),
+            ),
         ]
     }
 

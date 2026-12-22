@@ -147,7 +147,9 @@ impl PromptDemo {
         cx: &mut Context<Gallery>,
     ) {
         match event {
-            PromptInputEvent::Send(sent) => self.ask(sent.text.clone(), sent.attachments.clone(), cx),
+            PromptInputEvent::Send(sent) => {
+                self.ask(sent.text.clone(), sent.attachments.clone(), cx)
+            }
             PromptInputEvent::Stop => self.stop(cx),
             PromptInputEvent::Added(attachment) => upload(prompt, attachment.id(), cx),
             PromptInputEvent::Retry(attachment) => upload(prompt, attachment.id(), cx),
@@ -232,7 +234,9 @@ fn upload(prompt: &Entity<PromptInputState>, id: neo_ui::chat::AttachmentId, cx:
             } else {
                 AttachmentStatus::uploading(Some(step as f32 / UPLOAD_STEPS as f32))
             };
-            let known = prompt.update(cx, |prompt, cx| prompt.set_attachment_status(id, status, cx));
+            let known = prompt.update(cx, |prompt, cx| {
+                prompt.set_attachment_status(id, status, cx)
+            });
             if !matches!(known, Ok(true)) {
                 return;
             }

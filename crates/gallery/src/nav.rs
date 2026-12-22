@@ -259,7 +259,7 @@ impl Page {
                 "use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;"
             }
             Page::Prompt => {
-                "use neo_ui::chat::{\n    AttachmentStatus, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState,\n};"
+                "use neo_ui::chat::{\n    AttachmentStatus, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState,\n    PromptSuggestion, PromptTrigger,\n};"
             }
             Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",

@@ -3,8 +3,10 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! The prompt box: a short conversation over it, to which what is sent is
-//! added and answered with a made-up reply that streams in; and a box whose
-//! attachments are in every state an upload goes through.
+//! added and answered with a made-up reply that streams in, with commands
+//! under `/` and people and files to mention under `@` (found a moment
+//! later, as a server would); and a box whose attachments are in every state
+//! an upload goes through.
 
 use std::time::Duration;
 
@@ -13,7 +15,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::chat::{
     AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput,
-    PromptInputEvent, PromptInputState, RefusalReason,
+    PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason,
+    SuggestionQuery,
 };
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
@@ -35,6 +38,9 @@ const REPLY: &str = "收到。这是一个演示回复，会一点一点地写�
 const THINKING: Duration = Duration::from_millis(700);
 const PIECE: usize = 3;
 const EVERY: Duration = Duration::from_millis(40);
+
+/// How long the made-up server takes to find who and what can be mentioned.
+const FINDING: Duration = Duration::from_millis(450);
 
 /// How long a made-up upload takes, in steps.
 const UPLOAD_STEP: Duration = Duration::from_millis(120);
@@ -69,7 +75,13 @@ impl PromptDemo {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> (Self, Vec<Subscription>) {
         let prompt = cx.new(|cx| {
             PromptInputState::new(window, cx)
-                .placeholder("给助手发消息，Enter 发送，Shift+Enter 换行")
+                .placeholder("给助手发消息，输入 / 选命令，@ 提及同事或文件")
+                .trigger(PromptTrigger::commands('/').suggestions(commands()))
+                .trigger(
+                    PromptTrigger::mentions('@')
+                        .asynchronous(true)
+                        .accessibility_label("同事和文件"),
+                )
                 .long_paste_as_attachment(true)
                 .max_attachments(5)
                 .max_attachment_size(20 * 1024 * 1024)
@@ -151,6 +163,13 @@ impl PromptDemo {
                 self.ask(sent.text.clone(), sent.attachments.clone(), cx)
             }
             PromptInputEvent::Stop => self.stop(cx),
+            PromptInputEvent::Command(command) if command.value == "clear" => {
+                self.stop(cx);
+                self.turns.clear();
+                Toast::info("对话已清空").show(window, cx);
+                cx.notify();
+            }
+            PromptInputEvent::Suggest(asked) => find(prompt, asked.clone(), cx),
             PromptInputEvent::Added(attachment) => upload(prompt, attachment.id(), cx),
             PromptInputEvent::Retry(attachment) => upload(prompt, attachment.id(), cx),
             PromptInputEvent::Refused(refused) => {
@@ -222,6 +241,75 @@ impl PromptDemo {
         self.replying = false;
         cx.notify();
     }
+}
+
+/// The commands under `/`: two that write their text, one that runs.
+fn commands() -> Vec<PromptSuggestion> {
+    vec![
+        PromptSuggestion::new("summarise", "/总结")
+            .description("把上面的对话总结成要点")
+            .icon(IconName::Sparkles)
+            .search_aliases(["zongjie", "zj", "summarise"]),
+        PromptSuggestion::new("translate", "/翻译")
+            .description("把下面的话翻译成英文")
+            .icon(IconName::Languages)
+            .search_aliases(["fanyi", "fy", "translate"])
+            .insert_text("/翻译 成英文："),
+        PromptSuggestion::new("clear", "/清空对话")
+            .description("从头开始，清掉上面所有消息")
+            .icon(IconName::Eraser)
+            .search_aliases(["qingkong", "qk", "clear"])
+            .runs(true),
+    ]
+}
+
+/// Who and what can be mentioned, as the made-up server keeps them.
+fn mentionable() -> Vec<PromptSuggestion> {
+    vec![
+        PromptSuggestion::new("user:zhangwei", "张伟")
+            .description("产品经理")
+            .icon(IconName::User)
+            .search_aliases(["zhangwei", "zw"]),
+        PromptSuggestion::new("user:lina", "李娜")
+            .description("设计")
+            .icon(IconName::User)
+            .search_aliases(["lina", "ln"]),
+        PromptSuggestion::new("user:wangfang", "王芳")
+            .description("后端开发")
+            .icon(IconName::User)
+            .search_aliases(["wangfang", "wf"]),
+        PromptSuggestion::new("user:ada", "Ada Lovelace")
+            .description("顾问")
+            .icon(IconName::User),
+        PromptSuggestion::new("file:weekly", "周报.docx")
+            .description("文档")
+            .icon(IconName::FileText)
+            .search_aliases(["zhoubao", "zb", "weekly"]),
+        PromptSuggestion::new("file:sales", "销售数据.csv")
+            .description("表格")
+            .icon(IconName::FileSpreadsheet)
+            .search_aliases(["xiaoshoushuju", "xssj", "sales"]),
+    ]
+}
+
+/// Answers what `prompt` asked a moment later, as a server would: those of
+/// [`mentionable`] that the query finds.
+fn find(prompt: &Entity<PromptInputState>, asked: SuggestionQuery, cx: &mut App) {
+    let prompt = prompt.downgrade();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(FINDING).await;
+        let found: Vec<PromptSuggestion> = mentionable()
+            .into_iter()
+            .filter(|item| item.matches(&asked.query))
+            .collect();
+        // Not shown if something else is typed by now.
+        prompt
+            .update(cx, |prompt, cx| {
+                prompt.set_suggestions(asked.trigger, &asked.query, found, cx)
+            })
+            .ok();
+    })
+    .detach();
 }
 
 /// Makes the attachment `id` of `prompt` go up, in steps, and then be ready.

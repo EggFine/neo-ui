@@ -5168,6 +5168,15 @@ Import: `use neo_ui::focus::..;`.
 pub mod neo_ui::focus
 ```
 
+#### Documentation
+
+The focus a control keeps, and whether it wears the focus ring
+([`keyboard_focus`]): only when the keyboard moved the focus there.
+
+Every focus is one line of the accent, [`FOCUS_EDGE`] thick: a field's
+own edge, grown inward ([`field_focus`]), and for any other control the
+ring [`focus_ring`] draws, on its edge or [`FOCUS_GAP`] outside it.
+
 ### `neo_ui::format`
 
 module · `crates/ui/src/lib.rs`
@@ -9938,9 +9947,10 @@ pub mod neo_ui::slider
 
 The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].
 
-How it is dragged, stepped from the keyboard and drawn are the kit's
-slider's own, whose state is kept here under the slider's id. Only the
-room it takes is set here.
+How it is dragged and stepped from the keyboard are the kit's slider's
+own, whose state is kept here under the slider's id. It is drawn here, in
+the kit's slider's shapes and colours, so that its thumb wears the one
+focus ring every control does, and only when the keyboard put it there.
 
 A screen reader hears where it stands, never what it sets: give each
 slider `.accessibility_label(...)`, usually the label beside it.
@@ -10515,12 +10525,26 @@ Value: `Rems(0.9375)`
 
 constant · `crates/look/src/lib.rs`
 
-How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) do.
+How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another.
 
 Import: `use neo_look::FOCUS_EDGE;`.
 
 ```rust
 pub const FOCUS_EDGE: Pixels
+```
+
+Value: `px(2.)`
+
+### `neo_look::FOCUS_GAP`
+
+constant · `crates/look/src/lib.rs`
+
+How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's.
+
+Import: `use neo_look::FOCUS_GAP;`.
+
+```rust
+pub const FOCUS_GAP: Pixels
 ```
 
 Value: `px(2.)`
@@ -13244,6 +13268,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
 | `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
+| `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
@@ -13261,7 +13286,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (51), `primary` (44), `border` (28), `danger` (25), `background` (22), `muted` (19), `input` (14), `popover` (7), `primary_foreground` (7), `ring` (7), `sidebar` (6), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (51), `primary` (38), `border` (28), `danger` (25), `background` (22), `muted` (20), `input` (15), `ring` (12), `popover` (7), `primary_foreground` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 

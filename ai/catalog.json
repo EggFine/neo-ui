@@ -3520,8 +3520,19 @@
       "module": "neo_look",
       "kind": "const",
       "source": "crates/look/src/lib.rs",
-      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) do.",
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another.",
       "signature": "pub const FOCUS_EDGE: Pixels",
+      "value": "px(2.)"
+    },
+    {
+      "name": "FOCUS_GAP",
+      "path": "neo_look::FOCUS_GAP",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's.",
+      "signature": "pub const FOCUS_GAP: Pixels",
       "value": "px(2.)"
     },
     {
@@ -15162,6 +15173,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "The focus a control keeps, and whether it wears the focus ring ([`keyboard_focus`]): only when the keyboard moved the focus there.",
+      "docs": "The focus a control keeps, and whether it wears the focus ring\n([`keyboard_focus`]): only when the keyboard moved the focus there.\n\nEvery focus is one line of the accent, [`FOCUS_EDGE`] thick: a field's\nown edge, grown inward ([`field_focus`]), and for any other control the\nring [`focus_ring`] draws, on its edge or [`FOCUS_GAP`] outside it.",
       "signature": "pub mod neo_ui::focus",
       "target": "neo_ui::focus"
     },
@@ -22325,7 +22337,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].",
-      "docs": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].\n\nHow it is dragged, stepped from the keyboard and drawn are the kit's\nslider's own, whose state is kept here under the slider's id. Only the\nroom it takes is set here.\n\nA screen reader hears where it stands, never what it sets: give each\nslider `.accessibility_label(...)`, usually the label beside it.",
+      "docs": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].\n\nHow it is dragged and stepped from the keyboard are the kit's slider's\nown, whose state is kept here under the slider's id. It is drawn here, in\nthe kit's slider's shapes and colours, so that its thumb wears the one\nfocus ring every control does, and only when the keyboard put it there.\n\nA screen reader hears where it stands, never what it sets: give each\nslider `.accessibility_label(...)`, usually the label beside it.",
       "signature": "pub mod neo_ui::slider",
       "target": "neo_ui::slider"
     },
@@ -27177,7 +27189,15 @@
       "group": "limits",
       "ty": "Pixels",
       "value": "px(2.)",
-      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) do."
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another."
+    },
+    {
+      "name": "FOCUS_GAP",
+      "path": "neo_look::FOCUS_GAP",
+      "group": "limits",
+      "ty": "Pixels",
+      "value": "px(2.)",
+      "summary": "How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's."
     },
     {
       "name": "FORMULA_BAR_LINES",
@@ -27287,7 +27307,7 @@
     },
     {
       "name": "primary",
-      "uses": 44
+      "uses": 38
     },
     {
       "name": "border",
@@ -27303,11 +27323,15 @@
     },
     {
       "name": "muted",
-      "uses": 19
+      "uses": 20
     },
     {
       "name": "input",
-      "uses": 14
+      "uses": 15
+    },
+    {
+      "name": "ring",
+      "uses": 12
     },
     {
       "name": "popover",
@@ -27318,12 +27342,8 @@
       "uses": 7
     },
     {
-      "name": "ring",
-      "uses": 7
-    },
-    {
       "name": "sidebar",
-      "uses": 6
+      "uses": 7
     },
     {
       "name": "transparent",

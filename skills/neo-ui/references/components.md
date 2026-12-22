@@ -1,6 +1,6 @@
 # neo-ui components
 
-Every public item of the workspace's library crates (version 0.2.0), at the path an app imports it by, generated from the source. Kinds: `element` is an element builder (`.child(Button::new(..))`), `entity` lives in an `Entity` (`cx.new(..)`). Ask the MCP server's `get_component` for one item in full.
+Every public item of the workspace's library crates (version 0.2.1), at the path an app imports it by, generated from the source. Kinds: `element` is an element builder (`.child(Button::new(..))`), `entity` lives in an `Entity` (`cx.new(..)`). Ask the MCP server's `get_component` for one item in full.
 
 ## `neo_ui` (neo-ui)
 

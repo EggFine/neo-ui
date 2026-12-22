@@ -93,7 +93,8 @@ impl Styled for Progress {
 impl RenderOnce for Progress {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let track = theme.muted;
+        // The look's quiet shape, as a skeleton's: it reads on any surface.
+        let track = theme.skeleton;
         let fill = match self.tone {
             ProgressTone::Primary => theme.primary,
             ProgressTone::Danger => theme.danger,

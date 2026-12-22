@@ -606,7 +606,10 @@ pub fn apply(cx: &mut App) {
         theme.popover_foreground = foreground;
         theme.group_box = look.card;
         theme.group_box_foreground = foreground;
-        theme.skeleton = look.muted;
+        // A shape that stands for what is loading, and a progress bar's
+        // track: the text's colour, a little of it over whatever it sits on,
+        // enough for the shape to read at a glance.
+        theme.skeleton = foreground.opacity(0.17);
 
         theme.danger = destructive;
         theme.danger_hover = mix(destructive, 0.88, background);
@@ -662,7 +665,7 @@ pub fn apply(cx: &mut App) {
         theme.tab_active = look.card;
         theme.tab_active_foreground = foreground;
         theme.tab_foreground = muted_foreground;
-        theme.switch = look.input;
+        theme.switch = off_track(&look);
         theme.progress_bar = primary;
         theme.slider_bar = primary;
         theme.scrollbar_thumb = muted_foreground.opacity(0.26);
@@ -713,6 +716,31 @@ fn readable(colour: Hsla, on: Hsla, ink: Hsla) -> Hsla {
         .map(|step| mix(ink, step as f32 / 40., colour))
         .find(|tried| contrast(*tried, on) >= CODE_CONTRAST + 0.05)
         .unwrap_or(ink)
+}
+
+/// How far a control's edge stands from what it sits on, at least: WCAG's
+/// 3:1 for the parts of a control that say what it is.
+const CONTROL_EDGE: f32 = 3.;
+
+/// The track of a switch that is off: the text's colour over the page, as
+/// little of it as stands at [`CONTROL_EDGE`] against every surface a
+/// switch sits on (the page, a card, a popover, the sidebar, a tint).
+fn off_track(look: &Tokens) -> Hsla {
+    let surfaces = [
+        look.background,
+        look.card,
+        look.popover,
+        look.sidebar,
+        look.muted,
+    ];
+    (0..=40)
+        .map(|step| mix(look.foreground, step as f32 / 40., look.background))
+        .find(|tried| {
+            surfaces
+                .iter()
+                .all(|surface| contrast(*tried, *surface) >= CONTROL_EDGE + 0.05)
+        })
+        .unwrap_or(look.foreground)
 }
 
 /// The colours code is set in, by what a run of it is: comments (quiet and

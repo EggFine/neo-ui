@@ -170,6 +170,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A `ChatMessage` error's mark and words sat a few pixels above the middle
   of Retry beside them. Its first line now sits on Retry's middle, the mark
   with it; more lines run on under it.
+- A switch that is off, a `Skeleton` and a `Progress` bar's track were all
+  but lost on the page: the off track (`theme.switch`, the look's `input`)
+  stood at about 1.2:1 against it, the skeleton (`theme.skeleton`, the
+  look's `muted`) at about 1.1:1, and the track (`muted`) too. An off track
+  now stands at 3:1 or more against the page, a card, a popover, the
+  sidebar and the look's tint in every look: the text's colour over the
+  page, as little of it as does that. A skeleton and a progress bar's track
+  are the text's colour at 17% over whatever they sit on, 1.4:1 or more on
+  the page and a card.
 
 ## [0.2.0] - 2026-12-22
 

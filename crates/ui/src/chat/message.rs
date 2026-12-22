@@ -14,7 +14,9 @@ use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CONTROL_SM, CONTROL_XS, TypeScale as _, radius_lg, radius_xl};
+use neo_look::{
+    BODY, CONTROL_2XS, CONTROL_SM, CONTROL_XS, TypeScale as _, radius_lg, radius_md, radius_xl,
+};
 
 use super::said::{Heard, Urgency};
 use crate::markdown::{Markdown, MarkdownState};
@@ -26,6 +28,23 @@ pub(super) const BUBBLE_MAX: f32 = 0.8;
 /// How tall one line of an error's words is. Its mark sits on the first
 /// line, and that line sits on the middle of Retry beside it.
 const ERROR_LINE: Rems = Rems(1.375);
+
+/// The space over a message: one from another sender (or a note) has
+/// [`TURN_GAP`] over it, one that continues a run [`RUN_GAP`].
+pub(super) const TURN_GAP: Rems = Rems(1.25);
+pub(super) const RUN_GAP: Rems = Rems(0.25);
+
+/// How tall a line of a message's words is (the body size on the kit's
+/// lines), and the name over it: the toolbar of an older message's actions
+/// sits on the middle of its first.
+const LINE: Rems = Rems(BODY.0 * 1.618);
+/// The toolbar of an older message's actions: how big each button is, the
+/// space round them inside its edge and between them, and between the
+/// toolbar and the words it stands beside.
+const TOOL: Rems = CONTROL_2XS;
+const TOOLBAR_PAD: Rems = Rems(0.125);
+const TOOLBAR_GAP: Rems = Rems(0.125);
+const TOOLBAR_SPACE: Rems = Rems(0.5);
 
 /// How long a screen reader's announcement stays in the tree after it is
 /// made: long enough for any reader to have taken it, and then gone, so
@@ -202,11 +221,15 @@ enum Body {
 /// [`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
 /// [`Self::reply`]; a long word breaks rather than runs out of the column.
 ///
-/// Its actions (copy, retry, edit) come only when the app gives them, and
-/// sit under it: on the newest reply always ([`Self::latest`]), on the
-/// others when the pointer is over the message or the focus is inside it,
-/// so Tab reaches them. While it is [streaming](Self::streaming) a reply
-/// says it is being written instead, and has no actions.
+/// Its actions (copy, retry, edit) come only when the app gives them. The
+/// newest reply ([`Self::latest`]) shows them in a row under it, always.
+/// The others show them in a small toolbar at their top right (left of a
+/// person's bubble), over the space beside the name or the words, while
+/// the pointer is over the message or the focus is inside it, so Tab
+/// reaches them: the toolbar takes no room, so nothing moves when it shows,
+/// and it covers none of the words. While it is
+/// [streaming](Self::streaming) a reply says it is being written instead,
+/// and has no actions.
 ///
 /// A screen reader meets each message as one group named by who said it
 /// and when ("Claude, 9:41"), and hears a reply once, as it finishes, and
@@ -310,8 +333,8 @@ impl ChatMessage {
 
     /// Whether it follows a message from the same sender: it then draws no
     /// avatar, name or time, and sits closer to the one before it, as one
-    /// group. A message with actions keeps their room under it, seen or
-    /// not, so give the actions to the last message of such a run.
+    /// group. With actions and no name over it, its words keep room on
+    /// their right for the toolbar the actions show in.
     pub fn continued(mut self, continued: bool) -> Self {
         self.continued = continued;
         self
@@ -326,8 +349,8 @@ impl ChatMessage {
         self
     }
 
-    /// Whether it is the newest reply, whose actions show all the time, not
-    /// only under the pointer or the focus.
+    /// Whether it is the newest reply, whose actions show all the time, in a
+    /// row under it, not only in a toolbar under the pointer or the focus.
     pub fn latest(mut self, latest: bool) -> Self {
         self.latest = latest;
         self
@@ -479,11 +502,13 @@ impl RenderOnce for ChatMessage {
             .relative()
             .w_full()
             .min_w_0()
+            // One space between turns, notes among them; less within a
+            // sender's run.
             .map(|root| {
-                if self.continued || role == ChatRole::System {
-                    root.pt_1()
+                if self.continued && role != ChatRole::System {
+                    root.pt(RUN_GAP)
                 } else {
-                    root.pt_3()
+                    root.pt(TURN_GAP)
                 }
             })
             .on_hover(move |hovered, _, cx| {
@@ -501,6 +526,11 @@ impl RenderOnce for ChatMessage {
         root.style().refine(&self.style);
         root
     }
+}
+
+/// How tall the toolbar of an older message's actions is.
+fn toolbar_height(rem: Pixels) -> Pixels {
+    TOOL.to_pixels(rem) + TOOLBAR_PAD.to_pixels(rem) * 2. + px(2.)
 }
 
 /// Ends the announcement of `generation` once [`SAID_FOR`] has gone by.
@@ -566,8 +596,9 @@ impl ChatMessage {
         )
     }
 
-    /// The name and the time over it, unless it is continued.
-    fn header(&self, cx: &App) -> Option<AnyElement> {
+    /// The name and the time over it, unless it is continued. The caller
+    /// marks it for tests once it has put in what goes beside it.
+    fn header(&self, cx: &App) -> Option<Stateful<Div>> {
         if self.continued || (self.name.is_none() && self.time.is_none()) {
             return None;
         }
@@ -587,7 +618,6 @@ impl ChatMessage {
         Some(
             h_flex()
                 .id(self.part("header"))
-                .test_support()
                 .min_w_0()
                 .items_baseline()
                 .gap_2()
@@ -605,8 +635,7 @@ impl ChatMessage {
                             .child(name),
                     )
                 })
-                .children(time)
-                .into_any_element(),
+                .children(time),
         )
     }
 
@@ -622,9 +651,9 @@ impl ChatMessage {
     ) -> AnyElement {
         let theme = cx.theme();
         let user = self.role == ChatRole::User;
-        let header = self.header(cx);
+        let mut header = self.header(cx);
         let avatar = self.avatar_column(window, cx);
-        let words = if user {
+        let mut words = if user {
             div()
                 .id(self.part("bubble"))
                 .test_support()
@@ -647,23 +676,56 @@ impl ChatMessage {
                 .text_size(BODY)
                 .children(content)
         };
-        let under = if streaming {
-            (!user).then(|| {
+        let mut under = None;
+        if streaming {
+            under = (!user).then(|| {
                 Spinner::new(self.part("working"))
                     .xsmall()
                     .color(theme.muted_foreground)
                     .label(ui_text!("chat.replying"))
                     .into_any_element()
-            })
-        } else {
-            self.actions(shown)
-        };
+            });
+        } else if self.latest {
+            under = self.actions_row();
+        } else if let Some((toolbar, wide)) = self.toolbar(shown, window, cx) {
+            let rem = window.rem_size();
+            let tall = toolbar_height(rem);
+            let room = wide + TOOLBAR_SPACE.to_pixels(rem);
+            // On the middle of the first line beside it.
+            let top = (LINE.to_pixels(rem) - tall) / 2.;
+            if user {
+                // Left of the bubble, on the middle of its first line, in
+                // the room a bubble leaves on its left.
+                let top = rems(0.5).to_pixels(rem) + top;
+                words = words.relative().child(
+                    div()
+                        .absolute()
+                        .top(top)
+                        .right(relative(1.))
+                        .pr(TOOLBAR_SPACE)
+                        .child(toolbar),
+                );
+            } else if let Some(over) = header.take() {
+                // Beside the name and the time, which stop short of it.
+                header = Some(
+                    over.relative()
+                        .pr(room)
+                        .child(div().absolute().top(top).right_0().child(toolbar)),
+                );
+            } else {
+                // Beside the first line, which keeps room for it.
+                words = words
+                    .relative()
+                    .pr(room)
+                    .child(div().absolute().top(top).right_0().child(toolbar));
+            }
+        }
         let column = v_flex()
             .flex_1()
             .min_w_0()
             .gap_1()
             .when(user, |column| column.items_end())
-            .children(header)
+            .children(header.map(|header| header.test_support()))
             .child(words)
             .children(under);
         h_flex()
@@ -677,63 +739,100 @@ impl ChatMessage {
             .into_any_element()
     }
 
-    /// Copy, Retry and Edit, those the app gave, in a row: drawn always, so
-    /// that Tab reaches them, and seen when `shown`.
-    fn actions(&mut self, shown: bool) -> Option<AnyElement> {
+    /// Copy, Retry and Edit, those the app gave, each `size` big.
+    fn buttons(&mut self, size: Rems) -> Vec<AnyElement> {
         let user = self.role == ChatRole::User;
+        let compact = size == TOOL;
         let copy = self.copy_text.take().map(|text| {
             let label = ui_text!("chat.copy");
             let on_copied = self.on_copied.take();
             CopyButton::new(self.part("copy"), text)
                 .tooltip(label.clone())
                 .accessibility_label(label)
-                .size(CONTROL_XS)
+                .size(size)
                 .when_some(on_copied, |button, on_copied| {
                     button.on_copied(move |text, window, cx| on_copied(text, window, cx))
                 })
                 .into_any_element()
         });
+        let button = |id: ElementId, icon: IconName, label: SharedString| {
+            let button = Button::new(id).ghost();
+            let button = if compact {
+                button.compact()
+            } else {
+                button.xsmall()
+            };
+            button
+                .icon(icon)
+                .tooltip(label.clone())
+                .accessibility_label(label)
+        };
         let retry = (!user)
             .then(|| self.on_retry.take())
             .flatten()
             .map(|on_retry| {
-                let label = ui_text!("common.actions.retry");
-                Button::new(self.part("retry"))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::RefreshCw)
-                    .tooltip(label.clone())
-                    .accessibility_label(label)
-                    .on_click(move |event, window, cx| on_retry(event, window, cx))
-                    .into_any_element()
+                button(
+                    self.part("retry"),
+                    IconName::RefreshCw,
+                    ui_text!("common.actions.retry"),
+                )
+                .on_click(move |event, window, cx| on_retry(event, window, cx))
+                .into_any_element()
             });
         let edit = user.then(|| self.on_edit.take()).flatten().map(|on_edit| {
-            let label = ui_text!("chat.edit");
-            Button::new(self.part("edit"))
-                .ghost()
-                .xsmall()
-                .icon(IconName::Pencil)
-                .tooltip(label.clone())
-                .accessibility_label(label)
+            button(self.part("edit"), IconName::Pencil, ui_text!("chat.edit"))
                 .on_click(move |event, window, cx| on_edit(event, window, cx))
                 .into_any_element()
         });
-        let buttons: Vec<AnyElement> = [copy, retry, edit].into_iter().flatten().collect();
-        if buttons.is_empty() {
-            return None;
-        }
-        Some(
+        [copy, retry, edit].into_iter().flatten().collect()
+    }
+
+    /// The newest reply's actions: a row under it, always in sight.
+    fn actions_row(&mut self) -> Option<AnyElement> {
+        let buttons = self.buttons(CONTROL_XS);
+        (!buttons.is_empty()).then(|| {
             h_flex()
                 .id(self.part("actions"))
                 .test_support()
                 .flex_none()
                 .gap_0p5()
-                // Out of sight, not out of reach: Tab still stops here, and
-                // the focus arriving shows them.
-                .when(!shown, |row| row.opacity(0.))
                 .children(buttons)
-                .into_any_element(),
-        )
+                .into_any_element()
+        })
+    }
+
+    /// An older message's actions: a small toolbar on a surface of its own,
+    /// drawn always, so that Tab reaches it, and seen when `shown`; with how
+    /// wide it is.
+    fn toolbar(&mut self, shown: bool, window: &Window, cx: &App) -> Option<(AnyElement, Pixels)> {
+        let buttons = self.buttons(TOOL);
+        if buttons.is_empty() {
+            return None;
+        }
+        let rem = window.rem_size();
+        let count = buttons.len() as f32;
+        let wide = TOOL.to_pixels(rem) * count
+            + TOOLBAR_GAP.to_pixels(rem) * (count - 1.)
+            + TOOLBAR_PAD.to_pixels(rem) * 2.
+            + px(2.);
+        let theme = cx.theme();
+        let toolbar = h_flex()
+            .id(self.part("actions"))
+            .test_support()
+            .flex_none()
+            .gap(TOOLBAR_GAP)
+            .p(TOOLBAR_PAD)
+            .rounded(radius_md(cx))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .shadow_xs()
+            // Out of sight, not out of reach: Tab still stops here, and
+            // the focus arriving shows it.
+            .when(!shown, |toolbar| toolbar.opacity(0.))
+            .children(buttons)
+            .into_any_element();
+        Some((toolbar, wide))
     }
 
     /// A note about the conversation: small, quiet and centred, with its
@@ -777,7 +876,7 @@ impl ChatMessage {
         }
         let theme = cx.theme();
         let (fill, edge) = danger_tint(cx);
-        let header = self.header(cx);
+        let header = self.header(cx).map(|header| header.test_support());
         let avatar = self.avatar_column(window, cx);
         let retry = self.on_retry.take().map(|on_retry| {
             Button::new(self.part("retry"))

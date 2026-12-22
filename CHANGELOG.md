@@ -98,6 +98,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   strings and an amber or sky accent did not. An app's own panel of code
   can take them from the theme by name, as the gallery now does:
   `theme.highlight_theme.style("keyword")`.
+- `ChatMessage`: the actions of a message that is not the newest reply
+  (copy, retry, edit) are a small toolbar at its top right, on a surface of
+  its own, beside its name, or beside its first line, which keeps room for
+  it, or left of a person's bubble. It shows while the pointer is over the
+  message or the focus is inside it, as before, and Tab still reaches each
+  button, but it takes no room: a message kept the room of its hidden row
+  of actions under it, so that the space between messages was uneven. The
+  newest reply (`ChatMessage::latest`) keeps its row under it, always in
+  sight. Messages are now spaced alike: 1.25 rem over each one from another
+  sender, and over each note, 0.25 rem over one that continues a run.
 
 ### Fixed
 

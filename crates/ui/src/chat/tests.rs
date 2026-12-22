@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity,
@@ -499,6 +500,161 @@ async fn other_messages_show_their_actions_under_the_pointer_or_the_focus(cx: &m
     assert!(focused(window, part("newer", "copy"), cx));
     assert!(!actions_shown(window, "older", cx), "the focus moved on");
     assert!(actions_shown(window, "newer", cx));
+}
+
+/// Whether two boxes share any of the window.
+fn overlap(one: Bounds<Pixels>, other: Bounds<Pixels>) -> bool {
+    one.left() < other.right()
+        && other.left() < one.right()
+        && one.top() < other.bottom()
+        && other.top() < one.bottom()
+}
+
+/// An older message's actions are a toolbar over its top right: it takes no
+/// room, so a message with actions is as tall as one without and nothing
+/// moves when it shows, and it covers none of the words, beside a name, a
+/// long first line or a person's bubble. The newest reply keeps its row of
+/// actions under its words.
+#[gpui_kit::test]
+async fn an_older_messages_actions_are_a_toolbar_that_takes_no_room(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let long = "A first line long enough to run under a toolbar on its right. ".repeat(4);
+    let window = open(Motion::Off, cx, move |_, _| {
+        let reply = |id: &'static str, actions: bool| {
+            ChatMessage::new(id, ChatRole::Assistant)
+                .avatar(ChatAvatar::initials("Neo"))
+                .name("Neo")
+                .time("9:41")
+                .text("An answer.")
+                .when(actions, |reply| {
+                    reply.copy_text("An answer.").on_retry(noop)
+                })
+        };
+        div()
+            .child(reply("named", true))
+            .child(reply("bare", false))
+            .child(
+                ChatMessage::new("more", ChatRole::Assistant)
+                    .avatar(ChatAvatar::initials("Neo"))
+                    .continued(true)
+                    .text(long.clone())
+                    .copy_text("More.")
+                    .on_retry(noop),
+            )
+            .child(
+                ChatMessage::new("asked", ChatRole::User)
+                    .text(long.clone())
+                    .copy_text("Asked.")
+                    .on_edit(noop),
+            )
+            .child(reply("newest", true).latest(true))
+            .into_any_element()
+    })
+    .await;
+    VisualTestContext::from_window(window, cx).simulate_mouse_move(
+        point(px(COLUMN + 60.), px(700.)),
+        None,
+        Modifiers::none(),
+    );
+    settle(window, cx);
+
+    assert_eq!(
+        bounds(window, "named".into(), cx).size.height,
+        bounds(window, "bare".into(), cx).size.height,
+        "the actions take no room"
+    );
+    let before: Vec<_> = ["named", "more", "asked", "newest"]
+        .into_iter()
+        .map(|id| bounds(window, id.into(), cx))
+        .collect();
+    for (id, words) in [("named", "header"), ("more", "text"), ("asked", "bubble")] {
+        with_window(window, cx, |window, cx| window.hover(part(id, "text"), cx));
+        settle(window, cx);
+        assert!(
+            actions_shown(window, id, cx),
+            "{id} shows them under the pointer"
+        );
+        let toolbar = bounds(window, part(id, "actions"), cx);
+        let root = bounds(window, id.into(), cx);
+        assert!(
+            toolbar.top() >= root.top() && toolbar.right() <= root.right(),
+            "{id}'s toolbar {toolbar:?} stays inside it, {root:?}"
+        );
+        for covered in [words, "text"] {
+            let covered_bounds = bounds(window, part(id, covered), cx);
+            if covered == "header" {
+                // Beside the name, which stops short of it.
+                let name = bounds(window, part(id, "name"), cx);
+                assert!(!overlap(toolbar, name), "{id}'s toolbar covers its name");
+                assert!(!overlap(toolbar, bounds(window, part(id, "time"), cx)));
+            } else {
+                assert!(
+                    !overlap(toolbar, covered_bounds),
+                    "{id}'s toolbar {toolbar:?} covers its {covered} {covered_bounds:?}"
+                );
+            }
+        }
+    }
+    let after: Vec<_> = ["named", "more", "asked", "newest"]
+        .into_iter()
+        .map(|id| bounds(window, id.into(), cx))
+        .collect();
+    assert_eq!(before, after, "nothing moves as a toolbar shows");
+
+    // The newest reply's row sits under its words, in sight.
+    assert!(actions_shown(window, "newest", cx));
+    assert!(
+        bounds(window, part("newest", "actions"), cx).top()
+            >= bounds(window, part("newest", "body"), cx).bottom()
+    );
+}
+
+/// The space between two senders' messages is the same whether the one
+/// before has actions or not, and a note gets that space too; a message
+/// that continues a run sits closer.
+#[gpui_kit::test]
+async fn messages_are_spaced_alike(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let window = open(Motion::Off, cx, |_, _| {
+        div()
+            .child(
+                ChatMessage::new("asked", ChatRole::User)
+                    .text("Hello?")
+                    .copy_text("Hello?"),
+            )
+            .child(ChatMessage::new("answer", ChatRole::Assistant).text("Hi."))
+            .child(ChatMessage::new("asked-again", ChatRole::User).text("And?"))
+            .child(ChatMessage::new("answer-again", ChatRole::Assistant).text("Yes."))
+            .child(
+                ChatMessage::new("more", ChatRole::Assistant)
+                    .text("More.")
+                    .continued(true),
+            )
+            .child(ChatMessage::new("note", ChatRole::System).text("Model changed"))
+            .into_any_element()
+    })
+    .await;
+
+    // From the bottom of one message's words to the top of the next's.
+    let gap = |above: (&'static str, &'static str),
+               below: (&'static str, &'static str),
+               cx: &mut TestAppContext| {
+        let top = bounds(window, part(below.0, below.1), cx).top();
+        top - bounds(window, part(above.0, above.1), cx).bottom()
+    };
+    let with_actions = gap(("asked", "bubble"), ("answer", "body"), cx);
+    let without = gap(("asked-again", "bubble"), ("answer-again", "body"), cx);
+    assert_eq!(
+        with_actions, without,
+        "the actions take no room between them"
+    );
+    let run = gap(("answer-again", "body"), ("more", "body"), cx);
+    assert!(
+        run < without,
+        "a run sits closer: {run:?} against {without:?}"
+    );
+    let note = gap(("more", "body"), ("note", "note"), cx);
+    assert_eq!(note, without, "a note is spaced as another sender is");
 }
 
 #[gpui_kit::test]

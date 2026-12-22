@@ -35,7 +35,8 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
         )
         .child(
             // From the same sender just after: no avatar, name or time. The
-            // last of the run has the actions, so the run stays together.
+            // last of the run has the actions, in a small toolbar over its
+            // top right while the pointer is on it or Tab reaches it.
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)

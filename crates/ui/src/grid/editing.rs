@@ -34,6 +34,17 @@ use crate::ui_text;
 /// The most rows the field over a cell grows to before it scrolls.
 const MOST_ROWS: usize = 40;
 
+/// The room the kit's text field keeps at its right for the caret: it wraps
+/// its text this far short of its width (the kit's `RIGHT_MARGIN`).
+const CARET_ROOM: f32 = 10.;
+
+/// How much wider than its text the field over a cell must be for the text
+/// to stay on one line: the padding (`pad`) and the border on both sides,
+/// the caret's room, and a pixel for what measuring rounds away.
+fn field_frame(pad: Pixels) -> Pixels {
+    pad * 2. + px(2.) + px(CARET_ROOM) + px(1.)
+}
+
 impl<D: GridDelegate> DataGrid<D> {
     /// What is being typed into a cell, to show in a
     /// [`FormulaBar`](super::FormulaBar) or to watch.
@@ -311,8 +322,9 @@ impl<D: GridDelegate> DataGrid<D> {
             .unwrap_or(inks.ink);
         let wrap = look.as_ref().is_some_and(|look| look.wrap);
         let pad = px(CELL_PAD * zoom);
-        // As wide as the cell, or the text and room for the caret, as far
-        // as the grid's right edge.
+        // As wide as the cell, or as the text with the field's frame round
+        // it, growing right over the next cells as far as the grid's right
+        // edge, where it wraps; a cell that wraps keeps its width.
         let widest = text
             .split('\n')
             .map(|line| measure(window, line, &font, size))
@@ -321,7 +333,8 @@ impl<D: GridDelegate> DataGrid<D> {
         let width = if wrap {
             bounds.size.width
         } else {
-            (widest + pad * 2. + px(6.))
+            (widest + field_frame(pad))
+                .ceil()
                 .max(bounds.size.width)
                 .min(room)
         };

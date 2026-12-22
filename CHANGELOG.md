@@ -101,6 +101,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   range's marquee, the fill handle's reach and a formula's references at
   its own scroll, so that the frozen panes no longer show a side of a
   range scrolled away.
+- The field a `DataGrid` cell is edited in wrapped a formula to a second
+  line a little before its end: it was made as wide as the text and 6 px,
+  but the kit's text field keeps 10 px at its right for the caret and wraps
+  short of it, and its border took 2 px more. The field now takes the
+  caret's room and its frame on top of the text, so a text that fits on one
+  line stays on one at every zoom; as before, it grows right over the next
+  cells and wraps only at the grid's right edge (or keeps the cell's width
+  in a cell that wraps).
 
 ## [0.2.0] - 2026-12-22
 

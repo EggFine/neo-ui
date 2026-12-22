@@ -157,6 +157,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   own while a drag nears an end. A multi-selectable list box to a screen
   reader. neo-look: `THUMB_GAP`, `THUMB_NUMBER`. On the gallery's new
   Thumbnails page.
+- neo-ui for AI coding assistants. `neo-ui-mcp`, an MCP server over stdio
+  (the official Rust SDK, `rmcp`): `list_components`, `get_component`,
+  `get_example`, `search`, `get_theme_tokens`, `get_guide` and
+  `get_migration`, and the same content as `neo-ui://` resources, answered
+  from a catalog built into the binary, offline and read-only. The Agent
+  Skill `skills/neo-ui/`, and `llms.txt` and `llms-full.txt`. All of them
+  are generated from the source (the public API, the gallery's samples,
+  neo-look's tokens, the guides in `ai/guides/` and the migration table
+  below) by `cargo run -p neo-ui-mcp -- generate`, and CI fails when they
+  are stale (`generate --check`); `crates/ui/tests/ai_guides.rs` compiles
+  every snippet the guides show. `AGENTS.md`, for agents working on neo-ui.
+- `scripts/check-guardrails.py --strict-skills` (part of `--all-strict`): an
+  Agent Skill's frontmatter follows the Agent Skills format, its page stays
+  under 500 lines, and every file it links to exists.
 
 ### Changed
 

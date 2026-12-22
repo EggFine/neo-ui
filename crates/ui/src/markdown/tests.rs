@@ -445,3 +445,17 @@ async fn an_image_is_never_requested(cx: &mut TestAppContext) {
     settle(kit, cx);
     assert!(requests.load(Ordering::SeqCst) > 0);
 }
+
+#[gpui_kit::test]
+async fn code_is_coloured_only_with_syntax_highlight(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        // The kit installs its highlighter with the theme when the feature
+        // turns its `syntect` on, and none without.
+        assert_eq!(
+            gpui_kit::base::text::TextViewDefaults::global(cx).has_code_block_highlighter(),
+            cfg!(feature = "syntax-highlight")
+        );
+    });
+}

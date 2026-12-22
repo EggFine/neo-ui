@@ -9,6 +9,13 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
+[features]
+# Colours the code in Markdown code blocks by its language: the kit's syntect highlighter, in pure
+# Rust (`regex-fancy`, no C library). Off by default, as it makes a binary a few MB larger. The
+# syntax definitions it embeds (two-face's) are under MIT, Apache-2.0 and BSD licences that ask to
+# be acknowledged in an app that ships them: `two_face::acknowledgement` lists them.
+syntax-highlight = ["gpui-kit/syntect"]
+
 [dependencies]
 gpui-kit.workspace = true
 neo-i18n.workspace = true

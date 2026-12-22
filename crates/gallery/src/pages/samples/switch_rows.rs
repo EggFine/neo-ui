@@ -32,12 +32,19 @@ v_flex()
                         .gap_3()
                         .when(!on, |faded| faded.opacity(0.5))
                         .child(
-                            v_flex()
-                                .flex_1()
-                                .child(name)
-                                .child(div().text_size(neo_look::CAPTION).text_color(quiet).child(note)),
+                            v_flex().flex_1().child(name).child(
+                                div()
+                                    .text_size(neo_look::CAPTION)
+                                    .text_color(quiet)
+                                    .child(note),
+                            ),
                         )
-                        .child(div().text_size(neo_look::CAPTION).text_color(quiet).child(version)),
+                        .child(
+                            div()
+                                .text_size(neo_look::CAPTION)
+                                .text_color(quiet)
+                                .child(version),
+                        ),
                 )
         }),
     )

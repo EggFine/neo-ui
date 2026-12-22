@@ -3306,6 +3306,7 @@
       "value": "Rems(0.8125)",
       "samples": [
         "split_workspace",
+        "switch_rows",
         "tokens_type",
         "tooltip_rich"
       ]
@@ -13900,6 +13901,7 @@
         "setting_rows",
         "skeleton_rows",
         "switch_basic",
+        "switch_rows",
         "zoom_slides"
       ]
     },
@@ -23142,7 +23144,7 @@
         {
           "name": "content_width",
           "signature": "pub fn content_width(mut self, width: Pixels) -> Self",
-          "summary": "The width the page has, which decides how many theme cards share a row and whether the backdrop's sliders do; the window's, less a sidebar, until set.",
+          "summary": "The width the page has, which decides how many theme cards share a row, whether a setting's short choices stand at the right of its name or under it, and whether the backdrop's sliders share a row; the window's, less a sidebar, until set.",
           "receiver": "self",
           "builder": true
         },
@@ -23588,7 +23590,7 @@
       "module": "neo_ui::settings",
       "kind": "const",
       "source": "crates/ui/src/settings/appearance/mod.rs",
-      "summary": "Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts them under its name at any width.",
+      "summary": "Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`.",
       "signature": "pub const WIDE_REMS: f32",
       "value": "48.5"
     },
@@ -23690,7 +23692,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "A view split into panes that the user resizes: side by side ([`SplitAxis::Horizontal`]) or one over another ([`SplitAxis::Vertical`]), with a divider between each two.",
-      "docs": "A view split into panes that the user resizes: side by side\n([`SplitAxis::Horizontal`]) or one over another\n([`SplitAxis::Vertical`]), with a divider between each two.\n\n[`SplitState`] keeps the panes, each a [`SplitPane`]: how large it\nstarts, how small and how large it may get, whether it can be collapsed,\nand what it does when the split itself grows or shrinks. [`Split`] draws\nthem, given what each pane shows. The app keeps the state, reads its\nsizes to save them with a document and sets them to restore them, and\nhears a [`SplitEvent`] as the user moves a divider: `Resizing` while a\ndrag is under way, `Resized` once it is done.\n\n- **The pointer.** A divider is a hairline with a band\n  (`neo_look::SPLIT_GRIP`) laid over it that the pointer takes it by,\n  under a resize cursor; the band shows a bar in the accent under the\n  pointer and while dragged, drawn over the panes, so nothing moves when\n  it shows. A drag moves the divider between the two panes beside it,\n  each kept between its least and most size. Pressing a divider leaves\n  the focus where it was.\n- **Collapsing.** A collapsible pane dragged past half its least size\n  snaps shut, its room going to the pane beside it, and a drag back out\n  past that opens it at its least size (as Visual Studio Code's panels\n  do). A double click on its divider, or Enter there, shuts it, or opens\n  it again at the size it had (as a macOS split view's double click\n  does); it glides there, unless the look asks for less motion. A\n  collapsed pane keeps its divider, and its content is not drawn, so Tab\n  does not reach into it.\n- **The keyboard.** Each divider is a stop for Tab, between the panes it\n  divides. The arrow keys along the split move it by\n  `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End\n  take its pane to its least and its most size; Enter collapses or opens\n  the pane it can. Its pane is the one it collapses, else the one beside\n  it that keeps its size, else the one before it.\n- **A screen reader** meets each divider as a splitter across the split\n  (vertical between panes side by side), whose value is the size of its\n  pane as a percentage of the split (\"Collapsed\" while shut), and which\n  Increment, Decrement and a value set move. It is called after its pane\n  when the pane has a name ([`Split::named_pane`]): \"Resize Slides\".\n- **The window resized.** A pane keeps its size ([`PaneResize::Keep`],\n  the default) while a pane that grows ([`SplitPane::grows`]) can take\n  the change: mark the main pane to grow, and the side panes keep their\n  widths. With no pane marked, every pane takes its part, in proportion\n  to its size, so the split keeps its proportions. Panes past their least\n  or most size pass the rest of the change on to the others.\n\n```ignore\nuse neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};\n\n// Made once, in the view's constructor.\nlet panes = cx.new(|_| {\n    SplitState::new(SplitAxis::Horizontal)\n        .pane(SplitPane::new().size(px(220.)).min(px(140.)).max(px(420.)).collapsible(true))\n        .pane(SplitPane::new().min(px(320.)).grows())\n});\ncx.subscribe(&panes, |this, panes, event, cx| {\n    if let SplitEvent::Resized { .. } = event {\n        this.document.slide_pane = panes.read(cx).open_size(0);\n    }\n})\n.detach();\n\n// In render.\nSplit::new(\"slides-split\", &self.panes)\n    .named_pane(\"Slides\", self.thumbnails.clone())\n    .named_pane(\"Slide\", self.canvas.clone())\n```",
+      "docs": "A view split into panes that the user resizes: side by side\n([`SplitAxis::Horizontal`]) or one over another\n([`SplitAxis::Vertical`]), with a divider between each two.\n\n[`SplitState`] keeps the panes, each a [`SplitPane`]: how large it\nstarts, how small and how large it may get, whether it can be collapsed,\nand what it does when the split itself grows or shrinks. [`Split`] draws\nthem, given what each pane shows. The app keeps the state, reads its\nsizes to save them with a document and sets them to restore them, and\nhears a [`SplitEvent`] as the user moves a divider: `Resizing` while a\ndrag is under way, `Resized` once it is done.\n\n- **The pointer.** A divider is a hairline with a band\n  (`neo_look::SPLIT_GRIP`) laid over it that the pointer takes it by,\n  under a resize cursor; the band shows a bar in the accent under the\n  pointer and while dragged, drawn over the panes, so nothing moves when\n  it shows. A drag moves the divider between the two panes beside it,\n  each kept between its least and most size. Pressing a divider leaves\n  the focus where it was.\n- **Collapsing.** A collapsible pane dragged past half its least size\n  snaps shut, its room going to the pane beside it, and a drag back out\n  past that opens it at its least size (as Visual Studio Code's panels\n  do). A double click on its divider, or Enter there, shuts it, or opens\n  it again at the size it had (as a macOS split view's double click\n  does); it glides there, unless the look asks for less motion. A\n  collapsed pane keeps its divider, and its content is not drawn, so Tab\n  does not reach into it.\n- **The keyboard.** Each divider is a stop for Tab, between the panes it\n  divides; with the keyboard's focus it shows the same bar, solid, in the\n  focus line's colour, the one mark of the focus. The arrow keys along\n  the split move it by\n  `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End\n  take its pane to its least and its most size; Enter collapses or opens\n  the pane it can. Its pane is the one it collapses, else the one beside\n  it that keeps its size, else the one before it.\n- **A screen reader** meets each divider as a splitter across the split\n  (vertical between panes side by side), whose value is the size of its\n  pane as a percentage of the split (\"Collapsed\" while shut), and which\n  Increment, Decrement and a value set move. It is called after its pane\n  when the pane has a name ([`Split::named_pane`]): \"Resize Slides\".\n- **The window resized.** A pane keeps its size ([`PaneResize::Keep`],\n  the default) while a pane that grows ([`SplitPane::grows`]) can take\n  the change: mark the main pane to grow, and the side panes keep their\n  widths. With no pane marked, every pane takes its part, in proportion\n  to its size, so the split keeps its proportions. Panes past their least\n  or most size pass the rest of the change on to the others.\n\n```ignore\nuse neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};\n\n// Made once, in the view's constructor.\nlet panes = cx.new(|_| {\n    SplitState::new(SplitAxis::Horizontal)\n        .pane(SplitPane::new().size(px(220.)).min(px(140.)).max(px(420.)).collapsible(true))\n        .pane(SplitPane::new().min(px(320.)).grows())\n});\ncx.subscribe(&panes, |this, panes, event, cx| {\n    if let SplitEvent::Resized { .. } = event {\n        this.document.slide_pane = panes.read(cx).open_size(0);\n    }\n})\n.detach();\n\n// In render.\nSplit::new(\"slides-split\", &self.panes)\n    .named_pane(\"Slides\", self.thumbnails.clone())\n    .named_pane(\"Slide\", self.canvas.clone())\n```",
       "signature": "pub mod neo_ui::split",
       "target": "neo_ui::split"
     },
@@ -27469,6 +27471,44 @@
       ]
     },
     {
+      "id": "switch_rows",
+      "title": {
+        "en": "Switches in a list",
+        "zh-CN": "列表里的开关"
+      },
+      "note": {
+        "en": "A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.",
+        "zh-CN": "关掉的一行变淡，开关还能操作，所以不跟着变淡；关着的开关本身就浅，不会是这一行里最显眼的东西。"
+      },
+      "page": "toggles",
+      "page_title": {
+        "en": "Switch and checkbox",
+        "zh-CN": "开关与勾选框"
+      },
+      "page_file": "crates/gallery/src/pages/input.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::ActiveTheme as _;",
+        "use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};",
+        "use gpui_kit::prelude::FluentBuilder as _;",
+        "use gpui_kit::*;",
+        "use neo_ui::{Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
+        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+      ],
+      "state": [
+        {
+          "name": "plugins",
+          "ty": "[bool; 2]",
+          "summary": ""
+        }
+      ],
+      "code": "v_flex()\n    .w_full()\n    .children(\n        [\n            (\"spelling\", \"拼写检查\", \"边写边标出拼错的词\", \"2.4.0\"),\n            (\"legacy-import\", \"旧版导入\", \"打开 2019 年以前的文件\", \"1.0.3\"),\n        ]\n        .into_iter()\n        .enumerate()\n        .map(|(place, (id, name, note, version))| {\n            let on = self.plugins[place];\n            let quiet = cx.theme().muted_foreground;\n            h_flex()\n                .w_full()\n                .gap_3()\n                .py_2()\n                .border_b_1()\n                .border_color(cx.theme().border)\n                .child(\n                    Switch::new(id)\n                        .accessibility_label(name)\n                        .checked(on)\n                        .on_click(cx.listener(move |this, on: &bool, _, cx| {\n                            this.plugins[place] = *on;\n                            cx.notify();\n                        })),\n                )\n                // A row that is turned off fades; its switch still works.\n                .child(\n                    h_flex()\n                        .flex_1()\n                        .gap_3()\n                        .when(!on, |faded| faded.opacity(0.5))\n                        .child(\n                            v_flex().flex_1().child(name).child(\n                                div()\n                                    .text_size(neo_look::CAPTION)\n                                    .text_color(quiet)\n                                    .child(note),\n                            ),\n                        )\n                        .child(\n                            div()\n                                .text_size(neo_look::CAPTION)\n                                .text_color(quiet)\n                                .child(version),\n                        ),\n                )\n        }),\n    )",
+      "uses": [
+        "neo_look::CAPTION",
+        "neo_ui::Switch"
+      ]
+    },
+    {
       "id": "tabs_basic",
       "title": {
         "en": "Page tabs",
@@ -29203,7 +29243,7 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 62
+      "uses": 63
     },
     {
       "name": "muted_foreground",
@@ -29215,11 +29255,11 @@
     },
     {
       "name": "border",
-      "uses": 32
+      "uses": 33
     },
     {
       "name": "background",
-      "uses": 31
+      "uses": 30
     },
     {
       "name": "danger",
@@ -29231,7 +29271,7 @@
     },
     {
       "name": "ring",
-      "uses": 16
+      "uses": 17
     },
     {
       "name": "input",
@@ -29252,6 +29292,10 @@
     {
       "name": "transparent",
       "uses": 6
+    },
+    {
+      "name": "switch",
+      "uses": 5
     },
     {
       "name": "accent",
@@ -29282,15 +29326,11 @@
       "uses": 3
     },
     {
-      "name": "secondary_foreground",
-      "uses": 2
-    },
-    {
       "name": "skeleton",
-      "uses": 2
+      "uses": 3
     },
     {
-      "name": "switch",
+      "name": "secondary_foreground",
       "uses": 2
     },
     {

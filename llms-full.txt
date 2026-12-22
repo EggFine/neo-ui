@@ -4599,6 +4599,7 @@ pub struct Switch
 - `setting_rows`: Setting rows — The rows of a settings page; stacked puts the control under the name.
 - `skeleton_rows`: Rows — Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
 - `switch_basic`: Switch — The handler gets what the switch would become.
+- `switch_rows`: Switches in a list — A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.
 - `zoom_slides`: With a fit button — As in PowerPoint, from 10% to 400%. The slider gives way when the window is narrow.
 
 ### `neo_ui::TAB_STAGE_DISTANCE`
@@ -10601,7 +10602,7 @@ pub mod neo_ui::settings
 - `neo_ui::settings::SettingRow` (element) — One setting: its name, an optional line under it ([`Self::note`]) and the control that sets it ([`Self::control`]). On a wide page ([`Self::wide`]) the name st…
 - `neo_ui::settings::Sidebar` (element) — NCL's settings sidebar: - Top `← <back label>` row ([`Self::back`]) with **no horizontal divider line underneath** - Optional cleanable search `Input` ([`Self:…
 - `neo_ui::settings::ThemeSketch` (element) — The miniature window a theme card shows of a look, drawn from [`neo_look::sketch`] (NCL's `theme_cards::picture`): a sidebar, a title, lines of text and an acc…
-- `neo_ui::settings::WIDE_REMS` (const) — Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts…
+- `neo_ui::settings::WIDE_REMS` (const) — Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`.
 - `neo_ui::settings::backdrop_kinds` (fn) — The backdrop kinds a window can wear, in order: plain colour; Mica where the system has it (`mica_supported`), and Mica Alt and Acrylic too where it is Windows…
 - `neo_ui::settings::nav_row` (fn) — A row of the sidebar's kind, for an app's own sidebar: a smooth `120ms ease_out_quint` hover fill and text transition (0 idle frames at rest), and the accent t…
 - `neo_ui::settings::os_summary` (fn) — A short description of this computer's system (`"Windows, x86_64"`), what the About page shows until the app gives a fuller one.
@@ -10760,7 +10761,7 @@ pub struct Appearance
 - `os_capabilities(mut self, mica_supported: bool, win11_22h2_supported: bool) -> Self` — Whether the system has Mica, and whether it is Windows 11 22H2 or later (Mica Alt and Acrylic).
 - `supports_picture_backdrop(mut self, supported: bool) -> Self` — Whether the app offers a picture behind the window.
 - `backdrop_picture_slot(mut self, slot: impl IntoElement) -> Self` — What stands under the backdrop's row while the picture is chosen, such as a button to choose one.
-- `content_width(mut self, width: Pixels) -> Self` — The width the page has, which decides how many theme cards share a row and whether the backdrop's sliders do; the window's, less a sidebar, until set.
+- `content_width(mut self, width: Pixels) -> Self` — The width the page has, which decides how many theme cards share a row, whether a setting's short choices stand at the right of its name or under it, and whether the backdrop's sliders share a row; the window's, less a sidebar, until set.
 - `extra_slot(mut self, slot: impl IntoElement) -> Self` — Puts `slot` at the end of the page, after a separator.
 
 #### Callbacks
@@ -11032,7 +11033,7 @@ pub struct ThemeSketch
 
 constant · `crates/ui/src/settings/appearance/mod.rs`
 
-Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts them under its name at any width.
+Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`.
 
 Import: `use neo_ui::settings::WIDE_REMS;`.
 
@@ -11203,7 +11204,9 @@ drag is under way, `Resized` once it is done.
   collapsed pane keeps its divider, and its content is not drawn, so Tab
   does not reach into it.
 - **The keyboard.** Each divider is a stop for Tab, between the panes it
-  divides. The arrow keys along the split move it by
+  divides; with the keyboard's focus it shows the same bar, solid, in the
+  focus line's colour, the one mark of the focus. The arrow keys along
+  the split move it by
   `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End
   take its pane to its least and its most size; Enter collapses or opens
   the pane it can. Its pane is the one it collapses, else the one beside
@@ -11767,6 +11770,7 @@ Value: `Rems(0.8125)`
 #### Examples
 
 - `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+- `switch_rows`: Switches in a list — A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.
 - `tokens_type`: Type sizes — In rem, so they grow with the interface size.
 - `tooltip_rich`: Richer — A few lines drawn of its own; give it the words a screen reader should read.
 
@@ -14901,7 +14905,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (62), `muted_foreground` (54), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (63), `muted_foreground` (54), `primary` (47), `border` (33), `background` (30), `danger` (28), `muted` (21), `ring` (17), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `switch` (5), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `skeleton` (3), `secondary_foreground` (2), `warning` (2)
 
 ## Migrating
 
@@ -16116,6 +16120,65 @@ v_flex()
             .label("由管理员设置")
             .checked(true)
             .disabled(true),
+    )
+```
+
+#### `switch_rows`: Switches in a list (page `toggles`)
+
+A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.
+
+State: `plugins: [bool; 2]`.
+
+```rust
+v_flex()
+    .w_full()
+    .children(
+        [
+            ("spelling", "拼写检查", "边写边标出拼错的词", "2.4.0"),
+            ("legacy-import", "旧版导入", "打开 2019 年以前的文件", "1.0.3"),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(place, (id, name, note, version))| {
+            let on = self.plugins[place];
+            let quiet = cx.theme().muted_foreground;
+            h_flex()
+                .w_full()
+                .gap_3()
+                .py_2()
+                .border_b_1()
+                .border_color(cx.theme().border)
+                .child(
+                    Switch::new(id)
+                        .accessibility_label(name)
+                        .checked(on)
+                        .on_click(cx.listener(move |this, on: &bool, _, cx| {
+                            this.plugins[place] = *on;
+                            cx.notify();
+                        })),
+                )
+                // A row that is turned off fades; its switch still works.
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .gap_3()
+                        .when(!on, |faded| faded.opacity(0.5))
+                        .child(
+                            v_flex().flex_1().child(name).child(
+                                div()
+                                    .text_size(neo_look::CAPTION)
+                                    .text_color(quiet)
+                                    .child(note),
+                            ),
+                        )
+                        .child(
+                            div()
+                                .text_size(neo_look::CAPTION)
+                                .text_color(quiet)
+                                .child(version),
+                        ),
+                )
+        }),
     )
 ```
 

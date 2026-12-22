@@ -79,6 +79,67 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   drag is under way. It showed the whole range ("B3:D7", or "D1:D1048576"
   for a column, which the box cut off). An app that wants the range takes
   it from the selection: `a1_range(grid.selection().bounds())`.
+- A `Markdown` code block's language and copy button no longer take a row
+  of their own over the code: they sit in the corner of its padding, beside
+  the first line, as an app's own panel of code puts its copy button, and
+  the code starts at the padding. Each line keeps room on its right for
+  them, as wide as the widest language in the text, and wraps before them.
+  The code is set in the caption size on 1.35 rem lines, as the gallery's
+  panels of code are.
+- Code takes one set of colours wherever it is shown. neo-look now sets
+  the kit's highlight theme, so a `Markdown` code block (with
+  `syntax-highlight`) and the kit's code editor colour code as the
+  gallery's panels of code do: comments quiet and slanted, strings green,
+  numbers orange, keywords (`true`, `false` and `self` among them) violet,
+  type names in the accent, and calls (functions, macros, attributes)
+  blue; names, operators and punctuation take the text's own colour. In a
+  light look each is taken towards the text's colour as far as it needs to
+  read at 4.5:1 on a code block, which the gallery's numbers, some of its
+  strings and an amber or sky accent did not. Where the accent comes near
+  another kind's colour (violet and the keywords, sky or Neo's teal and the
+  calls, amber and the numbers, emerald and the strings), that kind takes
+  another hue, so that a type never reads as a keyword; with the black and
+  white accent, which has no colour, type names take Neo's teal. An app's
+  own panel of code can take them from the theme by name, as the gallery
+  now does: `theme.highlight_theme.style("keyword")`.
+- `ChatMessage`: the actions of a message that is not the newest reply
+  (copy, retry, edit) are a small toolbar at its top right, on a surface of
+  its own, beside its name, or beside its first line, which keeps room for
+  it, or left of a person's bubble. It shows while the pointer is over the
+  message or the focus is inside it, as before, and Tab still reaches each
+  button, but it takes no room: a message kept the room of its hidden row
+  of actions under it, so that the space between messages was uneven. The
+  newest reply (`ChatMessage::latest`) keeps its row under it, always in
+  sight. Messages are now spaced alike: 1.25 rem over each one from another
+  sender, and over each note, 0.25 rem over one that continues a run.
+- `Appearance` lays out every setting of choices alike: its choices under
+  its name, from the page's edge, at any width. Light or dark, the size,
+  the language, motion and the backdrop put theirs to the right of the name
+  on a wide page, the accent and the tone under it, so that the choices
+  started at two edges. A backdrop with nothing else to choose (plain
+  colour, on a system without Windows materials and an app without
+  pictures) is no longer shown as a row with one choice. `WIDE_REMS` and
+  `content_width` now decide only how many theme cards share a row and
+  whether the backdrop's sliders do.
+- A `CollapsibleSection`'s header keeps its own width, from the left edge:
+  a header drawn as a button was stretched across the section with its
+  name in the middle of the row. A header that should fill the row says
+  so with `w_full`.
+- A `Tooltip` starts 1.625 rem under the pointer, about the height of the
+  pointer's arrow, as the system's own tooltips do: 0.75 rem under it, one
+  shown for a pointer on a button's middle touched the button's lower
+  edge.
+- The focus line, a field's edge and every control's ring (`theme.ring`),
+  is the accent taken towards the text's colour as little as it needs to
+  stand at 3:1 against the page, a card, a popover, the sidebar and title
+  bar and the look's tint. It is the accent itself except for the orange
+  accent on warm paper in the light mode, where the accent stood at 2.9:1
+  on the sidebar.
+- `Slider` is drawn by neo-ui over the kit's slider parts, in the same
+  shapes and colours, so that its thumb wears neo-ui's focus ring, only
+  when the keyboard put the focus there; the pale band that grew round the
+  thumb under the pointer is gone. Dragging, the keys and what a screen
+  reader hears are as before. The deprecated `slider()` is still the kit's.
 
 ### Fixed
 
@@ -91,6 +152,34 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   a touchpad's pixels still move it at once. In 0.2.0 any scroll that comes
   as lines or pages crashed it: a wheel mouse on Windows, Wayland and
   macOS, and a wheel mouse or a touchpad on X11.
+- A field with the focus (`Input`, `Textarea`, `SearchField`, `Select`,
+  `ComboBox` and the fields built on them, such as a `DataGrid`'s name box,
+  and the title bar's search) showed two edges: its border turned the
+  accent, and the kit's focus ring, a band of the accent at half strength,
+  went round it outside. It now shows one: its border turns the accent and
+  is 2 px thick (`neo_look::FOCUS_EDGE`, new), drawn inward so that the
+  text does not move, fading in and out with the border, whether the mouse
+  or the keyboard put the focus there. The edge reads at 3:1 or more on the
+  page, a card and a popover in every look; a border the app coloured,
+  such as a field's error, keeps its colour. Buttons, switches and the
+  other controls without a border of their own keep their ring.
+- A `ColourPicker` in a row that gave it no width shrank to its content: a
+  sliver with a narrow plane, its ready colours squeezed to dots and its
+  hex field cut to "3DD5". It is now 14 rem wide at least
+  (`neo_look::COLOUR_PICKER_MIN`, new), whatever the row gives it.
+- In a `FormulaBar`, one line of the formula sat a few pixels higher than
+  the name in the name box and ✗ ✓ fx beside it. Each part of the bar is
+  now as tall as the name box at least and centres what it holds, so they
+  share a line; an expanded bar still keeps its lines at the top.
+- In `Markdown`, inline code's tinted box covered only the lower half of
+  the letters with some fonts: it was placed by the capitals' height. It
+  now spans the line's ascent and descent. A table's header row (and any
+  table the kit draws) took the kit's neutral grey, darker than the rows
+  in a dark look; it now takes the look's tint, as a list's header does
+  (`table_head` is `muted`, its words `muted_foreground`).
+- A search box's magnifier had three sizes: a `SearchField`'s, the
+  settings sidebar's (smaller) and the title bar's. The settings sidebar
+  now draws the `SearchField`'s (`neo_look::FIELD_ICON`, new).
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the
@@ -110,6 +199,47 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   range's marquee, the fill handle's reach and a formula's references at
   its own scroll, so that the frozen panes no longer show a side of a
   range scrolled away.
+- A `ChatMessage` error's mark and words sat a few pixels above the middle
+  of Retry beside them. Its first line now sits on Retry's middle, the mark
+  with it; more lines run on under it.
+- A switch that is off, a `Skeleton` and a `Progress` bar's track were all
+  but lost on the page: the off track (`theme.switch`, the look's `input`)
+  stood at about 1.2:1 against it, the skeleton (`theme.skeleton`, the
+  look's `muted`) at about 1.1:1, and the track (`muted`) too. An off track
+  now stands at 3:1 or more against the page, a card, a popover, the
+  sidebar and the look's tint in every look: the text's colour over the
+  page, as little of it as does that. A skeleton and a progress bar's track
+  are the text's colour at 17% over whatever they sit on, 1.4:1 or more on
+  the page and a card.
+- A `MenuItem` with a description under it drew its icon on the middle of
+  its two lines. The icon now sits on the label's line, as every other
+  item's does.
+- A key cap (`kbd`) has a thin edge in the border colour, so it still reads as
+  a cap inside a search field or on a tinted panel, whose fill was the cap's
+  own in dark looks: the `/` of a `SearchField` read as part of its counts.
+- A control the keyboard put the focus on showed two rings, as fields did
+  before: its edge turned the accent and the kit's band of the accent at
+  half strength went round it outside (a `Button` of any look, `Switch`,
+  `Checkbox`, `Segmented` and `Choice`, `Slider`, `ZoomControl`'s thumb,
+  `ColourPicker`'s thumbs and ready colours, `ColourSwatches`,
+  `ColourMenu`'s rows, the appearance panel's theme cards, `EntityHeader`'s
+  crumbs, the title bar's channel pill, a `ThumbnailList`'s current
+  thumbnail). Each now shows one line of the focus line's colour, as thick
+  as a field's edge (`neo_look::FOCUS_EDGE`): on its own edge, grown inward,
+  for a control with a border of its own (an outline button, a `Choice`, a
+  choice of a `Segmented` that is not a `trough`, a `ColourMenu`'s
+  row) and, for one without, `neo_look::FOCUS_GAP` (new, 2 px) off its
+  edge, so that a primary button's fill and the line have the surface
+  between them. A click still shows none. The tabs, the settings sidebar's
+  rows and the caption buttons already drew one line on their edge and
+  keep it. A kit control in an app shows its accent edge without the band
+  (`theme.focus_ring` is off).
+- A `ThumbnailList` the keyboard put the focus on showed nothing while no
+  thumbnail was current. Its first thumbnail now wears the ring, the one an
+  arrow key makes current.
+- The chosen theme card of the appearance panel had a thin accent edge
+  with a pale band of the accent inside it. It now has one edge of the
+  accent, 2 px thick; the focus goes round the card, off its edge.
 
 ## [0.2.0] - 2026-12-22
 

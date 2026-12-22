@@ -32,6 +32,13 @@ use neo_look::CAPTION;
 
 use crate::{Button, ui_text};
 
+/// How tall the first line of an item with a description under it is: its
+/// icon sits on the middle of that line, not of the two.
+const TITLE_LINE: Rems = Rems(1.375);
+/// The space over that line, inside the item, and the kit's icon size.
+const TITLE_TOP: Rems = Rems(0.125);
+const ITEM_ICON: Rems = Rems(0.75);
+
 type Builder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -301,6 +308,22 @@ impl MenuItem {
     }
 
     fn into_popup_item(self, window: &mut Window, cx: &mut App) -> PopupMenuItem {
+        // With a description under it, the icon sits on the label's line.
+        let described = matches!(
+            &self.kind,
+            Kind::Command {
+                description: Some(_),
+                ..
+            }
+        );
+        let icon = self.icon.map(|icon| {
+            if described {
+                icon.self_start()
+                    .mt(Rems(TITLE_TOP.0 + (TITLE_LINE.0 - ITEM_ICON.0) / 2.))
+            } else {
+                icon
+            }
+        });
         let item = match self.kind {
             Kind::Command {
                 label,
@@ -334,7 +357,7 @@ impl MenuItem {
                 PopupMenuItem::submenu(label, menu)
             }
         };
-        item.when_some(self.icon, PopupMenuItem::icon)
+        item.when_some(icon, PopupMenuItem::icon)
             .disabled(self.disabled)
             .checked(self.checked)
             .when_some(self.on_click, |item, handler| {
@@ -389,13 +412,16 @@ fn command_row(
         .items_center()
         .justify_between()
         .gap_3()
+        .when(description.is_some(), |title| title.line_height(TITLE_LINE))
         .child(line(label))
         .when_some(hint, |row, hint| row.child(quiet(hint).flex_shrink_0()));
     v_flex()
         .flex_1()
         .min_w_0()
         .when(danger, |this| this.text_color(theme.danger))
-        .when(description.is_some(), |this| this.py_0p5().gap(px(2.)))
+        .when(description.is_some(), |this| {
+            this.pt(TITLE_TOP).pb_0p5().gap(px(2.))
+        })
         .child(title)
         .when_some(description, |this, description| {
             this.child(quiet(description).min_w_0().truncate())

@@ -32,13 +32,14 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::actions::{Cancel, Confirm, SelectDown, SelectUp};
 use gpui_kit::base::input::{InputState, MoveDown, MovePageDown, MovePageUp, MoveUp};
 use gpui_kit::base::{ElementExt as _, Select as BaseSelect, TestSupportExt as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
     BODY, CONTROL, CONTROL_2XS, CONTROL_SM, FAST, radius_control_sm, radius_control_xs, radius_lg,
 };
 
+use crate::focus::field_focus;
 use crate::motion::transition_color;
 use crate::{Input, SmoothUniformScroll, ui_text};
 use list::{
@@ -430,7 +431,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Select<V> {
         let focused = trigger.is_focused(window);
         let hovered = memory.read(cx).hovered;
         let border_target = if open || focused {
-            theme.primary
+            theme.ring
         } else if hovered && !self.disabled {
             theme.foreground.opacity(if dark { 0.28 } else { 0.22 })
         } else {
@@ -445,7 +446,6 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Select<V> {
             window,
             cx,
         );
-        let ringed = focused && window.last_input_was_keyboard();
 
         let face_memory = memory.clone();
         let hover_memory = memory.clone();
@@ -522,9 +522,10 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Select<V> {
             .text_color(foreground)
             .when(disabled, |this| this.opacity(0.5))
             .child(face);
-        if ringed {
-            root = root.focus_ring_style(window, cx);
-        }
+        // Its border is the accent while it is open or has the focus, as a
+        // text field's is; it thickens as theirs does, with no ring outside.
+        let lit = open || focused;
+        root = field_focus(root, (id.clone(), "select-focus"), lit, None, window, cx);
 
         let popup =
             open.then(|| self.drop_list(&memory, chosen, query.as_ref(), pick.clone(), window, cx));

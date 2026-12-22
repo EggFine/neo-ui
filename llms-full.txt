@@ -1234,7 +1234,7 @@ pub struct Button
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
 - `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
-- and 20 more
+- and 21 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -1300,9 +1300,9 @@ pub struct ChatMessage
 - `name(mut self, name: impl Into<SharedString>) -> Self` — Who said it, over it. A screen reader hears it even where it is not shown; without it, "You", "Assistant", "Note" or "Error".
 - `time(mut self, time: impl Into<SharedString>) -> Self` — When it was said, as the app writes it ("9:41", "Yesterday"), beside the name.
 - `full_time(mut self, full_time: impl Into<SharedString>) -> Self` — The whole date and time, shown while the pointer rests on the time and said by a screen reader after the message's name.
-- `continued(mut self, continued: bool) -> Self` — Whether it follows a message from the same sender: it then draws no avatar, name or time, and sits closer to the one before it, as one group. A message with actions keeps their room under it, seen or not, so give the actions to the last message of such a run.
+- `continued(mut self, continued: bool) -> Self` — Whether it follows a message from the same sender: it then draws no avatar, name or time, and sits closer to the one before it, as one group. With actions and no name over it, its words keep room on their right for the toolbar the actions show in.
 - `streaming(mut self, streaming: bool) -> Self` — Whether it is still being written. A reply then says so under it, with a small spinner that stands still when the look asks for less motion, and has no actions until it is done; a screen reader is told once that it is done. [`Self::reply`] sets it from its state.
-- `latest(mut self, latest: bool) -> Self` — Whether it is the newest reply, whose actions show all the time, not only under the pointer or the focus.
+- `latest(mut self, latest: bool) -> Self` — Whether it is the newest reply, whose actions show all the time, in a row under it, not only in a toolbar under the pointer or the focus.
 - `copy_text(mut self, text: impl Into<SharedString>) -> Self` — The text its copy button puts on the clipboard, such as the reply's Markdown. Without it there is no copy button.
 
 #### Callbacks
@@ -1351,11 +1351,15 @@ What it shows is any element ([`ParentElement`]), such as a
 [`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
 [`Self::reply`]; a long word breaks rather than runs out of the column.
 
-Its actions (copy, retry, edit) come only when the app gives them, and
-sit under it: on the newest reply always ([`Self::latest`]), on the
-others when the pointer is over the message or the focus is inside it,
-so Tab reaches them. While it is [streaming](Self::streaming) a reply
-says it is being written instead, and has no actions.
+Its actions (copy, retry, edit) come only when the app gives them. The
+newest reply ([`Self::latest`]) shows them in a row under it, always.
+The others show them in a small toolbar at their top right (left of a
+person's bubble), over the space beside the name or the words, while
+the pointer is over the message or the focus is inside it, so Tab
+reaches them: the toolbar takes no room, so nothing moves when it shows,
+and it covers none of the words. While it is
+[streaming](Self::streaming) a reply says it is being written instead,
+and has no actions.
 
 A screen reader meets each message as one group named by who said it
 and when ("Claude, 9:41"), and hears a reply once, as it finishes, and
@@ -1529,7 +1533,7 @@ pub struct CollapsibleSection
 
 - `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — The name a screen reader gives the section: what is folded away in it, such as "Advanced options". The header is the caller's to draw, so the section cannot take a name from it. Whether it is open is said by the button that opens it, with [`Button::accessibility_expanded`](crate::Button::accessibility_expanded).
 - `duration(mut self, duration: Duration) -> Self`
-- `header(mut self, header: impl IntoElement) -> Self` — Optional always-visible header above the collapsible body.
+- `header(mut self, header: impl IntoElement) -> Self` — Optional always-visible header above the collapsible body, at its own width from the left edge (`w_full` to fill the row).
 - `content(mut self, content: impl IntoElement) -> Self` — Appends an element to the collapsible body (alias for `.child(...)`).
 
 #### Implements
@@ -3890,7 +3894,7 @@ pub struct Tag
 
 #### Examples
 
-- `tag_kinds`: Kinds — Chips are for filters people can take off.
+- `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `tag_small`: Small — Beside a name in a list row.
 
 ### `neo_ui::Textarea`
@@ -4116,6 +4120,7 @@ pub struct Toast
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
+- `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `toast_action`: With an action — A toast with an action stays until it is closed. The action runs once and closes the toast; .autohide(true) lets it go after a few seconds anyway.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
 
@@ -5163,6 +5168,15 @@ Import: `use neo_ui::focus::..;`.
 pub mod neo_ui::focus
 ```
 
+#### Documentation
+
+The focus a control keeps, and whether it wears the focus ring
+([`keyboard_focus`]): only when the keyboard moved the focus there.
+
+Every focus is one line of the accent, [`FOCUS_EDGE`] thick: a field's
+own edge, grown inward ([`field_focus`]), and for any other control the
+ring [`focus_ring`] draws, on its edge or [`FOCUS_GAP`] outside it.
+
 ### `neo_ui::format`
 
 module · `crates/ui/src/lib.rs`
@@ -5816,7 +5830,14 @@ Emits `GridEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::Direction`
 
@@ -5912,7 +5933,14 @@ pub struct FormulaBar
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 #### Documentation
 
@@ -6174,7 +6202,14 @@ pub fn a1_cell(at: GridCell) -> SharedString
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::a1_column`
 
@@ -6202,7 +6237,14 @@ pub fn a1_range(range: GridRange) -> SharedString
 
 #### Examples
 
-- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+- `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::tsv`
 
@@ -9362,7 +9404,7 @@ pub mod neo_ui::settings
 - `neo_ui::settings::SettingRow` (element) — One setting: its name, an optional line under it ([`Self::note`]) and the control that sets it ([`Self::control`]). On a wide page ([`Self::wide`]) the name st…
 - `neo_ui::settings::Sidebar` (element) — NCL's settings sidebar: - Top `← <back label>` row ([`Self::back`]) with **no horizontal divider line underneath** - Optional cleanable search `Input` ([`Self:…
 - `neo_ui::settings::ThemeSketch` (element) — The miniature window a theme card shows of a look, drawn from [`neo_look::sketch`] (NCL's `theme_cards::picture`): a sidebar, a title, lines of text and an acc…
-- `neo_ui::settings::WIDE_REMS` (const) — Minimum measured content width (in rems) where setting labels and controls share a horizontal row, matching NCL's `appearance::ONE_LINE_FROM`.
+- `neo_ui::settings::WIDE_REMS` (const) — Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts…
 - `neo_ui::settings::backdrop_kinds` (fn) — The backdrop kinds a window can wear, in order: plain colour; Mica where the system has it (`mica_supported`), and Mica Alt and Acrylic too where it is Windows…
 - `neo_ui::settings::nav_row` (fn) — A row of the sidebar's kind, for an app's own sidebar: a smooth `120ms ease_out_quint` hover fill and text transition (0 idle frames at rest), and the accent t…
 - `neo_ui::settings::os_summary` (fn) — A short description of this computer's system (`"Windows, x86_64"`), what the About page shows until the app gives a fuller one.
@@ -9521,7 +9563,7 @@ pub struct Appearance
 - `os_capabilities(mut self, mica_supported: bool, win11_22h2_supported: bool) -> Self` — Whether the system has Mica, and whether it is Windows 11 22H2 or later (Mica Alt and Acrylic).
 - `supports_picture_backdrop(mut self, supported: bool) -> Self` — Whether the app offers a picture behind the window.
 - `backdrop_picture_slot(mut self, slot: impl IntoElement) -> Self` — What stands under the backdrop's row while the picture is chosen, such as a button to choose one.
-- `content_width(mut self, width: Pixels) -> Self` — The width the page has, which decides whether a setting's name and its control share a row; the window's, less a sidebar, until set.
+- `content_width(mut self, width: Pixels) -> Self` — The width the page has, which decides how many theme cards share a row and whether the backdrop's sliders do; the window's, less a sidebar, until set.
 - `extra_slot(mut self, slot: impl IntoElement) -> Self` — Puts `slot` at the end of the page, after a separator.
 
 #### Callbacks
@@ -9793,7 +9835,7 @@ pub struct ThemeSketch
 
 constant · `crates/ui/src/settings/appearance/mod.rs`
 
-Minimum measured content width (in rems) where setting labels and controls share a horizontal row, matching NCL's `appearance::ONE_LINE_FROM`.
+Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts them under its name at any width.
 
 Import: `use neo_ui::settings::WIDE_REMS;`.
 
@@ -9905,9 +9947,10 @@ pub mod neo_ui::slider
 
 The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].
 
-How it is dragged, stepped from the keyboard and drawn are the kit's
-slider's own, whose state is kept here under the slider's id. Only the
-room it takes is set here.
+How it is dragged and stepped from the keyboard are the kit's slider's
+own, whose state is kept here under the slider's id. It is drawn here, in
+the kit's slider's shapes and colours, so that its thumb wears the one
+focus ring every control does, and only when the keyboard put it there.
 
 A screen reader hears where it stands, never what it sets: give each
 slider `.accessibility_label(...)`, usually the label beside it.
@@ -10279,6 +10322,20 @@ pub const CHECKER: Rems
 
 Value: `Rems(0.25)`
 
+### `neo_look::COLOUR_PICKER_MIN`
+
+constant · `crates/look/src/lib.rs`
+
+How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it.
+
+Import: `use neo_look::COLOUR_PICKER_MIN;`.
+
+```rust
+pub const COLOUR_PICKER_MIN: Rems
+```
+
+Value: `Rems(14.)`
+
 ### `neo_look::CONTROL`
 
 constant · `crates/look/src/lib.rs`
@@ -10449,6 +10506,48 @@ Value: `Duration::from_millis(120)`
 #### Examples
 
 - `tokens_motion`: Durations — Hover and press take FAST; things that open and move take BASE or SLOW.
+
+### `neo_look::FIELD_ICON`
+
+constant · `crates/look/src/lib.rs`
+
+How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one.
+
+Import: `use neo_look::FIELD_ICON;`.
+
+```rust
+pub const FIELD_ICON: Rems
+```
+
+Value: `Rems(0.9375)`
+
+### `neo_look::FOCUS_EDGE`
+
+constant · `crates/look/src/lib.rs`
+
+How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another.
+
+Import: `use neo_look::FOCUS_EDGE;`.
+
+```rust
+pub const FOCUS_EDGE: Pixels
+```
+
+Value: `px(2.)`
+
+### `neo_look::FOCUS_GAP`
+
+constant · `crates/look/src/lib.rs`
+
+How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's.
+
+Import: `use neo_look::FOCUS_GAP;`.
+
+```rust
+pub const FOCUS_GAP: Pixels
+```
+
+Value: `px(2.)`
 
 ### `neo_look::FORMULA_BAR_LINES`
 
@@ -12383,7 +12482,7 @@ pub fn warning(cx: &App) -> Hsla
 
 #### Examples
 
-- `tag_kinds`: Kinds — Chips are for filters people can take off.
+- `tag_kinds`: Kinds — Chips are for filters people can take off; the app puts the × in.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
 - `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
 
@@ -13039,6 +13138,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CONTROL` | `Rems` | `Rems(2.25)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_LG` | `Rems` | `Rems(2.5)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_2XS` | `Rems` | `Rems(1.5)` | A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons. |
+| `FIELD_ICON` | `Rems` | `Rems(0.9375)` | How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one. |
 | `RIBBON_TAB` | `Rems` | `Rems(2.)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_ROW` | `Rems` | `CONTROL_2XS` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_BODY` | `Rems` | `Rems(4.5)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
@@ -13054,6 +13154,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `LIST_MENU_MAX` | `Rems` | `Rems(20.)` | How tall a list that drops down from a select or a combo box grows before it scrolls: about ten rows. |
 | `SWATCH` | `Rems` | `Rems(1.125)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
 | `SWATCH_GAP` | `Rems` | `Rems(0.25)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
+| `COLOUR_PICKER_MIN` | `Rems` | `Rems(14.)` | How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it. |
 | `SHEET_TAB` | `Rems` | `Rems(1.75)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
@@ -13166,6 +13267,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MIN` | `u8` | `0` |  |
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
+| `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
+| `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
@@ -13183,7 +13286,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (48), `primary` (39), `border` (26), `danger` (23), `background` (20), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (51), `primary` (38), `border` (28), `danger` (25), `background` (22), `muted` (20), `input` (15), `ring` (12), `popover` (7), `primary_foreground` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
@@ -13430,11 +13533,12 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
         )
         .child(
             // From the same sender just after: no avatar, name or time. The
-            // last of the run has the actions, so the run stays together.
+            // last of the run has the actions, in a small toolbar over its
+            // top right while the pointer is on it or Tab reaches it.
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)
-                .text("要中途停下，不再推送，调用 finish 就行。")
+                .text("中途要停，不再推送就是了，已经推送的字会留着。")
                 .copy_text(answer)
                 .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
                 .on_retry(said("重试：应用在这里重新请求这条回复")),
@@ -13787,12 +13891,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
 ```
 
 #### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
 
-The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
 
@@ -13856,10 +13967,12 @@ use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
 h_flex()
     .items_center()
     .gap_2()
-    // The arrow says it opens a menu.
+    // The arrow says it opens a menu. Small, as a copy button is, so that
+    // the row keeps one height.
     .child(
         Button::new("new-menu")
             .outline()
+            .small()
             .icon(IconName::Plus)
             .label("新建")
             .caret()
@@ -14090,10 +14203,21 @@ h_flex()
     .child(
         div()
             .size_8()
+            .flex()
+            .items_center()
+            .justify_center()
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .when_some(self.fill, |this, fill| this.bg(neo_look::picked(fill))),
+            .map(|this| match self.fill {
+                Some(fill) => this.bg(neo_look::picked(fill)),
+                // No fill: the mark the menu's "No fill" row shows.
+                None => this.child(
+                    Icon::new(IconName::Ban)
+                        .size_4()
+                        .text_color(cx.theme().muted_foreground),
+                ),
+            }),
     )
 ```
 
@@ -14268,7 +14392,6 @@ v_flex()
     )
     .child(
         Switch::new("airplane")
-            .small()
             .label("飞行模式")
             .checked(self.airplane)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
@@ -15925,7 +16048,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};
+use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};
 ```
 
 #### `confirm_ask`: Confirm (page `saving`)
@@ -16170,7 +16293,7 @@ v_flex()
 
 #### `tag_kinds`: Kinds (page `tags`)
 
-Chips are for filters people can take off.
+Chips are for filters people can take off; the app puts the × in.
 
 ```rust
 h_flex()
@@ -16181,7 +16304,20 @@ h_flex()
     .child(Tag::warning().child("即将过期"))
     .child(Tag::danger().child("已停用"))
     .child(Tag::outline().child("实验"))
-    .child(Tag::chip().child("筛选条件"))
+    // A filter that can be taken off: the app puts its × in.
+    .child(
+        Tag::chip().pr_0p5().child("筛选条件").child(
+            Button::new("chip-remove")
+                .ghost()
+                .compact()
+                .size(rems(1.))
+                .icon(IconName::X)
+                .tooltip("移除筛选条件")
+                .on_click(|_, window, cx| {
+                    Toast::info("移除：应用在这里去掉这个筛选条件").show(window, cx)
+                }),
+        ),
+    )
 ```
 
 #### `tag_small`: Small (page `tags`)
@@ -16323,7 +16459,6 @@ State: `query: Entity<InputState>`, `searching: bool`.
 
 ```rust
 v_flex()
-    .w(rems(24.))
     .gap_3()
     .child(
         SearchField::new(&self.query)
@@ -16333,7 +16468,6 @@ v_flex()
     )
     .child(
         Switch::new("searching")
-            .small()
             .label("正在搜索")
             .checked(self.searching)
             .on_click(cx.listener(|this, on: &bool, _, cx| {

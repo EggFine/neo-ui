@@ -21,10 +21,11 @@ pub mod presets;
 use std::time::Duration;
 
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+use gpui_kit::component::highlighter::{HighlightTheme, SyntaxColors, ThemeStyle};
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
 use gpui_kit::{
-    App, Background, Global, Hsla, Pixels, Rems, Rgba, SharedString, Styled, linear_color_stop,
-    linear_gradient, px, rems, rgb,
+    App, Background, Global, Hsla, Pixels, Rems, Rgba, SharedString, Styled, hsla,
+    linear_color_stop, linear_gradient, px, rems, rgb,
 };
 
 pub use choices::{
@@ -62,6 +63,23 @@ pub const CONTROL_LG: Rems = Rems(2.5);
 /// ribbon group stacks its small buttons.
 pub const CONTROL_2XS: Rems = Rems(1.5);
 
+/// How thick the edge of a field (a text field, a search field, a select) is
+/// while it has the focus: its border turns the accent and grows inward to
+/// this, so that nothing inside it moves. A field wears no ring outside its
+/// edge; controls without a border of their own (buttons, switches) wear a
+/// line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one
+/// line of the accent, never a pale band beside another.
+pub const FOCUS_EDGE: Pixels = px(2.);
+
+/// How far the focus line round a control without a border of its own stands
+/// off its edge: what the control sits on shows between the two, so that the
+/// line is told apart from a fill of the same colour, a primary button's.
+pub const FOCUS_GAP: Pixels = px(2.);
+
+/// How big the icon at the start of a field is, a search field's magnifier
+/// above all, so that every search box shows the same one.
+pub const FIELD_ICON: Rems = Rems(0.9375);
+
 /// A ribbon, the band of commands across the top of a document window: its
 /// row of tabs; one row of a group's small controls (a `2xs` control's
 /// height); a group's body, three such rows high, which a large button
@@ -97,6 +115,11 @@ pub const LIST_MENU_MAX: Rems = Rems(20.);
 /// draw theirs, and the space between two of them.
 pub const SWATCH: Rems = Rems(1.125);
 pub const SWATCH_GAP: Rems = Rems(0.25);
+
+/// How narrow a colour picker gets: its plane, strips, swatches and fields
+/// keep their shape at this width however little room the row it sits in
+/// gives it.
+pub const COLOUR_PICKER_MIN: Rems = Rems(14.);
 
 /// How tall the row of a workbook's sheet tabs is, at the foot of its
 /// window, and how narrow a tab gets.
@@ -552,7 +575,11 @@ pub fn apply(cx: &mut App) {
         theme.foreground = foreground;
         theme.border = look.border;
         theme.input = look.input;
-        theme.ring = primary;
+        theme.ring = focus_line(&look);
+        // The kit rings a focused control with a pale band outside its
+        // tinted edge: two lines where neo-ui draws one. Without the band a
+        // kit control wears its edge in the accent alone.
+        theme.focus_ring = false;
         theme.caret = foreground;
         theme.selection = primary.opacity(0.25);
         theme.link = primary;
@@ -590,7 +617,10 @@ pub fn apply(cx: &mut App) {
         theme.popover_foreground = foreground;
         theme.group_box = look.card;
         theme.group_box_foreground = foreground;
-        theme.skeleton = look.muted;
+        // A shape that stands for what is loading, and a progress bar's
+        // track: the text's colour, a little of it over whatever it sits on,
+        // enough for the shape to read at a glance.
+        theme.skeleton = foreground.opacity(0.17);
 
         theme.danger = destructive;
         theme.danger_hover = mix(destructive, 0.88, background);
@@ -635,6 +665,10 @@ pub fn apply(cx: &mut App) {
         theme.colors.list = background;
         theme.list_even = background;
         theme.list_head = look.muted;
+        // A table's header row (a Markdown table's too) takes the same tint
+        // as a list's, not the kit's neutral grey.
+        theme.table_head = look.muted;
+        theme.table_head_foreground = muted_foreground;
         theme.list_hover = look.muted;
         theme.list_active = look.accent;
         theme.list_active_border = primary.opacity(0.35);
@@ -642,14 +676,229 @@ pub fn apply(cx: &mut App) {
         theme.tab_active = look.card;
         theme.tab_active_foreground = foreground;
         theme.tab_foreground = muted_foreground;
-        theme.switch = look.input;
+        theme.switch = off_track(&look);
         theme.progress_bar = primary;
         theme.slider_bar = primary;
         theme.scrollbar_thumb = muted_foreground.opacity(0.26);
         theme.scrollbar_thumb_hover = muted_foreground.opacity(0.48);
         theme.drag_border = primary;
         theme.drop_target = primary.opacity(0.15);
+
+        // Code takes one set of colours wherever it is shown: a Markdown
+        // code block, the kit's code editor, an app's own panel of code.
+        let mut highlight = (*if dark {
+            HighlightTheme::default_dark()
+        } else {
+            HighlightTheme::default_light()
+        })
+        .clone();
+        highlight.name = "neo".into();
+        highlight.style.syntax = code_colours(dark, primary, muted_foreground, &look);
+        theme.highlight_theme = std::sync::Arc::new(highlight);
     });
+}
+
+/// WCAG's contrast between two colours, from 1 to 21.
+fn contrast(one: Hsla, other: Hsla) -> f32 {
+    let luminance = |colour: Hsla| {
+        let rgb = Rgba::from(colour);
+        let lit = |part: f32| {
+            if part <= 0.040_45 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lit(rgb.r) + 0.7152 * lit(rgb.g) + 0.0722 * lit(rgb.b)
+    };
+    let (one, other) = (luminance(one), luminance(other));
+    (one.max(other) + 0.05) / (one.min(other) + 0.05)
+}
+
+/// How far code's colours stand from the block they sit on, at least:
+/// WCAG's 4.5:1 for text.
+const CODE_CONTRAST: f32 = 4.5;
+
+/// `colour`, taken towards `ink` as little as it needs to read at
+/// [`CODE_CONTRAST`] on `on`, with a little to spare for its rounding to
+/// eight bits a channel.
+fn readable(colour: Hsla, on: Hsla, ink: Hsla) -> Hsla {
+    (0..=40)
+        .map(|step| mix(ink, step as f32 / 40., colour))
+        .find(|tried| contrast(*tried, on) >= CODE_CONTRAST + 0.05)
+        .unwrap_or(ink)
+}
+
+/// `colour` in OKLab, where a distance reads as about as different anywhere
+/// in the range: lightness, then the green–red and blue–yellow axes.
+fn oklab(colour: Hsla) -> [f32; 3] {
+    let colour = Rgba::from(colour);
+    let linear = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let (r, g, b) = (linear(colour.r), linear(colour.g), linear(colour.b));
+    let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_99 * b).cbrt();
+    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+/// How far apart two colours read, in OKLab.
+fn apart(one: Hsla, other: Hsla) -> f32 {
+    let (one, other) = (oklab(one), oklab(other));
+    one.iter()
+        .zip(other)
+        .map(|(a, b)| (a - b).powi(2))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// How far apart two colours of code are at least, in OKLab: any nearer and
+/// a type reads as a keyword, or a string as a type.
+const CODE_APART: f32 = 0.1;
+
+/// How far a control's edge stands from what it sits on, at least: WCAG's
+/// 3:1 for the parts of a control that say what it is.
+const CONTROL_EDGE: f32 = 3.;
+
+/// The track of a switch that is off: the text's colour over the page, as
+/// little of it as stands at [`CONTROL_EDGE`] against every surface a
+/// switch sits on (the page, a card, a popover, the sidebar, a tint).
+fn off_track(look: &Tokens) -> Hsla {
+    let surfaces = [
+        look.background,
+        look.card,
+        look.popover,
+        look.sidebar,
+        look.muted,
+    ];
+    (0..=40)
+        .map(|step| mix(look.foreground, step as f32 / 40., look.background))
+        .find(|tried| {
+            surfaces
+                .iter()
+                .all(|surface| contrast(*tried, *surface) >= CONTROL_EDGE + 0.05)
+        })
+        .unwrap_or(look.foreground)
+}
+
+/// The focus line, a field's edge or the ring round any other control: the
+/// accent, taken towards the text's colour as little as it needs to stand at
+/// [`CONTROL_EDGE`] against every surface a control sits on (the page, a
+/// card, a popover, the sidebar and title bar, a tint). It is the accent
+/// itself in all but the palest accents on the warmest paper.
+fn focus_line(look: &Tokens) -> Hsla {
+    let surfaces = [
+        look.background,
+        look.card,
+        look.popover,
+        look.sidebar,
+        mix(look.muted, look.muted.a, look.background),
+    ];
+    (0..=40)
+        .map(|step| mix(look.foreground, step as f32 / 40., look.primary))
+        .find(|tried| {
+            surfaces
+                .iter()
+                .all(|surface| contrast(*tried, *surface) >= CONTROL_EDGE + 0.05)
+        })
+        .unwrap_or(look.foreground)
+}
+
+/// The colours code is set in, by what a run of it is: comments (quiet and
+/// slanted), strings, numbers, keywords, type names (the accent) and calls,
+/// each taken towards the text's colour as far as it needs to read on a
+/// code block (`muted`), and each at least [`CODE_APART`] from the others. Everything else (names, operators, punctuation) is
+/// the text's own colour. An app's own panels of code take them from the
+/// theme's highlight theme by these names: `comment`, `string`, `number`,
+/// `keyword`, `type` and `function`.
+fn code_colours(dark: bool, primary: Hsla, muted_foreground: Hsla, look: &Tokens) -> SyntaxColors {
+    let ink = |colour: Hsla| readable(colour, look.muted, look.foreground);
+    let style = |colour: Hsla, italic: bool| -> Option<ThemeStyle> {
+        let mut written = serde_json::json!({ "color": colour });
+        if italic {
+            written["font_style"] = "italic".into();
+        }
+        serde_json::from_value(written).ok()
+    };
+    let pick = |light: Hsla, on_dark: Hsla| ink(if dark { on_dark } else { light });
+    // A type takes the accent; an accent with no colour of its own, which
+    // would read as plain text, gives way to Neo's teal.
+    let mut kind = ink(primary);
+    if apart(kind, look.foreground) < CODE_APART {
+        kind = pick(hsla(0.49, 0.8, 0.3, 1.), hsla(0.49, 0.6, 0.62, 1.));
+    }
+    // Each other kind of word has a hue of its own, and others to take
+    // instead where the type's colour, or a kind's chosen before it, would
+    // come too near: the first that clears them all, or else the clearest.
+    let mut taken = vec![kind];
+    let mut choose = |hues: &[f32], (sat, light): (f32, f32), (dark_sat, on_dark): (f32, f32)| {
+        let tried = hues
+            .iter()
+            .map(|&hue| pick(hsla(hue, sat, light, 1.), hsla(hue, dark_sat, on_dark, 1.)));
+        let room = |colour: &Hsla| {
+            taken
+                .iter()
+                .map(|other| apart(*colour, *other))
+                .fold(f32::MAX, f32::min)
+        };
+        let chosen = tried
+            .clone()
+            .find(|colour| room(colour) >= CODE_APART)
+            .or_else(|| tried.max_by(|one, other| room(one).total_cmp(&room(other))))
+            .unwrap_or(kind);
+        taken.push(chosen);
+        chosen
+    };
+    let keyword = choose(&[0.78, 0.9, 0.72], (0.5, 0.45), (0.55, 0.75));
+    let call = choose(&[0.57, 0.63, 0.53, 0.68], (0.6, 0.38), (0.55, 0.7));
+    let string = choose(&[0.36, 0.2, 0.93, 0.44], (0.55, 0.32), (0.45, 0.68));
+    let number = choose(&[0.07, 0.99, 0.12], (0.75, 0.42), (0.7, 0.68));
+    let comment = style(muted_foreground, true);
+    let (string, number, keyword, kind, call) = (
+        style(string, false),
+        style(number, false),
+        style(keyword, false),
+        style(kind, false),
+        style(call, false),
+    );
+
+    let mut colours = SyntaxColors::default();
+    colours.comment = comment;
+    colours.comment_doc = comment;
+    colours.string = string;
+    colours.string_escape = string;
+    colours.string_regex = string;
+    colours.string_special = string;
+    colours.string_special_symbol = string;
+    colours.text_literal = string;
+    colours.link_uri = string;
+    colours.number = number;
+    colours.constant = number;
+    // `true`, `false` and `self` are keywords, as an app's panels colour
+    // them.
+    colours.keyword = keyword;
+    colours.boolean = keyword;
+    colours.preproc = keyword;
+    colours.variable_special = keyword;
+    colours.tag = keyword;
+    colours.title = keyword;
+    colours.type_ = kind;
+    colours.constructor = kind;
+    colours.enum_ = kind;
+    colours.variant = kind;
+    // A function's name and a macro's, and an attribute: what is called.
+    colours.function = call;
+    colours.attribute = call;
+    colours
 }
 
 /// What a card is filled with: a surface lifted off the page.
@@ -963,6 +1212,62 @@ pub const HEADING: Rems = Rems(1.);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The kinds of word in a code block keep colours apart from each other
+    /// and from the text in every look: a type, which takes the accent, never
+    /// reads as a keyword, a string or a call.
+    #[test]
+    fn code_colours_stay_apart_in_every_look() {
+        let mut nearest = (f32::MAX, String::new());
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    let tokens = palette::tokens(&look, mode.is_dark());
+                    let code = code_colours(
+                        mode.is_dark(),
+                        tokens.primary,
+                        tokens.muted_foreground,
+                        &tokens,
+                    );
+                    let colour = |style: &Option<ThemeStyle>| {
+                        style
+                            .as_ref()
+                            .and_then(|style| style.color)
+                            .expect("coloured")
+                    };
+                    let kinds = [
+                        ("string", colour(&code.string)),
+                        ("number", colour(&code.number)),
+                        ("keyword", colour(&code.keyword)),
+                        ("type", colour(&code.type_)),
+                        ("function", colour(&code.function)),
+                        ("text", tokens.foreground),
+                    ];
+                    for (ix, (one, a)) in kinds.iter().enumerate() {
+                        for (other, b) in &kinds[ix + 1..] {
+                            let far = apart(*a, *b);
+                            if far < nearest.0 {
+                                let what =
+                                    format!("{one} and {other}, {mode:?} {accent:?} {tone:?}");
+                                nearest = (far, what);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("nearest code colours {:.3} apart: {}", nearest.0, nearest.1);
+        assert!(
+            nearest.0 >= CODE_APART,
+            "{} apart: {}",
+            nearest.0,
+            nearest.1
+        );
+    }
 
     #[test]
     fn mica_tint_alpha_is_translucent_monotonic_and_pure_at_max_strength() {

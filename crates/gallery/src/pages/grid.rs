@@ -16,7 +16,7 @@ use gpui_kit::*;
 use neo_ui::grid::{
     AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook,
     CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate,
-    GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv,
+    GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv,
 };
 
 use crate::gallery::Gallery;
@@ -34,6 +34,8 @@ pub(crate) struct Ledger {
     /// What was last cut, to empty once it is pasted.
     cut_from: Option<GridRange>,
     functions: Vec<SharedString>,
+    /// The last menu or fill the grid asked for, for the status bar; nothing
+    /// until it asks.
     pub(crate) said: SharedString,
 }
 
@@ -72,7 +74,7 @@ impl Ledger {
             typed: HashMap::new(),
             cut_from: None,
             functions: FUNCTIONS.into_iter().map(SharedString::from).collect(),
-            said: "—".into(),
+            said: SharedString::default(),
         };
         let title = Arc::new(CellLook {
             size: Some(px(20.)),
@@ -362,7 +364,7 @@ impl Ledger {
                 grid.set_zoom((zoom * 10.).round() / 10., cx);
             }
             GridEvent::ContextMenu { hit, .. } => {
-                grid.delegate_mut().said = format!("菜单：{hit:?}").into();
+                grid.delegate_mut().said = format!("菜单：{}", hit_name(hit)).into();
                 cx.notify();
             }
             GridEvent::FillRequested { from, to } => {
@@ -373,6 +375,16 @@ impl Ledger {
             }
             _ => {}
         }
+    }
+}
+
+/// What a menu was asked for over, as the status bar says it.
+fn hit_name(hit: &GridHit) -> String {
+    match hit {
+        GridHit::Cell(cell) => a1_cell(*cell).to_string(),
+        GridHit::ColumnHeader(col) => format!("{} 列", a1_column(*col)),
+        GridHit::RowHeader(row) => format!("第 {} 行", row + 1),
+        GridHit::Corner => "全部".to_string(),
     }
 }
 

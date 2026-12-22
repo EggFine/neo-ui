@@ -435,3 +435,23 @@ async fn a_screen_reader_hears_the_bar_and_its_parts(cx: &mut TestAppContext) {
         assert_eq!(window.find(part("function")).label(), Some("插入函数"));
     });
 }
+
+/// One line of the formula, the name in the name box and ✗ ✓ fx sit on one
+/// line: the formula's text was a few pixels higher than the name and fx.
+#[gpui_kit::test]
+async fn the_formula_the_name_and_the_buttons_share_a_line(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, _) = open(cx, true).await;
+    with_window(window, cx, |window, _| {
+        let middle = |bounds: gpui_kit::Bounds<gpui_kit::Pixels>| bounds.center().y;
+        let name = middle(window.find_by_label("名称框").bounds());
+        let formula = middle(window.find_by_label("编辑栏").bounds());
+        let function = middle(window.find(part("function")).bounds());
+        for (what, at) in [("the formula", formula), ("fx", function)] {
+            assert!(
+                (at - name).abs() <= px(1.),
+                "{what} is centred at {at:?}, the name at {name:?}"
+            );
+        }
+    });
+}

@@ -44,8 +44,19 @@ h_flex()
     .child(
         div()
             .size_8()
+            .flex()
+            .items_center()
+            .justify_center()
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .when_some(self.fill, |this, fill| this.bg(neo_look::picked(fill))),
+            .map(|this| match self.fill {
+                Some(fill) => this.bg(neo_look::picked(fill)),
+                // No fill: the mark the menu's "No fill" row shows.
+                None => this.child(
+                    Icon::new(IconName::Ban)
+                        .size_4()
+                        .text_color(cx.theme().muted_foreground),
+                ),
+            }),
     )

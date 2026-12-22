@@ -8,11 +8,12 @@
 use std::rc::Rc;
 
 use gpui_kit::base::{Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
-use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, FAST, Motion};
 
+use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
@@ -97,10 +98,9 @@ impl RenderOnce for Switch {
         let theme = cx.theme();
         let dark = theme.is_dark();
         let rem = window.rem_size();
-        let (off_rest, on_rest) = (
-            if dark { theme.input.opacity(0.8) } else { theme.input },
-            theme.primary,
-        );
+        // Off, the track stands at 3:1 against what it sits on, as the
+        // look makes `switch`.
+        let (off_rest, on_rest) = (theme.switch, theme.primary);
         let off_hover = mixed(theme.foreground, 0.08, off_rest);
         let on_hover = theme.primary_hover;
         let (thumb_off, thumb_on) = (
@@ -170,7 +170,6 @@ impl RenderOnce for Switch {
                     .flex_shrink_0()
                     .rounded_full()
                     .bg(track_bg)
-                    .when(ringed, |this| this.focus_ring_style(window, cx))
                     .child(
                         SwitchThumb::new(checked)
                             .absolute()
@@ -180,7 +179,8 @@ impl RenderOnce for Switch {
                             .rounded_full()
                             .bg(thumb_bg)
                             .shadow_xs(),
-                    ),
+                    )
+                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
             .children(self.label)
     }
@@ -243,5 +243,87 @@ mod names {
             assert_eq!(window.find("bare").label(), None);
         })
         .expect("window is open");
+    }
+}
+
+/// The track of a switch that is off, a skeleton and a progress bar's track
+/// in every look: the track stands at 3:1 against whatever a switch sits
+/// on, and the quiet shapes read at a glance on the page and a card.
+#[cfg(test)]
+mod contrast {
+    use gpui_kit::component::ActiveTheme as _;
+    use gpui_kit::{Hsla, Rgba, TestAppContext};
+    use neo_look::{Accent, Look, Mode, Tone};
+
+    /// WCAG's contrast between two colours, from 1 to 21.
+    fn contrast(one: Hsla, other: Hsla) -> f32 {
+        let luminance = |colour: Hsla| {
+            let rgb = Rgba::from(colour);
+            let lit = |part: f32| {
+                if part <= 0.040_45 {
+                    part / 12.92
+                } else {
+                    ((part + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * lit(rgb.r) + 0.7152 * lit(rgb.g) + 0.0722 * lit(rgb.b)
+        };
+        let (a, b) = (luminance(one), luminance(other));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// `tint`, with its alpha, laid on `surface`.
+    fn laid(tint: Hsla, surface: Hsla) -> Hsla {
+        crate::mixed(Hsla { a: 1., ..tint }, tint.a, surface)
+    }
+
+    #[gpui_kit::test]
+    fn an_off_switch_and_the_quiet_shapes_read_in_every_look(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let mut least = [(f32::MAX, String::new()), (f32::MAX, String::new())];
+            for &mode in Mode::ALL {
+                for &accent in Accent::ALL {
+                    for &tone in Tone::ALL {
+                        let look = Look::default()
+                            .with_mode(mode)
+                            .with_accent(accent)
+                            .with_tone(tone);
+                        neo_look::choose(look, cx);
+                        let theme = cx.theme();
+                        let what = format!("{mode:?} {accent:?} {tone:?}");
+                        let surfaces = [
+                            ("page", theme.background),
+                            ("card", theme.group_box),
+                            ("popover", theme.popover),
+                            ("sidebar", theme.sidebar),
+                            ("tint", theme.muted),
+                        ];
+                        for (name, surface) in surfaces {
+                            let edge = contrast(theme.switch, surface);
+                            if edge < least[0].0 {
+                                least[0] = (edge, format!("on the {name}, {what}"));
+                            }
+                            assert!(
+                                edge >= 3.,
+                                "an off switch {edge:.2}:1 on the {name}, {what}"
+                            );
+                        }
+                        for (name, surface) in &surfaces[..2] {
+                            let shape = contrast(laid(theme.skeleton, *surface), *surface);
+                            if shape < least[1].0 {
+                                least[1] = (shape, format!("on the {name}, {what}"));
+                            }
+                            assert!(
+                                shape >= 1.4,
+                                "a skeleton {shape:.2}:1 on the {name}, {what}"
+                            );
+                        }
+                    }
+                }
+            }
+            eprintln!("faintest off switch {:.2}:1 {}", least[0].0, least[0].1);
+            eprintln!("faintest skeleton {:.2}:1 {}", least[1].0, least[1].1);
+        });
     }
 }

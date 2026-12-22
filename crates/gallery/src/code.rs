@@ -7,10 +7,10 @@
 
 use std::ops::Range;
 
-use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::*;
-use neo_look::{CAPTION, mix, radius_lg};
+use neo_look::{CAPTION, CONTROL_2XS, radius_lg};
+use neo_ui::CopyButton;
 
 use crate::ui_text;
 
@@ -86,41 +86,29 @@ pub fn runs(source: &str) -> Vec<(Range<usize>, Kind)> {
     out
 }
 
-fn colour(kind: Kind, cx: &App) -> Hsla {
-    let theme = cx.theme();
-    let dark = theme.is_dark();
-    match kind {
-        Kind::Comment => theme.muted_foreground,
-        Kind::String => {
-            if dark {
-                hsla(0.36, 0.45, 0.68, 1.)
-            } else {
-                hsla(0.36, 0.55, 0.32, 1.)
-            }
-        }
-        Kind::Number => {
-            if dark {
-                hsla(0.08, 0.7, 0.68, 1.)
-            } else {
-                hsla(0.07, 0.75, 0.42, 1.)
-            }
-        }
-        Kind::Keyword => {
-            if dark {
-                hsla(0.78, 0.55, 0.75, 1.)
-            } else {
-                hsla(0.78, 0.5, 0.45, 1.)
-            }
-        }
-        Kind::Type => theme.primary,
-        Kind::Macro => {
-            if dark {
-                hsla(0.55, 0.55, 0.7, 1.)
-            } else {
-                hsla(0.57, 0.6, 0.38, 1.)
-            }
+impl Kind {
+    /// The name the look's highlight theme gives this kind's colour, the
+    /// one a Markdown code block takes for it too.
+    fn highlight(self) -> &'static str {
+        match self {
+            Kind::Comment => "comment",
+            Kind::String => "string",
+            Kind::Number => "number",
+            Kind::Keyword => "keyword",
+            Kind::Type => "type",
+            // A macro is called, as a function is.
+            Kind::Macro => "function",
         }
     }
+}
+
+/// How `kind` is drawn: the look's own colours for code, so that a sample
+/// and a Markdown code block beside it colour the same words alike.
+fn style(kind: Kind, cx: &App) -> HighlightStyle {
+    cx.theme()
+        .highlight_theme
+        .style(kind.highlight())
+        .unwrap_or_default()
 }
 
 /// `source`, coloured, as one block of text.
@@ -128,14 +116,7 @@ pub fn highlighted(source: impl Into<SharedString>, cx: &App) -> StyledText {
     let source: SharedString = source.into();
     let highlights: Vec<(Range<usize>, HighlightStyle)> = runs(&source)
         .into_iter()
-        .map(|(range, kind)| {
-            let style = HighlightStyle {
-                color: Some(colour(kind, cx)),
-                font_style: (kind == Kind::Comment).then_some(FontStyle::Italic),
-                ..Default::default()
-            };
-            (range, style)
-        })
+        .map(|(range, kind)| (range, style(kind, cx)))
         .collect();
     StyledText::new(source).with_highlights(highlights)
 }
@@ -146,10 +127,13 @@ fn keyed(key: &str, part: &str) -> ElementId {
 }
 
 /// The panel a sample's source sits in: the code, and a button that copies it.
+/// It is drawn as neo-ui's Markdown draws a code block, on the same fill with
+/// the same copy button and with long lines wrapped, so that the two kinds on
+/// one page look like one.
 pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let source = SharedString::from(source.trim().to_string());
-    let fill = mix(theme.muted, 0.55, theme.background);
+    let fill = theme.muted;
     h_flex()
         .id(keyed(key, "panel"))
         .w_full()
@@ -163,18 +147,20 @@ pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
                 .id(keyed(key, "code"))
                 .flex_1()
                 .min_w_0()
-                .overflow_x_scroll()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(CAPTION)
                 .line_height(rems(1.35))
                 .text_color(theme.foreground)
-                .whitespace_nowrap()
+                // A line too long for the panel wraps, as in Markdown's code
+                // blocks: one cut off under the copy button reads as all
+                // there is.
                 .child(highlighted(source.clone(), cx)),
         )
         .child(
-            Clipboard::new(keyed(key, "copy"))
-                .value(source)
-                .tooltip(ui_text!("ui.copy")),
+            CopyButton::new(keyed(key, "copy"), source)
+                .tooltip(ui_text!("ui.copy"))
+                .accessibility_label(ui_text!("ui.copy"))
+                .size(CONTROL_2XS),
         )
 }
 

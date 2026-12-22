@@ -15,7 +15,7 @@ use std::time::Duration;
 use gpui_kit::base::{
     ElementExt as _, MotionStatus, ReducedMotion, Toggle, ToggleGroup, Transition, TransitionState,
 };
-use gpui_kit::component::{ActiveTheme as _, Selectable, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -24,6 +24,7 @@ use neo_look::{
 };
 
 use crate::arrows::{Along, move_focus};
+use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
@@ -335,10 +336,10 @@ impl Segmented {
                         on_click(&place, window, cx);
                     }
                 })
-                .when(ringed, |this| this.focus_ring_style(window, cx))
                 .when(has_label, |t| t.accessibility_label(choice.clone()))
                 .children(mark)
-                .when(has_label, |t| t.child(choice));
+                .when(has_label, |t| t.child(choice))
+                .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx));
 
             choices.push(
                 div()
@@ -437,10 +438,10 @@ impl RenderOnce for Segmented {
                         on_click(&place, window, cx);
                     }
                 })
-                .when(ringed, |this| this.focus_ring_style(window, cx))
                 .when(has_label, |this| this.accessibility_label(choice.clone()))
                 .children(mark)
-                .when(has_label, |this| this.child(choice)),
+                .when(has_label, |this| this.child(choice))
+                .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx)),
             );
         }
         // Each choice keeps its stop for Tab; the arrow keys also move between
@@ -729,10 +730,10 @@ impl RenderOnce for Choice {
         .when_some(self.on_click, |this, on_click| {
             this.on_change(move |_, event, window, cx| on_click(event, window, cx))
         })
-        .when(ringed, |this| this.focus_ring_style(window, cx))
         .when(has_label, |this| this.accessibility_label(self.label.clone()))
         .children(self.mark)
         .when(has_label, |this| this.child(self.label))
+        .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx))
     }
 }
 

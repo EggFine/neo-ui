@@ -2,10 +2,11 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! One sample: a title, a line on when to use it, the thing itself and the
-//! code that drew it.
+//! One sample: a title, a line on when to use it (and, for one with much to
+//! try, a short list after it), the thing itself and the code that drew it.
 
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, card, radius_xl};
 
@@ -47,12 +48,7 @@ impl Sample {
                             .text_color(theme.foreground)
                             .child(title),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(note),
-                    ),
+                    .child(note_block(&note, cx)),
             )
             .child(
                 v_flex()
@@ -66,4 +62,30 @@ impl Sample {
                     .child(code_panel(&format!("sample-{}", self.id), self.code, cx)),
             )
     }
+}
+
+/// A sample's note: its first line as a sentence, then each line that
+/// starts with "- " as an item of a list, so that a sample with much to try
+/// says it in short lines rather than in one long paragraph.
+fn note_block(note: &str, cx: &App) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let mut lines = note.lines();
+    let lead = lines.next().unwrap_or_default().to_string();
+    let items: Vec<String> = lines
+        .filter_map(|line| line.trim().strip_prefix("- ").map(str::to_string))
+        .collect();
+    v_flex()
+        .gap_1()
+        .text_sm()
+        .text_color(muted)
+        .child(div().child(lead))
+        .when(!items.is_empty(), |block| {
+            block.child(v_flex().gap_0p5().children(items.into_iter().map(|item| {
+                h_flex()
+                    .items_start()
+                    .gap_2()
+                    .child(div().flex_none().child("•"))
+                    .child(div().flex_1().min_w_0().child(item))
+            })))
+        })
 }

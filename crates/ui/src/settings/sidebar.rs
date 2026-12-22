@@ -12,10 +12,10 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::input::InputState;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{HEADING, chrome_hover, mix, radius_lg};
+use neo_look::{FIELD_ICON, HEADING, chrome_hover, mix, radius_lg};
 
 use crate::arrows::{Along, move_focus};
 use crate::chrome::{hover_progress, track_hover};
@@ -371,7 +371,7 @@ impl Sidebar {
                         Input::new(&input_state)
                             .small()
                             .cleanable(true)
-                            .prefix(Icon::new(Lucide::Search).xsmall().text_color(muted)),
+                            .prefix(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted)),
                     ),
                 )
             })

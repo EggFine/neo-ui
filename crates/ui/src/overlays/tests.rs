@@ -499,6 +499,13 @@ async fn a_tooltip_shows_after_a_rest_and_is_known_as_one(cx: &mut TestAppContex
         let note = window.find("neo-tooltip");
         assert_eq!(note.role(), Some(Role::Tooltip));
         assert_eq!(note.label(), Some("完整的名字"));
+        // Shown for a pointer on the middle of a control, it clears the
+        // control rather than touching its lower edge.
+        let (tipped, note) = (window.find("tipped").bounds(), note.bounds());
+        assert!(
+            note.top() >= tipped.bottom() + px(8.),
+            "the tooltip {note:?} stands off {tipped:?}"
+        );
     })
     .expect("window is open");
 }

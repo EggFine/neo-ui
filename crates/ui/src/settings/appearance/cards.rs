@@ -10,12 +10,13 @@ use std::sync::{Mutex, OnceLock};
 
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, ThemeStyled as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CONTROL, Look, Roundness, Sketch, card, radius_xl, sketch};
+use neo_look::{BODY, CONTROL, FOCUS_EDGE, Look, Roundness, Sketch, card, radius_xl, sketch};
 
 use super::Picked;
+use crate::focus::{Ring, focus_ring};
 
 /// Told of a theme card chosen, by its preset's id.
 pub(super) type ThemeSelect = Rc<dyn Fn(&Picked<SharedString>, &mut Window, &mut App)>;
@@ -284,7 +285,7 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
     let on_preview = on_select.clone();
     let on_caption = on_select;
 
-    div()
+    let shown = div()
         .relative()
         .flex()
         .flex_col()
@@ -306,9 +307,6 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
                     .hover(move |style| style.border_color(strong.opacity(0.25)))
             }
         })
-        // The card wears the ring, round its whole edge: its picture, which
-        // has the focus, is cut off by the card's rounded corners.
-        .when(keys.ringed, |this| this.focus_ring_style(window, cx))
         .child(
             div()
                 .id(theme_card_id(preset_id))
@@ -386,6 +384,8 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
                         .child(label),
                 ),
         )
+        // Chosen, its edge is one line of the accent as thick as a field's
+        // focused edge, not a pale band inside a thin one.
         .when(chosen, |this| {
             this.child(
                 div()
@@ -394,8 +394,19 @@ pub(super) fn render_theme_card(card_shown: ThemeCard<'_>, window: &Window, cx: 
                     .left_0()
                     .size_full()
                     .rounded(radius - px(1.))
-                    .border_2()
-                    .border_color(primary.opacity(0.25)),
+                    .border(FOCUS_EDGE - px(1.))
+                    .border_color(primary),
             )
+        });
+    // The ring goes round the card, off its edge, so that it is told apart
+    // from the chosen card's edge: the card itself cuts off what it holds,
+    // its picture (which has the focus) and a ring alike.
+    div()
+        .w_full()
+        .min_w_0()
+        .rounded(radius)
+        .child(shown)
+        .when(keys.ringed, |this| {
+            focus_ring(this, Ring::Outside, window, cx)
         })
 }

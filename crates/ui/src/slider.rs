@@ -4,17 +4,26 @@
 
 //! The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].
 //!
-//! How it is dragged, stepped from the keyboard and drawn are the kit's
-//! slider's own, whose state is kept here under the slider's id. Only the
-//! room it takes is set here.
+//! How it is dragged and stepped from the keyboard are the kit's slider's
+//! own, whose state is kept here under the slider's id. It is drawn here, in
+//! the kit's slider's shapes and colours, so that its thumb wears the one
+//! focus ring every control does, and only when the keyboard put it there.
 //!
 //! A screen reader hears where it stands, never what it sets: give each
 //! slider `.accessibility_label(...)`, usually the label beside it.
 
 use std::rc::Rc;
 
+use gpui_kit::base::{
+    LogicalStyledExt as _, Slider as BaseSlider, SliderIndicator, SliderThumb, SliderTrack,
+};
 use gpui_kit::component::slider::{Slider as KitSlider, SliderEvent, SliderState, SliderValue};
+use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+
+use crate::focus::{Ring, focus_ring};
+use crate::keyboard_focus;
 
 type ChangeHandler = Rc<dyn Fn(&f32, &mut Window, &mut App)>;
 
@@ -175,15 +184,76 @@ impl RenderOnce for Slider {
             }
         });
 
-        // As tall as its thumb (1rem): the kit lays its track out in a box
-        // half as tall again, which would set whatever is over and under it
-        // further off than the same gap sets it anywhere else on a form.
-        let mut drawn = KitSlider::new(&slider)
+        let (focus, ringed) = keyboard_focus(&self.id, window, cx);
+        let disabled = self.disabled;
+        let fraction = slider.read(cx).percentage().end;
+        let theme = cx.theme();
+        let (bar, thumb_fill) = (theme.tokens.slider_bar, theme.tokens.slider_thumb);
+        let thumb = SliderThumb::new(&slider)
+            .disabled(disabled)
+            .absolute()
+            // Centred on the bar and on its value, in rems as the bar is.
+            .top(rems(-0.3125))
+            .inset_s(relative(fraction), cx)
+            .ms(rems(-0.5), cx)
+            .size_4()
+            .flex()
+            .flex_shrink_0()
+            .rounded_full_style(cx)
+            .bg(bar.opacity(0.5))
+            .p(px(1.))
+            .cursor_pointer()
+            .child(
+                div()
+                    .size_full()
+                    .rounded_full_style(cx)
+                    .bg(thumb_fill),
+            )
+            .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx));
+        let mut drawn = BaseSlider::new(&slider)
+            .disabled(disabled)
+            // Keep the focus while disabled, so that Tab still leaves it either way.
+            .when(!disabled || focus.is_focused(window), |this| {
+                this.track_focus(&focus.clone().tab_stop(!disabled))
+            })
+            .when_some(self.said, |this, said| this.accessibility_label(said))
+            .flex()
+            .flex_1()
+            .items_center()
+            .justify_center()
+            .w_full()
+            // As tall as its thumb (1rem): the kit lays its track out in a box
+            // half as tall again, which would set whatever is over and under
+            // it further off than the same gap sets it anywhere else on a form.
             .my(rems(-0.25))
-            .disabled(self.disabled);
-        if let Some(said) = self.said {
-            drawn = drawn.accessibility_label(said);
-        }
+            .child(
+                SliderTrack::new(&slider)
+                    .disabled(disabled)
+                    .flex()
+                    .items_center()
+                    .h_6()
+                    .w_full()
+                    .flex_shrink_0()
+                    .child(
+                        SliderIndicator::new(&slider)
+                            .relative()
+                            .w_full()
+                            .h_1p5()
+                            .rounded_full_style(cx)
+                            .bg(bar.opacity(0.2))
+                            .active(move |style| style.bg(bar.opacity(0.4)))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .h_full()
+                                    .inset_s(relative(0.), cx)
+                                    .w(relative(fraction))
+                                    .rounded_full_style(cx)
+                                    .bg(bar),
+                            )
+                            .child(thumb),
+                    ),
+            );
         drawn.style().refine(&self.style);
         drawn
     }

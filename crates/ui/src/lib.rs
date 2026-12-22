@@ -239,14 +239,16 @@ pub(crate) use neo_look::mix as mixed;
 
 /// The focus ring drawn inside a control's edge, for `focus_visible`: for a
 /// control where the ring outside it would be cut off, such as a row of a
-/// scrolled list or a button at the window's edge.
+/// scrolled list or a button at the window's edge. It is the edge a field
+/// wears, [`neo_look::FOCUS_EDGE`] thick, and the line
+/// [`focus::Ring::Edge`](crate::focus) draws.
 pub(crate) fn ring_inside(ring: gpui_kit::Hsla) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
     move |style| {
         style.shadow(vec![BoxShadow {
             color: ring,
             offset: point(px(0.), px(0.)),
             blur_radius: px(0.),
-            spread_radius: px(2.),
+            spread_radius: neo_look::FOCUS_EDGE,
             inset: true,
         }])
     }

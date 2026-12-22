@@ -640,3 +640,103 @@ mod backdrop {
         assert!(moved.borrow().is_empty());
     }
 }
+
+/// Every setting of choices is laid out alike, its choices under its name
+/// from one edge, however wide the page; a backdrop with nothing else to
+/// choose is no row at all.
+mod rows {
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::super::Appearance;
+
+    struct Page {
+        picture: bool,
+    }
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let page = Appearance::new(Look::default().with_motion(Motion::Off))
+                .supports_picture_backdrop(self.picture)
+                .content_width(px(900.));
+            div().w(px(900.)).child(page)
+        }
+    }
+
+    async fn open(picture: bool, cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(960.), px(2400.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    move |_, cx| cx.new(|_| Page { picture }),
+                )
+            })
+            .await
+            .expect("open test window");
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+        window
+    }
+
+    /// Where the choice named by `key` starts, if it is drawn.
+    fn left(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<f32> {
+        let said = neo_i18n::text(key);
+        cx.update_window(window, |_, window, _| {
+            window
+                .try_find_by_label(&said)
+                .map(|choice| f32::from(choice.bounds().left()))
+        })
+        .expect("window is open")
+    }
+
+    #[gpui_kit::test]
+    async fn every_row_of_choices_is_laid_out_alike(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        let window = open(true, cx).await;
+        let firsts = [
+            "common.appearance.mode.light",
+            "common.appearance.accent.neo",
+            "common.appearance.tone.auto",
+            "common.appearance.backdrop.none",
+            "common.appearance.scale.compact",
+            "common.appearance.language.zh_cn",
+            "common.appearance.motion.full",
+        ];
+        let edges: Vec<_> = firsts
+            .iter()
+            .map(|key| left(key, window, cx).unwrap_or_else(|| panic!("{key} is drawn")))
+            .collect();
+        assert!(
+            edges.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5),
+            "each row's first choice starts at one edge: {edges:?}"
+        );
+    }
+
+    #[gpui_kit::test]
+    async fn a_backdrop_with_nothing_else_to_choose_is_no_row(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        // Plain colour only: no Windows material and no picture.
+        let window = open(false, cx).await;
+        assert_eq!(left("common.appearance.backdrop.title", window, cx), None);
+        assert_eq!(left("common.appearance.backdrop.none", window, cx), None);
+        assert!(left("common.appearance.motion.full", window, cx).is_some());
+    }
+}

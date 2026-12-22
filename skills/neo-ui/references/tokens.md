@@ -12,6 +12,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CONTROL` | `Rems` | `Rems(2.25)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_LG` | `Rems` | `Rems(2.5)` | How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`. |
 | `CONTROL_2XS` | `Rems` | `Rems(1.5)` | A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons. |
+| `FIELD_ICON` | `Rems` | `Rems(0.9375)` | How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one. |
 | `RIBBON_TAB` | `Rems` | `Rems(2.)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_ROW` | `Rems` | `CONTROL_2XS` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
 | `RIBBON_BODY` | `Rems` | `Rems(4.5)` | A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's body, three such rows high, which a larg… |
@@ -27,6 +28,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `LIST_MENU_MAX` | `Rems` | `Rems(20.)` | How tall a list that drops down from a select or a combo box grows before it scrolls: about ten rows. |
 | `SWATCH` | `Rems` | `Rems(1.125)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
 | `SWATCH_GAP` | `Rems` | `Rems(0.25)` | One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them. |
+| `COLOUR_PICKER_MIN` | `Rems` | `Rems(14.)` | How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it. |
 | `SHEET_TAB` | `Rems` | `Rems(1.75)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
@@ -139,6 +141,8 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MIN` | `u8` | `0` |  |
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
+| `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
+| `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
@@ -156,4 +160,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (48), `primary` (39), `border` (26), `danger` (23), `background` (20), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (51), `primary` (38), `border` (28), `danger` (25), `background` (22), `muted` (20), `input` (15), `ring` (12), `popover` (7), `primary_foreground` (7), `sidebar` (7), `transparent` (6), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)

@@ -3310,6 +3310,17 @@
       "value": "Rems(0.25)"
     },
     {
+      "name": "COLOUR_PICKER_MIN",
+      "path": "neo_look::COLOUR_PICKER_MIN",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it.",
+      "signature": "pub const COLOUR_PICKER_MIN: Rems",
+      "value": "Rems(14.)"
+    },
+    {
       "name": "CONTROL",
       "path": "neo_look::CONTROL",
       "crate": "neo_look",
@@ -3490,6 +3501,39 @@
       "samples": [
         "tokens_motion"
       ]
+    },
+    {
+      "name": "FIELD_ICON",
+      "path": "neo_look::FIELD_ICON",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one.",
+      "signature": "pub const FIELD_ICON: Rems",
+      "value": "Rems(0.9375)"
+    },
+    {
+      "name": "FOCUS_EDGE",
+      "path": "neo_look::FOCUS_EDGE",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another.",
+      "signature": "pub const FOCUS_EDGE: Pixels",
+      "value": "px(2.)"
+    },
+    {
+      "name": "FOCUS_GAP",
+      "path": "neo_look::FOCUS_GAP",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's.",
+      "signature": "pub const FOCUS_GAP: Pixels",
+      "value": "px(2.)"
     },
     {
       "name": "FORMULA_BAR_LINES",
@@ -8731,6 +8775,7 @@
         "ribbon_tabs",
         "section_header",
         "sidebar_fold",
+        "tag_kinds",
         "theme_reveal",
         "toast_action",
         "toast_kinds",
@@ -8784,7 +8829,7 @@
       "kind": "element",
       "source": "crates/ui/src/chat/message.rs",
       "summary": "One message of a conversation with an AI: a person's words, a reply, a note about the conversation, or an error.",
-      "docs": "One message of a conversation with an AI: a person's words, a reply, a\nnote about the conversation, or an error.\n\nEach [`ChatRole`] is drawn as desktop AI apps draw it: the person's\nwords in a bubble on the right, tinted with the accent; the AI's reply\nacross the column with no bubble; a note small and centred; an error in\na red panel with Retry.\n\n```ignore\nChatMessage::new(\"q-1\", ChatRole::User)\n    .text(\"How do I stream a reply?\")\n    .time(\"9:41\")\n    .copy_text(\"How do I stream a reply?\")\n    .on_edit(cx.listener(|this, _, _, cx| this.edit(\"q-1\", cx)))\n\nChatMessage::new(\"a-1\", ChatRole::Assistant)\n    .avatar(ChatAvatar::icon(IconName::Bot))\n    .name(\"Claude\")\n    .time(\"9:41\")\n    .reply(&self.reply) // Markdown, streaming while the reply is\n    .copy_text(self.reply.read(cx).text().to_string())\n    .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n    .latest(true)\n```\n\nWhat it shows is any element ([`ParentElement`]), such as a\n[`Markdown`], or one of [`Self::text`], [`Self::markdown`] and\n[`Self::reply`]; a long word breaks rather than runs out of the column.\n\nIts actions (copy, retry, edit) come only when the app gives them, and\nsit under it: on the newest reply always ([`Self::latest`]), on the\nothers when the pointer is over the message or the focus is inside it,\nso Tab reaches them. While it is [streaming](Self::streaming) a reply\nsays it is being written instead, and has no actions.\n\nA screen reader meets each message as one group named by who said it\nand when (\"Claude, 9:41\"), and hears a reply once, as it finishes, and\nan error at once, as it comes: never a piece of a reply as it streams\nin.",
+      "docs": "One message of a conversation with an AI: a person's words, a reply, a\nnote about the conversation, or an error.\n\nEach [`ChatRole`] is drawn as desktop AI apps draw it: the person's\nwords in a bubble on the right, tinted with the accent; the AI's reply\nacross the column with no bubble; a note small and centred; an error in\na red panel with Retry.\n\n```ignore\nChatMessage::new(\"q-1\", ChatRole::User)\n    .text(\"How do I stream a reply?\")\n    .time(\"9:41\")\n    .copy_text(\"How do I stream a reply?\")\n    .on_edit(cx.listener(|this, _, _, cx| this.edit(\"q-1\", cx)))\n\nChatMessage::new(\"a-1\", ChatRole::Assistant)\n    .avatar(ChatAvatar::icon(IconName::Bot))\n    .name(\"Claude\")\n    .time(\"9:41\")\n    .reply(&self.reply) // Markdown, streaming while the reply is\n    .copy_text(self.reply.read(cx).text().to_string())\n    .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n    .latest(true)\n```\n\nWhat it shows is any element ([`ParentElement`]), such as a\n[`Markdown`], or one of [`Self::text`], [`Self::markdown`] and\n[`Self::reply`]; a long word breaks rather than runs out of the column.\n\nIts actions (copy, retry, edit) come only when the app gives them. The\nnewest reply ([`Self::latest`]) shows them in a row under it, always.\nThe others show them in a small toolbar at their top right (left of a\nperson's bubble), over the space beside the name or the words, while\nthe pointer is over the message or the focus is inside it, so Tab\nreaches them: the toolbar takes no room, so nothing moves when it shows,\nand it covers none of the words. While it is\n[streaming](Self::streaming) a reply says it is being written instead,\nand has no actions.\n\nA screen reader meets each message as one group named by who said it\nand when (\"Claude, 9:41\"), and hears a reply once, as it finishes, and\nan error at once, as it comes: never a piece of a reply as it streams\nin.",
       "signature": "pub struct ChatMessage",
       "constructors": [
         {
@@ -8846,7 +8891,7 @@
         {
           "name": "continued",
           "signature": "pub fn continued(mut self, continued: bool) -> Self",
-          "summary": "Whether it follows a message from the same sender: it then draws no avatar, name or time, and sits closer to the one before it, as one group. A message with actions keeps their room under it, seen or not, so give the actions to the last message of such a run.",
+          "summary": "Whether it follows a message from the same sender: it then draws no avatar, name or time, and sits closer to the one before it, as one group. With actions and no name over it, its words keep room on their right for the toolbar the actions show in.",
           "receiver": "self",
           "builder": true
         },
@@ -8860,7 +8905,7 @@
         {
           "name": "latest",
           "signature": "pub fn latest(mut self, latest: bool) -> Self",
-          "summary": "Whether it is the newest reply, whose actions show all the time, not only under the pointer or the focus.",
+          "summary": "Whether it is the newest reply, whose actions show all the time, in a row under it, not only in a toolbar under the pointer or the focus.",
           "receiver": "self",
           "builder": true
         },
@@ -9199,7 +9244,7 @@
         {
           "name": "header",
           "signature": "pub fn header(mut self, header: impl IntoElement) -> Self",
-          "summary": "Optional always-visible header above the collapsible body.",
+          "summary": "Optional always-visible header above the collapsible body, at its own width from the left edge (`w_full` to fill the row).",
           "receiver": "self",
           "builder": true
         },
@@ -13625,6 +13670,7 @@
         "chat_conversation",
         "chat_stream",
         "markdown_static",
+        "tag_kinds",
         "toast_action",
         "toast_kinds"
       ]
@@ -15127,6 +15173,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "The focus a control keeps, and whether it wears the focus ring ([`keyboard_focus`]): only when the keyboard moved the focus there.",
+      "docs": "The focus a control keeps, and whether it wears the focus ring\n([`keyboard_focus`]): only when the keyboard moved the focus there.\n\nEvery focus is one line of the accent, [`FOCUS_EDGE`] thick: a field's\nown edge, grown inward ([`field_focus`]), and for any other control the\nring [`focus_ring`] draws, on its edge or [`FOCUS_GAP`] outside it.",
       "signature": "pub mod neo_ui::focus",
       "target": "neo_ui::focus"
     },
@@ -21754,7 +21801,7 @@
         {
           "name": "content_width",
           "signature": "pub fn content_width(mut self, width: Pixels) -> Self",
-          "summary": "The width the page has, which decides whether a setting's name and its control share a row; the window's, less a sidebar, until set.",
+          "summary": "The width the page has, which decides how many theme cards share a row and whether the backdrop's sliders do; the window's, less a sidebar, until set.",
           "receiver": "self",
           "builder": true
         },
@@ -22200,7 +22247,7 @@
       "module": "neo_ui::settings",
       "kind": "const",
       "source": "crates/ui/src/settings/appearance/mod.rs",
-      "summary": "Minimum measured content width (in rems) where setting labels and controls share a horizontal row, matching NCL's `appearance::ONE_LINE_FROM`.",
+      "summary": "Minimum measured content width (in rems) where the backdrop's two sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each setting of choices puts them under its name at any width.",
       "signature": "pub const WIDE_REMS: f32",
       "value": "48.5"
     },
@@ -22290,7 +22337,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].",
-      "docs": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].\n\nHow it is dragged, stepped from the keyboard and drawn are the kit's\nslider's own, whose state is kept here under the slider's id. Only the\nroom it takes is set here.\n\nA screen reader hears where it stands, never what it sets: give each\nslider `.accessibility_label(...)`, usually the label beside it.",
+      "docs": "The slider (`slider.tsx`) of one value, kept by its owner: [`Slider`].\n\nHow it is dragged and stepped from the keyboard are the kit's slider's\nown, whose state is kept here under the slider's id. It is drawn here, in\nthe kit's slider's shapes and colours, so that its thumb wears the one\nfocus ring every control does, and only when the keyboard put it there.\n\nA screen reader hears where it stands, never what it sets: give each\nslider `.accessibility_label(...)`, usually the label beside it.",
       "signature": "pub mod neo_ui::slider",
       "target": "neo_ui::slider"
     },
@@ -22741,7 +22788,7 @@
         "use neo_ui::{Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    // The arrow says it opens a menu.\n    .child(\n        Button::new(\"new-menu\")\n            .outline()\n            .icon(IconName::Plus)\n            .label(\"新建\")\n            .caret()\n            .dropdown_menu(|menu, _, _| {\n                menu.item(MenuItem::new(\"文档\"))\n                    .item(MenuItem::new(\"表格\"))\n                    .item(MenuItem::new(\"演示文稿\"))\n            }),\n    )\n    // It copies, then says so for a moment.\n    .child(CopyButton::new(\"copy-invite\", \"NEO-UI-2026\").tooltip(\"复制邀请码\"))\n    .child(\n        CopyButton::new(\"copy-version\", \"neo-ui Gallery 0.1.1\")\n            .outline()\n            .label(\"复制版本信息\"),\n    )",
+      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    // The arrow says it opens a menu. Small, as a copy button is, so that\n    // the row keeps one height.\n    .child(\n        Button::new(\"new-menu\")\n            .outline()\n            .small()\n            .icon(IconName::Plus)\n            .label(\"新建\")\n            .caret()\n            .dropdown_menu(|menu, _, _| {\n                menu.item(MenuItem::new(\"文档\"))\n                    .item(MenuItem::new(\"表格\"))\n                    .item(MenuItem::new(\"演示文稿\"))\n            }),\n    )\n    // It copies, then says so for a moment.\n    .child(CopyButton::new(\"copy-invite\", \"NEO-UI-2026\").tooltip(\"复制邀请码\"))\n    .child(\n        CopyButton::new(\"copy-version\", \"neo-ui Gallery 0.1.1\")\n            .outline()\n            .label(\"复制版本信息\"),\n    )",
       "uses": [
         "neo_ui::Button",
         "neo_ui::CopyButton",
@@ -22931,7 +22978,7 @@
         "use neo_ui::markdown::MarkdownState;",
         "use neo_ui::{Button, Toast};"
       ],
-      "code": "// A short conversation: the person's words on the right, the replies across\n// the column, a note about the conversation and a reply that failed. Each\n// action here only says what it would do.\n{\n    let answer = r#\"把每一段文字推进 `MarkdownState`，再交给消息画出来：\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\n~~~\n\n全部写完了调用 `finish`。\"#;\n    let said = |what: &'static str| {\n        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {\n            Toast::info(what).show(window, cx);\n        }\n    };\n    v_flex()\n        .w_full()\n        .child(\n            ChatMessage::new(\"chat-ask\", ChatRole::User)\n                .text(\"怎么让回复一边生成一边显示？\")\n                .time(\"9:41\")\n                .full_time(\"2026年12月22日 星期二 9:41\")\n                .copy_text(\"怎么让回复一边生成一边显示？\")\n                .on_copied(|_, window, cx| Toast::info(\"已复制问题\").show(window, cx))\n                .on_edit(said(\"编辑：应用在这里换上自己的输入框\")),\n        )\n        .child(\n            ChatMessage::new(\"chat-answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"助手\")\n                .time(\"9:41\")\n                .markdown(answer),\n        )\n        .child(\n            // From the same sender just after: no avatar, name or time. The\n            // last of the run has the actions, so the run stays together.\n            ChatMessage::new(\"chat-answer-more\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .continued(true)\n                .text(\"要中途停下，不再推送，调用 finish 就行。\")\n                .copy_text(answer)\n                .on_copied(|_, window, cx| Toast::info(\"已复制回复\").show(window, cx))\n                .on_retry(said(\"重试：应用在这里重新请求这条回复\")),\n        )\n        .child(\n            ChatMessage::new(\"chat-note\", ChatRole::System)\n                .text(\"已换用更快的模型\")\n                .time(\"9:42\"),\n        )\n        .child(\n            ChatMessage::new(\"chat-failed\", ChatRole::Error)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"助手\")\n                .time(\"9:42\")\n                .text(\"模型正忙，这条回复没能完成。\")\n                .on_retry(said(\"重试：应用在这里重新请求这条回复\")),\n        )\n}",
+      "code": "// A short conversation: the person's words on the right, the replies across\n// the column, a note about the conversation and a reply that failed. Each\n// action here only says what it would do.\n{\n    let answer = r#\"把每一段文字推进 `MarkdownState`，再交给消息画出来：\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\n~~~\n\n全部写完了调用 `finish`。\"#;\n    let said = |what: &'static str| {\n        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {\n            Toast::info(what).show(window, cx);\n        }\n    };\n    v_flex()\n        .w_full()\n        .child(\n            ChatMessage::new(\"chat-ask\", ChatRole::User)\n                .text(\"怎么让回复一边生成一边显示？\")\n                .time(\"9:41\")\n                .full_time(\"2026年12月22日 星期二 9:41\")\n                .copy_text(\"怎么让回复一边生成一边显示？\")\n                .on_copied(|_, window, cx| Toast::info(\"已复制问题\").show(window, cx))\n                .on_edit(said(\"编辑：应用在这里换上自己的输入框\")),\n        )\n        .child(\n            ChatMessage::new(\"chat-answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"助手\")\n                .time(\"9:41\")\n                .markdown(answer),\n        )\n        .child(\n            // From the same sender just after: no avatar, name or time. The\n            // last of the run has the actions, in a small toolbar over its\n            // top right while the pointer is on it or Tab reaches it.\n            ChatMessage::new(\"chat-answer-more\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .continued(true)\n                .text(\"中途要停，不再推送就是了，已经推送的字会留着。\")\n                .copy_text(answer)\n                .on_copied(|_, window, cx| Toast::info(\"已复制回复\").show(window, cx))\n                .on_retry(said(\"重试：应用在这里重新请求这条回复\")),\n        )\n        .child(\n            ChatMessage::new(\"chat-note\", ChatRole::System)\n                .text(\"已换用更快的模型\")\n                .time(\"9:42\"),\n        )\n        .child(\n            ChatMessage::new(\"chat-failed\", ChatRole::Error)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"助手\")\n                .time(\"9:42\")\n                .text(\"模型正忙，这条回复没能完成。\")\n                .on_retry(said(\"重试：应用在这里重新请求这条回复\")),\n        )\n}",
       "uses": [
         "neo_ui::ChatAvatar",
         "neo_ui::ChatMessage",
@@ -23182,7 +23229,7 @@
           "summary": ""
         }
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"填充颜色\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"无填充\")\n                    .more(\"更多颜色…\")\n                    .selected(self.fill)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |colour, _, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = colour;\n                                if let Some(colour) = colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .when_some(self.fill, |this, fill| this.bg(neo_look::picked(fill))),\n    )",
+      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"填充颜色\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"无填充\")\n                    .more(\"更多颜色…\")\n                    .selected(self.fill)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |colour, _, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = colour;\n                                if let Some(colour) = colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .flex()\n            .items_center()\n            .justify_center()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .map(|this| match self.fill {\n                Some(fill) => this.bg(neo_look::picked(fill)),\n                // No fill: the mark the menu's \"No fill\" row shows.\n                None => this.child(\n                    Icon::new(IconName::Ban)\n                        .size_4()\n                        .text_color(cx.theme().muted_foreground),\n                ),\n            }),\n    )",
       "uses": [
         "neo_look::Hex",
         "neo_look::picked",
@@ -23419,7 +23466,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -23537,7 +23584,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "code": "EmptyState::new(\"没有匹配的结果\")\n    .inline()\n    .icon(IconName::SearchX)\n    .description(\"换个关键词试试。\")\n    .action(ClearFiltersButton::new(\"clear\").on_click(|_, _, _| {}))",
       "uses": [
@@ -23567,7 +23614,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "code": "EmptyState::new(\"还没有收藏\")\n    .icon(IconName::Star)\n    .description(\"在列表里点星标，收藏的内容会出现在这里。\")\n    .action(Button::new(\"browse\").outline().label(\"去看看\"))",
       "uses": [
@@ -23630,7 +23677,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -23766,8 +23813,8 @@
         "zh-CN": "Excel 大小的工作表上的一份预算"
       },
       "note": {
-        "en": "The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.",
-        "zh-CN": "前两行和第一列已冻结。方向键、Shift、Ctrl+方向键（Ctrl+下会先到第 500,001 行，再到最后一行）、Tab 和 Enter 在选区内循环、Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A；拖动标题的边缘调整大小，双击则自动适应；H 列已隐藏，在 G 和 I 之间的双线右侧拖动或双击即可让它显示出来；Ctrl+滚轮缩放；Shift+F10 打开菜单。直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。在公式里，运算符后面按方向键或点单元格即可引用它，输入函数名时会列出可选的函数（按 Tab 选用）。点编辑栏就在编辑栏里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。Ctrl+C、Ctrl+X、Ctrl+V 复制、剪切、粘贴，用的是 Excel 的文本格式。拖动选区右下角的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。"
+        "en": "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.",
+        "zh-CN": "前两行和第一列已冻结，H 列已隐藏。可以试试 Excel 的快捷键：\n- 移动：方向键，以及配合 Shift、Ctrl（Ctrl+下会先到第 500,001 行，再到最后一行），Tab 和 Enter 在选区内循环，Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A。\n- 大小：拖动标题的边缘调整，双击则自动适应；在 G 和 I 之间的双线右侧拖动或双击即可显示 H 列。\n- 编辑：直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。\n- 公式：运算符后面按方向键或点单元格即可引用它；输入函数名时会列出可选的函数，按 Tab 选用。\n- 编辑栏和名称框：点编辑栏就在那里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。\n- 复制和填充：Ctrl+C、Ctrl+X、Ctrl+V，用的是 Excel 的文本格式；拖动选区角上的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。\n- 另外：Ctrl+滚轮缩放，Shift+F10 打开菜单。"
       },
       "page": "grid",
       "page_title": {
@@ -23781,7 +23828,7 @@
         "use std::sync::Arc;",
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::*;",
-        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};"
+        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};"
       ],
       "state": [
         {
@@ -23855,7 +23902,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -23993,7 +24040,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "code": "h_flex()\n    .gap_3()\n    .child(kbd(\"Ctrl+K\", cx))\n    .child(kbd(format_shortcut_chord(\"Ctrl+Shift+P\"), cx))\n    .child(kbd(\"Esc\", cx))",
       "uses": [
@@ -24436,7 +24483,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "code": "v_flex()\n    .w(rems(22.))\n    .gap_4()\n    .child(Progress::new(\"working\").accessibility_label(\"准备中\").loading(true))\n    .child(Progress::new(\"failed\").accessibility_label(\"失败\").value(72.).danger())\n    .child(Progress::new(\"paused\").accessibility_label(\"已暂停\").value(35.).muted())",
       "uses": [
@@ -24465,7 +24512,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -24502,7 +24549,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -24761,7 +24808,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "state": [
         {
@@ -24821,7 +24868,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .w(rems(24.))\n    .gap_3()\n    .child(\n        SearchField::new(&self.query)\n            .slash_shortcut()\n            .loading(self.searching)\n            .counts(8, 24),\n    )\n    .child(\n        Switch::new(\"searching\")\n            .small()\n            .label(\"正在搜索\")\n            .checked(self.searching)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.searching = *on;\n                cx.notify();\n            })),\n    )",
+      "code": "v_flex()\n    .gap_3()\n    .child(\n        SearchField::new(&self.query)\n            .slash_shortcut()\n            .loading(self.searching)\n            .counts(8, 24),\n    )\n    .child(\n        Switch::new(\"searching\")\n            .label(\"正在搜索\")\n            .checked(self.searching)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.searching = *on;\n                cx.notify();\n            })),\n    )",
       "uses": [
         "neo_ui::SearchField",
         "neo_ui::Switch"
@@ -25600,7 +25647,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .gap_3()\n    .child(\n        Switch::new(\"wifi\")\n            .label(\"无线网络\")\n            .checked(self.wifi)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.wifi = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"airplane\")\n            .small()\n            .label(\"飞行模式\")\n            .checked(self.airplane)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.airplane = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"managed\")\n            .label(\"由管理员设置\")\n            .checked(true)\n            .disabled(true),\n    )",
+      "code": "v_flex()\n    .gap_3()\n    .child(\n        Switch::new(\"wifi\")\n            .label(\"无线网络\")\n            .checked(self.wifi)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.wifi = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"airplane\")\n            .label(\"飞行模式\")\n            .checked(self.airplane)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.airplane = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"managed\")\n            .label(\"由管理员设置\")\n            .checked(true)\n            .disabled(true),\n    )",
       "uses": [
         "neo_ui::Switch"
       ]
@@ -25683,8 +25730,8 @@
         "zh-CN": "样式"
       },
       "note": {
-        "en": "Chips are for filters people can take off.",
-        "zh-CN": "chip 用于可以移除的筛选条件。"
+        "en": "Chips are for filters people can take off; the app puts the × in.",
+        "zh-CN": "chip 用于可以移除的筛选条件，× 由应用放进去。"
       },
       "page": "tags",
       "page_title": {
@@ -25698,12 +25745,14 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
-      "code": "h_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(Tag::primary().child(\"推荐\"))\n    .child(Tag::secondary().child(\"测试版\"))\n    .child(Tag::warning().child(\"即将过期\"))\n    .child(Tag::danger().child(\"已停用\"))\n    .child(Tag::outline().child(\"实验\"))\n    .child(Tag::chip().child(\"筛选条件\"))",
+      "code": "h_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(Tag::primary().child(\"推荐\"))\n    .child(Tag::secondary().child(\"测试版\"))\n    .child(Tag::warning().child(\"即将过期\"))\n    .child(Tag::danger().child(\"已停用\"))\n    .child(Tag::outline().child(\"实验\"))\n    // A filter that can be taken off: the app puts its × in.\n    .child(\n        Tag::chip().pr_0p5().child(\"筛选条件\").child(\n            Button::new(\"chip-remove\")\n                .ghost()\n                .compact()\n                .size(rems(1.))\n                .icon(IconName::X)\n                .tooltip(\"移除筛选条件\")\n                .on_click(|_, window, cx| {\n                    Toast::info(\"移除：应用在这里去掉这个筛选条件\").show(window, cx)\n                }),\n        ),\n    )",
       "uses": [
         "neo_look::warning",
-        "neo_ui::Tag"
+        "neo_ui::Button",
+        "neo_ui::Tag",
+        "neo_ui::Toast"
       ]
     },
     {
@@ -25728,7 +25777,7 @@
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
-        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};"
+        "use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};"
       ],
       "code": "h_flex()\n    .gap_2()\n    .child(Tag::primary().small().child(\"新\"))\n    .child(Tag::secondary().small().child(\"v1.2\"))\n    .child(Tag::outline().small().child(\"只读\"))",
       "uses": [
@@ -26343,6 +26392,14 @@
       "summary": "A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons."
     },
     {
+      "name": "FIELD_ICON",
+      "path": "neo_look::FIELD_ICON",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.9375)",
+      "summary": "How big the icon at the start of a field is, a search field's magnifier above all, so that every search box shows the same one."
+    },
+    {
       "name": "RIBBON_TAB",
       "path": "neo_look::RIBBON_TAB",
       "group": "sizes",
@@ -26461,6 +26518,14 @@
       "ty": "Rems",
       "value": "Rems(0.25)",
       "summary": "One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them."
+    },
+    {
+      "name": "COLOUR_PICKER_MIN",
+      "path": "neo_look::COLOUR_PICKER_MIN",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(14.)",
+      "summary": "How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it."
     },
     {
       "name": "SHEET_TAB",
@@ -27119,6 +27184,22 @@
       "summary": ""
     },
     {
+      "name": "FOCUS_EDGE",
+      "path": "neo_look::FOCUS_EDGE",
+      "group": "limits",
+      "ty": "Pixels",
+      "value": "px(2.)",
+      "summary": "How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears no ring outside its edge; controls without a border of their own (buttons, switches) wear a line this thick outside it, [`FOCUS_GAP`] off. Either way the focus is one line of the accent, never a pale band beside another."
+    },
+    {
+      "name": "FOCUS_GAP",
+      "path": "neo_look::FOCUS_GAP",
+      "group": "limits",
+      "ty": "Pixels",
+      "value": "px(2.)",
+      "summary": "How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's."
+    },
+    {
       "name": "FORMULA_BAR_LINES",
       "path": "neo_look::FORMULA_BAR_LINES",
       "group": "limits",
@@ -27222,38 +27303,46 @@
     },
     {
       "name": "muted_foreground",
-      "uses": 48
+      "uses": 51
     },
     {
       "name": "primary",
-      "uses": 39
+      "uses": 38
     },
     {
       "name": "border",
-      "uses": 26
+      "uses": 28
     },
     {
       "name": "danger",
-      "uses": 23
+      "uses": 25
     },
     {
       "name": "background",
+      "uses": 22
+    },
+    {
+      "name": "muted",
       "uses": 20
     },
     {
       "name": "input",
-      "uses": 16
+      "uses": 15
     },
     {
-      "name": "muted",
-      "uses": 16
+      "name": "ring",
+      "uses": 12
+    },
+    {
+      "name": "popover",
+      "uses": 7
     },
     {
       "name": "primary_foreground",
       "uses": 7
     },
     {
-      "name": "ring",
+      "name": "sidebar",
       "uses": 7
     },
     {
@@ -27261,15 +27350,7 @@
       "uses": 6
     },
     {
-      "name": "sidebar",
-      "uses": 5
-    },
-    {
       "name": "danger_foreground",
-      "uses": 4
-    },
-    {
-      "name": "popover",
       "uses": 4
     },
     {
@@ -27298,6 +27379,14 @@
     },
     {
       "name": "secondary_foreground",
+      "uses": 2
+    },
+    {
+      "name": "skeleton",
+      "uses": 2
+    },
+    {
+      "name": "switch",
       "uses": 2
     },
     {

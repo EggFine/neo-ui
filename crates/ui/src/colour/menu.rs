@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{Selectable, TestSupportExt as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
@@ -26,6 +26,7 @@ use neo_look::{
 
 use super::picker::ColourPicker;
 use super::swatches::{ColourSwatches, Named, swatch_id};
+use crate::focus::{Ring, focus_ring};
 use crate::{Button, Popover, keyboard_focus, ui_text};
 
 type PickHandler = Rc<dyn Fn(Option<Hex>, Option<f32>, &mut Window, &mut App)>;
@@ -310,7 +311,6 @@ impl RenderOnce for MenuRow {
             })
             .when_some(self.open, |this, open| this.aria_expanded(open))
             .track_focus(&focus.tab_stop(true))
-            .when(ringed, |this| this.focus_ring_style(window, cx))
             .h(CONTROL_XS)
             .w_full()
             .px(rems(0.375))
@@ -331,6 +331,8 @@ impl RenderOnce for MenuRow {
             .when_some(on_click, |this, on_click| {
                 this.on_click(move |_, window, cx| on_click(window, cx))
             })
+            // A row of a menu touches the rows over and under it.
+            .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx))
     }
 }
 

@@ -9,10 +9,10 @@
 //!   `0` idle frames).
 //! - Smoothly animates height and opacity (`BASE = 180ms ease_out_quint`) on
 //!   open, close, and mid-flight reversal without resetting child keyed state.
-//! - Drops `ContentMask` clipping completely once settled fully open so outward
-//!   `focus_ring_style` rings on `Input`/`Button` inside expanded sections are
-//!   never clipped, and unmounts the hidden body once fully collapsed (`0`
-//!   layout cost and `0` idle frames).
+//! - Drops `ContentMask` clipping completely once settled fully open so the
+//!   focus rings drawn outside a control (a `Button`'s) inside expanded
+//!   sections are never clipped, and unmounts the hidden body once fully
+//!   collapsed (`0` layout cost and `0` idle frames).
 
 use std::time::{Duration, Instant};
 
@@ -287,7 +287,8 @@ impl CollapsibleSection {
         self
     }
 
-    /// Optional always-visible header above the collapsible body.
+    /// Optional always-visible header above the collapsible body, at its
+    /// own width from the left edge (`w_full` to fill the row).
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
@@ -376,7 +377,13 @@ impl RenderOnce for CollapsibleSection {
             .track_focus(&own_focus)
             .flex()
             .flex_col()
-            .children(self.header)
+            // The header keeps its own width, from the left edge: a header
+            // drawn as a button is not stretched across with its name
+            // centred. One that fills the row says so with `w_full`.
+            .children(
+                self.header
+                    .map(|header| div().flex().flex_row().w_full().min_w_0().child(header)),
+            )
             .children(body);
         root.style().refine(&self.style);
         root
@@ -619,5 +626,42 @@ mod focus {
         // Tab goes on from there, to the section's own header.
         press("tab", window, cx);
         assert!(focused("advanced-toggle", window, cx));
+    }
+
+    /// A header drawn as a button keeps its own width, at the left, rather
+    /// than being stretched across with its name in the middle.
+    #[gpui_kit::test]
+    async fn the_header_keeps_its_width_at_the_left(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(480.), px(240.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Page { open: false }),
+                )
+            })
+            .await
+            .expect("open test window");
+        press("tab", window, cx);
+        cx.update_window(window, |_, window, _| {
+            let section = window.find("advanced").bounds();
+            let header = window.find("advanced-toggle").bounds();
+            assert_eq!(header.left(), section.left());
+            assert!(
+                header.size.width < section.size.width / 2.,
+                "{header:?} in {section:?}"
+            );
+        })
+        .expect("window is open");
     }
 }

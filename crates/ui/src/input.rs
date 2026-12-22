@@ -22,12 +22,13 @@ use gpui_kit::base::input::{InputAccessibility, InputPresentation};
 use gpui_kit::base::{
     Button as BaseButton, Input as BaseInput, InputBase, RoleOverride, Textarea as BaseTextarea,
 };
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CONTROL, CONTROL_SM, FAST, radius_control_sm, radius_lg, radius_sm};
 use rust_i18n::t;
 
+use crate::focus::field_focus;
 use crate::motion::transition_color;
 
 /// What a field tells assistive technology: a text field of `role` (a
@@ -63,10 +64,10 @@ fn frame(id: ElementId, focused: bool, window: &mut Window, cx: &mut App) -> Inp
 
     let theme = cx.theme();
     let dark = theme.is_dark();
-    let (foreground, input_edge, primary) = (theme.foreground, theme.input, theme.primary);
+    let (foreground, input_edge, line) = (theme.foreground, theme.input, theme.ring);
 
     let border_target = if focused {
-        primary
+        line
     } else if is_hovered {
         foreground.opacity(if dark { 0.28 } else { 0.22 })
     } else {
@@ -260,8 +261,14 @@ impl RenderOnce for Input {
             )
             .children(clear)
             .children(self.suffix);
+        // A border the app coloured keeps its colour with the focus.
+        let edge = self.style.border_color;
         field.style().refine(&self.style);
-        field.when(focused && !plain, |this| this.focus_ring_style(window, cx))
+        if plain {
+            return field;
+        }
+        let key = ElementId::NamedInteger("field-focus".into(), entity);
+        field_focus(field, key, focused, edge, window, cx)
     }
 }
 
@@ -315,13 +322,16 @@ impl RenderOnce for Textarea {
             state.set_accessibility(accessibility);
         });
         let id = ElementId::NamedInteger("lines".into(), self.state.entity_id().as_u64());
+        let key = (id.clone(), "focus");
         let mut field = frame(id, focused, window, cx)
             .role(RoleOverride::Presentational)
             .min_h(rems(5.))
             .py_2()
             .child(BaseTextarea::new(&self.state));
+        // A border the app coloured keeps its colour with the focus.
+        let edge = self.style.border_color;
         field.style().refine(&self.style);
-        field.when(focused, |this| this.focus_ring_style(window, cx))
+        field_focus(field, key, focused, edge, window, cx)
     }
 }
 

@@ -25,12 +25,13 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::{InteractiveElementExt as _, TestSupportExt as _};
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{TITLE_BAR, TypeScale as _, chrome_hover, mix, radius_lg, radius_sm};
 
 use super::{Press, hover_progress, keeps_the_press, track_hover};
+use crate::focus::field_focus;
 use crate::{Button, RevealOrigin, keyboard_focus, ring_inside};
 
 fn to_shared(s: std::borrow::Cow<'_, str>) -> SharedString {
@@ -598,7 +599,7 @@ impl Titlebar {
         let (search_focus, search_ringed) = keyboard_focus(&search_id, window, cx);
         let search_focus = search_focus.tab_stop(opens_search);
         let search = track_hover(
-            keeps_the_press(h_flex().id(search_id))
+            keeps_the_press(h_flex().id(search_id.clone()))
             // It opens the search, so it is a button, named by what it shows.
             .role(Role::Button)
             .aria_label(search_said)
@@ -606,7 +607,12 @@ impl Titlebar {
             .aria_disabled(controls_disabled)
             .test_support()
             .track_focus(&search_focus)
-            .when(search_ringed && opens_search, |el| el.focus_ring_style(window, cx))
+            // Drawn as a field, it shows the keyboard's focus as a field
+            // does: its edge turns the accent and thickens, with no ring.
+            .map(|el| {
+                let ringed = search_ringed && opens_search;
+                field_focus(el, (search_id, "focus"), ringed, None, window, cx)
+            })
             .h(rems(1.875))
             .w(search_width)
             .flex_shrink_0()

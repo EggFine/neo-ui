@@ -24,7 +24,7 @@ use gpui_kit::*;
 use neo_look::{BODY, CAPTION, FAST, Motion, TypeScale as _, ease_out_quint, radius_md};
 
 use crate::motion::transition_color;
-use crate::{keyboard_focus, mixed};
+use crate::{keyboard_focus, mixed, ring_inside};
 
 const INDICATOR_DURATION: Duration = Duration::from_millis(240);
 
@@ -554,15 +554,7 @@ impl RenderOnce for PageTabs {
                 .children(count_el)
                 .children(item.badge)
                 .children(inline_indicator)
-                .focus_visible(move |style| {
-                    style.shadow(vec![BoxShadow {
-                        color: ring,
-                        offset: point(px(0.), px(0.)),
-                        blur_radius: px(0.),
-                        spread_radius: px(2.),
-                        inset: true,
-                    }])
-                });
+                .focus_visible(ring_inside(ring));
 
             rendered_tabs.push(
                 div()

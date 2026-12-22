@@ -36,6 +36,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, THUMB_GAP, THUMB_NUMBER, radius_md, radius_sm};
 
+use crate::focus::{Ring, focus_ring};
 use crate::{SmoothUniformListExt as _, SmoothUniformScroll, ui_text};
 
 /// What a [`ThumbnailList`] asks of its owner.
@@ -689,13 +690,11 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
         let dimmed = self.delegate.dimmed(ix, cx);
         let picture = self.delegate.render(ix, thumb, window, cx);
         let theme = cx.theme();
-        let (primary, border, muted_fg, ring) = (
-            theme.primary,
-            theme.border,
-            theme.muted_foreground,
-            theme.ring,
-        );
+        let (primary, border, muted_fg) = (theme.primary, theme.border, theme.muted_foreground);
         let keyboard = self.focus.is_focused(window) && window.last_input_was_keyboard();
+        // The ring shows where the keys act: on the current thumbnail, or
+        // the first while there is none, which an arrow key makes current.
+        let ringed = keyboard && (current || (self.active.is_none() && ix == 0));
         let vertical = self.axis == ThumbnailAxis::Vertical;
         let line = match self.drop {
             Some((over, after)) if over == ix && cx.has_active_drag() => Some(after),
@@ -749,31 +748,29 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
                     .children(number),
             )
             .child(
+                // The ring goes round the picture's box, not in it: the box
+                // cuts off what it holds.
                 div()
-                    .relative()
                     .flex_shrink_0()
-                    .w(thumb.width)
-                    .h(thumb.height)
                     .rounded(radius_sm(cx))
-                    .overflow_hidden()
-                    .map(|this| {
-                        if chosen {
-                            this.border_2().border_color(primary)
-                        } else {
-                            this.border_1().border_color(border)
-                        }
-                    })
-                    .when(current && keyboard, |this| {
-                        this.shadow(vec![BoxShadow {
-                            color: ring,
-                            offset: point(px(0.), px(0.)),
-                            blur_radius: px(0.),
-                            spread_radius: px(3.),
-                            inset: false,
-                        }])
-                    })
-                    .when(dimmed, |this| this.opacity(0.5))
-                    .child(picture),
+                    .child(
+                        div()
+                            .relative()
+                            .w(thumb.width)
+                            .h(thumb.height)
+                            .rounded(radius_sm(cx))
+                            .overflow_hidden()
+                            .map(|this| {
+                                if chosen {
+                                    this.border_2().border_color(primary)
+                                } else {
+                                    this.border_1().border_color(border)
+                                }
+                            })
+                            .when(dimmed, |this| this.opacity(0.5))
+                            .child(picture),
+                    )
+                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
             .on_click(move |event, window, cx| {
                 let modifiers = event.modifiers();

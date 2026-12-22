@@ -11,13 +11,14 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::component::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::TypeScale as _;
 
 use super::{Press, hover_progress, track_hover};
 use crate::copy::{CopyFlash, copy_and_flash};
+use crate::focus::{Ring, focus_ring};
 use crate::settings::Contact;
 use crate::{Button, Copied, Popover, Tooltip, separator};
 
@@ -137,7 +138,7 @@ impl RenderOnce for ChannelPill {
         );
 
         let styled = if ringed {
-            button.focus_ring_style(window, cx)
+            focus_ring(button, Ring::Outside, window, cx)
         } else {
             button
         };

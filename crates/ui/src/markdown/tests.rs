@@ -211,6 +211,50 @@ async fn a_code_block_says_its_language_and_copies_exactly_its_code(cx: &mut Tes
     );
 }
 
+/// The language and the copy button sit in the corner of a code block's
+/// padding, beside its first line, as an app's own panel of code puts its
+/// copy button: the code starts at the padding, and a long line wraps
+/// before them instead of running under them.
+#[gpui_kit::test]
+async fn a_code_blocks_language_and_copy_button_sit_beside_its_first_line(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let long = format!(
+        "```typescript\nconst words = [{}];\n```\n",
+        "\"word\", ".repeat(24)
+    );
+    let window = open(Motion::Off, cx, move |_, _| {
+        Markdown::new("code", long.clone()).into_any_element()
+    })
+    .await;
+    settle(window, cx);
+
+    let code = painted_at(window, cx, "const words");
+    let (copy, language, rem) = cx
+        .update_window(window, |_, window, _| {
+            (
+                window.find("copy-code").bounds(),
+                window.find("code-language").bounds(),
+                window.rem_size(),
+            )
+        })
+        .expect("window is open");
+    let line = super::CODE_LINE.to_pixels(rem);
+    assert!(code.size.height > line * 1.5, "the long line wraps");
+    assert!(
+        code.right() <= language.left(),
+        "the code {code:?} stops before the language {language:?}"
+    );
+    assert!(language.right() <= copy.left());
+    let middle = |bounds: Bounds<gpui_kit::Pixels>| bounds.top() + bounds.size.height / 2.;
+    let first_line = code.top() + line / 2.;
+    assert!(
+        (middle(copy) - first_line).abs() <= px(1.),
+        "the copy button {copy:?} sits beside the first line, from {}",
+        code.top()
+    );
+    assert!((middle(language) - first_line).abs() <= px(1.));
+}
+
 #[gpui_kit::test]
 async fn the_copy_button_is_named_in_the_language_of_the_interface(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("zh-CN");
@@ -486,4 +530,106 @@ async fn a_table_keeps_each_cell_on_one_line(cx: &mut TestAppContext) {
             "{widest:?} wraps"
         );
     }
+}
+
+/// A table's header row takes the page's tint, as a list's header does, not
+/// the kit's neutral grey, and its words stay readable on it.
+#[gpui_kit::test]
+fn a_table_header_takes_the_looks_tint(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in neo_look::Mode::ALL {
+            neo_look::choose(Look::default().with_mode(mode), cx);
+            let theme = cx.theme();
+            assert_eq!(theme.table_head, theme.muted, "{mode:?}");
+            assert_eq!(
+                theme.table_head_foreground, theme.muted_foreground,
+                "{mode:?}"
+            );
+        }
+    });
+}
+
+/// WCAG's contrast between two colours, from 1 to 21.
+fn contrast(one: gpui_kit::Hsla, other: gpui_kit::Hsla) -> f32 {
+    let luminance = |colour: gpui_kit::Hsla| {
+        let rgb = gpui_kit::Rgba::from(colour);
+        let lit = |part: f32| {
+            if part <= 0.040_45 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lit(rgb.r) + 0.7152 * lit(rgb.g) + 0.0722 * lit(rgb.b)
+    };
+    let (a, b) = (luminance(one), luminance(other));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Code takes one set of colours, the look's, whether a Markdown code block
+/// or an app's own panel of code shows it: comments quiet and slanted, type
+/// names in the accent (darker or lighter where it needs to be), and each
+/// kind readable on a code block in every look.
+#[gpui_kit::test]
+fn code_takes_the_looks_colours_readable_in_every_look(cx: &mut TestAppContext) {
+    use gpui_kit::FontStyle;
+    use gpui_kit::component::ActiveTheme as _;
+    use neo_look::{Accent, Mode, Tone};
+
+    let near = |one: gpui_kit::Hsla, other: gpui_kit::Hsla| {
+        let (one, other) = (gpui_kit::Rgba::from(one), gpui_kit::Rgba::from(other));
+        [one.r - other.r, one.g - other.g, one.b - other.b]
+            .iter()
+            .all(|part| part.abs() < 0.01)
+    };
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut least = (f32::MAX, String::new());
+        let mut faint = Vec::new();
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let theme = cx.theme();
+                    let code = theme.highlight_theme.clone();
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    let comment = code.style("comment").expect("comments are coloured");
+                    assert_eq!(comment.font_style, Some(FontStyle::Italic), "{what}");
+                    let quiet = comment.color.expect("a comment has a colour");
+                    assert!(near(quiet, theme.muted_foreground), "{what}");
+                    // The accent, where it reads on a code block as it is
+                    // and has a colour of its own.
+                    let kind = code.style("type").and_then(|kind| kind.color);
+                    let kind = kind.expect("a type has a colour");
+                    if accent != Accent::Mono && contrast(theme.primary, theme.muted) >= 4.5 {
+                        assert!(near(kind, theme.primary), "{what}");
+                    }
+                    for name in ["comment", "string", "number", "keyword", "type", "function"] {
+                        let colour = code
+                            .style(name)
+                            .and_then(|style| style.color)
+                            .unwrap_or_else(|| panic!("{name} has a colour, {what}"));
+                        let reads = contrast(colour, theme.muted);
+                        if reads < least.0 {
+                            least = (reads, format!("{name} in {what}"));
+                        }
+                        if reads < 4.5 {
+                            faint.push(format!("{name} {reads:.2}:1 on a code block, {what}"));
+                        }
+                    }
+                    // Names, operators and punctuation are the text's own colour.
+                    assert!(code.style("variable").is_none(), "{what}");
+                    assert!(code.style("punctuation").is_none(), "{what}");
+                }
+            }
+        }
+        eprintln!("faintest code colour {:.2}:1, {}", least.0, least.1);
+        assert!(faint.is_empty(), "{}", faint.join("\n"));
+    });
 }

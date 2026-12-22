@@ -31,13 +31,27 @@ use gpui_kit::component::text::{MarkdownExtensions, TextView, TextViewStyle};
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CONTROL_2XS, TypeScale as _};
+use neo_look::{BODY, CAPTION, CONTROL_2XS, TypeScale as _};
 
 use crate::{CopyButton, Tooltip, ui_text};
 
 /// How far in from a code block's top right corner the kit puts what is
 /// drawn there (its `top_2`, `right_2`).
 const CODE_HEADER_INSET: Rems = Rems(0.5);
+
+/// A code block's padding, its type and its lines, as an app's own panels
+/// of code draw theirs: the language and the copy button sit in the top
+/// right corner of the padding, beside the first line, and the code starts
+/// where it would without them.
+const CODE_PAD_X: Rems = Rems(1.);
+const CODE_PAD_Y: Rems = Rems(0.75);
+const CODE_LINE: Rems = Rems(1.35);
+/// Between the code and the language and copy button beside it, and
+/// between those two.
+const CODE_GAP: Rems = Rems(0.5);
+const LANGUAGE_GAP: Rems = Rems(0.25);
+/// The language's own padding on each side.
+const LANGUAGE_PAD: Rems = Rems(0.25);
 
 /// The parser's options: raw HTML is the text it is written as. One value,
 /// so a frame that hands it over again parses nothing again.
@@ -155,6 +169,16 @@ impl Styled for Markdown {
 
 impl RenderOnce for Markdown {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Room on the right of each code block for the widest language and
+        // the copy button, so that a long line wraps before them instead
+        // of running under them.
+        let room = self.code_actions.then(|| {
+            let text = match &self.source {
+                Source::Text { text, .. } => text.to_string(),
+                Source::Stream(state) => state.read(cx).text().to_string(),
+            };
+            code_room(&text, window, cx)
+        });
         let (key, view) = match self.source {
             Source::Text { id, text } => (id.clone(), TextView::markdown(id, text)),
             Source::Stream(state) => {
@@ -181,6 +205,10 @@ impl RenderOnce for Markdown {
             })
             .link_tooltip(|url, window, cx| Tooltip::new(url.clone()).build(window, cx))
             .selectable(self.selectable)
+            // Inline code's box spans the line's ascent and descent, not only
+            // the capitals' height, which with some fonts left it under the
+            // lower half of the letters.
+            .inline_code_style(StyleRefinement::default().py_0())
             .text_size(BODY);
         // A table keeps each cell on one line and scrolls sideways when it
         // is wider than the text. The kit measures a column by its widest
@@ -192,10 +220,14 @@ impl RenderOnce for Markdown {
         table.overflow.x = Some(Overflow::Scroll);
         let cell = StyleRefinement::default().px_3().whitespace_nowrap();
         let mut style = TextViewStyle::default().table(table).table_cell(cell);
-        if self.code_actions {
-            // Room above the code for the language and the copy button.
-            let header = Rems(CONTROL_2XS.0 + CODE_HEADER_INSET.0 * 2.);
-            style = style.code_block(StyleRefinement::default().pt(header));
+        if let Some(room) = room {
+            let block = StyleRefinement::default()
+                .px(CODE_PAD_X)
+                .py(CODE_PAD_Y)
+                .pr(room)
+                .text_size(CAPTION)
+                .line_height(CODE_LINE);
+            style = style.code_block(block);
             view = view.code_block_actions(code_header);
         }
         // Folded onto the theme's own, so the colours stay the theme's.
@@ -218,14 +250,65 @@ fn no_image() -> ImageSource {
     })
 }
 
+/// The languages the code fences of `text` name, as the kit reads them:
+/// the first word after an opening fence of backticks or tildes.
+fn fence_languages(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter_map(|line| {
+        let line = line.trim_start();
+        let fence = line.chars().next().filter(|c| *c == '`' || *c == '~')?;
+        let info = line.trim_start_matches(fence);
+        (line.len() - info.len() >= 3)
+            .then(|| info.split_whitespace().next())
+            .flatten()
+    })
+}
+
+/// How far in from a code block's right edge its code stops: past the
+/// widest language in `text`, the copy button and the space round them.
+fn code_room(text: &str, window: &mut Window, cx: &App) -> Pixels {
+    let rem = window.rem_size();
+    let size = CAPTION.to_pixels(rem);
+    let font = font(cx.theme().font_family.clone());
+    let widest = fence_languages(text)
+        .map(|lang| {
+            let run = TextRun {
+                len: lang.len(),
+                font: font.clone(),
+                color: cx.theme().muted_foreground,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(SharedString::from(lang.to_string()), size, &[run], None)
+                .width
+        })
+        .fold(None, |widest: Option<Pixels>, width| {
+            Some(widest.map_or(width, |widest| widest.max(width)))
+        });
+    let language = widest.map_or(px(0.), |width| {
+        width + LANGUAGE_PAD.to_pixels(rem) * 2. + LANGUAGE_GAP.to_pixels(rem)
+    });
+    // The copy button stands where the code's own padding would end.
+    CODE_PAD_X.to_pixels(rem) + CONTROL_2XS.to_pixels(rem) + CODE_GAP.to_pixels(rem) + language
+}
+
 /// The top of a code block: its language, when its fence names one, and a
-/// button that copies its code.
+/// button that copies its code, in the corner of its padding beside the
+/// first line.
 fn code_header(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
     let copy = ui_text!("markdown.copy_code");
     let muted = cx.theme().muted_foreground;
+    // The kit puts this `CODE_HEADER_INSET` in from the corner; the copy
+    // button sits as far in as the code's padding, its middle on the first
+    // line's.
+    let down = Rems(CODE_PAD_Y.0 + (CODE_LINE.0 - CONTROL_2XS.0) / 2. - CODE_HEADER_INSET.0);
     h_flex()
+        .mt(down)
+        .mr(Rems(CODE_PAD_X.0 - CODE_HEADER_INSET.0))
         .items_center()
-        .gap_1()
+        .gap(LANGUAGE_GAP)
         .when_some(
             block.lang().filter(|lang| !lang.is_empty()),
             |this, lang| {
@@ -235,7 +318,7 @@ fn code_header(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
                         .test_support()
                         .role(Role::Label)
                         .aria_label(lang.clone())
-                        .px_1()
+                        .px(LANGUAGE_PAD)
                         .text_caption()
                         .text_color(muted)
                         .child(lang),

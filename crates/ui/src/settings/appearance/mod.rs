@@ -27,6 +27,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_i18n::{LOCALE_EN, LOCALE_ZH_CN, current_locale, normalize_locale};
 use neo_look::{
@@ -46,30 +47,18 @@ use cards::{
     builtin_preset_sketches, cached_sketch_for_look, colour_dot, render_theme_card, theme_card_id,
 };
 
-/// Minimum measured content width (in rems) where setting labels and controls
-/// share a horizontal row, matching NCL's `appearance::ONE_LINE_FROM`.
+/// Minimum measured content width (in rems) where the backdrop's two
+/// sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each
+/// setting of choices puts them under its name at any width.
 pub const WIDE_REMS: f32 = 48.5;
 
 /// Minimum card width and grid gap in rems, matching NCL's `theme_cards.rs`.
 const THEME_CARD_MIN_REMS: f32 = 7.75;
 const THEME_CARD_GAP_REMS: f32 = 0.75;
 
-/// A setting's name and note, with `control` at its right when `wide`.
-fn setting_row(
-    label: SharedString,
-    note: Option<SharedString>,
-    control: impl IntoElement,
-    wide: bool,
-    cx: &App,
-) -> Div {
-    SettingRow::new(label)
-        .note_opt(note)
-        .control(control)
-        .wide(wide)
-        .into_div(cx)
-}
-
-/// A setting whose choices stack under its name.
+/// A setting whose choices stack under its name: every setting of choices
+/// on the page is laid out so, however wide the page and however many
+/// choices it has, so that their choices start at one edge.
 fn setting_stacked(
     label: SharedString,
     note: Option<SharedString>,
@@ -398,8 +387,9 @@ impl Appearance {
         self
     }
 
-    /// The width the page has, which decides whether a setting's name and
-    /// its control share a row; the window's, less a sidebar, until set.
+    /// The width the page has, which decides how many theme cards share a
+    /// row and whether the backdrop's sliders do; the window's, less a
+    /// sidebar, until set.
     pub fn content_width(mut self, width: Pixels) -> Self {
         self.content_width = Some(width);
         self
@@ -723,11 +713,10 @@ impl Appearance {
         let mode_and_follow = wrap(
             "mode",
             fields()
-                .child(setting_row(
+                .child(setting_stacked(
                     neo_i18n::text("common.appearance.mode.title"),
                     None,
                     mode_seg,
-                    wide,
                     cx,
                 ))
                 .child(
@@ -894,6 +883,7 @@ impl Appearance {
             state.win11_22h2_supported,
             state.supports_picture_backdrop,
         );
+        let backdrop_choices = available_backdrops.len();
         let selected_backdrop = place_of(&available_backdrops, state.backdrop_kind).unwrap_or(0);
         let mut backdrop_seg =
             Segmented::new("neo-look-backdrop").selected_index(selected_backdrop);
@@ -1069,21 +1059,24 @@ impl Appearance {
             .child(slot)
         });
 
-        let backdrop_section = wrap(
-            "backdrop",
-            v_flex()
-                .w_full()
-                .child(setting_row(
-                    neo_i18n::text("common.appearance.backdrop.title"),
-                    backdrop_note,
-                    backdrop_seg,
-                    wide,
-                    cx,
-                ))
-                .children(tone_blend_caption)
-                .children(picture_slot_section)
-                .children(sliders_section),
-        );
+        // A backdrop that has no other to choose from is no choice: the
+        // row is left out.
+        let backdrop_section = (backdrop_choices > 1).then(|| {
+            wrap(
+                "backdrop",
+                v_flex()
+                    .w_full()
+                    .child(setting_stacked(
+                        neo_i18n::text("common.appearance.backdrop.title"),
+                        backdrop_note,
+                        backdrop_seg,
+                        cx,
+                    ))
+                    .children(tone_blend_caption)
+                    .children(picture_slot_section)
+                    .children(sliders_section),
+            )
+        });
 
         // 6. Scale, Language, Motion
         let on_scale = state.on_select_scale;
@@ -1128,31 +1121,28 @@ impl Appearance {
 
         let scale_section = wrap(
             "scale",
-            setting_row(
+            setting_stacked(
                 neo_i18n::text("common.appearance.scale.title"),
                 None,
                 scale_seg,
-                wide,
                 cx,
             ),
         );
         let language_section = wrap(
             "language",
-            setting_row(
+            setting_stacked(
                 neo_i18n::text("common.appearance.language.title"),
                 None,
                 language_seg,
-                wide,
                 cx,
             ),
         );
         let motion_section = wrap(
             "motion",
-            setting_row(
+            setting_stacked(
                 neo_i18n::text("common.appearance.motion.title"),
                 motion_note,
                 motion_seg,
-                wide,
                 cx,
             ),
         );
@@ -1163,8 +1153,9 @@ impl Appearance {
             .child(accent_section)
             .child(separator(cx))
             .child(tone_section)
-            .child(separator(cx))
-            .child(backdrop_section)
+            .when_some(backdrop_section, |body, backdrop| {
+                body.child(separator(cx)).child(backdrop)
+            })
             .child(separator(cx))
             .child(scale_section)
             .child(separator(cx))

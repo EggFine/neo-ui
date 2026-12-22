@@ -12,14 +12,16 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::{InputAccessibility, InputState};
 use gpui_kit::base::{Button as BaseButton, Input as BaseInput, InputBase, RoleOverride};
-use gpui_kit::component::{ActiveTheme as _, Icon, ThemeStyled as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{
-    BODY, CONTROL, CONTROL_SM, FAST, TypeScale as _, radius_control_sm, radius_lg, radius_sm,
+    BODY, CONTROL, CONTROL_SM, FAST, FIELD_ICON, TypeScale as _, radius_control_sm, radius_lg,
+    radius_sm,
 };
 use rust_i18n::t;
 
+use crate::focus::field_focus;
 use crate::input::field_accessibility;
 use crate::kbd;
 use crate::motion::transition_color;
@@ -168,12 +170,12 @@ impl RenderOnce for SearchField {
 
         let theme = cx.theme();
         let dark = theme.is_dark();
-        let (quiet, foreground, wash, edge_rest, primary, bg_light) = (
+        let (quiet, foreground, wash, edge_rest, line, bg_light) = (
             theme.muted_foreground,
             theme.foreground,
             theme.muted,
             theme.input,
-            theme.primary,
+            theme.ring,
             theme.background,
         );
         let entity_key = self.state.entity_id().as_u64();
@@ -184,7 +186,7 @@ impl RenderOnce for SearchField {
         let is_hovered = *hovered_state.read(cx);
 
         let border_target = if focused {
-            primary
+            line
         } else if is_hovered && !self.disabled {
             foreground.opacity(if dark { 0.28 } else { 0.22 })
         } else {
@@ -205,7 +207,7 @@ impl RenderOnce for SearchField {
                 .into_any_element()
         } else {
             Icon::new(IconName::Search)
-                .size(rems(0.9375))
+                .size(FIELD_ICON)
                 .text_color(quiet)
                 .into_any_element()
         };
@@ -270,6 +272,7 @@ impl RenderOnce for SearchField {
         let state_for_lead = self.state.clone();
         let disabled = self.disabled;
 
+        let focus_key = (field_id.clone(), "focus");
         let mut root = InputBase::new(field_id)
             .map(|frame| {
                 if disabled {
@@ -351,8 +354,10 @@ impl RenderOnce for SearchField {
             )
             .children(trailing);
 
+        // A border the app coloured keeps its colour with the focus.
+        let edge = self.style.border_color;
         root.style().refine(&self.style);
-        root.when(focused && !disabled, |d| d.focus_ring_style(window, cx))
+        field_focus(root, focus_key, focused && !disabled, edge, window, cx)
     }
 }
 

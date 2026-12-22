@@ -13,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{
     Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE,
-    InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd,
+    InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd,
 };
 
 use crate::gallery::Gallery;

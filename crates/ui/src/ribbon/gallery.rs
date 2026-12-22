@@ -15,6 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_ICON, RIBBON_TILE};
 
+use super::button::{ICON_GAP, LABEL_LINE};
 use crate::{Button, Popover, ui_text};
 
 type Preview = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -192,8 +193,9 @@ fn tile(
         .when(preview.is_some(), |tile| tile.items_start())
         // An icon and its label, as one, are centered in the tile both ways,
         // so that the room over the icon is the room under the name, also
-        // inside the mark of the current choice.
-        .when(has_icon, |tile| tile.items_center().gap_1())
+        // inside the mark of the current choice; with the gap and the line
+        // of a large button's, they stand where its icon and name stand.
+        .when(has_icon, |tile| tile.items_center().gap(ICON_GAP))
         .children(icon.map(|icon| {
             let selector = selector.clone();
             div()
@@ -222,7 +224,9 @@ fn tile(
                 })
                 // Under an icon the label is as wide as its words, centered by
                 // the tile, and cut at the tile's edges when longer.
-                .when(has_icon, |label| label.max_w_full())
+                .when(has_icon, |label| {
+                    label.max_w_full().flex_none().h(LABEL_LINE).line_height(LABEL_LINE)
+                })
                 .when(!has_icon, |label| label.w_full())
                 .min_w_0()
                 .text_size(CAPTION)

@@ -566,6 +566,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A large `RibbonButton` and a large `RibbonSplitButton` side by side put
+  their icons on one line and their names on another, as an icon tile of a
+  `RibbonGallery` does: the icon and the name stand as one in the middle of
+  the ribbon's body, where a large button had its icon at the top and a
+  large split button its icon in the middle of its upper part and its name
+  at the bottom. A split button's body now ends between its icon and its
+  name, so what lights up on hover is as tall in both.
 - Turning a mouse's wheel over a `DataGrid` crashed the app while motion
   was on (`Motion::Full`, the default, unless the system asks for reduced
   motion). The eased scroll asked for its next frame from the wheel's

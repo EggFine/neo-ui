@@ -1613,3 +1613,105 @@ async fn a_tile_shows_its_tip_over_its_name_too(cx: &mut TestAppContext) {
         Some("正文")
     );
 }
+
+/// Large buttons of both kinds side by side with an icon gallery, as a
+/// ribbon's group of review commands mixes them.
+struct LargeFaces;
+
+impl Render for LargeFaces {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        gpui_kit::component::h_flex()
+            .items_start()
+            .gap_2()
+            .child(RibbonButton::new("plain", IconName::MessageSquarePlus, "新建批注"))
+            .child(RibbonButton::new("drop", IconName::Eye, "显示批注").caret())
+            .child(
+                RibbonSplitButton::new("split", IconName::ClipboardPaste, "粘贴")
+                    .large()
+                    .menu(|menu, _, _| menu.item("只保留文本")),
+            )
+            .child(
+                RibbonGallery::new("lines", "样式")
+                    .item(RibbonGalleryItem::new("a", "淡出").icon(IconName::Blend))
+                    .item(RibbonGalleryItem::new("b", "推进").icon(IconName::ArrowRightToLine)),
+            )
+    }
+}
+
+#[gpui_kit::test]
+async fn large_faces_put_their_icons_on_one_line_and_their_names_on_another(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(300.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| LargeFaces),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    let found = |id: &'static str, cx: &mut TestAppContext| {
+        cx.update_window(window, |_, window, _| window.find(id).bounds())
+            .expect("window is open")
+    };
+    let (plain, drop) = (found("plain", cx), found("drop", cx));
+    let (body, arrow) = (found("split", cx), found("split-arrow", cx));
+    let tile = found("lines-a", cx);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window, cx);
+    let mut part = |name: &'static str| {
+        visual
+            .debug_bounds(name)
+            .unwrap_or_else(|| panic!("{name} is drawn"))
+    };
+    let icons = [
+        part("plain-icon"),
+        part("drop-icon"),
+        part("split-icon"),
+        part("lines-a-icon"),
+    ];
+    let names = [
+        part("plain-label"),
+        part("drop-label"),
+        part("split-label"),
+        part("lines-a-label"),
+    ];
+    for icon in &icons[1..] {
+        assert!(
+            (icon.top() - icons[0].top()).abs() <= px(0.5),
+            "every large icon stands on one line: {icons:?}"
+        );
+    }
+    for name in &names[1..] {
+        assert!(
+            (name.top() - names[0].top()).abs() <= px(0.5)
+                && (name.bottom() - names[0].bottom()).abs() <= px(0.5),
+            "every name stands on one line: {names:?}"
+        );
+    }
+    // What lights up on hover or when chosen spans the same height: a large
+    // button whole, a split button its body and its arrow together.
+    for bounds in [drop, tile] {
+        assert_eq!(bounds.top(), plain.top(), "{bounds:?} against {plain:?}");
+        assert_eq!(bounds.size.height, plain.size.height);
+    }
+    assert_eq!(body.top(), plain.top());
+    assert_eq!(body.bottom(), arrow.top(), "the arrow starts where the body ends");
+    assert_eq!(arrow.bottom(), plain.bottom());
+    assert!(
+        body.bottom() > icons[2].bottom() && body.bottom() < names[2].top(),
+        "the split button's body holds its icon and its arrow its name"
+    );
+}

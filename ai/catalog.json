@@ -8699,6 +8699,111 @@
       "value": "Duration::from_millis(160)"
     },
     {
+      "name": "BackendErrorKind",
+      "path": "neo_ui::BackendErrorKind",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "enum",
+      "source": "crates/ui/src/error_localize.rs",
+      "summary": "What kind of failure a backend error message describes, as [`localize_backend_error_kind`] recognized it.",
+      "docs": "What kind of failure a backend error message describes, as\n[`localize_backend_error_kind`] recognized it.\n\nAn app uses it to add its own next step after the localized text, such as\n\"try another download source\" after a network failure.",
+      "signature": "pub enum BackendErrorKind",
+      "methods": [
+        {
+          "name": "is_network",
+          "signature": "pub fn is_network(self) -> bool",
+          "summary": "The connection could not be made or broke: timeout, refused, reset, DNS, TLS, proxy or unreachable network.",
+          "receiver": "self"
+        },
+        {
+          "name": "is_server",
+          "signature": "pub fn is_server(self) -> bool",
+          "summary": "The server answered, with an error: rate limit, sign-in, access, not found or a failure of its own.",
+          "receiver": "self"
+        },
+        {
+          "name": "is_file",
+          "signature": "pub fn is_file(self) -> bool",
+          "summary": "A file on this computer: in use, disk full, no permission, missing or damaged.",
+          "receiver": "self"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Timeout",
+          "summary": "The request took too long."
+        },
+        {
+          "name": "ConnectionRefused",
+          "summary": "The remote host refused the connection."
+        },
+        {
+          "name": "ConnectionReset",
+          "summary": "The connection broke before the request finished."
+        },
+        {
+          "name": "Dns",
+          "summary": "The server's name could not be resolved."
+        },
+        {
+          "name": "Tls",
+          "summary": "The secure connection (TLS/SSL) failed."
+        },
+        {
+          "name": "Proxy",
+          "summary": "The proxy could not be reached or refused the request."
+        },
+        {
+          "name": "NetworkUnreachable",
+          "summary": "The network or the server could not be reached at all."
+        },
+        {
+          "name": "RateLimited",
+          "summary": "The server asked to slow down (HTTP 429)."
+        },
+        {
+          "name": "Unauthorized",
+          "summary": "The sign-in expired or was not accepted (HTTP 401)."
+        },
+        {
+          "name": "Forbidden",
+          "summary": "The server denied access (HTTP 403)."
+        },
+        {
+          "name": "HttpNotFound",
+          "summary": "The server has no such file or resource (HTTP 404)."
+        },
+        {
+          "name": "ServerUnavailable",
+          "summary": "The server failed or is down for now (HTTP 500, 502, 503, 504)."
+        },
+        {
+          "name": "FileInUse",
+          "summary": "Another program holds the file."
+        },
+        {
+          "name": "DiskFull",
+          "summary": "The disk has no room left."
+        },
+        {
+          "name": "PermissionDenied",
+          "summary": "The app may not read or write the file or folder."
+        },
+        {
+          "name": "FileNotFound",
+          "summary": "The file or folder does not exist."
+        },
+        {
+          "name": "CorruptArchive",
+          "summary": "A downloaded file or archive is incomplete or damaged."
+        },
+        {
+          "name": "Other",
+          "summary": "None of the above: the text is the message itself, cleaned of prefixes."
+        }
+      ]
+    },
+    {
       "name": "Button",
       "path": "neo_ui::Button",
       "crate": "neo_ui",
@@ -10933,6 +11038,28 @@
         "input_basic",
         "input_password",
         "popover_controlled"
+      ]
+    },
+    {
+      "name": "LocalizedError",
+      "path": "neo_ui::LocalizedError",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "struct",
+      "source": "crates/ui/src/error_localize.rs",
+      "summary": "A backend error made fit to show: its [`BackendErrorKind`] and the text, from [`localize_backend_error_kind`].",
+      "signature": "pub struct LocalizedError",
+      "fields": [
+        {
+          "name": "kind",
+          "ty": "BackendErrorKind",
+          "summary": "What kind of failure the message describes; [`BackendErrorKind::Other`] when it is none neo-ui knows."
+        },
+        {
+          "name": "text",
+          "ty": "SharedString",
+          "summary": "The localized sentence for a known kind, else the message cleaned of `[CODE]` and `IoError:`-style prefixes. Empty for an empty message."
+        }
       ]
     },
     {
@@ -18375,7 +18502,19 @@
       "kind": "fn",
       "source": "crates/ui/src/error_localize.rs",
       "summary": "Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates common raw OS / network / TLS / DNS / HTTP errors into natural localized text.",
+      "docs": "Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates\ncommon raw OS / network / TLS / DNS / HTTP errors into natural localized text.\n\n[`localize_backend_error_kind`] returns the kind of failure too, so that an\napp can add its own next step.",
       "signature": "pub fn localize_backend_error(raw: &str) -> SharedString"
+    },
+    {
+      "name": "localize_backend_error_kind",
+      "path": "neo_ui::localize_backend_error_kind",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "fn",
+      "source": "crates/ui/src/error_localize.rs",
+      "summary": "Like [`localize_backend_error`], and also says what kind of failure the message describes, so that an app can add its own next step:",
+      "docs": "Like [`localize_backend_error`], and also says what kind of failure the\nmessage describes, so that an app can add its own next step:\n\n```\nuse neo_ui::{BackendErrorKind, localize_backend_error_kind};\n\nlet error = localize_backend_error_kind(\"dns error: failed to lookup address\");\nassert_eq!(error.kind, BackendErrorKind::Dns);\nassert!(error.kind.is_network());\nlet shown = format!(\"{} Or try another download source.\", error.text);\n# let _ = shown;\n```\n\nThe kind is found even when the locale has no text for it; the text then\nfalls back to the cleaned message.",
+      "signature": "pub fn localize_backend_error_kind(raw: &str) -> LocalizedError"
     },
     {
       "name": "markdown",

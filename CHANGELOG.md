@@ -273,6 +273,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   ones, in the same grid, as before. Either takes the place of the
   deprecated `neo_theme_grid_columns`, which an app's own grid of cards
   needed to match the page (see Migrating to 0.3).
+- `localize_backend_error_kind(raw) -> LocalizedError`: the same text
+  `localize_backend_error` gives, with the kind of failure it recognized
+  (`BackendErrorKind`: `Timeout`, `ConnectionRefused`, `ConnectionReset`,
+  `Dns`, `Tls`, `Proxy`, `NetworkUnreachable`, `RateLimited`,
+  `Unauthorized`, `Forbidden`, `HttpNotFound`, `ServerUnavailable`,
+  `FileInUse`, `DiskFull`, `PermissionDenied`, `FileNotFound`,
+  `CorruptArchive` or `Other`), so that an app can add its own next step,
+  such as "try another download source" after a network failure.
+  `is_network()`, `is_server()` and `is_file()` sort the kinds into three
+  groups. The kind is found even where the locale has no text for it; pass
+  the raw message, since a text that is already localized may read as
+  `Other`. `localize_backend_error` is unchanged.
 
 ### Changed
 

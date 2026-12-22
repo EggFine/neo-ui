@@ -103,7 +103,9 @@ pub use colour::{
 };
 pub use confirm::Confirm;
 pub use copy::{Copied, CopyButton};
-pub use error_localize::localize_backend_error;
+pub use error_localize::{
+    BackendErrorKind, LocalizedError, localize_backend_error, localize_backend_error_kind,
+};
 pub use field::{Field, FieldControl, FieldSet, field, field_grid, field_set, fields};
 pub use hover_row::{HoverRow, RowHover, RowSurface};
 pub use input::{Input, Textarea};

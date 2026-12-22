@@ -1622,6 +1622,53 @@ pub const BACKDROP_SETTLE: Duration
 
 Value: `Duration::from_millis(160)`
 
+### `neo_ui::BackendErrorKind`
+
+enum · `crates/ui/src/error_localize.rs`
+
+What kind of failure a backend error message describes, as [`localize_backend_error_kind`] recognized it.
+
+Import: `use neo_ui::BackendErrorKind;`.
+
+```rust
+pub enum BackendErrorKind
+```
+
+#### Variants
+
+- `Timeout` — The request took too long.
+- `ConnectionRefused` — The remote host refused the connection.
+- `ConnectionReset` — The connection broke before the request finished.
+- `Dns` — The server's name could not be resolved.
+- `Tls` — The secure connection (TLS/SSL) failed.
+- `Proxy` — The proxy could not be reached or refused the request.
+- `NetworkUnreachable` — The network or the server could not be reached at all.
+- `RateLimited` — The server asked to slow down (HTTP 429).
+- `Unauthorized` — The sign-in expired or was not accepted (HTTP 401).
+- `Forbidden` — The server denied access (HTTP 403).
+- `HttpNotFound` — The server has no such file or resource (HTTP 404).
+- `ServerUnavailable` — The server failed or is down for now (HTTP 500, 502, 503, 504).
+- `FileInUse` — Another program holds the file.
+- `DiskFull` — The disk has no room left.
+- `PermissionDenied` — The app may not read or write the file or folder.
+- `FileNotFound` — The file or folder does not exist.
+- `CorruptArchive` — A downloaded file or archive is incomplete or damaged.
+- `Other` — None of the above: the text is the message itself, cleaned of prefixes.
+
+#### Methods
+
+- `is_network(self) -> bool` — The connection could not be made or broke: timeout, refused, reset, DNS, TLS, proxy or unreachable network.
+- `is_server(self) -> bool` — The server answered, with an error: rate limit, sign-in, access, not found or a failure of its own.
+- `is_file(self) -> bool` — A file on this computer: in use, disk full, no permission, missing or damaged.
+
+#### Documentation
+
+What kind of failure a backend error message describes, as
+[`localize_backend_error_kind`] recognized it.
+
+An app uses it to add its own next step after the localized text, such as
+"try another download source" after a network failure.
+
 ### `neo_ui::Button`
 
 element builder · `crates/ui/src/button.rs`
@@ -3046,6 +3093,23 @@ pub struct Input
 - `input_basic`: Text field — The text lives in an InputState the view creates once and keeps.
 - `input_password`: Password — The state is created masked; the field hides what is typed.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
+
+### `neo_ui::LocalizedError`
+
+struct · `crates/ui/src/error_localize.rs`
+
+A backend error made fit to show: its [`BackendErrorKind`] and the text, from [`localize_backend_error_kind`].
+
+Import: `use neo_ui::LocalizedError;`.
+
+```rust
+pub struct LocalizedError
+```
+
+#### Fields
+
+- `kind: BackendErrorKind` — What kind of failure the message describes; [`BackendErrorKind::Other`] when it is none neo-ui knows.
+- `text: SharedString` — The localized sentence for a known kind, else the message cleaned of `[CODE]` and `IoError:`-style prefixes. Empty for an empty message.
 
 ### `neo_ui::Markdown`
 
@@ -7874,6 +7938,44 @@ Import: `use neo_ui::localize_backend_error;`.
 ```rust
 pub fn localize_backend_error(raw: &str) -> SharedString
 ```
+
+#### Documentation
+
+Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates
+common raw OS / network / TLS / DNS / HTTP errors into natural localized text.
+
+[`localize_backend_error_kind`] returns the kind of failure too, so that an
+app can add its own next step.
+
+### `neo_ui::localize_backend_error_kind`
+
+function · `crates/ui/src/error_localize.rs`
+
+Like [`localize_backend_error`], and also says what kind of failure the message describes, so that an app can add its own next step:
+
+Import: `use neo_ui::localize_backend_error_kind;`.
+
+```rust
+pub fn localize_backend_error_kind(raw: &str) -> LocalizedError
+```
+
+#### Documentation
+
+Like [`localize_backend_error`], and also says what kind of failure the
+message describes, so that an app can add its own next step:
+
+```
+use neo_ui::{BackendErrorKind, localize_backend_error_kind};
+
+let error = localize_backend_error_kind("dns error: failed to lookup address");
+assert_eq!(error.kind, BackendErrorKind::Dns);
+assert!(error.kind.is_network());
+let shown = format!("{} Or try another download source.", error.text);
+# let _ = shown;
+```
+
+The kind is found even when the locale has no text for it; the text then
+falls back to the cleaned message.
 
 ### `neo_ui::markdown`
 

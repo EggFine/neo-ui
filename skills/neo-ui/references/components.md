@@ -10,6 +10,7 @@ neo-ui's controls, window chrome and shell motion.
 
 - `neo_ui::AlphaPicked` (struct) — How opaque the colour is was changed, to this, from 0 (not at all) to 1 (wholly): told by a picker [with a strip for it](ColourPicker::with_alpha).
 - `neo_ui::BACKDROP_SETTLE` (const) — How long a native backdrop takes to ease back to its translucency after a reveal.
+- `neo_ui::BackendErrorKind` (enum) — What kind of failure a backend error message describes, as [`localize_backend_error_kind`] recognized it.
 - `neo_ui::Button` (element) — A button. Filled and quiet looks, four sizes, a label, an icon before it, or an icon alone.
 - `neo_ui::ChatAvatar` (struct) — The picture beside a message: initials, a picture, or an icon, in a circle.
 - `neo_ui::ChatList` (element) — A conversation with an AI, scrolled: thousands of messages, of any height and growing as they are written, cost only the few in view.
@@ -47,6 +48,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::HoverRow` (element) — A row whose background eases in under the pointer, made for an app's own lists: a sidebar or rail, a tree, a list of rows, a command palette, a card. It is a f…
 - `neo_ui::InlineErrorAlert` (element) — Inline destructive alert shown above preserved rows when a refresh fails (`InlineErrorAlert` in `src/components/states.tsx`).
 - `neo_ui::Input` (element) — A field for one line of text.
+- `neo_ui::LocalizedError` (struct) — A backend error made fit to show: its [`BackendErrorKind`] and the text, from [`localize_backend_error_kind`].
 - `neo_ui::Markdown` (element) — Markdown text, drawn in the look's body size and colours.
 - `neo_ui::MarkdownState` (struct) — A Markdown text that grows as it is written, such as a reply that comes in a few words at a time.
 - `neo_ui::Menu` (struct) — What a menu holds, from the top down, and how wide it is.
@@ -121,6 +123,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::kbd` (fn) — A key cap saying `keys`: "Ctrl+K", "Esc", "↑".
 - `neo_ui::keyboard_focus` (fn) — The focus a control keeps under its id, and whether it should wear the ring: it has the focus, and the keyboard is what moved it there (the web's `focus-visibl…
 - `neo_ui::localize_backend_error` (fn) — Cleans internal backend prefixes (`[CODE]`, `IoError:`, etc.) and translates common raw OS / network / TLS / DNS / HTTP errors into natural localized text.
+- `neo_ui::localize_backend_error_kind` (fn) — Like [`localize_backend_error`], and also says what kind of failure the message describes, so that an app can add its own next step:
 - `neo_ui::menu_picker` (fn) — A button saying what is `picked` out of a few, with the arrow that says there are others: the trigger of a menu that picks one, whose items are [checked](MenuI…
 - `neo_ui::more_button` (fn) — The quiet "…" button at the end of a row or a toolbar that drops the rest of what can be done there: drop its menu with `.dropdown_menu_with_anchor(Anchor::Top…
 - `neo_ui::observe_scroll_wheel` (fn) — Capture-phase wheel observer for ancestor surfaces (such as `InstanceHeader` collapse-on-scroll) that need to observe wheel deltas inside descendant `SmoothScr…

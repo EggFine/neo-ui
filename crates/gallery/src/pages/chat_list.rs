@@ -25,24 +25,30 @@ const START: usize = 300;
 const PAGE: usize = 40;
 const PAGES: usize = 3;
 
-/// What the person asks, in turn.
-const ASKED: [&str; 6] = [
-    "这个函数为什么会越跑越慢？",
-    "能帮我把这段话改得简短一点吗？",
-    "列表虚拟化是什么意思？",
-    "周末去爬山，带什么好？",
-    "给我讲讲 Rust 的所有权。",
-    "好的，谢谢！",
-];
-
-/// What the assistant says back, in turn: short and long, plain and
-/// Markdown, so that the messages differ in height.
-const ANSWERED: [&str; 5] = [
-    "可以。",
-    "因为每次调用都把整份数据复制了一遍。改成传引用，或者只复制要改的那部分，就不会越来越慢了。",
-    "虚拟化就是只画看得见的那几行：\n\n1. 列表知道一共有多少行；\n2. 滚动时只为视野里的行建元素；\n3. 看不见的行只记一个高度。\n\n所以几千条消息也和几十条一样流畅。",
-    "**带上这些：**\n\n- 水和一点吃的\n- 一件外套，山顶风大\n- 充好电的手机\n\n出发前看一眼天气。",
-    "所有权说的是：每个值有且只有一个主人，主人离开作用域，值就被释放。\n\n```rust\nlet a = String::from(\"你好\");\nlet b = a; // a 把值交给了 b\n```\n\n借用（`&a`）可以让别人用，但不拿走。",
+/// The made-up conversation, one question and its answer at a time: short
+/// and long, plain and Markdown, so that the messages differ in height.
+const TURNS: [(&str, &str); 6] = [
+    (
+        "这个函数为什么会越跑越慢？",
+        "因为每次调用都把整份数据复制了一遍。改成传引用，或者只复制要改的那部分，就不会越来越慢了。",
+    ),
+    (
+        "能帮我把这段话改得简短一点吗？",
+        "可以，把那段话发过来就行。",
+    ),
+    (
+        "列表虚拟化是什么意思？",
+        "虚拟化就是只画看得见的那几行：\n\n1. 列表知道一共有多少行；\n2. 滚动时只为视野里的行建元素；\n3. 看不见的行只记一个高度。\n\n所以几千条消息也和几十条一样流畅。",
+    ),
+    (
+        "周末去爬山，带什么好？",
+        "**带上这些：**\n\n- 水和一点吃的\n- 一件外套，山顶风大\n- 充好电的手机\n\n出发前看一眼天气。",
+    ),
+    (
+        "给我讲讲 Rust 的所有权。",
+        "所有权说的是：每个值有且只有一个主人，主人离开作用域，值就被释放。\n\n```rust\nlet a = String::from(\"你好\");\nlet b = a; // a 把值交给了 b\n```\n\n借用（`&a`）可以让别人用，但不拿走。",
+    ),
+    ("好的，谢谢！", "不客气，有问题随时再问。"),
 ];
 
 /// The long reply "Stream a long reply" writes, a few characters at a time.
@@ -86,12 +92,10 @@ impl ChatLog {
             } else {
                 ChatRole::Assistant
             },
-            text: if asked {
-                ASKED[turn % ASKED.len()]
-            } else {
-                ANSWERED[turn % ANSWERED.len()]
-            }
-            .into(),
+            text: {
+                let (question, answer) = TURNS[turn % TURNS.len()];
+                if asked { question } else { answer }.into()
+            },
             time: format!("{}:{:02}", minutes / 60 % 24, minutes % 60).into(),
             streamed: false,
         }

@@ -19,9 +19,10 @@ const FADE: Duration = SLOW;
 /// the last words take to come in, and a moment more.
 pub(super) const SETTLE: Duration = SLOW.saturating_add(FAST);
 
-/// The text of a [`Markdown::stream`](super::Markdown::stream), which grows
-/// as it is written: a reply that comes in a few words at a time.
+/// A Markdown text that grows as it is written, such as a reply that comes
+/// in a few words at a time.
 ///
+/// [`Markdown::stream`](super::Markdown::stream) draws it, and
 /// [`push`](Self::push) adds to it as each piece comes, as often as they
 /// come. What is pushed waits until the window next draws, and goes to the
 /// page in one piece then, so a reply that comes at hundreds of pieces a

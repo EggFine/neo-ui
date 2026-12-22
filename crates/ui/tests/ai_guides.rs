@@ -37,6 +37,11 @@ mod feedback {
 }
 
 #[allow(dead_code)]
+mod reply {
+    include!("../../../ai/guides/snippets/reply.rs");
+}
+
+#[allow(dead_code)]
 mod tokens {
     include!("../../../ai/guides/snippets/tokens.rs");
 }

@@ -16,10 +16,10 @@ Markdown::new(
 
 升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。
 
-```rust
+~~~rust
 let reply = cx.new(MarkdownState::new);
 reply.update(cx, |reply, cx| reply.push("你好", cx));
-```
+~~~
 "#,
 )
 // A link does only this: here, say where it would go.

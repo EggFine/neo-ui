@@ -67,6 +67,29 @@ and closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.
 
 <!-- snippet: feedback.rs -->
 
+## Showing an AI's reply
+
+`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,
+inline code, code blocks (each with its language and a copy button) and
+links. `Markdown::new(id, text)` takes a text that is complete; a reply that
+comes in a few words at a time is a `MarkdownState`, made with
+`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into
+as it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.
+What is pushed between two frames goes to the page in one piece, so push
+every piece as it comes rather than gathering them; an unfinished code
+block or list already shows as one.
+
+A model's text is not to be trusted, so by itself it does nothing: a link
+does only what `.on_link_click(|url, window, cx| ..)` says (ask first, as
+below), an image is never loaded and shows as its alternative text, and raw
+HTML shows as the text it is written as. `.max_lines(n)` shows a reply short,
+in a list of earlier ones. Code is coloured by its language when neo-ui's
+`syntax-highlight` feature is on (`neo-ui = { .., features =
+["syntax-highlight"] }`); it is off by default, as it makes a binary a few
+MB larger.
+
+<!-- snippet: reply.rs -->
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

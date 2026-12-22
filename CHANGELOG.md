@@ -365,6 +365,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and goes keeps one chain, and `None` takes away a note given before.
 - `TaskRow` is `Styled`: a width, a margin or any other style given to it
   reaches the row, boxed or not.
+- `RibbonGalleryItem::icon(..)`: a gallery choice drawn as an icon over
+  its name, as a slide transition's choices are (None, Fade, Push, Wipe …).
+  The icon is centered at a large ribbon button's size
+  (`neo_look::RIBBON_ICON`) and where that button's icon sits, so the icons
+  of a gallery and of the buttons beside it line up; the name is centered
+  under it in the caption size, cut short at the tile's edges. The tile
+  keeps the gallery's quiet look and the accent edge that marks the current
+  choice, in the row and among all the choices, and a screen reader still
+  says the name. An item given a `preview` as well draws the preview and
+  not the icon. The gallery's Ribbon page has a sample.
 
 ### Changed
 

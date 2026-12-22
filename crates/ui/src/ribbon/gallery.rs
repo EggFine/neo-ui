@@ -13,7 +13,7 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_TILE};
+use neo_look::{CAPTION, RIBBON_ARROW, RIBBON_BODY, RIBBON_ICON, RIBBON_TILE};
 
 use crate::{Button, Popover, ui_text};
 
@@ -30,6 +30,7 @@ pub struct RibbonGalleryItem {
     id: SharedString,
     label: SharedString,
     preview: Option<Preview>,
+    icon: Option<Icon>,
 }
 
 impl RibbonGalleryItem {
@@ -38,7 +39,17 @@ impl RibbonGalleryItem {
             id: id.into(),
             label: label.into(),
             preview: None,
+            icon: None,
         }
+    }
+
+    /// An icon drawn over the label, both centered, at the size of a large
+    /// ribbon button's icon, as a slide transition's choices are. A screen
+    /// reader still says the label. When the item also has a
+    /// [`preview`](Self::preview), the preview is drawn and the icon is not.
+    pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
     }
 
     /// What the choice looks like, drawn above its label, such as a style's
@@ -111,7 +122,8 @@ impl RibbonGallery {
     }
 }
 
-/// One choice as a tile: its preview over its label, marked when current.
+/// One choice as a tile: its preview or its icon over its label, marked
+/// when current.
 fn tile(
     scope: &str,
     item: &RibbonGalleryItem,
@@ -125,7 +137,11 @@ fn tile(
     let id = item.id.clone();
     let preview = item.preview.as_ref().map(|preview| preview(window, cx));
     let has_preview = preview.is_some();
-    Button::new(ElementId::Name(format!("{scope}-{id}").into()))
+    // A preview wins over an icon: it is the fuller picture of the choice.
+    let icon = item.icon.clone().filter(|_| !has_preview);
+    let has_icon = icon.is_some();
+    let selector = format!("{scope}-{id}");
+    Button::new(ElementId::Name(selector.clone().into()))
         .ghost()
         .xsmall()
         .accessibility_label(item.label.clone())
@@ -141,6 +157,19 @@ fn tile(
         // A preview starts at the tile's leading edge, as Word's do, so that
         // one too wide for it is cut at its end rather than at both.
         .when(preview.is_some(), |tile| tile.items_start())
+        // An icon and its label sit where a large ribbon button's do, so that
+        // the icons of a gallery and of the buttons beside it line up.
+        .when(has_icon, |tile| tile.items_center().justify_start().pt_1().gap_1())
+        .children(icon.map(|icon| {
+            let selector = selector.clone();
+            div()
+                .when(cfg!(test), |this| {
+                    this.debug_selector(move || format!("{selector}-icon"))
+                })
+                .flex()
+                .flex_shrink_0()
+                .child(icon.size(RIBBON_ICON))
+        }))
         .children(preview.map(|preview| {
             div()
                 .flex()
@@ -154,7 +183,13 @@ fn tile(
         }))
         .child(
             div()
-                .w_full()
+                .when(cfg!(test), |this| {
+                    this.debug_selector(move || format!("{selector}-label"))
+                })
+                // Under an icon the label is as wide as its words, centered by
+                // the tile, and cut at the tile's edges when longer.
+                .when(has_icon, |label| label.max_w_full())
+                .when(!has_icon, |label| label.w_full())
                 .min_w_0()
                 .text_size(CAPTION)
                 .when(has_preview, |label| label.text_left())

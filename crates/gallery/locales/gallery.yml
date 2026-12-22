@@ -1023,6 +1023,13 @@ sample:
     note:
       en: A row of choices with the current one marked; the button at its end shows them all.
       zh-CN: 一排可选的块，当前的那个有标记；末端的按钮展开全部。
+  ribbon_gallery_icons:
+    title:
+      en: Gallery of icons
+      zh-CN: 图标样式库
+    note:
+      en: Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
+      zh-CN: 每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。
   ribbon_backstage:
     title:
       en: Backstage

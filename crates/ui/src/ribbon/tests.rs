@@ -1116,3 +1116,175 @@ async fn the_application_tab_drops_its_menu_whose_commands_run(cx: &mut TestAppC
         assert_eq!(view.read(cx).ran, ["save"]);
     });
 }
+
+// ----- A gallery of icons -----------------------------------------------------
+
+/// A window with a slide transition's gallery: each choice an icon over its
+/// name, and one with a preview as well.
+struct Transitions {
+    picked: SharedString,
+}
+
+const TRANSITIONS: [(&str, &str, IconName); 5] = [
+    ("none", "无", IconName::Ban),
+    ("fade", "淡出", IconName::Blend),
+    ("push", "推进", IconName::ArrowRightToLine),
+    ("wipe", "擦除", IconName::Eraser),
+    ("split", "分割", IconName::SquareSplitHorizontal),
+];
+
+impl Render for Transitions {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items =
+            TRANSITIONS.map(|(id, label, icon)| RibbonGalleryItem::new(id, label).icon(icon));
+        let drawn = RibbonGalleryItem::new("drawn", "自定义")
+            .icon(IconName::Zap)
+            .preview(|_, _| div().size(px(20.)).into_any_element());
+        div().size_full().p_4().child(
+            RibbonGallery::new("transitions", "切换效果")
+                .visible(3)
+                .items(items)
+                .item(drawn)
+                .selected(Some(self.picked.clone()))
+                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                    this.picked = id.clone();
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+async fn open_transitions(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Transitions>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Transitions {
+        picked: "fade".into(),
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// Where a tile and its icon and label were drawn in the last frame.
+fn icon_tile(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (
+    Bounds<Pixels>,
+    Option<Bounds<Pixels>>,
+    Option<Bounds<Pixels>>,
+) {
+    let bounds = cx
+        .update_window(window, |_, window, _| window.find(tile).bounds())
+        .expect("window is open");
+    let mut visual = gpui_kit::VisualTestContext::from_window(window, cx);
+    let icon = visual.debug_bounds(format!("{tile}-icon").leak());
+    let label = visual.debug_bounds(format!("{tile}-label").leak());
+    (bounds, icon, label)
+}
+
+/// An icon centered over a name centered under it, in the row and among all
+/// the choices, at a large ribbon button's icon size.
+fn assert_centered_icon_over_name(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) {
+    let (bounds, icon, label) = icon_tile(tile, window, cx);
+    let icon = icon.unwrap_or_else(|| panic!("{tile} draws its icon"));
+    let label = label.unwrap_or_else(|| panic!("{tile} draws its label"));
+    let middle = bounds.center().x;
+    assert!(
+        (icon.center().x - middle).abs() < px(0.5),
+        "{tile}: the icon is centered, {icon:?} in {bounds:?}"
+    );
+    assert!(
+        (label.center().x - middle).abs() < px(0.5),
+        "{tile}: the label is centered, {label:?} in {bounds:?}"
+    );
+    assert!(
+        label.size.width < bounds.size.width - px(16.),
+        "{tile}: the label is as wide as its words, {label:?}"
+    );
+    let rem = cx
+        .update_window(window, |_, window, _| window.rem_size())
+        .expect("window is open");
+    let side = neo_look::RIBBON_ICON.to_pixels(rem);
+    assert_eq!(icon.size, size(side, side), "{tile}: a large button's icon");
+    assert!(
+        icon.bottom() <= label.top(),
+        "{tile}: the icon is over its name"
+    );
+}
+
+#[gpui_kit::test]
+async fn an_icon_tile_centers_its_icon_over_its_name(cx: &mut TestAppContext) {
+    let (window, _) = open_transitions(cx).await;
+    for tile in ["transitions-none", "transitions-fade", "transitions-push"] {
+        assert_centered_icon_over_name(tile, window, cx);
+    }
+    cx.update_window(window, |_, window, cx| window.click("transitions-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    for tile in [
+        "transitions-all-none",
+        "transitions-all-wipe",
+        "transitions-all-split",
+    ] {
+        assert_centered_icon_over_name(tile, window, cx);
+    }
+    // A preview wins over an icon.
+    let (_, icon, label) = icon_tile("transitions-all-drawn", window, cx);
+    assert_eq!(icon, None, "the preview is drawn, not the icon");
+    assert!(label.is_some());
+}
+
+#[gpui_kit::test]
+async fn an_icon_tile_is_named_and_marked_and_picks_its_choice(cx: &mut TestAppContext) {
+    let (window, view) = open_transitions(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        let fade = window.find("transitions-fade");
+        assert_eq!(fade.label(), Some("淡出"), "a screen reader says its name");
+        assert_eq!(fade.selected(), Some(true));
+        assert_eq!(window.find("transitions-none").selected(), Some(false));
+        window.click("transitions-push", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_ref(), "push"));
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("transitions-push").selected(), Some(true));
+        assert_eq!(window.find("transitions-fade").selected(), Some(false));
+        window.click("transitions-more", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let push = window.find("transitions-all-push");
+        assert_eq!(push.selected(), Some(true), "marked among all of them too");
+        assert_eq!(window.find("transitions-all-split").label(), Some("分割"));
+        window.click("transitions-all-split", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_ref(), "split"));
+}

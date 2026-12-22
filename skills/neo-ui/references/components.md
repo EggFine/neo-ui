@@ -280,20 +280,6 @@ Shared motion primitives (`src/lib/motion.tsx`): - Premultiplied-alpha [`SmoothC
 - `neo_ui::motion::Interpolate` (reexport)
 - `neo_ui::motion::TransitionId` (reexport)
 
-### `neo_ui::neo_chrome`
-
-The two 0.1 hover helpers still kept under this path, until the apps that use them have moved to [`crate::HoverRow`]. The rest of the 0.1 chrome left in 0.3: see [`crate::chrome`].
-
-- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
-- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
-
-### `neo_ui::neo_settings`
-
-The two 0.1 settings helpers still kept under this path (and under its `chrome` and `appearance` paths), until the apps that use them have moved to [`crate::HoverRow`] and [`crate::settings::Appearance`]'s own layout of their theme cards. The rest of the 0.1 settings left in 0.3: see [`crate::settings`].
-
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
-- `neo_ui::neo_settings::neo_theme_grid_columns` (fn) — Responsive theme card grid column count for a measured content width. **[deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns]**
-
 ### `neo_ui::prelude`
 
 What a view built with neo-ui uses everywhere, in one import:

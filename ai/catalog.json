@@ -8,7 +8,7 @@
       "package": "neo-ui",
       "description": "Components built on the kit's behaviour (gpui-base), with their own styling from neo-look",
       "summary": "neo-ui's controls, window chrome and shell motion.",
-      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],\n[`focus`], [`select`](mod@select), [`slider`](mod@slider), [`split`], [`chrome`] (the\nwindow chrome, with the options a window drawing its own title bar opens\nwith) and [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo. Of the 0.1 paths `neo_chrome` and `neo_settings`, only four hover\nand layout helpers are left, deprecated, until the apps that use them have\nmoved to [`HoverRow`] and [`settings::Appearance`]'s own theme groups.",
+      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],\n[`focus`], [`select`](mod@select), [`slider`](mod@slider), [`split`], [`chrome`] (the\nwindow chrome, with the options a window drawing its own title bar opens\nwith) and [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo. The 0.1 paths `neo_chrome` and `neo_settings` are gone: [`HoverRow`]\nand [`settings::Appearance`]'s own theme groups took the place of the\nlast helpers they held.",
       "detailed": true
     },
     {
@@ -19094,128 +19094,6 @@
       "target": "gpui_kit::base::TransitionId"
     },
     {
-      "name": "neo_chrome",
-      "path": "neo_ui::neo_chrome",
-      "crate": "neo_ui",
-      "module": "neo_ui",
-      "kind": "module",
-      "source": "crates/ui/src/lib.rs",
-      "summary": "The two 0.1 hover helpers still kept under this path, until the apps that use them have moved to [`crate::HoverRow`]. The rest of the 0.1 chrome left in 0.3: see [`crate::chrome`].",
-      "signature": "pub mod neo_ui::neo_chrome",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::chrome`, whose items lost the `Neo` prefix"
-      },
-      "target": "neo_ui::neo_chrome"
-    },
-    {
-      "name": "hover_progress",
-      "path": "neo_ui::neo_chrome::hover_progress",
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_chrome",
-      "kind": "fn",
-      "source": "crates/ui/src/neo_chrome.rs",
-      "summary": "Samples a hover progress factor (`0.0..=1.0`) keyed to `id`.",
-      "signature": "pub fn hover_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32, Entity<bool>)",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover"
-      }
-    },
-    {
-      "name": "track_hover",
-      "path": "neo_ui::neo_chrome::track_hover",
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_chrome",
-      "kind": "fn",
-      "source": "crates/ui/src/neo_chrome.rs",
-      "summary": "Connects hover state updates on `element` to the entity returned by [`hover_progress`].",
-      "signature": "pub fn track_hover<E: StatefulInteractiveElement>(element: E, hovered: Entity<bool>) -> E",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too"
-      }
-    },
-    {
-      "name": "neo_settings",
-      "path": "neo_ui::neo_settings",
-      "crate": "neo_ui",
-      "module": "neo_ui",
-      "kind": "module",
-      "source": "crates/ui/src/lib.rs",
-      "summary": "The two 0.1 settings helpers still kept under this path (and under its `chrome` and `appearance` paths), until the apps that use them have moved to [`crate::HoverRow`] and [`crate::settings::Appearance`]'s own layout of their theme cards. The rest of the 0.1 settings left in 0.3: see [`crate::settings`].",
-      "signature": "pub mod neo_ui::neo_settings",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::settings`, whose items lost the `Neo` prefix"
-      },
-      "target": "neo_ui::neo_settings"
-    },
-    {
-      "name": "appearance",
-      "path": "neo_ui::neo_settings::appearance",
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_settings",
-      "kind": "module",
-      "source": "crates/ui/src/neo_settings.rs",
-      "summary": "The 0.1 path of the Appearance page's helper.",
-      "signature": "pub mod neo_ui::neo_settings::appearance",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::settings`, whose items lost the `Neo` prefix"
-      },
-      "target": "neo_ui::neo_settings::appearance"
-    },
-    {
-      "name": "chrome",
-      "path": "neo_ui::neo_settings::chrome",
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_settings",
-      "kind": "module",
-      "source": "crates/ui/src/neo_settings.rs",
-      "summary": "The 0.1 path of the settings sidebar's helper.",
-      "signature": "pub mod neo_ui::neo_settings::chrome",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::settings`, whose items lost the `Neo` prefix"
-      },
-      "target": "neo_ui::neo_settings::chrome"
-    },
-    {
-      "name": "neo_chrome_row_state",
-      "path": "neo_ui::neo_settings::neo_chrome_row_state",
-      "also": [
-        "neo_ui::neo_settings::chrome::neo_chrome_row_state"
-      ],
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_settings",
-      "kind": "fn",
-      "source": "crates/ui/src/neo_settings.rs",
-      "summary": "[`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in.",
-      "signature": "pub fn neo_chrome_row_state(id: impl Into<ElementId>, active: bool, window: &mut Window, cx: &mut App) -> (Stateful<Div>, bool, f32)",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`"
-      }
-    },
-    {
-      "name": "neo_theme_grid_columns",
-      "path": "neo_ui::neo_settings::neo_theme_grid_columns",
-      "also": [
-        "neo_ui::neo_settings::appearance::neo_theme_grid_columns"
-      ],
-      "crate": "neo_ui",
-      "module": "neo_ui::neo_settings",
-      "kind": "fn",
-      "source": "crates/ui/src/neo_settings.rs",
-      "summary": "Responsive theme card grid column count for a measured content width.",
-      "signature": "pub fn neo_theme_grid_columns(content_width: Pixels, rem: Pixels) -> u16",
-      "deprecated": {
-        "since": "0.2.0",
-        "note": "give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns"
-      }
-    },
-    {
       "name": "observe_scroll_wheel",
       "path": "neo_ui::observe_scroll_wheel",
       "also": [
@@ -26972,7 +26850,7 @@
       "topic": "common-mistakes",
       "title": "Common mistakes",
       "summary": "What goes wrong most often when code is written for neo-ui, and what to do instead.",
-      "body": "# Common mistakes\n\nWhat goes wrong most often when code is written for neo-ui, and what to do\ninstead.\n\n## Using the kit's control where neo-ui has its own\n\n`gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`\nand more; neo-ui has its own of each, in neo-ui's look and with its keyboard\nand screen-reader behavior. Use `neo_ui::Button`, not\n`gpui_kit::component::button::Button`. `list_components` shows what neo-ui\nhas; reach for the kit only for what it does not.\n\n## A trait not imported\n\nMany methods come from traits, and Rust finds them only when the trait is\nin scope: `.dropdown_menu(..)` needs `neo_ui::DropdownMenu`,\n`.context_menu(..)` `neo_ui::ContextMenuExt`, `cx.theme()` `ActiveTheme`,\n`.when(..)` `FluentBuilder`, `.text_caption()` `neo_look::TypeScale`. `use\nneo_ui::prelude::*;` brings them all; one alone is imported as\n`use neo_ui::DropdownMenu as _;`.\n\n## `Menu` and `MenuItem` from the wrong place\n\n`gpui_kit::*` brings GPUI's application menu types, also called `Menu` and\n`MenuItem`. neo-ui's are in `neo_ui::menu` (and at the root); import them by\nname so that they win over the glob.\n\n## Deprecated APIs\n\nItems marked deprecated still build, with a warning, until a later minor\nrelease takes them away: `neo_chrome::hover_progress`, `track_hover` and\n`neo_settings::neo_chrome_row_state` became `HoverRow::new(id, window, cx)`,\nand `neo_settings::neo_theme_grid_columns` became `Appearance`'s own\n`extra_theme_group`. The 0.1 names deprecated in 0.2 (the `neo_chrome` and\n`neo_settings` paths, the kit's `select(..)` and `slider(..)`) are gone in\n0.3. `get_migration` lists every deprecated item with what replaces it, and\nCHANGELOG's migration table shows the old and the new call side by side.\n\n## Ids that change or repeat\n\nAn id made from a row's place, or the same id on two siblings, mixes their\nstate up: a focus jumps, an animation plays on the wrong row, a test finds\nthe wrong control. Make ids from what the row is, and keep them the same\nfrom frame to frame.\n\n## State in an element builder\n\nAn element builder is built again on every frame, so a field set on it is\ngone by the next. State belongs in the view, or under the element's id with\n`window.use_keyed_state`. And after a view changes its state, `cx.notify()`\ndraws it again; without it nothing changes on screen.\n\n## Numbers and colors written out\n\n`.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`\nand `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,\ndurations `FAST`, `BASE`, `SLOW`, `SLOWER`.\n\n## Words written in the code\n\nUI text goes in the locale files, in English and Chinese; the i18n guide\nshows the macro that reads them.\n\n## A window that never opens\n\n`gpui_kit::open_window` returns a task: dropping it cancels the window, so\n`.detach()` it or await it. And `gpui_kit::init(cx)` comes before anything\nelse, `.with_assets(gpui_kit::assets::AllAssets)` before `run`, or the\ncontrols draw without their icons.\n\n## A shortcut that panics\n\n`KeyBinding::new(\"secondary-s\", ..)` panics: the kit cannot tell the\nplatform there. `neo_ui::primary_shortcut(\"cmd-s\", \"ctrl-s\", action,\ncontext, cx)` picks the modifier.\n"
+      "body": "# Common mistakes\n\nWhat goes wrong most often when code is written for neo-ui, and what to do\ninstead.\n\n## Using the kit's control where neo-ui has its own\n\n`gpui_kit::component` has a `Button`, `Switch`, `Select`, `Dialog`, `Tooltip`\nand more; neo-ui has its own of each, in neo-ui's look and with its keyboard\nand screen-reader behavior. Use `neo_ui::Button`, not\n`gpui_kit::component::button::Button`. `list_components` shows what neo-ui\nhas; reach for the kit only for what it does not.\n\n## A trait not imported\n\nMany methods come from traits, and Rust finds them only when the trait is\nin scope: `.dropdown_menu(..)` needs `neo_ui::DropdownMenu`,\n`.context_menu(..)` `neo_ui::ContextMenuExt`, `cx.theme()` `ActiveTheme`,\n`.when(..)` `FluentBuilder`, `.text_caption()` `neo_look::TypeScale`. `use\nneo_ui::prelude::*;` brings them all; one alone is imported as\n`use neo_ui::DropdownMenu as _;`.\n\n## `Menu` and `MenuItem` from the wrong place\n\n`gpui_kit::*` brings GPUI's application menu types, also called `Menu` and\n`MenuItem`. neo-ui's are in `neo_ui::menu` (and at the root); import them by\nname so that they win over the glob.\n\n## Deprecated APIs\n\nItems marked deprecated still build, with a warning, until a later minor\nrelease takes them away. 0.3 has none left: the 0.1 names deprecated in 0.2\n(the `neo_chrome` and `neo_settings` paths, the kit's `select(..)` and\n`slider(..)`) are gone, and so are the last four helpers those paths held:\n`neo_chrome::hover_progress`, `track_hover` and\n`neo_settings::neo_chrome_row_state` became `HoverRow::new(id, window, cx)`,\nand `neo_settings::neo_theme_grid_columns` became `Appearance`'s own\n`extra_theme_group`. `get_migration` gives CHANGELOG's migration table,\nwith the old and the new call side by side, and lists any deprecated item\nwith what replaces it.\n\n## Ids that change or repeat\n\nAn id made from a row's place, or the same id on two siblings, mixes their\nstate up: a focus jumps, an animation plays on the wrong row, a test finds\nthe wrong control. Make ids from what the row is, and keep them the same\nfrom frame to frame.\n\n## State in an element builder\n\nAn element builder is built again on every frame, so a field set on it is\ngone by the next. State belongs in the view, or under the element's id with\n`window.use_keyed_state`. And after a view changes its state, `cx.notify()`\ndraws it again; without it nothing changes on screen.\n\n## Numbers and colors written out\n\n`.h(px(36.))` or `rgb(0x3b82f6)` do not follow the look; `neo_look::CONTROL`\nand `cx.theme().primary` do. Corners are `radius_sm`… `radius_xl(cx)`,\ndurations `FAST`, `BASE`, `SLOW`, `SLOWER`.\n\n## Words written in the code\n\nUI text goes in the locale files, in English and Chinese; the i18n guide\nshows the macro that reads them.\n\n## A window that never opens\n\n`gpui_kit::open_window` returns a task: dropping it cancels the window, so\n`.detach()` it or await it. And `gpui_kit::init(cx)` comes before anything\nelse, `.with_assets(gpui_kit::assets::AllAssets)` before `run`, or the\ncontrols draw without their icons.\n\n## A shortcut that panics\n\n`KeyBinding::new(\"secondary-s\", ..)` panics: the kit cannot tell the\nplatform there. `neo_ui::primary_shortcut(\"cmd-s\", \"ctrl-s\", action,\ncontext, cx)` picks the modifier.\n"
     },
     {
       "topic": "data-grid",
@@ -26986,15 +26864,15 @@
     "intro": "What 0.2 code names (a deprecated item, or a helper that is deprecated with no replacement until now), and what takes its place. Code still on a 0.1 name follows \"Migrating to 0.2\", under 0.2.0, first.",
     "rows": [
       {
-        "from": "`let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated)",
+        "from": "`let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (removed)",
         "to": "`let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one)"
       },
       {
-        "from": "`let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated)",
+        "from": "`let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (removed)",
         "to": "`let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop"
       },
       {
-        "from": "`div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated)",
+        "from": "`div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (removed)",
         "to": "`Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width"
       },
       {

@@ -128,7 +128,7 @@ the traits their methods come from (`ActiveTheme` for `cx.theme()`,
 
 How neo-ui code is written: views that keep state, element builders made
 afresh every frame, ids, state kept under an id, callbacks, the look's
-tokens, menus and dialogs.
+tokens, menus and dialogs, and panes the user resizes.
 
 ### Views and element builders
 
@@ -517,6 +517,94 @@ impl Render for Conversation {
                     .copy_text(self.question.clone()),
             )
             .child(answer)
+    }
+}
+```
+
+### Panes the user resizes
+
+`neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or
+one over another (`SplitAxis::Vertical`), with a divider between each two
+that the pointer drags and the keyboard moves (Tab reaches it; the arrow keys,
+Home, End and Enter). Its sizes live in a `SplitState`, made once with
+`cx.new(..)` and kept, with a `SplitPane` for each pane: its starting
+`size`, its `min` and `max`, whether it is `collapsible` (dragged past half
+its least size it snaps shut; a double click on its divider or Enter opens
+it again) and whether it `grows` when the window is resized. Panes keep
+their size by default: mark the main pane to grow, and the side panes keep
+their widths; mark none, and the split keeps its proportions. Draw it with
+`Split::new(id, &state)` and one `.pane(..)` or `.named_pane(name, ..)` for
+each pane, in a parent that has a size.
+
+The state's sizes are the app's to keep: hear `SplitEvent::Resized` (sent
+once a drag is let go, a key moved the divider or a pane collapsed or
+opened), read `open_size(pane)` and `is_collapsed(pane)`, and give them back
+with `set_size`, `set_sizes` and `set_collapsed`, which tell nobody.
+`SplitEvent::Resizing` comes as the pointer moves.
+
+```rust
+use gpui_kit::*;
+use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};
+
+/// A presentation's window: the slides beside the slide, which takes what
+/// the window gains. How wide the slides are, and whether they are shut, is
+/// kept with the document.
+pub struct SlidesWindow {
+    panes: Entity<SplitState>,
+    saved_width: Option<Pixels>,
+    saved_shut: bool,
+    _resized: Subscription,
+}
+
+impl SlidesWindow {
+    pub fn new(saved_width: Option<Pixels>, saved_shut: bool, cx: &mut Context<Self>) -> Self {
+        let panes = cx.new(|_| {
+            SplitState::new(SplitAxis::Horizontal)
+                .pane(
+                    SplitPane::new()
+                        .size(saved_width.unwrap_or(px(200.)))
+                        .min(px(120.))
+                        .max(px(400.))
+                        .collapsed(saved_shut)
+                        .collapsible(true),
+                )
+                // The slide grows with the window; the slides keep their width.
+                .pane(SplitPane::new().min(px(320.)).grows())
+        });
+        // Once the user is done moving the divider, the document keeps it.
+        let resized = cx.subscribe(&panes, |this, panes, event: &SplitEvent, cx| {
+            if let SplitEvent::Resized { .. } = event {
+                let panes = panes.read(cx);
+                this.saved_width = panes.open_size(0);
+                this.saved_shut = panes.is_collapsed(0);
+                cx.notify();
+            }
+        });
+        Self {
+            panes,
+            saved_width,
+            saved_shut,
+            _resized: resized,
+        }
+    }
+
+    /// Another document opened: its layout, set as it was saved.
+    pub fn restore(&mut self, width: Pixels, shut: bool, cx: &mut Context<Self>) {
+        self.panes.update(cx, |panes, cx| {
+            panes.set_size(0, width, cx);
+            panes.set_collapsed(0, shut, cx);
+        });
+    }
+}
+
+impl Render for SlidesWindow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            // A name for each pane: the divider is called after the slides.
+            Split::new("slides-split", &self.panes)
+                .named_pane("Slides", div().size_full())
+                .named_pane("Slide", div().size_full()),
+        )
     }
 }
 ```
@@ -9994,6 +10082,256 @@ room it takes is set here.
 A screen reader hears where it stands, never what it sets: give each
 slider `.accessibility_label(...)`, usually the label beside it.
 
+### `neo_ui::split`
+
+module · `crates/ui/src/lib.rs`
+
+A view split into panes that the user resizes: side by side ([`SplitAxis::Horizontal`]) or one over another ([`SplitAxis::Vertical`]), with a divider between each two.
+
+Import: `use neo_ui::split::..;`.
+
+```rust
+pub mod neo_ui::split
+```
+
+#### Items
+
+- `neo_ui::split::PaneResize` (enum) — What a pane does when the split grows or shrinks, as when its window is resized.
+- `neo_ui::split::Split` (element) — A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](supe…
+- `neo_ui::split::SplitAxis` (enum) — Which way a split lays its panes out.
+- `neo_ui::split::SplitEvent` (enum) — What the user did to a split, for the app to keep.
+- `neo_ui::split::SplitPane` (struct) — One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane wi…
+- `neo_ui::split::SplitState` (entity) — What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes…
+
+#### Documentation
+
+A view split into panes that the user resizes: side by side
+([`SplitAxis::Horizontal`]) or one over another
+([`SplitAxis::Vertical`]), with a divider between each two.
+
+[`SplitState`] keeps the panes, each a [`SplitPane`]: how large it
+starts, how small and how large it may get, whether it can be collapsed,
+and what it does when the split itself grows or shrinks. [`Split`] draws
+them, given what each pane shows. The app keeps the state, reads its
+sizes to save them with a document and sets them to restore them, and
+hears a [`SplitEvent`] as the user moves a divider: `Resizing` while a
+drag is under way, `Resized` once it is done.
+
+- **The pointer.** A divider is a hairline with a band
+  (`neo_look::SPLIT_GRIP`) laid over it that the pointer takes it by,
+  under a resize cursor; the band shows a bar in the accent under the
+  pointer and while dragged, drawn over the panes, so nothing moves when
+  it shows. A drag moves the divider between the two panes beside it,
+  each kept between its least and most size. Pressing a divider leaves
+  the focus where it was.
+- **Collapsing.** A collapsible pane dragged past half its least size
+  snaps shut, its room going to the pane beside it, and a drag back out
+  past that opens it at its least size (as Visual Studio Code's panels
+  do). A double click on its divider, or Enter there, shuts it, or opens
+  it again at the size it had (as a macOS split view's double click
+  does); it glides there, unless the look asks for less motion. A
+  collapsed pane keeps its divider, and its content is not drawn, so Tab
+  does not reach into it.
+- **The keyboard.** Each divider is a stop for Tab, between the panes it
+  divides. The arrow keys along the split move it by
+  `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End
+  take its pane to its least and its most size; Enter collapses or opens
+  the pane it can. Its pane is the one it collapses, else the one beside
+  it that keeps its size, else the one before it.
+- **A screen reader** meets each divider as a splitter across the split
+  (vertical between panes side by side), whose value is the size of its
+  pane as a percentage of the split ("Collapsed" while shut), and which
+  Increment, Decrement and a value set move. It is called after its pane
+  when the pane has a name ([`Split::named_pane`]): "Resize Slides".
+- **The window resized.** A pane keeps its size ([`PaneResize::Keep`],
+  the default) while a pane that grows ([`SplitPane::grows`]) can take
+  the change: mark the main pane to grow, and the side panes keep their
+  widths. With no pane marked, every pane takes its part, in proportion
+  to its size, so the split keeps its proportions. Panes past their least
+  or most size pass the rest of the change on to the others.
+
+```ignore
+use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};
+
+// Made once, in the view's constructor.
+let panes = cx.new(|_| {
+    SplitState::new(SplitAxis::Horizontal)
+        .pane(SplitPane::new().size(px(220.)).min(px(140.)).max(px(420.)).collapsible(true))
+        .pane(SplitPane::new().min(px(320.)).grows())
+});
+cx.subscribe(&panes, |this, panes, event, cx| {
+    if let SplitEvent::Resized { .. } = event {
+        this.document.slide_pane = panes.read(cx).open_size(0);
+    }
+})
+.detach();
+
+// In render.
+Split::new("slides-split", &self.panes)
+    .named_pane("Slides", self.thumbnails.clone())
+    .named_pane("Slide", self.canvas.clone())
+```
+
+### `neo_ui::split::PaneResize`
+
+enum · `crates/ui/src/split/state.rs`
+
+What a pane does when the split grows or shrinks, as when its window is resized.
+
+Import: `use neo_ui::split::PaneResize;`.
+
+```rust
+pub enum PaneResize
+```
+
+#### Variants
+
+- `Keep` — It keeps its size while a pane that grows can take the change: a side pane.
+- `Grow` — It takes its part of the change, in proportion to its size: the main pane.
+
+### `neo_ui::split::Split`
+
+element builder · `crates/ui/src/split/element.rs`
+
+A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](super). The panes' sizes are kept by a [`SplitState`].
+
+Import: `use neo_ui::split::Split;`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct Split
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, state: &Entity<SplitState>) -> Self` — A split whose sizes `state` keeps. Add its panes in their order with [`pane`](Self::pane) or [`named_pane`](Self::named_pane), as many as the state has.
+
+#### Builder methods
+
+- `pane(mut self, child: impl IntoElement) -> Self` — The next pane, with what it shows.
+- `named_pane(mut self, name: impl Into<SharedString>, child: impl IntoElement) -> Self` — The next pane, called `name` for a screen reader: the pane is a region of that name, and the divider that resizes it is called after it ("Resize Slides").
+
+#### Methods
+
+- `divider_id(id: impl Into<ElementId>, divider: usize) -> ElementId` — The id of the divider `divider` (0 between the first two panes) of the split `id`, as a test finds it.
+
+#### Implements
+
+`RenderOnce`, `Styled`
+
+#### Examples
+
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
+### `neo_ui::split::SplitAxis`
+
+enum · `crates/ui/src/split/state.rs`
+
+Which way a split lays its panes out.
+
+Import: `use neo_ui::split::SplitAxis;`.
+
+```rust
+pub enum SplitAxis
+```
+
+#### Variants
+
+- `Horizontal` — Side by side, with upright dividers: a sidebar beside a page.
+- `Vertical` — One over another, with dividers lying across: an editor over its notes.
+
+### `neo_ui::split::SplitEvent`
+
+enum · `crates/ui/src/split/state.rs`
+
+What the user did to a split, for the app to keep.
+
+Import: `use neo_ui::split::SplitEvent;`.
+
+```rust
+pub enum SplitEvent
+```
+
+#### Variants
+
+- `Resizing{ divider: usize }` — The divider `divider` (0 between the first two panes) is being dragged, and the panes have the sizes [`SplitState::sizes`] reads: sent as the pointer moves.
+- `Resized{ divider: usize }` — The user is done moving the divider `divider`: a drag was let go, a key moved it, or a pane beside it was collapsed or opened. The sizes to keep are those [`SplitState::sizes`] reads.
+- `Collapsed{ pane: usize, collapsed: bool }` — The user collapsed the pane `pane`, or opened it again.
+
+### `neo_ui::split::SplitPane`
+
+struct · `crates/ui/src/split/state.rs`
+
+One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane with no starting size shares the room the others leave.
+
+Import: `use neo_ui::split::SplitPane;`.
+
+```rust
+pub struct SplitPane
+```
+
+#### Constructors
+
+- `new() -> Self` — A pane that shares the room the others leave, at least `neo_look::SPLIT_PANE_MIN`, keeping its size when the split is resized.
+
+#### Builder methods
+
+- `size(mut self, size: Pixels) -> Self` — How large it starts, along the split.
+- `min(mut self, min: Pixels) -> Self` — How small the user can make it: `neo_look::SPLIT_PANE_MIN` until told otherwise.
+- `max(mut self, max: Pixels) -> Self` — How large the user can make it: as large as the split allows until told otherwise.
+- `collapsible(mut self, collapsible: bool) -> Self` — Whether it can be collapsed: dragged past half its least size, it snaps shut, and a double click on its divider or Enter there shuts it or opens it again.
+- `collapsed(mut self, collapsed: bool) -> Self` — Whether it starts collapsed; a collapsed pane is collapsible.
+- `resize(mut self, resize: PaneResize) -> Self` — What it does when the split grows or shrinks: [`PaneResize::Keep`] until told otherwise.
+- `grows(self) -> Self` — It takes its part when the split grows or shrinks ([`PaneResize::Grow`]): the main pane.
+
+### `neo_ui::split::SplitState`
+
+entity · `crates/ui/src/split/state.rs`
+
+What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes to save them and sets them to restore them, and hears [`SplitEvent`] as the user moves a divider.
+
+Import: `use neo_ui::split::SplitState;`.
+
+An entity: make it once with `cx.new(|cx| ..)`, keep the `Entity<_>` in your view, draw it with `.child(entity.clone())`, and hear it with `cx.subscribe` or `cx.observe`.
+
+```rust
+pub struct SplitState
+```
+
+#### Constructors
+
+- `new(axis: SplitAxis) -> Self` — A split laid out along `axis`, with no panes yet: add them with [`pane`](Self::pane).
+
+#### Builder methods
+
+- `pane(mut self, pane: SplitPane) -> Self` — Adds a pane after the others.
+
+#### Methods
+
+- `axis(&self) -> SplitAxis` — Which way the panes are laid out.
+- `pane_count(&self) -> usize` — How many panes there are.
+- `sizes(&self) -> Vec<Pixels>` — Each pane's size along the split, as drawn: 0 for a collapsed one.
+- `size(&self, pane: usize) -> Option<Pixels>` — The size of the pane `pane` as drawn: 0 while it is collapsed.
+- `open_size(&self, pane: usize) -> Option<Pixels>` — The size of the pane `pane` while open: the size it has, or, while it is collapsed, the size it opens to.
+- `is_collapsed(&self, pane: usize) -> bool` — Whether the pane `pane` is collapsed.
+- `is_resizing(&self) -> bool` — Whether the user is dragging a divider.
+- `set_sizes(&mut self, sizes: impl IntoIterator<Item = Pixels>, cx: &mut Context<Self>)` — Gives the panes these sizes, in their order, as saved with a document: each kept between its least and most size, and the room left over, or wanting, taken up by the panes that grow (by every pane, if none is marked to). A collapsed pane keeps its size for when it opens. Nobody is told.
+- `set_size(&mut self, pane: usize, size: Pixels, cx: &mut Context<Self>)` — Gives the pane `pane` the size `size`: the other panes make room, those that grow first, then the rest. A collapsed pane keeps it for when it opens. Nobody is told.
+- `set_collapsed(&mut self, pane: usize, collapsed: bool, cx: &mut Context<Self>)` — Collapses the pane `pane`, or opens it again at its open size: the pane beside it (one that grows, if either does) gives or takes the room. Nobody is told.
+
+#### Events
+
+Emits `SplitEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
+
+#### Implements
+
+`EventEmitter<SplitEvent>`
+
+#### Examples
+
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
 ### `neo_ui::theme_shades`
 
 function · `crates/ui/src/colour/menu.rs`
@@ -10344,6 +10682,7 @@ Value: `Rems(0.8125)`
 
 #### Examples
 
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `tokens_type`: Type sizes — In rem, so they grow with the interface size.
 - `tooltip_rich`: Richer — A few lines drawn of its own; give it the words a screen reader should read.
 
@@ -11112,6 +11451,76 @@ Value: `Duration::from_millis(400)`
 #### Examples
 
 - `tokens_motion`: Durations — Hover and press take FAST; things that open and move take BASE or SLOW.
+
+### `neo_look::SPLIT_BAR`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_BAR;`.
+
+```rust
+pub const SPLIT_BAR: Rems
+```
+
+Value: `Rems(0.1875)`
+
+### `neo_look::SPLIT_GRIP`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_GRIP;`.
+
+```rust
+pub const SPLIT_GRIP: Rems
+```
+
+Value: `Rems(0.5)`
+
+### `neo_look::SPLIT_PANE_MIN`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_PANE_MIN;`.
+
+```rust
+pub const SPLIT_PANE_MIN: Rems
+```
+
+Value: `Rems(3.)`
+
+### `neo_look::SPLIT_STEP`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_STEP;`.
+
+```rust
+pub const SPLIT_STEP: Rems
+```
+
+Value: `Rems(0.625)`
+
+### `neo_look::SPLIT_STEP_LARGE`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_STEP_LARGE;`.
+
+```rust
+pub const SPLIT_STEP_LARGE: Rems
+```
+
+Value: `Rems(3.125)`
 
 ### `neo_look::SWATCH`
 
@@ -12257,6 +12666,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 - `sidebar_fold`: Sidebar fold — SidebarFold eases the width and fades the labels; reversed mid-way, it turns back from where it is.
 - `skeleton_card`: Shapes of a card — Size and round each shape like what it stands for. The group says "Loading" once for all of them.
 - `skeleton_rows`: Rows — Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
 - `tokens_radii`: Corners — Four steps, all following the roundness chosen in the look.
 
@@ -13168,6 +13578,11 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `THUMB_NUMBER` | `Rems` | `Rems(1.75)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
+| `SPLIT_GRIP` | `Rems` | `Rems(0.5)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_BAR` | `Rems` | `Rems(0.1875)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP` | `Rems` | `Rems(0.625)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP_LARGE` | `Rems` | `Rems(3.125)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_PANE_MIN` | `Rems` | `Rems(3.)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `GRID_BUTTON` | `Rems` | `Rems(0.9375)` | How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom. |
@@ -13295,7 +13710,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (61), `muted_foreground` (48), `primary` (41), `border` (26), `background` (24), `danger` (23), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `sidebar` (6), `transparent` (6), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (61), `muted_foreground` (48), `primary` (44), `border` (29), `background` (25), `danger` (23), `input` (16), `muted` (16), `ring` (9), `primary_foreground` (7), `sidebar` (6), `transparent` (6), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
 
 ## Migrating
 
@@ -14461,9 +14876,11 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
+use neo_look::{CAPTION, radius_lg};
 use neo_ui::settings::SettingRow;
+use neo_ui::split::Split;
 use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
@@ -14595,6 +15012,71 @@ v_flex()
             )
             .stacked(),
     )
+```
+
+#### `split_workspace`: A presentation's window (page `split`)
+
+The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
+State: `workspace: Entity<SplitState>`, `editor_notes: Entity<SplitState>`.
+
+```rust
+{
+    let muted = cx.theme().muted_foreground;
+    let pane = |title: &'static str, note: &'static str| {
+        v_flex()
+            .size_full()
+            .p_3()
+            .gap_1()
+            .child(div().font_weight(FontWeight::MEDIUM).child(title))
+            .child(div().text_size(CAPTION).text_color(muted).child(note))
+    };
+    let (outline, notes) = (
+        self.workspace.read(cx).open_size(0).unwrap_or_default(),
+        self.editor_notes.read(cx).open_size(1).unwrap_or_default(),
+    );
+    v_flex()
+        .w_full()
+        .gap_2()
+        .child(
+            div()
+                .w_full()
+                .h(rems(24.))
+                .rounded(radius_lg(cx))
+                .border_1()
+                .border_color(cx.theme().border)
+                .overflow_hidden()
+                .child(
+                    Split::new("workspace", &self.workspace)
+                        .named_pane(
+                            "大纲",
+                            pane("大纲", "拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。"),
+                        )
+                        .named_pane(
+                            "编辑区",
+                            Split::new("editor-notes", &self.editor_notes)
+                                .named_pane(
+                                    "幻灯片",
+                                    pane("幻灯片", "窗口变宽时变宽的是这里，两边的窗格宽度不变。"),
+                                )
+                                .named_pane(
+                                    "备注",
+                                    pane("备注", "上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。"),
+                                ),
+                        )
+                        .named_pane(
+                            "属性",
+                            pane("属性", "Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。"),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(CAPTION)
+                .text_color(muted)
+                .child(format!("大纲宽 {outline}，备注高 {notes}")),
+        )
+}
 ```
 
 #### `surfaces`: Surfaces (page `containers`)

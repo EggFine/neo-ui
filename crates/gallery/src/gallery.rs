@@ -19,6 +19,7 @@ use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::chrome::{Titlebar, TitlebarHistory};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::settings::nav_row;
+use neo_ui::split::{SplitAxis, SplitEvent, SplitPane, SplitState};
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
     RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
@@ -137,6 +138,8 @@ pub struct Gallery {
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
     pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
     pub(crate) ledger_bar_expanded: bool,
+    pub(crate) workspace: Entity<SplitState>,
+    pub(crate) editor_notes: Entity<SplitState>,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -221,6 +224,39 @@ impl Gallery {
                 cx.notify();
             }),
         );
+        // A presentation's window: the outline, the slide over its notes,
+        // and the properties.
+        let workspace = cx.new(|_| {
+            SplitState::new(SplitAxis::Horizontal)
+                .pane(
+                    SplitPane::new()
+                        .size(px(200.))
+                        .min(px(140.))
+                        .max(px(320.))
+                        .collapsible(true),
+                )
+                .pane(SplitPane::new().min(px(240.)).grows())
+                .pane(
+                    SplitPane::new()
+                        .size(px(220.))
+                        .min(px(160.))
+                        .max(px(360.))
+                        .collapsible(true),
+                )
+        });
+        let editor_notes = cx.new(|_| {
+            SplitState::new(SplitAxis::Vertical)
+                .pane(SplitPane::new().min(px(120.)).grows())
+                .pane(
+                    SplitPane::new()
+                        .size(px(110.))
+                        .min(px(64.))
+                        .collapsible(true),
+                )
+        });
+        for split in [&workspace, &editor_notes] {
+            subscriptions.push(cx.subscribe(split, |_, _, _: &SplitEvent, cx| cx.notify()));
+        }
 
         Self {
             page,
@@ -363,6 +399,8 @@ impl Gallery {
             strip,
             ledger,
             ledger_bar_expanded: false,
+            workspace,
+            editor_notes,
 
             undone: 0,
             album: "春游".into(),

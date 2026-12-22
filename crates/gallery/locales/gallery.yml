@@ -261,6 +261,13 @@ page:
     summary:
       en: A section that folds away, and the surfaces that set content apart.
       zh-CN: 可以收起的区块，以及把内容区分开的几种表面。
+  split:
+    title:
+      en: Split view
+      zh-CN: 拆分视图
+    summary:
+      en: "Panes side by side or one over another, with dividers the user drags to resize them: least and most sizes, panes that collapse, the keyboard and a screen reader's splitter."
+      zh-CN: 左右或上下排开的几个窗格，中间的分隔条可以拖动来调整大小：有最小和最大尺寸，可以收起的窗格，也能用键盘操作，读屏软件听到的是分隔条。
   headers:
     title:
       en: Headers and banners
@@ -880,6 +887,13 @@ sample:
     note:
       en: Inset sinks into the page; floating rises over it.
       zh-CN: inset 嵌进页面，floating 浮在页面上方。
+  split_workspace:
+    title:
+      en: A presentation's window
+      zh-CN: 演示文稿的窗口
+    note:
+      en: "The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone."
+      zh-CN: 大纲、幻灯片和它下面的备注、属性。拖动分隔条；大纲、备注和属性拖得比最窄还窄一半就会收起，双击分隔条再打开。按 Tab 可以到每个分隔条上：方向键移动它（加 Shift 移得更多），Home 和 End 让它旁边的窗格最窄或最宽，Enter 收起或打开。窗口变宽时只有幻灯片变宽。
   entity_header:
     title:
       en: Entity header

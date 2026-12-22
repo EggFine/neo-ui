@@ -14,7 +14,7 @@
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
 //! [`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],
-//! [`focus`], [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the
+//! [`focus`], [`select`](mod@select), [`slider`](mod@slider), [`split`], [`chrome`] (the
 //! window chrome, with the options a window drawing its own title bar opens
 //! with) and [`settings`] (the settings pages and their parts).
 //! Everything that was at the root before these modules came stays there
@@ -65,6 +65,7 @@ pub mod select;
 mod sheet_tabs;
 mod sidebar_fold;
 pub mod slider;
+pub mod split;
 mod states;
 mod surface;
 mod switch;

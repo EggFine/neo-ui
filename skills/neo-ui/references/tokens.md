@@ -31,6 +31,11 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `THUMB_NUMBER` | `Rems` | `Rems(1.75)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
+| `SPLIT_GRIP` | `Rems` | `Rems(0.5)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_BAR` | `Rems` | `Rems(0.1875)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP` | `Rems` | `Rems(0.625)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP_LARGE` | `Rems` | `Rems(3.125)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_PANE_MIN` | `Rems` | `Rems(3.)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `GRID_BUTTON` | `Rems` | `Rems(0.9375)` | How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom. |
@@ -158,4 +163,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (61), `muted_foreground` (48), `primary` (41), `border` (26), `background` (24), `danger` (23), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `sidebar` (6), `transparent` (6), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (61), `muted_foreground` (48), `primary` (44), `border` (29), `background` (25), `danger` (23), `input` (16), `muted` (16), `ring` (9), `primary_foreground` (7), `sidebar` (6), `transparent` (6), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)

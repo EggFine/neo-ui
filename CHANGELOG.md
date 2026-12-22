@@ -12,6 +12,40 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- A split view (`neo_ui::split`): `Split::new(id, &state)` lays panes side
+  by side or one over another (`SplitAxis`), each given with `.pane(..)` or
+  `.named_pane(name, ..)`, with a divider between each two. A
+  `SplitState`, made with `cx.new(..)` and kept by the view, holds a
+  `SplitPane` for each pane: its starting `size`, its `min` and `max`
+  (`neo_look::SPLIT_PANE_MIN` until told otherwise), whether it is
+  `collapsible` or starts `collapsed`, and what it does when the split is
+  resized (`PaneResize::Keep`, the default, or `Grow`, `.grows()`): with
+  the main pane marked to grow, side panes keep their widths as the window
+  is resized; with none marked, the split keeps its proportions. A divider
+  is a hairline with a wider band over it (`SPLIT_GRIP`) under a resize
+  cursor, showing an accent bar under the pointer and while dragged, laid
+  over the panes so nothing moves. A drag keeps both panes between their
+  least and most sizes; a collapsible pane dragged past half its least size
+  snaps shut, and back out past that opens at its least size; a double
+  click on its divider shuts it or opens it at the size it had, gliding
+  there unless the look asks for less motion. Pressing a divider leaves the
+  focus where it was. Each divider is a stop for Tab between its panes: the
+  arrow keys along the split move it by `SPLIT_STEP` (Shift by
+  `SPLIT_STEP_LARGE`), Home and End take its pane to its least and most
+  size, Enter collapses or opens it, and the keyboard's focus rings it. A
+  screen reader hears a splitter across the split, called after its pane
+  ("Resize Slides"), whose value is that pane's share of the split
+  ("Collapsed" while shut), and moves it with Increment, Decrement and a
+  value; a named pane is a region of its name. The app reads `sizes()`,
+  `open_size(pane)` and `is_collapsed(pane)` to save them, sets them back
+  with `set_sizes`, `set_size` and `set_collapsed`, and hears
+  `SplitEvent::Resizing` while a drag is under way, `Resized` once the user
+  is done (a drag let go, a key, a double click) and `Collapsed`. The
+  gallery has a Split view page (a presentation's window: an outline, the
+  slide over its notes, the properties), and the patterns guide a section.
+- `neo_look::SPLIT_GRIP`, `SPLIT_BAR`, `SPLIT_STEP`, `SPLIT_STEP_LARGE` and
+  `SPLIT_PANE_MIN`: a split view's divider band and bar, how far a key
+  moves it, and how narrow a pane gets unless told otherwise.
 - `DataGrid` shows where rows or columns are hidden, as Excel does: a
   double line in the headers between the shown neighbours, one for each
   run of hidden lines. Just past that line (right of it for columns, below

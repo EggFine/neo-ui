@@ -62,6 +62,7 @@ pub fn render(
         Page::Saving => gallery.saving_samples(cx),
         Page::Form => gallery.form_samples(cx),
         Page::Containers => gallery.container_samples(cx),
+        Page::Split => gallery.split_samples(cx),
         Page::Headers => gallery.header_samples(cx),
         Page::Ribbon => gallery.ribbon_samples(cx),
         Page::SheetTabs => gallery.sheet_tab_samples(cx),

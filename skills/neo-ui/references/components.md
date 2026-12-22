@@ -23,8 +23,10 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::ClearFiltersButton` (element) — Standard outline small button for clearing filters or search text (`ClearFiltersButton` in `states.tsx`).
 - `neo_ui::CollapsibleSection` (element)
 - `neo_ui::ColourMenu` (element) — The panel of an Office colour button: parts given by its owner, in this order, each left out until given.
+- `neo_ui::ColourPick` (struct) — What a [`ColourMenu`] tells its owner of a pick.
 - `neo_ui::ColourPicked` (struct) — The colour was changed, to this.
 - `neo_ui::ColourPicker` (entity)
+- `neo_ui::ColourSource` (enum) — Where in a [`ColourMenu`] a colour was picked, or which of its swatches and rows is the colour there is ([`ColourMenu::selected_from`]).
 - `neo_ui::ColourSwatches` (element) — A grid of colours, `columns` to a row, one of which may be chosen.
 - `neo_ui::ComboBox` (element) — A field that takes a value of its own or one of its suggestions.
 - `neo_ui::ComboFilter` (enum) — Which suggestions the list shows as the user types.

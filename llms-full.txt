@@ -2519,12 +2519,13 @@ pub struct ColourMenu
 
 #### Builder methods
 
-- `automatic(mut self, label: impl Into<SharedString>) -> Self` — A row at the top for the colour that follows the text and the theme ("Automatic"), picked as `None`.
-- `none(mut self, label: impl Into<SharedString>) -> Self` — A row after the swatches for no colour at all ("No Fill"), picked as `None`.
+- `automatic(mut self, label: impl Into<SharedString>) -> Self` — A row at the top for the colour that follows the text and the theme ("Automatic"), picked as `None` from [`ColourSource::Automatic`].
+- `none(mut self, label: impl Into<SharedString>) -> Self` — A row after the swatches for no colour at all ("No Fill"), picked as `None` from [`ColourSource::NoColour`].
 - `theme(mut self, rows: Vec<Vec<Hex>>) -> Self` — The theme's colours, in rows: its own colours first, then their shades, as [`theme_shades`] makes them.
 - `standard(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The standard colours, such as `neo_look::standard_colours()`.
 - `recent(mut self, colours: impl IntoIterator<Item = Hex>) -> Self` — The colours used lately, the latest first: the first ten are shown (see [`ColourMenu::remember`]).
-- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown; `None` marks "Automatic", or else "No color".
+- `selected(mut self, selected: Option<Hex>) -> Self` — The colour there is, ringed wherever it is shown, unless [`ColourMenu::selected_from`] says which one it is; `None` marks "Automatic", or else "No color". "More colors…" opens on it.
+- `selected_from(mut self, from: Option<ColourSource>) -> Self` — Which swatch or row is the colour there is: only that one is ringed or checked, where a colour shown in more than one place (a standard colour that is also the theme's, or one used lately) would ring them all. A colour of the app's own that is none of the swatches is [`ColourSource::More`], which marks none. `None`, as until it is given, goes by [`ColourMenu::selected`]'s colour. "More colors…" opens on the colour given to `selected`, or else on this one's.
 - `alpha(mut self, alpha: bool) -> Self` — Whether the colour has an opacity: the picker behind "More colors…" then shows a strip for it, and a pick tells it.
 - `more(mut self, label: impl Into<SharedString>) -> Self` — A row at the foot ("More colors…") that opens a picker for any colour, with OK and Cancel.
 - `accessibility_label(mut self, said: impl Into<SharedString>) -> Self` — What a screen reader calls the menu: "Colors" until told otherwise.
@@ -2532,7 +2533,7 @@ pub struct ColourMenu
 #### Callbacks
 
 - `named(mut self, named: impl Fn(Hex) -> SharedString + 'static) -> Self` — What each swatch is called, in its tooltip and to a screen reader: its standard name, or else its hex code, until told otherwise.
-- `on_pick(mut self, handler: impl Fn(Option<Hex>, Option<f32>, &mut Window, &mut App) + 'static) -> Self` — Called with the colour picked (`None` for "Automatic" and "No Colour") and, when the menu [shows it](ColourMenu::alpha), how opaque.
+- `on_pick(mut self, handler: impl Fn(&ColourPick, &mut Window, &mut App) + 'static) -> Self` — Called with each pick, by a click, Enter or Space, or OK in the picker behind "More colors…": the colour (`None` for "Automatic" and "No color"), how opaque when the menu [shows it](ColourMenu::alpha), and where it was picked.
 
 #### Methods
 
@@ -2544,16 +2545,43 @@ pub struct ColourMenu
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
 #### Documentation
 
 The panel of an Office colour button: parts given by its owner, in this
 order, each left out until given.
 
-[`ColourMenu::on_pick`] is told the colour picked, or `None` for
-"Automatic" and for "No color", and how opaque it is when the menu
-[shows that](ColourMenu::alpha) (a swatch is wholly so).
+[`ColourMenu::on_pick`] is told a [`ColourPick`]: the colour picked, or
+`None` for "Automatic" and for "No color", how opaque it is when the
+menu [shows that](ColourMenu::alpha) (a swatch is wholly so), and where
+it was picked.
+
+### `neo_ui::ColourPick`
+
+struct · `crates/ui/src/colour/menu.rs`
+
+What a [`ColourMenu`] tells its owner of a pick.
+
+Import: `use neo_ui::ColourPick;`.
+
+```rust
+pub struct ColourPick
+```
+
+#### Fields
+
+- `colour: Option<Hex>` — The colour picked: `None` from "Automatic" and from "No color".
+- `alpha: Option<f32>` — How opaque it is, when the menu [shows that](ColourMenu::alpha): a swatch is wholly so, and a row has none.
+- `from: ColourSource` — Where it was picked.
+
+#### Constructors
+
+- `new(colour: Option<Hex>, from: ColourSource) -> Self` — `colour`, picked from `from`, with no opacity: a pick as the menu tells it, for an app's own tests or its own way to the same thing.
+
+#### Builder methods
+
+- `with_alpha(mut self, alpha: f32) -> Self` — The pick with how opaque it is, from 0 to 1.
 
 ### `neo_ui::ColourPicked`
 
@@ -2606,6 +2634,31 @@ Emits `AlphaPicked`, `ColourPicked` (`cx.subscribe(&entity, |this, _, event: &E,
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
 - `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
+
+### `neo_ui::ColourSource`
+
+enum · `crates/ui/src/colour/menu.rs`
+
+Where in a [`ColourMenu`] a colour was picked, or which of its swatches and rows is the colour there is ([`ColourMenu::selected_from`]).
+
+Import: `use neo_ui::ColourSource;`.
+
+```rust
+pub enum ColourSource
+```
+
+#### Variants
+
+- `Automatic` — The row for the colour that follows the text and the theme ("Automatic").
+- `NoColour` — The row for no colour at all ("No color", "No Fill").
+- `Theme{ column: usize, row: usize }` — One of the theme's swatches: `rows[row][column]` of the rows given to [`ColourMenu::theme`], so row 0 is the theme's own colours and rows 1 on their shades, as [`theme_shades`] makes them.
+- `Standard(usize)` — The standard colour at that place, from 0, of those given to [`ColourMenu::standard`].
+- `Recent(usize)` — The colour used lately at that place, from 0 for the latest, of those given to [`ColourMenu::recent`].
+- `More` — Any colour, from the picker behind "More colors…", on OK.
+
+#### Examples
+
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
 ### `neo_ui::ColourSwatches`
 
@@ -3942,7 +3995,7 @@ pub struct Popover
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 - `popover_basic`: Popover — Settings that apply at once, under a title that also names the panel for a screen reader.
 - `popover_controlled`: Kept open by its owner — The view keeps whether it is open, so its own buttons can close it.
 
@@ -10382,7 +10435,7 @@ pub fn theme_shades(base: &[Hex]) -> Vec<Vec<Hex>>
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
 ### `neo_ui::tooltip`
 
@@ -11082,7 +11135,7 @@ pub struct Hex
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 - `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 - `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
@@ -12714,7 +12767,7 @@ pub fn picked(colour: Hex) -> Hsla
 #### Examples
 
 - `colour_alpha`: With opacity — with_alpha adds a strip over a chequered ground and a field in per cent; the hex field takes eight digits (RRGGBBAA). The plane and the strips move with the arrow keys too.
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 - `colour_picker`: Color picker — The picker is a view of its own; it emits ColourPicked when the color changes.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
@@ -12986,7 +13039,7 @@ pub fn standard_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 - `colour_swatches`: Swatches — A grid of ready colors, one stop for Tab; the arrow keys move in two directions and Enter picks.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
@@ -13016,7 +13069,7 @@ pub fn theme_colours() -> [Hex; 10]
 
 #### Examples
 
-- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+- `colour_menu`: Color menu — What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
 ### `neo_look::theme_presets`
 
@@ -13884,6 +13937,7 @@ What 0.2 code names (a deprecated item, or a helper that is deprecated with no r
 | `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
 | `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
 | `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `ColourMenu::new(id).selected(colour).on_pick(\|colour, alpha, window, cx\| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed) | `.on_pick(\|pick: &ColourPick, window, cx\| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
 | `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
@@ -14792,7 +14846,7 @@ use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};
-use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
+use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};
 ```
 
 #### `button_caret_copy`: Opens a menu, copies (page `button`)
@@ -14988,9 +15042,9 @@ h_flex()
 
 #### `colour_menu`: Color menu (page `colour`)
 
-What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
-State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
+State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`, `fill_from: Option<ColourSource>`.
 
 ```rust
 h_flex()
@@ -15020,12 +15074,22 @@ h_flex()
                     .none("无填充")
                     .more("更多颜色…")
                     .selected(self.fill)
+                    .selected_from(self.fill_from)
                     .on_pick({
                         let view = cx.weak_entity();
-                        move |colour, _, _, cx| {
+                        move |pick, _, cx| {
                             view.update(cx, |this, cx| {
-                                this.fill = colour;
-                                if let Some(colour) = colour {
+                                this.fill = pick.colour;
+                                // Where it was picked, so that only that
+                                // swatch is marked: a recent one or one from
+                                // the picker is the latest used now.
+                                this.fill_from = Some(match pick.from {
+                                    ColourSource::Recent(_) | ColourSource::More => {
+                                        ColourSource::Recent(0)
+                                    }
+                                    from => from,
+                                });
+                                if let Some(colour) = pick.colour {
                                     ColourMenu::remember(&mut this.fill_recent, colour);
                                 }
                                 this.fill_open = false;

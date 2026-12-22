@@ -823,7 +823,7 @@ use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};
-use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
+use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};
 ```
 
 ### `button_caret_copy`: Opens a menu, copies (page `button`)
@@ -1019,9 +1019,9 @@ h_flex()
 
 ### `colour_menu`: Color menu (page `colour`)
 
-What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
+What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
 
-State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`.
+State: `fill_open: bool`, `fill_recent: Vec<Hex>`, `fill: Option<Hex>`, `fill_from: Option<ColourSource>`.
 
 ```rust
 h_flex()
@@ -1051,12 +1051,22 @@ h_flex()
                     .none("无填充")
                     .more("更多颜色…")
                     .selected(self.fill)
+                    .selected_from(self.fill_from)
                     .on_pick({
                         let view = cx.weak_entity();
-                        move |colour, _, _, cx| {
+                        move |pick, _, cx| {
                             view.update(cx, |this, cx| {
-                                this.fill = colour;
-                                if let Some(colour) = colour {
+                                this.fill = pick.colour;
+                                // Where it was picked, so that only that
+                                // swatch is marked: a recent one or one from
+                                // the picker is the latest used now.
+                                this.fill_from = Some(match pick.from {
+                                    ColourSource::Recent(_) | ColourSource::More => {
+                                        ColourSource::Recent(0)
+                                    }
+                                    from => from,
+                                });
+                                if let Some(colour) = pick.colour {
                                     ColourMenu::remember(&mut this.fill_recent, colour);
                                 }
                                 this.fill_open = false;

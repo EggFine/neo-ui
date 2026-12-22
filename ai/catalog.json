@@ -9712,7 +9712,7 @@
       "kind": "element",
       "source": "crates/ui/src/colour/menu.rs",
       "summary": "The panel of an Office colour button: parts given by its owner, in this order, each left out until given.",
-      "docs": "The panel of an Office colour button: parts given by its owner, in this\norder, each left out until given.\n\n[`ColourMenu::on_pick`] is told the colour picked, or `None` for\n\"Automatic\" and for \"No color\", and how opaque it is when the menu\n[shows that](ColourMenu::alpha) (a swatch is wholly so).",
+      "docs": "The panel of an Office colour button: parts given by its owner, in this\norder, each left out until given.\n\n[`ColourMenu::on_pick`] is told a [`ColourPick`]: the colour picked, or\n`None` for \"Automatic\" and for \"No color\", how opaque it is when the\nmenu [shows that](ColourMenu::alpha) (a swatch is wholly so), and where\nit was picked.",
       "signature": "pub struct ColourMenu",
       "constructors": [
         {
@@ -9725,14 +9725,14 @@
         {
           "name": "automatic",
           "signature": "pub fn automatic(mut self, label: impl Into<SharedString>) -> Self",
-          "summary": "A row at the top for the colour that follows the text and the theme (\"Automatic\"), picked as `None`.",
+          "summary": "A row at the top for the colour that follows the text and the theme (\"Automatic\"), picked as `None` from [`ColourSource::Automatic`].",
           "receiver": "self",
           "builder": true
         },
         {
           "name": "none",
           "signature": "pub fn none(mut self, label: impl Into<SharedString>) -> Self",
-          "summary": "A row after the swatches for no colour at all (\"No Fill\"), picked as `None`.",
+          "summary": "A row after the swatches for no colour at all (\"No Fill\"), picked as `None` from [`ColourSource::NoColour`].",
           "receiver": "self",
           "builder": true
         },
@@ -9760,7 +9760,14 @@
         {
           "name": "selected",
           "signature": "pub fn selected(mut self, selected: Option<Hex>) -> Self",
-          "summary": "The colour there is, ringed wherever it is shown; `None` marks \"Automatic\", or else \"No color\".",
+          "summary": "The colour there is, ringed wherever it is shown, unless [`ColourMenu::selected_from`] says which one it is; `None` marks \"Automatic\", or else \"No color\". \"More colors…\" opens on it.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "selected_from",
+          "signature": "pub fn selected_from(mut self, from: Option<ColourSource>) -> Self",
+          "summary": "Which swatch or row is the colour there is: only that one is ringed or checked, where a colour shown in more than one place (a standard colour that is also the theme's, or one used lately) would ring them all. A colour of the app's own that is none of the swatches is [`ColourSource::More`], which marks none. `None`, as until it is given, goes by [`ColourMenu::selected`]'s colour. \"More colors…\" opens on the colour given to `selected`, or else on this one's.",
           "receiver": "self",
           "builder": true
         },
@@ -9795,8 +9802,8 @@
         },
         {
           "name": "on_pick",
-          "signature": "pub fn on_pick(mut self, handler: impl Fn(Option<Hex>, Option<f32>, &mut Window, &mut App) + 'static) -> Self",
-          "summary": "Called with the colour picked (`None` for \"Automatic\" and \"No Colour\") and, when the menu [shows it](ColourMenu::alpha), how opaque.",
+          "signature": "pub fn on_pick(mut self, handler: impl Fn(&ColourPick, &mut Window, &mut App) + 'static) -> Self",
+          "summary": "Called with each pick, by a click, Enter or Space, or OK in the picker behind \"More colors…\": the colour (`None` for \"Automatic\" and \"No color\"), how opaque when the menu [shows it](ColourMenu::alpha), and where it was picked.",
           "receiver": "self",
           "builder": true,
           "callback": true
@@ -9812,6 +9819,49 @@
       ],
       "samples": [
         "colour_menu"
+      ]
+    },
+    {
+      "name": "ColourPick",
+      "path": "neo_ui::ColourPick",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "struct",
+      "source": "crates/ui/src/colour/menu.rs",
+      "summary": "What a [`ColourMenu`] tells its owner of a pick.",
+      "signature": "pub struct ColourPick",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(colour: Option<Hex>, from: ColourSource) -> Self",
+          "summary": "`colour`, picked from `from`, with no opacity: a pick as the menu tells it, for an app's own tests or its own way to the same thing."
+        }
+      ],
+      "methods": [
+        {
+          "name": "with_alpha",
+          "signature": "pub fn with_alpha(mut self, alpha: f32) -> Self",
+          "summary": "The pick with how opaque it is, from 0 to 1.",
+          "receiver": "self",
+          "builder": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "colour",
+          "ty": "Option<Hex>",
+          "summary": "The colour picked: `None` from \"Automatic\" and from \"No color\"."
+        },
+        {
+          "name": "alpha",
+          "ty": "Option<f32>",
+          "summary": "How opaque it is, when the menu [shows that](ColourMenu::alpha): a swatch is wholly so, and a row has none."
+        },
+        {
+          "name": "from",
+          "ty": "ColourSource",
+          "summary": "Where it was picked."
+        }
       ]
     },
     {
@@ -9886,6 +9936,48 @@
       "samples": [
         "colour_alpha",
         "colour_picker"
+      ]
+    },
+    {
+      "name": "ColourSource",
+      "path": "neo_ui::ColourSource",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "enum",
+      "source": "crates/ui/src/colour/menu.rs",
+      "summary": "Where in a [`ColourMenu`] a colour was picked, or which of its swatches and rows is the colour there is ([`ColourMenu::selected_from`]).",
+      "signature": "pub enum ColourSource",
+      "fields": [
+        {
+          "name": "Automatic",
+          "summary": "The row for the colour that follows the text and the theme (\"Automatic\")."
+        },
+        {
+          "name": "NoColour",
+          "summary": "The row for no colour at all (\"No color\", \"No Fill\")."
+        },
+        {
+          "name": "Theme",
+          "ty": "{ column: usize, row: usize }",
+          "summary": "One of the theme's swatches: `rows[row][column]` of the rows given to [`ColourMenu::theme`], so row 0 is the theme's own colours and rows 1 on their shades, as [`theme_shades`] makes them."
+        },
+        {
+          "name": "Standard",
+          "ty": "(usize)",
+          "summary": "The standard colour at that place, from 0, of those given to [`ColourMenu::standard`]."
+        },
+        {
+          "name": "Recent",
+          "ty": "(usize)",
+          "summary": "The colour used lately at that place, from 0 for the latest, of those given to [`ColourMenu::recent`]."
+        },
+        {
+          "name": "More",
+          "summary": "Any colour, from the picker behind \"More colors…\", on OK."
+        }
+      ],
+      "samples": [
+        "colour_menu"
       ]
     },
     {
@@ -21591,7 +21683,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "code": "h_flex()\n    .items_center()\n    .gap_2()\n    // The arrow says it opens a menu. Small, as a copy button is, so that\n    // the row keeps one height.\n    .child(\n        Button::new(\"new-menu\")\n            .outline()\n            .small()\n            .icon(IconName::Plus)\n            .label(\"新建\")\n            .caret()\n            .dropdown_menu(|menu, _, _| {\n                menu.item(MenuItem::new(\"文档\"))\n                    .item(MenuItem::new(\"表格\"))\n                    .item(MenuItem::new(\"演示文稿\"))\n            }),\n    )\n    // It copies, then says so for a moment.\n    .child(CopyButton::new(\"copy-invite\", \"NEO-UI-2026\").tooltip(\"复制邀请码\"))\n    .child(\n        CopyButton::new(\"copy-version\", \"neo-ui Gallery 0.1.1\")\n            .outline()\n            .label(\"复制版本信息\"),\n    )",
       "uses": [
@@ -21624,7 +21716,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -21661,7 +21753,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"download\").primary().icon(IconName::Download).label(\"下载\"))\n    .child(Button::new(\"refresh\").outline().icon(IconName::RefreshCw).label(\"刷新\"))\n    .child(Button::new(\"settings\").ghost().icon(IconName::Settings).tooltip(\"设置\"))\n    .child(Button::new(\"trash\").ghost().icon(IconName::Trash).tooltip(\"删除\"))",
       "uses": [
@@ -21691,7 +21783,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "code": "h_flex()\n    .items_center()\n    .gap_2()\n    .child(Button::new(\"xs\").outline().xsmall().label(\"特小\"))\n    .child(Button::new(\"sm\").outline().small().label(\"小\"))\n    .child(Button::new(\"md\").outline().label(\"默认\"))\n    .child(Button::new(\"lg\").outline().large().label(\"大\"))",
       "uses": [
@@ -21721,7 +21813,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"off\").primary().label(\"不可用\").disabled(true))\n    .child(Button::new(\"busy\").outline().label(\"提交中\").loading(true))\n    .child(Button::new(\"on\").outline().label(\"已选中\").selected(true))",
       "uses": [
@@ -21751,7 +21843,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "code": "h_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(Button::new(\"primary\").primary().label(\"保存\"))\n    .child(Button::new(\"secondary\").secondary().label(\"稍后\"))\n    .child(Button::new(\"outline\").outline().label(\"导出\"))\n    .child(Button::new(\"ghost\").ghost().label(\"取消\"))\n    .child(Button::new(\"danger\").danger().label(\"移除\"))\n    .child(Button::new(\"danger-filled\").danger_filled().label(\"删除\"))",
       "uses": [
@@ -22042,7 +22134,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -22079,7 +22171,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -22156,7 +22248,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -22183,8 +22275,8 @@
         "zh-CN": "颜色菜单"
       },
       "note": {
-        "en": "What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.",
-        "zh-CN": "Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。"
+        "en": "What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.",
+        "zh-CN": "Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。每次选择都带着来源，所以同为 FFC000 的标准橙色和主题的“个性色 4”不会混淆，只有选中的那一个带标记。"
       },
       "page": "colour",
       "page_title": {
@@ -22199,7 +22291,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -22216,9 +22308,14 @@
           "name": "fill",
           "ty": "Option<Hex>",
           "summary": ""
+        },
+        {
+          "name": "fill_from",
+          "ty": "Option<ColourSource>",
+          "summary": ""
         }
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"填充颜色\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"无填充\")\n                    .more(\"更多颜色…\")\n                    .selected(self.fill)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |colour, _, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = colour;\n                                if let Some(colour) = colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .flex()\n            .items_center()\n            .justify_center()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .map(|this| match self.fill {\n                Some(fill) => this.bg(neo_look::picked(fill)),\n                // No fill: the mark the menu's \"No fill\" row shows.\n                None => this.child(\n                    Icon::new(IconName::Ban)\n                        .size_4()\n                        .text_color(cx.theme().muted_foreground),\n                ),\n            }),\n    )",
+      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"填充颜色\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"无填充\")\n                    .more(\"更多颜色…\")\n                    .selected(self.fill)\n                    .selected_from(self.fill_from)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |pick, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = pick.colour;\n                                // Where it was picked, so that only that\n                                // swatch is marked: a recent one or one from\n                                // the picker is the latest used now.\n                                this.fill_from = Some(match pick.from {\n                                    ColourSource::Recent(_) | ColourSource::More => {\n                                        ColourSource::Recent(0)\n                                    }\n                                    from => from,\n                                });\n                                if let Some(colour) = pick.colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .flex()\n            .items_center()\n            .justify_center()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .map(|this| match self.fill {\n                Some(fill) => this.bg(neo_look::picked(fill)),\n                // No fill: the mark the menu's \"No fill\" row shows.\n                None => this.child(\n                    Icon::new(IconName::Ban)\n                        .size_4()\n                        .text_color(cx.theme().muted_foreground),\n                ),\n            }),\n    )",
       "uses": [
         "neo_look::Hex",
         "neo_look::picked",
@@ -22226,6 +22323,7 @@
         "neo_look::theme_colours",
         "neo_ui::Button",
         "neo_ui::ColourMenu",
+        "neo_ui::ColourSource",
         "neo_ui::Popover",
         "neo_ui::theme_shades"
       ]
@@ -22253,7 +22351,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -22297,7 +22395,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24088,7 +24186,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24125,7 +24223,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24162,7 +24260,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24199,7 +24297,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24236,7 +24334,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24692,7 +24790,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24729,7 +24827,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24932,7 +25030,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -24974,7 +25072,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -25621,7 +25719,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -25658,7 +25756,7 @@
         "use gpui_kit::prelude::FluentBuilder as _;",
         "use gpui_kit::*;",
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
-        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+        "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
       "state": [
         {
@@ -26898,6 +26996,10 @@
       {
         "from": "`div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated)",
         "to": "`Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width"
+      },
+      {
+        "from": "`ColourMenu::new(id).selected(colour).on_pick(|colour, alpha, window, cx| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed)",
+        "to": "`.on_pick(|pick: &ColourPick, window, cx| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm"
       },
       {
         "from": "`select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed)",

@@ -23,7 +23,7 @@
 
 **简体中文** | [English](README.en.md)
 
-[亮点](#亮点) &emsp; [组件展示](#组件展示) &emsp; [包含什么](#包含什么) &emsp; [快速开始](#快速开始) &emsp; [开发](#开发) &emsp; [许可证](#许可证)
+[亮点](#亮点) &emsp; [组件展示](#组件展示) &emsp; [包含什么](#包含什么) &emsp; [快速开始](#快速开始) &emsp; [AI 助手](#配合-ai-编程助手使用) &emsp; [开发](#开发) &emsp; [许可证](#许可证)
 
 </div>
 
@@ -82,6 +82,7 @@ cargo run -p neo-gallery -- --lang=en --dark --page=button
 | `neo-i18n` | 中英文通用词典和各 crate 共用的文案宏 |
 | `neo-winres` | 在 `build.rs` 里生成 Windows 资源 |
 | `neo-gallery` | 组件展示程序 |
+| `neo-ui-mcp` | 给 AI 编程助手用的 neo-ui：MCP 服务器，以及生成它的目录、Agent Skill 和 `llms.txt` 的工具 |
 
 ## 快速开始
 
@@ -133,6 +134,40 @@ neo_look::choose(look, cx);
 ```
 
 每个控件的更多用法都在组件展示程序里，代码可以直接复制。
+
+## 配合 AI 编程助手使用
+
+neo-ui 用三种方式把自己讲给编程助手听，都由 `neo-ui-mcp` 从源码生成，并在 CI 里检查，所以和代码说的一致。
+
+**MCP 服务器。** `neo-ui-mcp` 通过 stdio 提供查询工具（`search`、`list_components`、`get_component`、`get_example`、`get_theme_tokens`、`get_guide`、`get_migration`），同样的内容也作为 `neo-ui://` 资源提供。它只读、离线可用：目录编译进了程序，所以讲的是构建它的那个提交。在仓库里装一次：
+
+```bash
+cargo install --path crates/mcp     # 把 neo-ui-mcp 装进 PATH，不会编译 GPUI
+```
+
+然后加到助手里。Claude Code：
+
+```bash
+claude mcp add neo-ui -- neo-ui-mcp
+```
+
+Cursor（`.cursor/mcp.json`）和 Claude Code 的项目文件（`.mcp.json`）：
+
+```json
+{ "mcpServers": { "neo-ui": { "command": "neo-ui-mcp" } } }
+```
+
+VS Code（`.vscode/mcp.json`）：
+
+```json
+{ "servers": { "neo-ui": { "type": "stdio", "command": "neo-ui-mcp" } } }
+```
+
+不安装、直接从仓库运行的话，命令写 `cargo`，参数写 `["run", "--quiet", "--manifest-path", "/path/to/neo-ui/Cargo.toml", "-p", "neo-ui-mcp"]`。
+
+**Agent Skill。** [`skills/neo-ui/`](skills/neo-ui/SKILL.md) 按 [Agent Skills](https://agentskills.io) 格式编写：把这个文件夹复制或链接到助手的 skills 目录（Claude Code 是 `~/.claude/skills/neo-ui` 或项目里的 `.claude/skills/neo-ui`）。
+
+**llms.txt。** [`llms.txt`](llms.txt) 列出可读的内容，[`llms-full.txt`](llms-full.txt) 把它们放在一个文件里。[`AGENTS.md`](AGENTS.md) 写给修改 neo-ui 本身的助手。
 
 ## 开发
 

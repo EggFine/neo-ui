@@ -23,7 +23,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 
 [简体中文](README.md) | **English**
 
-[Highlights](#highlights) &emsp; [Gallery](#gallery) &emsp; [What is inside](#what-is-inside) &emsp; [Quick start](#quick-start) &emsp; [Development](#development) &emsp; [License](#license)
+[Highlights](#highlights) &emsp; [Gallery](#gallery) &emsp; [What is inside](#what-is-inside) &emsp; [Quick start](#quick-start) &emsp; [AI assistants](#using-neo-ui-with-ai-assistants) &emsp; [Development](#development) &emsp; [License](#license)
 
 </div>
 
@@ -82,6 +82,7 @@ cargo run -p neo-gallery -- --lang=en --dark --page=button
 | `neo-i18n` | The shared Chinese and English dictionary and the text macro every crate uses |
 | `neo-winres` | Windows resources from `build.rs` |
 | `neo-gallery` | The gallery app |
+| `neo-ui-mcp` | neo-ui for AI coding assistants: an MCP server, and the generator of its catalog, the Agent Skill and `llms.txt` |
 
 ## Quick start
 
@@ -133,6 +134,40 @@ neo_look::choose(look, cx);
 ```
 
 The gallery shows every control in more ways, with code you can copy as it is.
+
+## Using neo-ui with AI assistants
+
+neo-ui describes itself to coding assistants in three ways, all generated from its source by `neo-ui-mcp` and checked in CI, so they say what the code says.
+
+**An MCP server.** `neo-ui-mcp` answers over stdio with tools to look things up (`search`, `list_components`, `get_component`, `get_example`, `get_theme_tokens`, `get_guide`, `get_migration`) and the same content as `neo-ui://` resources. It is read-only and works offline: the catalog is built into the binary, so it describes the commit it was built from. Install it once, from a checkout:
+
+```bash
+cargo install --path crates/mcp     # puts neo-ui-mcp on your PATH; it does not build GPUI
+```
+
+Then add it to your assistant. Claude Code:
+
+```bash
+claude mcp add neo-ui -- neo-ui-mcp
+```
+
+Cursor (`.cursor/mcp.json`) and Claude Code's project file (`.mcp.json`):
+
+```json
+{ "mcpServers": { "neo-ui": { "command": "neo-ui-mcp" } } }
+```
+
+VS Code (`.vscode/mcp.json`):
+
+```json
+{ "servers": { "neo-ui": { "type": "stdio", "command": "neo-ui-mcp" } } }
+```
+
+To run it from the checkout without installing, use `cargo` as the command, with the arguments `["run", "--quiet", "--manifest-path", "/path/to/neo-ui/Cargo.toml", "-p", "neo-ui-mcp"]`.
+
+**An Agent Skill.** [`skills/neo-ui/`](skills/neo-ui/SKILL.md) follows the [Agent Skills](https://agentskills.io) format: copy or link the folder into your assistant's skills folder (for Claude Code, `~/.claude/skills/neo-ui` or a project's `.claude/skills/neo-ui`).
+
+**llms.txt.** [`llms.txt`](llms.txt) lists what there is to read, and [`llms-full.txt`](llms-full.txt) holds it all in one file. [`AGENTS.md`](AGENTS.md) is for agents working on neo-ui itself.
 
 ## Development
 

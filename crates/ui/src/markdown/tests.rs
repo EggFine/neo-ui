@@ -603,10 +603,11 @@ fn code_takes_the_looks_colours_readable_in_every_look(cx: &mut TestAppContext) 
                     assert_eq!(comment.font_style, Some(FontStyle::Italic), "{what}");
                     let quiet = comment.color.expect("a comment has a colour");
                     assert!(near(quiet, theme.muted_foreground), "{what}");
-                    // The accent, where it reads on a code block as it is.
+                    // The accent, where it reads on a code block as it is
+                    // and has a colour of its own.
                     let kind = code.style("type").and_then(|kind| kind.color);
                     let kind = kind.expect("a type has a colour");
-                    if contrast(theme.primary, theme.muted) >= 4.5 {
+                    if accent != Accent::Mono && contrast(theme.primary, theme.muted) >= 4.5 {
                         assert!(near(kind, theme.primary), "{what}");
                     }
                     for name in ["comment", "string", "number", "keyword", "type", "function"] {

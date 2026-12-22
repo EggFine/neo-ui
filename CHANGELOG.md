@@ -95,9 +95,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   blue; names, operators and punctuation take the text's own colour. In a
   light look each is taken towards the text's colour as far as it needs to
   read at 4.5:1 on a code block, which the gallery's numbers, some of its
-  strings and an amber or sky accent did not. An app's own panel of code
-  can take them from the theme by name, as the gallery now does:
-  `theme.highlight_theme.style("keyword")`.
+  strings and an amber or sky accent did not. Where the accent comes near
+  another kind's colour (violet and the keywords, sky or Neo's teal and the
+  calls, amber and the numbers, emerald and the strings), that kind takes
+  another hue, so that a type never reads as a keyword; with the black and
+  white accent, which has no colour, type names take Neo's teal. An app's
+  own panel of code can take them from the theme by name, as the gallery
+  now does: `theme.highlight_theme.style("keyword")`.
 - `ChatMessage`: the actions of a message that is not the newest reply
   (copy, retry, edit) are a small toolbar at its top right, on a surface of
   its own, beside its name, or beside its first line, which keeps room for

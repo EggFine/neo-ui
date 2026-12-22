@@ -718,6 +718,42 @@ fn readable(colour: Hsla, on: Hsla, ink: Hsla) -> Hsla {
         .unwrap_or(ink)
 }
 
+/// `colour` in OKLab, where a distance reads as about as different anywhere
+/// in the range: lightness, then the green–red and blue–yellow axes.
+fn oklab(colour: Hsla) -> [f32; 3] {
+    let colour = Rgba::from(colour);
+    let linear = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let (r, g, b) = (linear(colour.r), linear(colour.g), linear(colour.b));
+    let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_99 * b).cbrt();
+    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+/// How far apart two colours read, in OKLab.
+fn apart(one: Hsla, other: Hsla) -> f32 {
+    let (one, other) = (oklab(one), oklab(other));
+    one.iter()
+        .zip(other)
+        .map(|(a, b)| (a - b).powi(2))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// How far apart two colours of code are at least, in OKLab: any nearer and
+/// a type reads as a keyword, or a string as a type.
+const CODE_APART: f32 = 0.1;
+
 /// How far a control's edge stands from what it sits on, at least: WCAG's
 /// 3:1 for the parts of a control that say what it is.
 const CONTROL_EDGE: f32 = 3.;
@@ -746,37 +782,59 @@ fn off_track(look: &Tokens) -> Hsla {
 /// The colours code is set in, by what a run of it is: comments (quiet and
 /// slanted), strings, numbers, keywords, type names (the accent) and calls,
 /// each taken towards the text's colour as far as it needs to read on a
-/// code block (`muted`). Everything else (names, operators, punctuation) is
+/// code block (`muted`), and each at least [`CODE_APART`] from the others. Everything else (names, operators, punctuation) is
 /// the text's own colour. An app's own panels of code take them from the
 /// theme's highlight theme by these names: `comment`, `string`, `number`,
 /// `keyword`, `type` and `function`.
 fn code_colours(dark: bool, primary: Hsla, muted_foreground: Hsla, look: &Tokens) -> SyntaxColors {
+    let ink = |colour: Hsla| readable(colour, look.muted, look.foreground);
     let style = |colour: Hsla, italic: bool| -> Option<ThemeStyle> {
-        let colour = readable(colour, look.muted, look.foreground);
         let mut written = serde_json::json!({ "color": colour });
         if italic {
             written["font_style"] = "italic".into();
         }
         serde_json::from_value(written).ok()
     };
-    let pick = |light: Hsla, on_dark: Hsla| if dark { on_dark } else { light };
+    let pick = |light: Hsla, on_dark: Hsla| ink(if dark { on_dark } else { light });
+    // A type takes the accent; an accent with no colour of its own, which
+    // would read as plain text, gives way to Neo's teal.
+    let mut kind = ink(primary);
+    if apart(kind, look.foreground) < CODE_APART {
+        kind = pick(hsla(0.49, 0.8, 0.3, 1.), hsla(0.49, 0.6, 0.62, 1.));
+    }
+    // Each other kind of word has a hue of its own, and others to take
+    // instead where the type's colour, or a kind's chosen before it, would
+    // come too near: the first that clears them all, or else the clearest.
+    let mut taken = vec![kind];
+    let mut choose = |hues: &[f32], (sat, light): (f32, f32), (dark_sat, on_dark): (f32, f32)| {
+        let tried = hues
+            .iter()
+            .map(|&hue| pick(hsla(hue, sat, light, 1.), hsla(hue, dark_sat, on_dark, 1.)));
+        let room = |colour: &Hsla| {
+            taken
+                .iter()
+                .map(|other| apart(*colour, *other))
+                .fold(f32::MAX, f32::min)
+        };
+        let chosen = tried
+            .clone()
+            .find(|colour| room(colour) >= CODE_APART)
+            .or_else(|| tried.max_by(|one, other| room(one).total_cmp(&room(other))))
+            .unwrap_or(kind);
+        taken.push(chosen);
+        chosen
+    };
+    let keyword = choose(&[0.78, 0.9, 0.72], (0.5, 0.45), (0.55, 0.75));
+    let call = choose(&[0.57, 0.63, 0.53, 0.68], (0.6, 0.38), (0.55, 0.7));
+    let string = choose(&[0.36, 0.2, 0.93, 0.44], (0.55, 0.32), (0.45, 0.68));
+    let number = choose(&[0.07, 0.99, 0.12], (0.75, 0.42), (0.7, 0.68));
     let comment = style(muted_foreground, true);
-    let string = style(
-        pick(hsla(0.36, 0.55, 0.32, 1.), hsla(0.36, 0.45, 0.68, 1.)),
-        false,
-    );
-    let number = style(
-        pick(hsla(0.07, 0.75, 0.42, 1.), hsla(0.08, 0.7, 0.68, 1.)),
-        false,
-    );
-    let keyword = style(
-        pick(hsla(0.78, 0.5, 0.45, 1.), hsla(0.78, 0.55, 0.75, 1.)),
-        false,
-    );
-    let kind = style(primary, false);
-    let call = style(
-        pick(hsla(0.57, 0.6, 0.38, 1.), hsla(0.55, 0.55, 0.7, 1.)),
-        false,
+    let (string, number, keyword, kind, call) = (
+        style(string, false),
+        style(number, false),
+        style(keyword, false),
+        style(kind, false),
+        style(call, false),
     );
 
     let mut colours = SyntaxColors::default();
@@ -1120,6 +1178,62 @@ pub const HEADING: Rems = Rems(1.);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The kinds of word in a code block keep colours apart from each other
+    /// and from the text in every look: a type, which takes the accent, never
+    /// reads as a keyword, a string or a call.
+    #[test]
+    fn code_colours_stay_apart_in_every_look() {
+        let mut nearest = (f32::MAX, String::new());
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    let tokens = palette::tokens(&look, mode.is_dark());
+                    let code = code_colours(
+                        mode.is_dark(),
+                        tokens.primary,
+                        tokens.muted_foreground,
+                        &tokens,
+                    );
+                    let colour = |style: &Option<ThemeStyle>| {
+                        style
+                            .as_ref()
+                            .and_then(|style| style.color)
+                            .expect("coloured")
+                    };
+                    let kinds = [
+                        ("string", colour(&code.string)),
+                        ("number", colour(&code.number)),
+                        ("keyword", colour(&code.keyword)),
+                        ("type", colour(&code.type_)),
+                        ("function", colour(&code.function)),
+                        ("text", tokens.foreground),
+                    ];
+                    for (ix, (one, a)) in kinds.iter().enumerate() {
+                        for (other, b) in &kinds[ix + 1..] {
+                            let far = apart(*a, *b);
+                            if far < nearest.0 {
+                                let what =
+                                    format!("{one} and {other}, {mode:?} {accent:?} {tone:?}");
+                                nearest = (far, what);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("nearest code colours {:.3} apart: {}", nearest.0, nearest.1);
+        assert!(
+            nearest.0 >= CODE_APART,
+            "{} apart: {}",
+            nearest.0,
+            nearest.1
+        );
+    }
 
     #[test]
     fn mica_tint_alpha_is_translucent_monotonic_and_pure_at_max_strength() {

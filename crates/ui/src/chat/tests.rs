@@ -369,6 +369,48 @@ async fn actions_come_only_when_the_app_gives_them(cx: &mut TestAppContext) {
     });
 }
 
+/// An error's mark and its first line sit on the middle of Retry beside
+/// them; more lines run on under the first.
+#[gpui_kit::test]
+async fn an_errors_words_sit_on_the_middle_of_retry(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let window = open(Motion::Off, cx, |_, _| {
+        div()
+            .child(
+                ChatMessage::new("short", ChatRole::Error)
+                    .text("The model is busy")
+                    .on_retry(noop),
+            )
+            .child(
+                ChatMessage::new("long", ChatRole::Error)
+                    .text("The model is busy. ".repeat(12))
+                    .on_retry(noop),
+            )
+            .into_any_element()
+    })
+    .await;
+
+    let middle = |bounds: Bounds<Pixels>| bounds.top() + bounds.size.height / 2.;
+    let retry = middle(bounds(window, part("short", "retry"), cx));
+    let words = bounds(window, part("short", "text"), cx);
+    let mark = middle(bounds(window, part("short", "mark"), cx));
+    assert!(
+        (middle(words) - retry).abs() <= px(1.),
+        "the words {words:?} sit on the middle of Retry, {retry:?}"
+    );
+    assert!((mark - retry).abs() <= px(1.), "and so does the mark");
+
+    let line = words.size.height;
+    let long = bounds(window, part("long", "text"), cx);
+    assert!(long.size.height > line * 1.5, "it runs to more lines");
+    let retry = middle(bounds(window, part("long", "retry"), cx));
+    assert!(
+        (long.top() + line / 2. - retry).abs() <= px(1.),
+        "its first line sits on the middle of Retry"
+    );
+    assert!((middle(bounds(window, part("long", "mark"), cx)) - retry).abs() <= px(1.));
+}
+
 #[gpui_kit::test]
 async fn a_reply_being_written_says_so_and_holds_back_its_actions(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("en");

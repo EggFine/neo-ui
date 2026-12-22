@@ -138,6 +138,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   range's marquee, the fill handle's reach and a formula's references at
   its own scroll, so that the frozen panes no longer show a side of a
   range scrolled away.
+- A `ChatMessage` error's mark and words sat a few pixels above the middle
+  of Retry beside them. Its first line now sits on Retry's middle, the mark
+  with it; more lines run on under it.
 
 ## [0.2.0] - 2026-12-22
 

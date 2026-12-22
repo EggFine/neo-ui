@@ -14,7 +14,7 @@ use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CONTROL_XS, TypeScale as _, radius_lg, radius_xl};
+use neo_look::{BODY, CONTROL_SM, CONTROL_XS, TypeScale as _, radius_lg, radius_xl};
 
 use super::said::{Heard, Urgency};
 use crate::markdown::{Markdown, MarkdownState};
@@ -22,6 +22,10 @@ use crate::{Button, CopyButton, FEEDBACK_DEBOUNCE, Spinner, Tooltip, keyboard_fo
 
 /// How much of the column a user's bubble may take, at most.
 pub(super) const BUBBLE_MAX: f32 = 0.8;
+
+/// How tall one line of an error's words is. Its mark sits on the first
+/// line, and that line sits on the middle of Retry beside it.
+const ERROR_LINE: Rems = Rems(1.375);
 
 /// How long a screen reader's announcement stays in the tree after it is
 /// made: long enough for any reader to have taken it, and then gone, so
@@ -793,6 +797,14 @@ impl ChatMessage {
                     button.on_copied(move |text, window, cx| on_copied(text, window, cx))
                 })
         });
+        // The first line of the words, and the mark on it, sit on the middle
+        // of the buttons beside them; more lines run on under it.
+        let buttons = retry.is_some() || copy.is_some();
+        let drop = if buttons {
+            Rems((CONTROL_SM.0 - ERROR_LINE.0) / 2.)
+        } else {
+            Rems(0.)
+        };
         let panel = h_flex()
             .id(self.part("panel"))
             .test_support()
@@ -807,21 +819,33 @@ impl ChatMessage {
             .border_color(edge)
             .bg(fill)
             .child(
-                Icon::new(IconName::CircleAlert)
-                    .size_4()
-                    .flex_shrink_0()
-                    .mt(rems(0.125))
-                    .text_color(theme.danger),
+                div()
+                    .id(self.part("mark"))
+                    .test_support()
+                    .flex_none()
+                    .mt(drop)
+                    .h(ERROR_LINE)
+                    .flex()
+                    .items_center()
+                    .child(
+                        Icon::new(IconName::CircleAlert)
+                            .size_4()
+                            .text_color(theme.danger),
+                    ),
             )
             .child(
                 div()
+                    .id(self.part("words"))
+                    .test_support()
                     .flex_1()
                     .min_w_0()
+                    .mt(drop)
                     .text_size(BODY)
+                    .line_height(ERROR_LINE)
                     .text_color(theme.foreground)
                     .children(content),
             )
-            .when(retry.is_some() || copy.is_some(), |panel| {
+            .when(buttons, |panel| {
                 panel.child(
                     h_flex()
                         .flex_none()

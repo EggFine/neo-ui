@@ -56,11 +56,12 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
         )
         .child(
             // From the same sender just after: no avatar, name or time. The
-            // last of the run has the actions, so the run stays together.
+            // last of the run has the actions, in a small toolbar over its
+            // top right while the pointer is on it or Tab reaches it.
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)
-                .text("要中途停下，不再推送，调用 finish 就行。")
+                .text("中途要停，不再推送就是了，已经推送的字会留着。")
                 .copy_text(answer)
                 .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
                 .on_retry(said("重试：应用在这里重新请求这条回复")),
@@ -413,12 +414,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridRange, GridSelection, a1_cell, a1_range, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
 ```
 
 ### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
 
-The first two rows and the first column are frozen. Arrows, Shift, Ctrl+arrows (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A; drag a header's edge to resize, double-click it to fit; column H is hidden, and a drag or a double click just right of the double line between G and I opens it; Ctrl+wheel zooms; Shift+F10 asks for the menu. Type to replace a cell, or F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers. In a formula, an arrow or a click after an operator points at a cell, and the names of functions are offered (Tab takes one). Click the formula bar to edit there; type B3, B3:D7 or 预算 into the name box. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, as Excel's text. Drag the small square at the selection's bottom right to fill (here it repeats what is selected; an app fills by its own rules), drag it back inside to clear, or double-click it to fill down as far as the column beside goes.
+The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
+- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
+- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
+- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
+- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
 
@@ -482,10 +490,12 @@ use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
 h_flex()
     .items_center()
     .gap_2()
-    // The arrow says it opens a menu.
+    // The arrow says it opens a menu. Small, as a copy button is, so that
+    // the row keeps one height.
     .child(
         Button::new("new-menu")
             .outline()
+            .small()
             .icon(IconName::Plus)
             .label("新建")
             .caret()
@@ -716,10 +726,21 @@ h_flex()
     .child(
         div()
             .size_8()
+            .flex()
+            .items_center()
+            .justify_center()
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .when_some(self.fill, |this, fill| this.bg(neo_look::picked(fill))),
+            .map(|this| match self.fill {
+                Some(fill) => this.bg(neo_look::picked(fill)),
+                // No fill: the mark the menu's "No fill" row shows.
+                None => this.child(
+                    Icon::new(IconName::Ban)
+                        .size_4()
+                        .text_color(cx.theme().muted_foreground),
+                ),
+            }),
     )
 ```
 
@@ -894,7 +915,6 @@ v_flex()
     )
     .child(
         Switch::new("airplane")
-            .small()
             .label("飞行模式")
             .checked(self.airplane)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
@@ -2551,7 +2571,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, format_shortcut_chord, kbd};
+use neo_ui::{Button, ClearFiltersButton, Confirm, EmptyState, ErrorState, FEEDBACK_DEBOUNCE, InlineErrorAlert, Progress, Question, SaveBar, Switch, Tag, Toast, format_shortcut_chord, kbd};
 ```
 
 ### `confirm_ask`: Confirm (page `saving`)
@@ -2796,7 +2816,7 @@ v_flex()
 
 ### `tag_kinds`: Kinds (page `tags`)
 
-Chips are for filters people can take off.
+Chips are for filters people can take off; the app puts the × in.
 
 ```rust
 h_flex()
@@ -2807,7 +2827,20 @@ h_flex()
     .child(Tag::warning().child("即将过期"))
     .child(Tag::danger().child("已停用"))
     .child(Tag::outline().child("实验"))
-    .child(Tag::chip().child("筛选条件"))
+    // A filter that can be taken off: the app puts its × in.
+    .child(
+        Tag::chip().pr_0p5().child("筛选条件").child(
+            Button::new("chip-remove")
+                .ghost()
+                .compact()
+                .size(rems(1.))
+                .icon(IconName::X)
+                .tooltip("移除筛选条件")
+                .on_click(|_, window, cx| {
+                    Toast::info("移除：应用在这里去掉这个筛选条件").show(window, cx)
+                }),
+        ),
+    )
 ```
 
 ### `tag_small`: Small (page `tags`)
@@ -2949,7 +2982,6 @@ State: `query: Entity<InputState>`, `searching: bool`.
 
 ```rust
 v_flex()
-    .w(rems(24.))
     .gap_3()
     .child(
         SearchField::new(&self.query)
@@ -2959,7 +2991,6 @@ v_flex()
     )
     .child(
         Switch::new("searching")
-            .small()
             .label("正在搜索")
             .checked(self.searching)
             .on_click(cx.listener(|this, on: &bool, _, cx| {

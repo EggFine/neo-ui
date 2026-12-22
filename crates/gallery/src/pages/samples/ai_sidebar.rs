@@ -1,7 +1,8 @@
 // An AI sidebar 340 pixels wide beside the document it talks about: the
 // conversation scrolls over the prompt box. Every part of the chat fits the
-// narrow column: bubbles, a code block's copy button over its code, the row
-// of tools, which wraps, and the list of commands under /.
+// narrow column: bubbles, a code block's copy button over its code, what
+// goes with the prompt at the top of the box, the row of tools (which wraps
+// when it must) and the list of commands under /.
 rounded(cx)
     .child(document(cx))
     .child(
@@ -19,15 +20,9 @@ rounded(cx)
                     PromptInput::new(&self.ai_sidebar.prompt)
                         .accessibility_label("给 AI 助手发消息")
                         .running(self.ai_sidebar.log.read(cx).replying)
-                        .attach_button(true)
-                        .tool(
-                            Button::new("ai-sidebar-model")
-                                .ghost()
-                                .small()
-                                .label("Claude Opus 5.6")
-                                .caret(),
-                        )
-                        .tool({
+                        // What goes with the prompt, in sight before it is sent.
+                        .context(scope_picker(&self.ai_sidebar.log, cx))
+                        .context({
                             let log = self.ai_sidebar.log.clone();
                             Button::new("ai-sidebar-answer-only")
                                 .ghost()
@@ -37,7 +32,16 @@ rounded(cx)
                                 .tooltip("只回答，不改文档")
                                 .selected(self.ai_sidebar.log.read(cx).answer_only)
                                 .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
-                        }),
+                        })
+                        .attach_button(true)
+                        .tool(
+                            Button::new("ai-sidebar-model")
+                                .ghost()
+                                .small()
+                                .label("Claude Opus 5.6")
+                                .caret(),
+                        )
+
                 ),
             ),
     )

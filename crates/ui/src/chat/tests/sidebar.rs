@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
     AnyElement, AnyWindowHandle, App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity,
     InteractiveElement as _, IntoElement, Modifiers, ParentElement, Pixels, Render, Styled,
@@ -539,4 +539,65 @@ async fn an_action_shows_with_the_messages_own_and_not_while_it_is_written(
     with_window(window, cx, |window, cx| window.click(part("failed", "undo"), cx));
     settle(window, cx);
     assert_eq!(pressed.get(), 0, "a disabled one does nothing");
+}
+
+#[gpui_kit::test]
+async fn what_goes_with_the_prompt_is_chosen_at_the_top_of_the_box(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let pressed = Rc::new(Cell::new(0));
+    let counter = pressed.clone();
+    let (window, harness) = open(
+        cx,
+        |state| state.placeholder("Ask about this document"),
+        move |prompt, _, _| {
+            let counter = counter.clone();
+            PromptInput::new(prompt)
+                .context(
+                    Button::new("scope")
+                        .ghost()
+                        .small()
+                        .icon(IconName::FileText)
+                        .label("The selected paragraphs")
+                        .caret()
+                        .accessibility_label("Send: the selected paragraphs")
+                        .on_click(move |_, _, _| counter.set(counter.get() + 1)),
+                )
+                .context(Button::new("only-answer").ghost().small().label("Only answer, no edits"))
+                .attach_button(true)
+                .into_any_element()
+        },
+    )
+    .await;
+    let state = cx.update(|cx| harness.read(cx).prompt.clone());
+    let entity = state.entity_id();
+    let frame = bounds(window, prompt_part("neo-prompt", entity), cx);
+    let row = bounds(window, prompt_part("neo-prompt-context", entity), cx);
+    let scope = bounds(window, "scope".into(), cx);
+    let only = bounds(window, "only-answer".into(), cx);
+    let field = with_window(window, cx, |window, _| {
+        window.find_all_by_role(gpui_kit::Role::MultilineTextInput)[0].bounds()
+    });
+    assert!(inside(frame, column(window, cx)));
+    assert!(inside(row, frame) && inside(scope, row) && inside(only, row));
+    assert!(row.top() >= frame.top() && row.bottom() <= field.top(), "over the words");
+    assert!(only.top() >= scope.bottom() - px(1.), "the row wraps in a narrow box");
+    assert_eq!(
+        label(window, "scope".into(), cx).as_deref(),
+        Some("Send: the selected paragraphs")
+    );
+
+    // Tab meets it before the words, and it does not send.
+    with_window(window, cx, |window, cx| {
+        state.update(cx, |state, cx| state.focus(window, cx));
+    });
+    settle(window, cx);
+    press("shift-tab", window, cx);
+    assert!(focused(window, "only-answer".into(), cx));
+    press("shift-tab", window, cx);
+    assert!(focused(window, "scope".into(), cx));
+    press("enter", window, cx);
+    assert_eq!(pressed.get(), 1);
+    with_window(window, cx, |window, cx| window.click("scope", cx));
+    settle(window, cx);
+    assert_eq!(pressed.get(), 2);
 }

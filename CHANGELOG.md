@@ -12,6 +12,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- `PromptInput::context(control)`: a row at the top of the prompt box, over
+  the attachments and the words, for the app's own controls that say what
+  goes with the prompt, such as how much of a document to send (the
+  selection, the whole document, nothing): in sight before anything is
+  sent, wrapping in a narrow box, met by Tab before the words. A small
+  ghost button with a caret that opens a menu sits best there. The
+  gallery's Prompt input page has a sample, and the AI sidebar uses it for
+  its choice of what to send and its "只回答" switch.
 - The app's own actions on a chat message: `ChatMessage::action(ChatAction)`
   and `.actions(..)`, with `ChatAction::new(name, icon, label)`,
   `.on_click(..)`, `.disabled(..)`, `.tooltip(..)` and `.show_label(..)`,

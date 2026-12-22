@@ -550,7 +550,12 @@ one `PromptInputEvent::Refused`, for the view to say why. The view says how an
 upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
 nothing is sent while one is uploading or has failed, and a failed one's chip
 asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
-(a model picker) in the row under the words.
+(a model picker) in the row under the words, which wraps in a narrow box
+with the send button at the end. `.context(..)` puts a control in a row at
+the top of the box, over the attachments and the words, for what goes with
+the prompt (the selection, the whole document, nothing): a small ghost
+button with a caret that opens a menu (`.dropdown_menu(..)`), named by what
+it chooses and what is chosen. Tab meets it before the words.
 
 Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
 opens a list as `/` is typed at the very start of the box (and as a Chinese
@@ -693,6 +698,16 @@ impl Render for Composer {
             .accessibility_label("Message the assistant")
             // The send button is a stop button while a reply comes.
             .running(self.replying)
+            // What goes with the prompt, at the top of the box.
+            .context(
+                Button::new("scope")
+                    .ghost()
+                    .small()
+                    .icon(IconName::FileText)
+                    .label("Whole document")
+                    .caret()
+                    .accessibility_label("Send: whole document"),
+            )
             .attach_button(true)
             .tool(Button::new("model").ghost().small().label("Fast model").caret())
     }

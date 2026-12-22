@@ -13,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 ```
 
 ### `ai_sidebar`: Beside a document (page `ai_sidebar`)
@@ -25,8 +25,9 @@ State: `ai_sidebar: pages::ai_sidebar::SidebarDemo`.
 ```rust
 // An AI sidebar 340 pixels wide beside the document it talks about: the
 // conversation scrolls over the prompt box. Every part of the chat fits the
-// narrow column: bubbles, a code block's copy button over its code, the row
-// of tools, which wraps, and the list of commands under /.
+// narrow column: bubbles, a code block's copy button over its code, what
+// goes with the prompt at the top of the box, the row of tools (which wraps
+// when it must) and the list of commands under /.
 rounded(cx)
     .child(document(cx))
     .child(
@@ -44,15 +45,9 @@ rounded(cx)
                     PromptInput::new(&self.ai_sidebar.prompt)
                         .accessibility_label("给 AI 助手发消息")
                         .running(self.ai_sidebar.log.read(cx).replying)
-                        .attach_button(true)
-                        .tool(
-                            Button::new("ai-sidebar-model")
-                                .ghost()
-                                .small()
-                                .label("Claude Opus 5.6")
-                                .caret(),
-                        )
-                        .tool({
+                        // What goes with the prompt, in sight before it is sent.
+                        .context(scope_picker(&self.ai_sidebar.log, cx))
+                        .context({
                             let log = self.ai_sidebar.log.clone();
                             Button::new("ai-sidebar-answer-only")
                                 .ghost()
@@ -62,7 +57,16 @@ rounded(cx)
                                 .tooltip("只回答，不改文档")
                                 .selected(self.ai_sidebar.log.read(cx).answer_only)
                                 .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
-                        }),
+                        })
+                        .attach_button(true)
+                        .tool(
+                            Button::new("ai-sidebar-model")
+                                .ghost()
+                                .small()
+                                .label("Claude Opus 5.6")
+                                .caret(),
+                        )
+
                 ),
             ),
     )
@@ -2265,7 +2269,7 @@ use gpui_kit::*;
 use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason, SuggestionQuery};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Tag, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 ```
 
 ### `prompt_attachments`: Attachments as they go up (page `prompt`)
@@ -2280,6 +2284,52 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
 // sent while one is going up or has failed. Backspace in the empty box takes
 // the last one away.
 PromptInput::new(&self.prompt_demo.chips).attach_button(true)
+```
+
+### `prompt_context`: What goes with the prompt (page `prompt`)
+
+A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
+
+State: `prompt_demo: pages::prompt::PromptDemo`.
+
+```rust
+// What goes with the prompt, chosen at the top of the box before anything is
+// sent: here how much of a document, from a menu. The button says what it
+// chooses and what is chosen, for the eye and for a screen reader.
+{
+    let scopes = ["选中的内容", "整篇文档", "不带文档"];
+    let scope = self.prompt_demo.scope;
+    let view = cx.weak_entity();
+    PromptInput::new(&self.prompt_demo.scoped)
+        .context(
+            Button::new("prompt-scope")
+                .ghost()
+                .small()
+                .icon(if scope == 2 {
+                    IconName::FileX
+                } else {
+                    IconName::FileText
+                })
+                .label(scopes[scope])
+                .caret()
+                .tooltip("发送时带上什么")
+                .accessibility_label(format!("带上：{}", scopes[scope]))
+                .dropdown_menu(move |menu, _, _| {
+                    scopes.into_iter().enumerate().fold(menu, |menu, (place, label)| {
+                        let view = view.clone();
+                        menu.item(MenuItem::new(label).checked(place == scope).on_click(
+                            move |_, _, cx| {
+                                view.update(cx, |this, cx| {
+                                    this.prompt_demo.scope = place;
+                                    cx.notify();
+                                })
+                                .ok();
+                            },
+                        ))
+                    })
+                }),
+        )
+}
 ```
 
 ### `prompt_conversation`: Under a conversation (page `prompt`)

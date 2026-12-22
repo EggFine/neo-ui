@@ -18,7 +18,7 @@ use neo_ui::chat::{
 };
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -62,6 +62,8 @@ pub(crate) struct SidebarLog {
     pub(crate) replying: bool,
     /// Whether the AI only answers, and changes nothing in the document.
     pub(crate) answer_only: bool,
+    /// How much of the document goes with a prompt: one of [`SCOPES`].
+    pub(crate) scope: usize,
     next: u64,
     writing: Option<Task<()>>,
 }
@@ -126,6 +128,7 @@ impl SidebarDemo {
             entries,
             replying: false,
             answer_only: false,
+            scope: 0,
             next: count as u64,
             writing: None,
         });
@@ -347,6 +350,45 @@ pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement
             .on_retry(said("重试：应用在这里重新请求这条回复"))
             .into_any_element(),
     }
+}
+
+/// What can go with a prompt.
+pub(crate) const SCOPES: [&str; 3] = ["选中的内容", "整篇文档", "不带文档"];
+
+/// The choice of what goes with a prompt, at the top of the box: a small
+/// button that says what is chosen and opens a menu of the choices.
+pub(crate) fn scope_picker(log: &Entity<SidebarLog>, cx: &App) -> impl IntoElement {
+    let scope = log.read(cx).scope;
+    let log = log.downgrade();
+    Button::new("ai-sidebar-scope")
+        .ghost()
+        .small()
+        .icon(if scope == 2 {
+            IconName::FileX
+        } else {
+            IconName::FileText
+        })
+        .label(SCOPES[scope])
+        .caret()
+        .tooltip("发送时带上什么")
+        .accessibility_label(format!("带上：{}", SCOPES[scope]))
+        .dropdown_menu(move |menu, _, _| {
+            SCOPES
+                .into_iter()
+                .enumerate()
+                .fold(menu, |menu, (place, label)| {
+                    let log = log.clone();
+                    menu.item(MenuItem::new(label).checked(place == scope).on_click(
+                        move |_, _, cx| {
+                            log.update(cx, |log, cx| {
+                                log.scope = place;
+                                cx.notify();
+                            })
+                            .ok();
+                        },
+                    ))
+                })
+        })
 }
 
 /// Turns "only answer" on or off.

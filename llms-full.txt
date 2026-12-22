@@ -676,7 +676,12 @@ one `PromptInputEvent::Refused`, for the view to say why. The view says how an
 upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
 nothing is sent while one is uploading or has failed, and a failed one's chip
 asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
-(a model picker) in the row under the words.
+(a model picker) in the row under the words, which wraps in a narrow box
+with the send button at the end. `.context(..)` puts a control in a row at
+the top of the box, over the attachments and the words, for what goes with
+the prompt (the selection, the whole document, nothing): a small ghost
+button with a caret that opens a menu (`.dropdown_menu(..)`), named by what
+it chooses and what is chosen. Tab meets it before the words.
 
 Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
 opens a list as `/` is typed at the very start of the box (and as a Chinese
@@ -819,6 +824,16 @@ impl Render for Composer {
             .accessibility_label("Message the assistant")
             // The send button is a stop button while a reply comes.
             .running(self.replying)
+            // What goes with the prompt, at the top of the box.
+            .context(
+                Button::new("scope")
+                    .ghost()
+                    .small()
+                    .icon(IconName::FileText)
+                    .label("Whole document")
+                    .caret()
+                    .accessibility_label("Send: whole document"),
+            )
             .attach_button(true)
             .tool(Button::new("model").ghost().small().label("Fast model").caret())
     }
@@ -1643,7 +1658,7 @@ pub struct Button
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
-- and 24 more
+- and 25 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -2620,6 +2635,7 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 - `button_caret_copy`: Opens a menu, copies — .caret() adds the arrow that says a button opens a menu or a popover. CopyButton copies what it is given and shows Copied for a moment.
 - `menu_dropdown`: More — The quiet "…" button at the end of a row. A command runs once the menu has closed; a hint goes after its label, a description under it.
 - `menu_picker`: Picker — Shows what is picked out of a few; the menu checks it on the right.
+- `prompt_context`: What goes with the prompt — A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
 - `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
 
 ### `neo_ui::DropdownMenuPopover`
@@ -3144,6 +3160,7 @@ pub struct MenuItem
 - `menu_context`: Right-click menu — Opens where the pointer is, or with Shift+F10. Headings and checks for choosing one, a submenu for the rest.
 - `menu_dropdown`: More — The quiet "…" button at the end of a row. A command runs once the menu has closed; a hint goes after its label, a description under it.
 - `menu_picker`: Picker — Shows what is picked out of a few; the menu checks it on the right.
+- `prompt_context`: What goes with the prompt — A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
 - `sheet_tabs_workbook`: A workbook — Double-click or F2 renames, Ctrl+Shift+Left and Right move, Delete deletes, a right click or Shift+F10 opens the tab's menu. A name Excel would refuse stays in the field with why.
 
 ### `neo_ui::MotionDirection`
@@ -3568,7 +3585,7 @@ PromptAttachment::text(long_text)                       // "Pasted text, 3,214 c
 
 element builder · `crates/ui/src/chat/prompt/element.rs`
 
-The box a prompt to an AI is written in, at the foot of a conversation: the words, growing from one line to a few and then scrolling; what is attached, as chips above them; and a row under them with the app's own tools on the left and the send button on the right.
+The box a prompt to an AI is written in, at the foot of a conversation: the words, growing from one line to a few and then scrolling; what is attached, as chips above them; what goes with the prompt, in a row of the app's own controls at the top ([`Self::context`]); and a row under them with the app's own tools on the left and the send button on the right.
 
 Import: `use neo_ui::PromptInput;`; also at `neo_ui::chat::PromptInput`.
 
@@ -3590,6 +3607,7 @@ pub struct PromptInput
 - `attach_button(mut self, shown: bool) -> Self` — Whether the row under the words starts with a paperclip button that opens the platform's dialog for choosing files to attach ([`PromptInputState::pick_files`]).
 - `tool(mut self, tool: impl IntoElement) -> Self` — One of the app's own controls in the row under the words, on the left, after the attach button: a model picker, a tool switch. Small ghost buttons ([`Button::ghost`], [`Button::small`]) sit best there.
 - `tools(mut self, tools: impl IntoIterator<Item = impl IntoElement>) -> Self` — Several of the app's own controls, as [`Self::tool`] puts one.
+- `context(mut self, control: impl IntoElement) -> Self` — One of the app's own controls in a row at the top of the box, over the attachments and the words, in sight before anything is sent: what goes with the prompt, such as how much of a document (the selection, the whole document, nothing). A small ghost button with a caret that opens a menu of the choices ([`Button::caret`], [`DropdownMenu`](crate::DropdownMenu)) sits best there, or a small [`Select`](crate::Select) or [`Segmented`](crate::Segmented); name it for a screen reader by what it chooses as well as what is chosen. Several make a row that wraps in a narrow box. Tab meets them before the words.
 
 #### Implements
 
@@ -3599,14 +3617,16 @@ pub struct PromptInput
 
 - `ai_sidebar`: Beside a document — Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
 - `prompt_attachments`: Attachments as they go up — Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
+- `prompt_context`: What goes with the prompt — A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
 - `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 #### Documentation
 
 The box a prompt to an AI is written in, at the foot of a conversation:
 the words, growing from one line to a few and then scrolling; what is
-attached, as chips above them; and a row under them with the app's own
-tools on the left and the send button on the right.
+attached, as chips above them; what goes with the prompt, in a row of the
+app's own controls at the top ([`Self::context`]); and a row under them
+with the app's own tools on the left and the send button on the right.
 
 Enter sends and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on
 macOS) sends too. While an input method is composing, Enter takes what
@@ -15198,7 +15218,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 ```
 
 #### `ai_sidebar`: Beside a document (page `ai_sidebar`)
@@ -15210,8 +15230,9 @@ State: `ai_sidebar: pages::ai_sidebar::SidebarDemo`.
 ```rust
 // An AI sidebar 340 pixels wide beside the document it talks about: the
 // conversation scrolls over the prompt box. Every part of the chat fits the
-// narrow column: bubbles, a code block's copy button over its code, the row
-// of tools, which wraps, and the list of commands under /.
+// narrow column: bubbles, a code block's copy button over its code, what
+// goes with the prompt at the top of the box, the row of tools (which wraps
+// when it must) and the list of commands under /.
 rounded(cx)
     .child(document(cx))
     .child(
@@ -15229,15 +15250,9 @@ rounded(cx)
                     PromptInput::new(&self.ai_sidebar.prompt)
                         .accessibility_label("给 AI 助手发消息")
                         .running(self.ai_sidebar.log.read(cx).replying)
-                        .attach_button(true)
-                        .tool(
-                            Button::new("ai-sidebar-model")
-                                .ghost()
-                                .small()
-                                .label("Claude Opus 5.6")
-                                .caret(),
-                        )
-                        .tool({
+                        // What goes with the prompt, in sight before it is sent.
+                        .context(scope_picker(&self.ai_sidebar.log, cx))
+                        .context({
                             let log = self.ai_sidebar.log.clone();
                             Button::new("ai-sidebar-answer-only")
                                 .ghost()
@@ -15247,7 +15262,16 @@ rounded(cx)
                                 .tooltip("只回答，不改文档")
                                 .selected(self.ai_sidebar.log.read(cx).answer_only)
                                 .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
-                        }),
+                        })
+                        .attach_button(true)
+                        .tool(
+                            Button::new("ai-sidebar-model")
+                                .ghost()
+                                .small()
+                                .label("Claude Opus 5.6")
+                                .caret(),
+                        )
+
                 ),
             ),
     )
@@ -17450,7 +17474,7 @@ use gpui_kit::*;
 use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason, SuggestionQuery};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Tag, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 ```
 
 #### `prompt_attachments`: Attachments as they go up (page `prompt`)
@@ -17465,6 +17489,52 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
 // sent while one is going up or has failed. Backspace in the empty box takes
 // the last one away.
 PromptInput::new(&self.prompt_demo.chips).attach_button(true)
+```
+
+#### `prompt_context`: What goes with the prompt (page `prompt`)
+
+A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
+
+State: `prompt_demo: pages::prompt::PromptDemo`.
+
+```rust
+// What goes with the prompt, chosen at the top of the box before anything is
+// sent: here how much of a document, from a menu. The button says what it
+// chooses and what is chosen, for the eye and for a screen reader.
+{
+    let scopes = ["选中的内容", "整篇文档", "不带文档"];
+    let scope = self.prompt_demo.scope;
+    let view = cx.weak_entity();
+    PromptInput::new(&self.prompt_demo.scoped)
+        .context(
+            Button::new("prompt-scope")
+                .ghost()
+                .small()
+                .icon(if scope == 2 {
+                    IconName::FileX
+                } else {
+                    IconName::FileText
+                })
+                .label(scopes[scope])
+                .caret()
+                .tooltip("发送时带上什么")
+                .accessibility_label(format!("带上：{}", scopes[scope]))
+                .dropdown_menu(move |menu, _, _| {
+                    scopes.into_iter().enumerate().fold(menu, |menu, (place, label)| {
+                        let view = view.clone();
+                        menu.item(MenuItem::new(label).checked(place == scope).on_click(
+                            move |_, _, cx| {
+                                view.update(cx, |this, cx| {
+                                    this.prompt_demo.scope = place;
+                                    cx.notify();
+                                })
+                                .ok();
+                            },
+                        ))
+                    })
+                }),
+        )
+}
 ```
 
 #### `prompt_conversation`: Under a conversation (page `prompt`)

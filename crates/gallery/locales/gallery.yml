@@ -694,6 +694,13 @@ sample:
     note:
       en: Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
       zh-CN: 每个附件显示名字、大小和上传进度；上传失败的可以重试。所有附件都准备好之前不能发送。
+  prompt_context:
+    title:
+      en: What goes with the prompt
+      zh-CN: 随消息带上的内容
+    note:
+      en: A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
+      zh-CN: 输入框顶上的一行放应用自己的选择，这里是从菜单里选带上多少文档内容。发送之前就看得见，按 Tab 先到它，再到输入的文字。
   ai_sidebar:
     title:
       en: Beside a document

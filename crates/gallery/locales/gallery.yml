@@ -170,6 +170,13 @@ page:
     summary:
       en: Text with headings, lists, tables and code, written already or still coming in, as an AI's reply does.
       zh-CN: 带标题、列表、表格和代码的文字，可以是写好的，也可以像 AI 的回复那样一边写一边显示。
+  chat:
+    title:
+      en: Chat message
+      zh-CN: 聊天消息
+    summary:
+      en: One message of a conversation with an AI, from the person, the AI or the app, or a reply that failed, with copy, retry and edit.
+      zh-CN: 和 AI 对话里的一条消息：用户说的、AI 的回复、应用的提示，或者没能完成的回复，带复制、重试和编辑。
   select:
     title:
       en: Select
@@ -611,6 +618,20 @@ sample:
     note:
       en: Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
       zh-CN: 每来一段就推进去，每帧只画一次；还没写完的代码块也先按代码块显示。
+  chat_conversation:
+    title:
+      en: A conversation
+      zh-CN: 一段对话
+    note:
+      en: Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+      zh-CN: 指针移到消息上或者用 Tab 键进去，就能看到它的操作；最新的回复一直显示。接着上一条的消息不再显示头像和名字。
+  chat_stream:
+    title:
+      en: A reply being written
+      zh-CN: 正在生成的回复
+    note:
+      en: While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+      zh-CN: 生成时会显示“正在回复”，操作先藏起来；生成完，读屏软件只播报一次。
   select_basic:
     title:
       en: Select

@@ -145,6 +145,8 @@ pub struct Gallery {
     pub(crate) rows_loading: bool,
     pub(crate) reply: Entity<MarkdownState>,
     pub(crate) replying: bool,
+    pub(crate) chat_reply: Entity<MarkdownState>,
+    pub(crate) chat_replying: bool,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -359,6 +361,8 @@ impl Gallery {
             rows_loading: true,
             reply: pages::markdown::new_reply(cx),
             replying: false,
+            chat_reply: pages::chat::new_reply(cx),
+            chat_replying: false,
 
             _subscriptions: subscriptions,
         }

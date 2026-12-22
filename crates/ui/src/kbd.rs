@@ -56,6 +56,10 @@ pub fn kbd(keys: impl Into<SharedString>, cx: &App) -> Div {
         .min_w(rems(1.25))
         .px(rems(0.375))
         .rounded(radius_sm(cx))
+        // The edge keeps the cap apart from a field or a tinted panel, whose
+        // fill can be the cap's own.
+        .border_1()
+        .border_color(theme.border)
         .bg(theme.muted)
         .text_size(CAPTION)
         .line_height(relative(1.45))

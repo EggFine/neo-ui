@@ -199,6 +199,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A `MenuItem` with a description under it drew its icon on the middle of
   its two lines. The icon now sits on the label's line, as every other
   item's does.
+- A key cap (`kbd`) has a thin edge in the border colour, so it still reads as
+  a cap inside a search field or on a tinted panel, whose fill was the cap's
+  own in dark looks: the `/` of a `SearchField` read as part of its counts.
 
 ## [0.2.0] - 2026-12-22
 

@@ -30,7 +30,9 @@
 //!   collapsed pane keeps its divider, and its content is not drawn, so Tab
 //!   does not reach into it.
 //! - **The keyboard.** Each divider is a stop for Tab, between the panes it
-//!   divides. The arrow keys along the split move it by
+//!   divides; with the keyboard's focus it shows the same bar, solid, in the
+//!   focus line's colour, the one mark of the focus. The arrow keys along
+//!   the split move it by
 //!   `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End
 //!   take its pane to its least and its most size; Enter collapses or opens
 //!   the pane it can. Its pane is the one it collapses, else the one beside

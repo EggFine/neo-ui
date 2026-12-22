@@ -17,10 +17,24 @@ use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
 use crate::{keyboard_focus, mixed};
 
-/// How wide and tall the track is, the room around the thumb, and the thumb.
+/// How wide and tall the track is, and how large the thumb is on and off.
+/// Off, the track is a light fill inside an outline and the thumb a smaller
+/// grey dot, both in the look's `switch` colour, which stands at 3:1 against
+/// whatever the switch sits on; on, the track is the accent and the thumb
+/// fills its height but for a hair.
 const TRACK: (Rems, Rems) = (Rems(2.25), Rems(1.25));
-const INSET: Rems = Rems(0.125);
 const THUMB: Rems = Rems(1.);
+const THUMB_OFF: Rems = Rems(0.75);
+/// The track's outline, on and off alike, so that the thumb's place does not
+/// move: on, it takes the accent and does not show.
+const OUTLINE: Pixels = px(1.);
+
+/// The light fill of a switch that is off, at rest and under the pointer: a
+/// little of the text's colour, over whatever the switch sits on.
+fn off_fill(hovered: bool, cx: &App) -> Hsla {
+    let ink = cx.theme().foreground;
+    ink.opacity(if hovered { 0.08 } else { 0.04 })
+}
 
 type ChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -96,39 +110,73 @@ impl RenderOnce for Switch {
         let is_hovered = *hovered_state.read(cx);
 
         let theme = cx.theme();
-        let dark = theme.is_dark();
         let rem = window.rem_size();
-        // Off, the track stands at 3:1 against what it sits on, as the
-        // look makes `switch`.
-        let (off_rest, on_rest) = (theme.switch, theme.primary);
-        let off_hover = mixed(theme.foreground, 0.08, off_rest);
-        let on_hover = theme.primary_hover;
-        let (thumb_off, thumb_on) = (
-            if dark { theme.foreground } else { theme.background },
-            theme.primary_foreground,
+        // Off: a light fill, an outline and a grey thumb in the look's
+        // `switch` colour, at 3:1 against what the switch sits on. On: the
+        // accent, its outline the same, with the thumb in its foreground.
+        let (checked, disabled) = (self.checked, self.disabled);
+        let hovered = is_hovered && !disabled;
+        let off_edge = if hovered {
+            mixed(theme.foreground, 0.2, theme.switch)
+        } else {
+            theme.switch
+        };
+        let (track_target, edge_target, thumb_target) = if checked {
+            let on = if hovered {
+                theme.primary_hover
+            } else {
+                theme.primary
+            };
+            (on, on, theme.primary_foreground)
+        } else {
+            (off_fill(hovered, cx), off_edge, off_edge)
+        };
+
+        let track_bg = transition_color(
+            (self.id.clone(), "track-bg"),
+            track_target,
+            FAST,
+            window,
+            cx,
+        );
+        let track_edge = transition_color(
+            (self.id.clone(), "track-edge"),
+            edge_target,
+            FAST,
+            window,
+            cx,
+        );
+        let thumb_bg = transition_color(
+            (self.id.clone(), "thumb-bg"),
+            thumb_target,
+            FAST,
+            window,
+            cx,
         );
 
-        let (checked, disabled) = (self.checked, self.disabled);
-        let track_target = match (checked, is_hovered && !disabled) {
-            (true, true) => on_hover,
-            (true, false) => on_rest,
-            (false, true) => off_hover,
-            (false, false) => off_rest,
-        };
-        let thumb_target = if checked { thumb_on } else { thumb_off };
-
-        let track_bg = transition_color((self.id.clone(), "track-bg"), track_target, FAST, window, cx);
-        let thumb_bg = transition_color((self.id.clone(), "thumb-bg"), thumb_target, FAST, window, cx);
-
-        let travel = rem * (TRACK.0.0 - THUMB.0 - INSET.0 * 2.);
+        // The thumb's room inside the outline; it sits as far from the ends
+        // as from the top and bottom, and grows as it slides on.
+        let inside = size(
+            rem * TRACK.0.0 - OUTLINE * 2.,
+            rem * TRACK.1.0 - OUTLINE * 2.,
+        );
         let spring_move = cx
             .theme()
             .motion_tokens()
             .spring_move
             .with_travel(neo_look::motion(cx) == Motion::Full);
+        let side = spring(
+            (self.id.clone(), "thumb-size"),
+            rem * if checked { THUMB.0 } else { THUMB_OFF.0 },
+            spring_move,
+            window,
+            cx,
+        );
+        let off_at = (inside.height - rem * THUMB_OFF.0) / 2.;
+        let on_at = inside.width - rem * THUMB.0 - (inside.height - rem * THUMB.0) / 2.;
         let thumb_x = spring(
             (self.id.clone(), "thumb"),
-            if checked { travel } else { px(0.) },
+            if checked { on_at } else { off_at },
             spring_move,
             window,
             cx,
@@ -169,16 +217,18 @@ impl RenderOnce for Switch {
                     .h(TRACK.1)
                     .flex_shrink_0()
                     .rounded_full()
+                    .border(OUTLINE)
+                    .border_color(track_edge)
                     .bg(track_bg)
                     .child(
                         SwitchThumb::new(checked)
                             .absolute()
-                            .top(INSET)
-                            .left(rem * INSET.0 + thumb_x)
-                            .size(THUMB)
+                            .top((inside.height - side) / 2.)
+                            .left(thumb_x)
+                            .size(side)
                             .rounded_full()
                             .bg(thumb_bg)
-                            .shadow_xs(),
+                            .when(checked, |thumb| thumb.shadow_xs()),
                     )
                     .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
             )
@@ -246,9 +296,11 @@ mod names {
     }
 }
 
-/// The track of a switch that is off, a skeleton and a progress bar's track
-/// in every look: the track stands at 3:1 against whatever a switch sits
-/// on, and the quiet shapes read at a glance on the page and a card.
+/// A switch that is off, a skeleton and the track a value moves along (a
+/// progress bar's, a slider's, the zoom control's: one colour) in every look:
+/// the off switch's outline and thumb stand at 3:1 against whatever a switch
+/// sits on, its own light fill included, while that fill stays light, not a
+/// solid grey; and the quiet shapes read at a glance on the page and a card.
 #[cfg(test)]
 mod contrast {
     use gpui_kit::component::ActiveTheme as _;
@@ -300,7 +352,19 @@ mod contrast {
                             ("tint", theme.muted),
                         ];
                         for (name, surface) in surfaces {
-                            let edge = contrast(theme.switch, surface);
+                            let fill = laid(super::off_fill(false, cx), surface);
+                            let lit = contrast(fill, surface);
+                            assert!(
+                                lit < 1.2,
+                                "an off switch's fill {lit:.2}:1 on the {name} is light, {what}"
+                            );
+                            // The outline against what is round it, the
+                            // thumb against the fill it sits on, the darker
+                            // one under the pointer too.
+                            let under = laid(super::off_fill(true, cx), surface);
+                            let edge = contrast(theme.switch, surface)
+                                .min(contrast(theme.switch, fill))
+                                .min(contrast(theme.switch, under));
                             if edge < least[0].0 {
                                 least[0] = (edge, format!("on the {name}, {what}"));
                             }
@@ -309,6 +373,7 @@ mod contrast {
                                 "an off switch {edge:.2}:1 on the {name}, {what}"
                             );
                         }
+                        assert_eq!(crate::track(cx), theme.skeleton, "one quiet grey");
                         for (name, surface) in &surfaces[..2] {
                             let shape = contrast(laid(theme.skeleton, *surface), *surface);
                             if shape < least[1].0 {

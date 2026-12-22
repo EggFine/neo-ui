@@ -449,6 +449,13 @@ sample:
     note:
       en: The handler gets what the switch would become.
       zh-CN: 回调收到的是开关将要变成的状态。
+  switch_rows:
+    title:
+      en: Switches in a list
+      zh-CN: 列表里的开关
+    note:
+      en: A row that is turned off fades, but its switch still works, so it keeps its strength; off, a switch is light enough not to be the loudest thing in the row.
+      zh-CN: 关掉的一行变淡，开关还能操作，所以不跟着变淡；关着的开关本身就浅，不会是这一行里最显眼的东西。
   checkbox_basic:
     title:
       en: Checkbox

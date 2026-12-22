@@ -2096,6 +2096,80 @@ fn frame_asked(
     frame(harness, window, cx).asked
 }
 
+/// A note in a frozen column runs on over the empty cells past the freeze
+/// line while those are scrolled to their start, as Excel's does: each pane
+/// draws its part, laid out from the same place so that the parts meet.
+/// Scrolled on, the columns past the line are not its neighbours, and the
+/// note stops at the line.
+const NOTE: &str = "说明：金额以元计，冻结线右边的空格子也照样写得下";
+
+#[gpui_kit::test]
+async fn text_in_a_frozen_column_runs_on_past_the_freeze_until_scrolled(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        // In row 3, with B3 emptied: C3 on are empty already.
+        let sheet = grid.delegate_mut();
+        sheet.put(cell(2, 0), CellView::text(NOTE));
+        sheet.put(cell(2, 1), CellView::text(""));
+        grid.set_frozen(1, 1, cx);
+    });
+    let drawn = frame(&harness, window, cx);
+    let note = read(&harness, cx, |grid| grid.cell_bounds(cell(2, 0))).expect("A3");
+    let freeze = drawn.freeze_x.expect("a column is frozen");
+    let y = note.center().y;
+    let (left, right) = (
+        pane_at(&drawn, point(freeze - px(1.), y)),
+        pane_at(&drawn, point(freeze, y)),
+    );
+    let (in_left, width) = laid_out(left, NOTE).expect("in the frozen column");
+    let x = in_left.origin.x;
+    assert!(
+        x + width > freeze,
+        "the note {x:?}, {width:?} wide, is longer than A"
+    );
+    assert_eq!(
+        in_left.clip.right(),
+        freeze,
+        "the frozen pane draws up to the line"
+    );
+    let (in_right, _) = laid_out(right, NOTE).expect("the note runs on past the freeze line");
+    assert_eq!(
+        in_right.origin, in_left.origin,
+        "laid out from the same place"
+    );
+    assert_eq!(in_right.clip.left(), freeze);
+    assert!(
+        in_right.clip.right() >= x + width,
+        "it shows whole over the empty cells: {:?} to {:?}",
+        in_right.clip,
+        x + width
+    );
+
+    // Scrolled on, the cells past the line are far columns: the note stops.
+    update(&harness, window, cx, |grid, cx| {
+        grid.scroll_to(cell(2, 40), cx)
+    });
+    let scrolled = frame(&harness, window, cx);
+    let right = pane_at(&scrolled, point(freeze, y));
+    assert!(
+        laid_out(right, NOTE).is_none(),
+        "no part of the note past the freeze line once scrolled"
+    );
+    let left = pane_at(&scrolled, point(freeze - px(1.), y));
+    assert!(
+        laid_out(left, NOTE).is_some(),
+        "the frozen pane still has it"
+    );
+
+    // Back at the start, it runs on again.
+    update(&harness, window, cx, |grid, cx| {
+        grid.scroll_to(cell(2, 1), cx)
+    });
+    let back = frame(&harness, window, cx);
+    let right = pane_at(&back, point(freeze, y));
+    assert!(laid_out(right, NOTE).is_some(), "it runs on again");
+}
+
 #[gpui_kit::test]
 async fn a_merge_across_the_freeze_line_is_drawn_in_each_pane_it_reaches(cx: &mut TestAppContext) {
     let (window, harness) = open(cx).await;

@@ -32,8 +32,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   focus where it was. Each divider is a stop for Tab between its panes: the
   arrow keys along the split move it by `SPLIT_STEP` (Shift by
   `SPLIT_STEP_LARGE`), Home and End take its pane to its least and most
-  size, Enter collapses or opens it, and the keyboard's focus rings it. A
-  screen reader hears a splitter across the split, called after its pane
+  size, Enter collapses or opens it, and the keyboard's focus shows as its
+  bar, solid, in the focus line's colour. A screen reader hears a splitter across the split, called after its pane
   ("Resize Slides"), whose value is that pane's share of the split
   ("Collapsed" while shut), and moves it with Increment, Decrement and a
   value; a named pane is a region of its name. The app reads `sizes()`,
@@ -292,15 +292,33 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   newest reply (`ChatMessage::latest`) keeps its row under it, always in
   sight. Messages are now spaced alike: 1.25 rem over each one from another
   sender, and over each note, 0.25 rem over one that continues a run.
-- `Appearance` lays out every setting of choices alike: its choices under
-  its name, from the page's edge, at any width. Light or dark, the size,
-  the language, motion and the backdrop put theirs to the right of the name
-  on a wide page, the accent and the tone under it, so that the choices
-  started at two edges. A backdrop with nothing else to choose (plain
-  colour, on a system without Windows materials and an app without
-  pictures) is no longer shown as a row with one choice. `WIDE_REMS` and
-  `content_width` now decide only how many theme cards share a row and
-  whether the backdrop's sliders do.
+- `Appearance`: light or dark, the size, the language, motion and the
+  backdrop stand at the right of their names, as a `SettingRow`'s control
+  does on every other settings page, and go under them only on a page
+  narrower than 36 rem (`content_width`); the accent and the tone, whose
+  choices need the row, are under their names at any width. A backdrop
+  with nothing else to choose (plain colour, on a system without Windows
+  materials and an app without pictures) is no longer shown as a row with
+  one choice. `WIDE_REMS` now decides only whether the backdrop's sliders
+  share a row.
+- A `Switch` that is off is a light fill inside an outline, with a smaller
+  grey thumb, the outline and the thumb in the look's `switch` colour,
+  which neo-look keeps at 3:1 against each surface a switch sits on and
+  against the switch's own fill over it. It was a solid dark grey, the
+  loudest thing in a list's row faded as turned off. On, it is as it was;
+  the thumb grows to its full size as it slides.
+- A `Slider`'s track, and a `ZoomControl`'s, is the look's quiet grey
+  (`theme.skeleton`), the same as a `Progress` bar's track; it was a tint
+  of the accent, so a slider and a progress bar on one page showed two
+  greys.
+- The list a `Select` or a `ComboBox` drops is as wide as its owner, both
+  edges with its edges, and wider only when its rows need more room (up to
+  24 rem); it was at least 8 rem, standing past a narrower box.
+  `Select::menu_width` still sets its width. It shows no scroll bar when
+  every option fits.
+- `EntityHeader::core_tag` draws its chip with an edge in the border
+  colour: its ground all but matched the header's tinted ground, light and
+  dark, and it read as text set in a little.
 - A `CollapsibleSection`'s header keeps its own width, from the left edge:
   a header drawn as a button was stretched across the section with its
   name in the middle of the row. A header that should fill the row says
@@ -430,11 +448,34 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   keep it. A kit control in an app shows its accent edge without the band
   (`theme.focus_ring` is off).
 - A `ThumbnailList` the keyboard put the focus on showed nothing while no
-  thumbnail was current. Its first thumbnail now wears the ring, the one an
-  arrow key makes current.
+  thumbnail was current. Its first thumbnail now shows the focus, the one
+  an arrow key makes current.
 - The chosen theme card of the appearance panel had a thin accent edge
   with a pale band of the accent inside it. It now has one edge of the
-  accent, 2 px thick; the focus goes round the card, off its edge.
+  accent, 2 px thick.
+- One control shows one line of the accent, never two side by side. A
+  `ThumbnailList`'s chosen and focused slide wore its frame and a ring round
+  the whole thumbnail, number and all: the frame is now the only mark,
+  2 px while the list has the focus and 1 px while it has not, and the
+  current one that is not chosen wears it in the focus line's colour while
+  the keyboard has the list. A chosen theme card with the keyboard's focus
+  showed its accent edge and the focus ring 2 px outside it: it now shows
+  the ring alone, the check mark saying it is chosen. A `ColourPicker`'s
+  thumbs showed their white rim, a dark hair and the focus ring off both:
+  the focus line now takes the hair's place, just outside the rim. An
+  empty `Checkbox` and a trough `Segmented`'s chosen segment showed their
+  faint border inside a ring off their edge: the ring is now on the
+  border's own place, as an outline button's is (a ticked check box, filled,
+  keeps it off its edge, as a primary button does). A `Split` divider's
+  focus was a hollow capsule round its band: it is now its bar, solid.
+- The rows of the list a `Select` or a `ComboBox` drops were only as wide
+  as their words: the highlight and the check stopped short, and a click on
+  the rest of a row did nothing. Each row fills the list.
+- Text in a frozen column of a `DataGrid` stopped at the freeze line, empty
+  cells past it and the sheet not scrolled sideways. While the columns past
+  the freeze are scrolled to their start it runs on over them, as Excel's
+  does, each pane drawing its part from where the cell is; scrolled on, it
+  stops at the line as before.
 - The field a `DataGrid` cell is edited in wrapped a formula to a second
   line a little before its end: it was made as wide as the text and 6 px,
   but the kit's text field keeps 10 px at its right for the caret and wraps

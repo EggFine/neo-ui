@@ -48,17 +48,39 @@ use cards::{
 };
 
 /// Minimum measured content width (in rems) where the backdrop's two
-/// sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`. Each
-/// setting of choices puts them under its name at any width.
+/// sliders share a row, matching NCL's `appearance::ONE_LINE_FROM`.
 pub const WIDE_REMS: f32 = 48.5;
+
+/// Minimum measured content width (in rems) where a setting's name and its
+/// few short choices (light or dark, the size, the language, motion, the
+/// backdrop) share a row, the choices at the right as a [`SettingRow`]'s
+/// control is; below it they go under the name. The accent and the tone,
+/// whose choices need the row's width, are under their names at any width.
+const ONE_ROW_REMS: f32 = 36.;
 
 /// Minimum card width and grid gap in rems, matching NCL's `theme_cards.rs`.
 const THEME_CARD_MIN_REMS: f32 = 7.75;
 const THEME_CARD_GAP_REMS: f32 = 0.75;
 
-/// A setting whose choices stack under its name: every setting of choices
-/// on the page is laid out so, however wide the page and however many
-/// choices it has, so that their choices start at one edge.
+/// A setting of a few short choices: at the right of its name, as any
+/// setting row's control is, when the page is `wide` enough
+/// ([`ONE_ROW_REMS`]); under it if not.
+fn setting_row(
+    label: SharedString,
+    note: Option<SharedString>,
+    control: impl IntoElement,
+    wide: bool,
+    cx: &App,
+) -> Div {
+    SettingRow::new(label)
+        .note_opt(note)
+        .control(control)
+        .wide(wide)
+        .into_div(cx)
+}
+
+/// A setting whose choices need the row's width (the accent's, the tone's):
+/// under its name, however wide the page.
 fn setting_stacked(
     label: SharedString,
     note: Option<SharedString>,
@@ -388,8 +410,9 @@ impl Appearance {
     }
 
     /// The width the page has, which decides how many theme cards share a
-    /// row and whether the backdrop's sliders do; the window's, less a
-    /// sidebar, until set.
+    /// row, whether a setting's short choices stand at the right of its name
+    /// or under it, and whether the backdrop's sliders share a row; the
+    /// window's, less a sidebar, until set.
     pub fn content_width(mut self, width: Pixels) -> Self {
         self.content_width = Some(width);
         self
@@ -546,6 +569,7 @@ impl Appearance {
             }
         });
         let wide = (f32::from(content_width) / rem_px) >= WIDE_REMS;
+        let one_row = (f32::from(content_width) / rem_px) >= ONE_ROW_REMS;
         let theme_cols = theme_grid_columns(content_width, rem);
 
         let theme = cx.theme();
@@ -713,10 +737,11 @@ impl Appearance {
         let mode_and_follow = wrap(
             "mode",
             fields()
-                .child(setting_stacked(
+                .child(setting_row(
                     neo_i18n::text("common.appearance.mode.title"),
                     None,
                     mode_seg,
+                    one_row,
                     cx,
                 ))
                 .child(
@@ -1066,10 +1091,11 @@ impl Appearance {
                 "backdrop",
                 v_flex()
                     .w_full()
-                    .child(setting_stacked(
+                    .child(setting_row(
                         neo_i18n::text("common.appearance.backdrop.title"),
                         backdrop_note,
                         backdrop_seg,
+                        one_row,
                         cx,
                     ))
                     .children(tone_blend_caption)
@@ -1121,28 +1147,31 @@ impl Appearance {
 
         let scale_section = wrap(
             "scale",
-            setting_stacked(
+            setting_row(
                 neo_i18n::text("common.appearance.scale.title"),
                 None,
                 scale_seg,
+                one_row,
                 cx,
             ),
         );
         let language_section = wrap(
             "language",
-            setting_stacked(
+            setting_row(
                 neo_i18n::text("common.appearance.language.title"),
                 None,
                 language_seg,
+                one_row,
                 cx,
             ),
         );
         let motion_section = wrap(
             "motion",
-            setting_stacked(
+            setting_row(
                 neo_i18n::text("common.appearance.motion.title"),
                 motion_note,
                 motion_seg,
+                one_row,
                 cx,
             ),
         );

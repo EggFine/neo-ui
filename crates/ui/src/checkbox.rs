@@ -231,7 +231,13 @@ impl RenderOnce for Checkbox {
                     .bg(box_bg)
                     .text_color(fg_on)
                     .children(mark)
-                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
+                    // Empty, the box's own border is where the ring goes, as
+                    // an outline button's is; ticked, the box is filled, and
+                    // the ring stands off it, as round a primary button.
+                    .when(ringed, |this| {
+                        let ring = if active_mark { Ring::Outside } else { Ring::Edge };
+                        focus_ring(this, ring, window, cx)
+                    }),
             )
             .children(self.label);
         root.style().refine(&self.style);

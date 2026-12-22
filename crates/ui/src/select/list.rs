@@ -6,10 +6,12 @@
 //! [`ComboBox`](super::ComboBox), and how the keys move along it.
 //!
 //! It is drawn on the surface menus and popovers float on, under its owner
-//! (or over it, when there is no room below), as wide as its owner unless
-//! told otherwise. Only the rows in sight are drawn. A screen reader hears a
-//! list box of options, each with whether it is the one the keys are on,
-//! and where it stands among them.
+//! (or over it, when there is no room below), as wide as its owner, both
+//! edges with its edges, and wider only when its rows need more room, unless
+//! told otherwise. Each row fills the list's width. Only the rows in sight
+//! are drawn, with a scroll bar only when they do not all fit. A screen
+//! reader hears a list box of options, each with whether it is the one the
+//! keys are on, and where it stands among them.
 
 use std::rc::Rc;
 
@@ -30,6 +32,11 @@ use crate::{SmoothUniformListExt as _, SmoothUniformScroll};
 const OFFSET: Pixels = px(4.);
 /// How many rows Page Up and Page Down move by.
 const PAGE: usize = 8;
+/// How many rows are measured for how wide the list must be: a longer list
+/// takes the widest of its first ones.
+const MEASURED: usize = 400;
+/// How wide a list grows for its rows at most.
+const WIDEST: Rems = Rems(24.);
 
 /// What a row shows in place of its label, such as a font's name in that
 /// font.
@@ -156,12 +163,16 @@ impl DropList {
     ) -> AnyElement {
         let came = entrance((self.id.clone(), "list-entrance"), FAST, window, cx);
         let rem = window.rem_size();
-        let width = self
-            .width
-            .map(|width| width.to_pixels(rem))
-            .unwrap_or(self.anchor.size.width)
-            .max(rem * 8.);
+        let width = match self.width {
+            Some(width) => width.to_pixels(rem),
+            None => self
+                .anchor
+                .size
+                .width
+                .max(rows_width(&self.rows, &self.empty, window).min(WIDEST.to_pixels(rem))),
+        };
         let count = self.rows.len();
+        let all_fit = count as f32 * CONTROL_XS.0 <= LIST_MENU_MAX.0;
         let rows_tall = rems((count.max(1) as f32 * CONTROL_XS.0).min(LIST_MENU_MAX.0));
         let theme = cx.theme();
         let (accent, accent_text, quiet) = (
@@ -214,6 +225,7 @@ impl DropList {
                                     this.aria_active_descendant()
                                 })
                                 .when(row.disabled, |this| this.aria_disabled(true))
+                                .w_full()
                                 .h(CONTROL_XS)
                                 .px_2()
                                 .flex()
@@ -262,8 +274,16 @@ impl DropList {
                 },
             )
             .h(rows_tall)
-            .smooth_scrollbar((self.id.clone(), "scroll"), &self.scroll)
-            .into_any_element()
+            .map(|list| {
+                // A scroll bar only when there is somewhere to scroll to.
+                if all_fit {
+                    list.smooth_scroll((self.id.clone(), "scroll"), &self.scroll)
+                        .into_any_element()
+                } else {
+                    list.smooth_scrollbar((self.id.clone(), "scroll"), &self.scroll)
+                        .into_any_element()
+                }
+            })
         };
 
         let on_dismiss = self.on_dismiss;
@@ -301,6 +321,46 @@ impl DropList {
         .with_priority(layer_priority(POPUP_PRIORITY))
         .into_any_element()
     }
+}
+
+/// How wide a list must be for its widest row to show whole (of the first
+/// [`MEASURED`]), or for what it says when it has none: the label and any
+/// hint, the room round them, the check, and the list's own padding.
+fn rows_width(rows: &[Row], empty: &SharedString, window: &mut Window) -> Pixels {
+    let rem = window.rem_size();
+    let font = window.text_style().font();
+    let measure = |text: &SharedString, size: Rems| {
+        let run = TextRun {
+            len: text.len(),
+            font: font.clone(),
+            color: Hsla::default(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window
+            .text_system()
+            .shape_line(text.clone(), size.to_pixels(rem), &[run], None)
+            .width
+    };
+    if rows.is_empty() {
+        // The list's padding and the row's.
+        return measure(empty, BODY) + rem * 1.5;
+    }
+    let widest = rows
+        .iter()
+        .take(MEASURED)
+        .map(|row| {
+            let hint = row
+                .hint
+                .as_ref()
+                .map_or(px(0.), |hint| measure(hint, CAPTION) + rem * 0.5);
+            measure(&row.label, BODY) + hint
+        })
+        .fold(px(0.), Pixels::max);
+    // The list's padding (0.25 rem a side), the row's (0.5), the gap before
+    // the check (0.5) and the check (0.875).
+    widest + rem * 2.875
 }
 
 #[cfg(test)]

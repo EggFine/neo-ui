@@ -30,9 +30,13 @@ pub(crate) enum Ring {
     /// a list or a tab of a bar, which touch their neighbours.
     Edge,
     /// A line [`FOCUS_GAP`] outside the control's edge: for a control with no
-    /// border of its own (a ghost or filled button, a switch, a check box), so
-    /// that the line is told apart from its fill.
+    /// border of its own (a ghost or filled button, a switch, a ticked check
+    /// box), so that the line is told apart from its fill.
     Outside,
+    /// A line just outside the control's edge, touching it: for a control
+    /// whose own rim already parts the line from its fill, such as a colour
+    /// picker's white-rimmed thumb, which sits on any colour at all.
+    Beside,
 }
 
 /// The one ring a control wears while the keyboard holds its focus: a line of
@@ -69,6 +73,7 @@ pub(crate) fn focus_ring<E: Styled + ParentElement>(
     let reach = match ring {
         Ring::Edge => px(0.),
         Ring::Outside => FOCUS_GAP + FOCUS_EDGE,
+        Ring::Beside => FOCUS_EDGE,
     };
     // Round the same centre as the control's own corners, a corner it
     // squares (a joined segment's) staying square.
@@ -314,9 +319,10 @@ mod tests {
         });
     }
 
-    /// Five controls, each of a kind of ring: an outline button and a group
-    /// of toggles with borders of their own (on the edge), and a primary
-    /// button, a switch and a check box with none (off the edge).
+    /// Six controls, each of a kind of ring: an outline button, an empty
+    /// check box and a group of toggles with borders of their own (on the
+    /// edge), and a primary button, a switch and a ticked check box, filled
+    /// (off the edge).
     struct Controls;
 
     impl Render for Controls {
@@ -330,6 +336,7 @@ mod tests {
                 .child(crate::Button::new("primary").primary().label("保存"))
                 .child(crate::Switch::new("switch").checked(true).label("通知"))
                 .child(crate::Checkbox::new("check").label("记住"))
+                .child(crate::Checkbox::new("ticked").checked(true).label("同步"))
                 .child(crate::Choice::new("toggle", "粗体"))
         }
     }
@@ -384,7 +391,8 @@ mod tests {
             ("outline", px(0.)),
             ("primary", off),
             ("switch", off),
-            ("check", off),
+            ("check", px(0.)),
+            ("ticked", off),
             ("toggle", px(0.)),
         ] {
             cx.update_window(window, |_, window, cx| window.press("tab", cx))
@@ -403,14 +411,26 @@ mod tests {
                 point(control.right() + reach, control.bottom() + reach),
             );
             let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.5);
-            if matches!(id, "switch" | "check") {
+            if matches!(id, "check" | "ticked") {
+                // Round the box, on its border or off it, not the label: the
+                // box is a rem square at the start of the row.
+                let side = cx
+                    .update_window(window, |_, window, _| window.rem_size())
+                    .expect("rem");
+                assert!(
+                    near(drawn.left(), control.left() - reach)
+                        && near(drawn.size.width, side + reach * 2.)
+                        && near(drawn.size.height, side + reach * 2.),
+                    "{id}'s ring {drawn:?} is {reach:?} out from its box in {control:?}"
+                );
+            } else if id == "switch" {
                 // Round the track or the box, not the label beside it.
                 assert!(
                     drawn.left() >= grown.left() - px(0.5)
                         && drawn.top() >= grown.top() - px(0.5)
                         && drawn.bottom() <= grown.bottom() + px(0.5)
                         && drawn.size.width < control.size.width,
-                    "{id}'s ring {drawn:?} goes round its mark in {control:?}"
+                    "{id}'s ring {drawn:?} goes round its track in {control:?}"
                 );
             } else {
                 assert!(

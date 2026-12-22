@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use gpui_kit::base::{OngoingScrollExt as _, Scrollbar, ScrollbarAxis, ScrollbarHandle};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::Motion;
 
@@ -20,6 +21,7 @@ pub(super) fn vertical_scrollbar_overlay<H: ScrollbarHandle + Clone>(
     handle: &H,
 ) -> Div {
     div()
+        .when(cfg!(test), |this| this.debug_selector(|| "neo-scrollbar".into()))
         .absolute()
         .inset_0()
         .child(

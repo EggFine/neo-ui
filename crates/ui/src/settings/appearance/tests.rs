@@ -433,6 +433,35 @@ mod keys {
         );
     }
 
+    /// The chosen theme with the keyboard's focus shows one line of the
+    /// accent, the focus ring; its own accent edge comes back once the focus
+    /// leaves, and the check mark says it is chosen all along.
+    #[gpui_kit::test]
+    async fn a_chosen_theme_card_with_the_keyboards_focus_shows_one_line(cx: &mut TestAppContext) {
+        let (window, _) = open(cx).await;
+        let drawn = |selector: &'static str, cx: &mut TestAppContext| {
+            gpui_kit::VisualTestContext::from_window(window, cx).debug_bounds(selector)
+        };
+        let chosen = neo_look::active_theme_preset_id(&Look::default());
+        let card = format!("neo-theme-{chosen}");
+        assert!(
+            drawn("neo-theme-chosen-edge", cx).is_some(),
+            "chosen, unfocused"
+        );
+        assert_eq!(drawn("neo-focus-ring", cx), None);
+        press("tab", window, cx);
+        assert!(focused(&card, window, cx), "Tab starts on the chosen theme");
+        let ring = drawn("neo-focus-ring", cx).expect("the focused card wears the ring");
+        assert_eq!(
+            drawn("neo-theme-chosen-edge", cx),
+            None,
+            "no accent edge inside the ring {ring:?}"
+        );
+        press("tab", window, cx);
+        assert!(!focused(&card, window, cx));
+        assert!(drawn("neo-theme-chosen-edge", cx).is_some(), "chosen again");
+    }
+
     #[gpui_kit::test]
     async fn the_own_accent_and_tone_are_pressed_from_the_keyboard(cx: &mut TestAppContext) {
         let _locale = crate::test_locale("en");
@@ -641,9 +670,10 @@ mod backdrop {
     }
 }
 
-/// Every setting of choices is laid out alike, its choices under its name
-/// from one edge, however wide the page; a backdrop with nothing else to
-/// choose is no row at all.
+/// A setting of a few short choices has them at the right of its name, as
+/// every setting row's control is, on a page wide enough, and under it on a
+/// narrow one; the accent's and the tone's are under their names at any
+/// width. A backdrop with nothing else to choose is no row at all.
 mod rows {
     use gpui_kit::test::{TestQueryExt, TestWindowExt};
     use gpui_kit::{
@@ -656,18 +686,23 @@ mod rows {
 
     struct Page {
         picture: bool,
+        width: f32,
     }
 
     impl Render for Page {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let page = Appearance::new(Look::default().with_motion(Motion::Off))
                 .supports_picture_backdrop(self.picture)
-                .content_width(px(900.));
-            div().w(px(900.)).child(page)
+                .content_width(px(self.width));
+            div().w(px(self.width)).child(page)
         }
     }
 
     async fn open(picture: bool, cx: &mut TestAppContext) -> AnyWindowHandle {
+        open_at(picture, 900., cx).await
+    }
+
+    async fn open_at(picture: bool, width: f32, cx: &mut TestAppContext) -> AnyWindowHandle {
         cx.update(|cx| {
             gpui_kit::init(cx);
             neo_look::choose(Look::default().with_motion(Motion::Off), cx);
@@ -683,7 +718,7 @@ mod rows {
                         ..Default::default()
                     },
                     cx,
-                    move |_, cx| cx.new(|_| Page { picture }),
+                    move |_, cx| cx.new(|_| Page { picture, width }),
                 )
             })
             .await
@@ -696,37 +731,100 @@ mod rows {
         window
     }
 
-    /// Where the choice named by `key` starts, if it is drawn.
-    fn left(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<f32> {
+    /// Where the choice named by `key` is drawn, if it is: its left and
+    /// right edges.
+    fn edges(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<(f32, f32)> {
         let said = neo_i18n::text(key);
         cx.update_window(window, |_, window, _| {
-            window
-                .try_find_by_label(&said)
-                .map(|choice| f32::from(choice.bounds().left()))
+            window.try_find_by_label(&said).map(|choice| {
+                let bounds = choice.bounds();
+                (f32::from(bounds.left()), f32::from(bounds.right()))
+            })
         })
         .expect("window is open")
     }
 
+    /// Where the choice named by `key` starts, if it is drawn.
+    fn left(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> Option<f32> {
+        edges(key, window, cx).map(|(left, _)| left)
+    }
+
+    /// The first choice of each setting of short choices, and its last.
+    const SHORT: [(&str, &str); 5] = [
+        (
+            "common.appearance.mode.light",
+            "common.appearance.mode.black",
+        ),
+        (
+            "common.appearance.backdrop.none",
+            "common.appearance.backdrop.image",
+        ),
+        (
+            "common.appearance.scale.compact",
+            "common.appearance.scale.large",
+        ),
+        (
+            "common.appearance.language.zh_cn",
+            "common.appearance.language.en",
+        ),
+        (
+            "common.appearance.motion.full",
+            "common.appearance.motion.off",
+        ),
+    ];
+    /// The first choices of the accent and the tone, under their names.
+    const LONG: [&str; 2] = [
+        "common.appearance.accent.neo",
+        "common.appearance.tone.auto",
+    ];
+
+    fn drawn(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) -> (f32, f32) {
+        edges(key, window, cx).unwrap_or_else(|| panic!("{key} is drawn"))
+    }
+
+    fn alike(edges: &[f32]) -> bool {
+        edges.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5)
+    }
+
     #[gpui_kit::test]
-    async fn every_row_of_choices_is_laid_out_alike(cx: &mut TestAppContext) {
+    async fn short_choices_stand_at_the_right_of_their_names_on_a_wide_page(
+        cx: &mut TestAppContext,
+    ) {
         let _locale = crate::test_locale("en");
         let window = open(true, cx).await;
-        let firsts = [
-            "common.appearance.mode.light",
-            "common.appearance.accent.neo",
-            "common.appearance.tone.auto",
-            "common.appearance.backdrop.none",
-            "common.appearance.scale.compact",
-            "common.appearance.language.zh_cn",
-            "common.appearance.motion.full",
-        ];
-        let edges: Vec<_> = firsts
+        let ends: Vec<f32> = SHORT
             .iter()
-            .map(|key| left(key, window, cx).unwrap_or_else(|| panic!("{key} is drawn")))
+            .map(|(_, last)| drawn(last, window, cx).1)
+            .collect();
+        assert!(alike(&ends), "the short choices end at one edge: {ends:?}");
+        let under: Vec<f32> = LONG.iter().map(|key| drawn(key, window, cx).0).collect();
+        assert!(
+            alike(&under),
+            "the accent and the tone start at one edge: {under:?}"
+        );
+        for (first, _) in SHORT {
+            assert!(
+                drawn(first, window, cx).0 > under[0] + 100.,
+                "{first} is at the right of its name, not under it"
+            );
+        }
+    }
+
+    #[gpui_kit::test]
+    async fn on_a_narrow_page_every_setting_has_its_choices_under_its_name(
+        cx: &mut TestAppContext,
+    ) {
+        let _locale = crate::test_locale("en");
+        let window = open_at(true, 480., cx).await;
+        let starts: Vec<f32> = SHORT
+            .iter()
+            .map(|(first, _)| *first)
+            .chain(LONG)
+            .map(|key| drawn(key, window, cx).0)
             .collect();
         assert!(
-            edges.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5),
-            "each row's first choice starts at one edge: {edges:?}"
+            alike(&starts),
+            "each row's first choice starts at one edge: {starts:?}"
         );
     }
 

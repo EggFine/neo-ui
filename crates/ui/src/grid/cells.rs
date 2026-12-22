@@ -566,19 +566,28 @@ impl<D: GridDelegate> DataGrid<D> {
         if !used.rows().contains(&row) {
             return;
         }
-        // The panes do not run text across the freeze.
-        let low = if pane.cols.start >= self.frozen.1 {
+        // The panes run text across the freeze only while the columns past
+        // it are scrolled to their start, as Excel's do: then the frozen
+        // ones and those past them are neighbours, and each pane draws its
+        // part of a cell's text from where the cell is. Scrolled on, they
+        // are not, and text stops at the freeze line.
+        let across = lay.geometry.scroll_x * f64::from(lay.geometry.zoom) < 0.5;
+        let low = if pane.cols.start >= self.frozen.1 && !across {
             self.frozen.1
         } else {
             0
         };
-        let high = pane_col_end(pane, &self.cols, self.frozen.1);
+        let high = if across {
+            self.cols.count()
+        } else {
+            pane_col_end(pane, &self.cols, self.frozen.1)
+        };
         for forward in [false, true] {
             let edge = if forward { cols.len() - 1 } else { 0 };
             if !slot(r, edge).free() {
                 continue;
             }
-            let key = (row, cols[edge].ix, forward);
+            let key = (row, cols[edge].ix, forward, across);
             let kept = self.spill_found.borrow().get(&key).copied();
             let (at, view) = match kept {
                 Some(None) => continue,

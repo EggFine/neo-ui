@@ -188,6 +188,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   page, as little of it as does that. A skeleton and a progress bar's track
   are the text's colour at 17% over whatever they sit on, 1.4:1 or more on
   the page and a card.
+- A `MenuItem` with a description under it drew its icon on the middle of
+  its two lines. The icon now sits on the label's line, as every other
+  item's does.
 
 ## [0.2.0] - 2026-12-22
 

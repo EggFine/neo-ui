@@ -80,17 +80,21 @@ pub(in crate::chat) fn popup(
     } else {
         caret.top()
     };
-    let anchor = Bounds::from_corners(
-        point(caret.left(), top),
-        point(caret.left() + px(1.), caret.bottom()),
-    );
-
-    let list_id = part("neo-prompt-suggestions", entity);
-    let came = entrance((list_id.clone(), "entrance"), FAST, window, cx);
     let rem = window.rem_size();
     let width = PROMPT_SUGGESTIONS_WIDTH
         .to_pixels(rem)
         .min(frame.size.width.max(rem * 12.));
+    // From the trigger, but no further right than the box's own edge, as
+    // in a narrow box, where the list is as wide as the box.
+    let left = if frame.size.width > px(0.) {
+        caret.left().min(frame.right() - width).max(frame.left())
+    } else {
+        caret.left()
+    };
+    let anchor = Bounds::from_corners(point(left, top), point(left + px(1.), caret.bottom()));
+
+    let list_id = part("neo-prompt-suggestions", entity);
+    let came = entrance((list_id.clone(), "entrance"), FAST, window, cx);
     let count = rows.len();
     let theme = cx.theme();
     let (accent, accent_text, quiet, ink) = (

@@ -194,6 +194,13 @@ page:
     summary:
       en: The box a prompt to an AI is written in. Enter sends, Shift+Enter starts a new line, and the send button stops a reply being written. Files pasted, dropped or chosen go with the words; / lists commands and @ people and files to mention.
       zh-CN: 给 AI 写消息的输入框：Enter 发送，Shift+Enter 换行，回复生成时发送按钮变成停止。粘贴、拖进来或者选的文件会跟着消息一起发出去；输入 / 列出命令，输入 @ 列出可以提及的人和文件。
+  ai_sidebar:
+    title:
+      en: AI sidebar
+      zh-CN: AI 侧栏
+    summary:
+      en: The chat parts in a column 340 pixels wide beside a document, as an office app's AI sidebar draws them.
+      zh-CN: 聊天的各个部件放进文档旁边 340 像素宽的一栏，就像办公软件的 AI 侧栏那样。
   select:
     title:
       en: Select
@@ -680,6 +687,13 @@ sample:
     note:
       en: Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
       zh-CN: 每个附件显示名字、大小和上传进度；上传失败的可以重试。所有附件都准备好之前不能发送。
+  ai_sidebar:
+    title:
+      en: Beside a document
+      zh-CN: 文档旁边的侧栏
+    note:
+      en: "Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps."
+      zh-CN: "窄栏里也放得下：很长的词和链接会换行，代码块的复制按钮挪到代码上面，输入框下面那一行放不下就换行。"
   select_basic:
     title:
       en: Select

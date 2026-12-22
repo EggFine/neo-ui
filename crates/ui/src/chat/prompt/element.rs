@@ -267,14 +267,27 @@ impl RenderOnce for PromptInput {
         }
         .rounded_full();
 
+        // The tools wrap onto more lines in a narrow box, such as a
+        // sidebar's, and the send button stays at the end of the last.
         let row = h_flex()
+            .id(part("neo-prompt-row", entity))
+            .test_support()
             .w_full()
             .min_w_0()
-            .items_center()
+            .items_end()
             .gap_1()
-            .children(attach)
-            .children(self.tools)
-            .child(div().flex_1())
+            .child(
+                h_flex()
+                    .id(part("neo-prompt-tools", entity))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_1()
+                    .children(attach)
+                    .children(self.tools),
+            )
             .child(send);
 
         let said = said.map(|words| {

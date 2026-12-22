@@ -90,6 +90,9 @@ mod prompt;
 #[path = "tests/prompt.rs"]
 mod prompt_tests;
 mod said;
+#[cfg(test)]
+#[path = "tests/sidebar.rs"]
+mod sidebar_tests;
 mod suggest;
 #[cfg(test)]
 #[path = "tests/suggest.rs"]

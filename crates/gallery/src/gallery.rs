@@ -165,6 +165,7 @@ pub struct Gallery {
     pub(crate) chat_log: Entity<pages::chat_list::ChatLog>,
     pub(crate) chat_list: Entity<neo_ui::chat::ChatListState>,
     pub(crate) prompt_demo: pages::prompt::PromptDemo,
+    pub(crate) ai_sidebar: pages::ai_sidebar::SidebarDemo,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -278,6 +279,8 @@ impl Gallery {
         }
         let (prompt_demo, prompt_subscriptions) = pages::prompt::PromptDemo::new(window, cx);
         subscriptions.extend(prompt_subscriptions);
+        let (ai_sidebar, sidebar_subscriptions) = pages::ai_sidebar::SidebarDemo::new(window, cx);
+        subscriptions.extend(sidebar_subscriptions);
 
         Self {
             page,
@@ -437,6 +440,7 @@ impl Gallery {
             chat_log,
             chat_list,
             prompt_demo,
+            ai_sidebar,
 
             _subscriptions: subscriptions,
         }

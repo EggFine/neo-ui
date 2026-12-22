@@ -247,6 +247,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The chat fits a column as narrow as an AI sidebar's (340 pixels): a
+  Markdown code block narrower than four times the room its language and
+  copy button take beside its first line puts them in a band over the code,
+  which keeps the block's whole width (a wider block keeps them beside the
+  first line); a person's bubble leaves room on its left for the toolbar of
+  its actions, so the toolbar stays in the column; an error's Retry and
+  Copy go under its words, at the right, once the words would be narrower
+  than 10 rem; the row of tools under a `PromptInput` wraps onto more lines,
+  with the send button at the end of the last; and the list of suggestions
+  opens no further right than the box's own edge. The gallery has an AI
+  sidebar page: a 340-pixel conversation and prompt box beside a document.
 - `CellView` has a fourth field, `decoration`: code that writes a
   `CellView { .. }` literal adds `decoration: None` (or
   `..CellView::default()`); `CellView::text`, `number` and the builders are

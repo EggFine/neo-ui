@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! An AI sidebar beside a document, as an office app draws one: a column a
+//! few hundred pixels wide with the conversation over the prompt box. What
+//! is sent is answered with a made-up reply that streams in.
+
+use std::time::Duration;
+
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::*;
+use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
+use neo_ui::chat::{
+    ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent,
+    PromptInputState, PromptSuggestion, PromptTrigger,
+};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, Toast};
+
+use crate::gallery::Gallery;
+use crate::sample::Sample;
+
+/// How wide the sidebar is.
+pub(crate) const SIDEBAR: f32 = 340.;
+
+/// The reply every prompt gets, a few characters at a time.
+const REPLY: &str = "好的。我先读了一遍这一节，下面是改短以后的样子：
+
+> 第二季度收入比上季度多 12%，主要来自华东区的新客户。
+
+要直接替换原文，点回答下面的按钮。";
+
+/// How long the model thinks before its first words, how many characters
+/// come at a time after that, and how often.
+const THINKING: Duration = Duration::from_millis(600);
+const PIECE: usize = 3;
+const EVERY: Duration = Duration::from_millis(40);
+
+/// One entry of the sidebar's conversation.
+pub(crate) enum Entry {
+    /// What the person sent.
+    Asked { id: u64, text: SharedString },
+    /// A reply, written already or still coming in.
+    Answered {
+        id: u64,
+        reply: Entity<MarkdownState>,
+    },
+    /// A reply that did not come.
+    Failed { id: u64, text: SharedString },
+}
+
+/// The conversation the sidebar shows.
+pub(crate) struct SidebarLog {
+    pub(crate) entries: Vec<Entry>,
+    pub(crate) replying: bool,
+    /// Whether the AI only answers, and changes nothing in the document.
+    pub(crate) answer_only: bool,
+    next: u64,
+    writing: Option<Task<()>>,
+}
+
+/// What the sidebar keeps: the conversation, its list and the box.
+pub(crate) struct SidebarDemo {
+    pub(crate) log: Entity<SidebarLog>,
+    pub(crate) list: Entity<ChatListState>,
+    pub(crate) prompt: Entity<PromptInputState>,
+}
+
+/// A reply that is complete, as Markdown.
+fn written(text: &str, cx: &mut App) -> Entity<MarkdownState> {
+    let text = text.to_string();
+    cx.new(move |cx| {
+        let mut reply = MarkdownState::new(cx);
+        reply.push(&text, cx);
+        reply.finish(cx);
+        reply
+    })
+}
+
+impl SidebarDemo {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> (Self, Vec<Subscription>) {
+        let first = written(
+            "这一节讲第二季度的收入，一共三段。要点：\n\n1. 收入比上季度多 **12%**；\n2. 增长主要来自华东区的新客户；\n3. 退款率降到了 `1.8%`。\n\n算增长率用的是：\n\n```text\n(本季度收入 - 上季度收入) / 上季度收入 = (5.6 - 5.0) / 5.0 = 0.12\n```",
+            cx,
+        );
+        let second = written(
+            "可以。原文第二段有一句很长的网址 https://example.com/reports/2026/q2/revenue-by-region-and-customer-type ，放在脚注里会更好读。",
+            cx,
+        );
+        let entries = vec![
+            Entry::Asked {
+                id: 0,
+                text: "帮我总结一下这一节".into(),
+            },
+            Entry::Answered {
+                id: 1,
+                reply: first,
+            },
+            Entry::Asked {
+                id: 2,
+                text: "把第三段翻译成英文".into(),
+            },
+            Entry::Failed {
+                id: 3,
+                text: "网络断开了，这条回复没能完成。".into(),
+            },
+            Entry::Asked {
+                id: 4,
+                text: "第二段能不能写得再短一点？太长了，读起来有点累，最好一两句话就说清楚。"
+                    .into(),
+            },
+            Entry::Answered {
+                id: 5,
+                reply: second,
+            },
+        ];
+        let count = entries.len();
+        let log = cx.new(|_| SidebarLog {
+            entries,
+            replying: false,
+            answer_only: false,
+            next: count as u64,
+            writing: None,
+        });
+        let list = cx.new(|cx| ChatListState::new(count, cx));
+        let prompt = cx.new(|cx| {
+            PromptInputState::new(window, cx)
+                .placeholder("问问这份文档，输入 / 选命令")
+                .trigger(PromptTrigger::commands('/').suggestions([
+                    PromptSuggestion::new("summarise", "/总结")
+                        .description("把这一节总结成三条要点")
+                        .icon(IconName::Sparkles),
+                    PromptSuggestion::new("shorten", "/改短")
+                        .description("把选中的段落改短，意思不变")
+                        .icon(IconName::Scissors),
+                    PromptSuggestion::new("proofread", "/查错别字")
+                        .description("找出这一节里写错的字和标点")
+                        .icon(IconName::SpellCheck),
+                ]))
+        });
+        let subscriptions = vec![cx.subscribe_in(
+            &prompt,
+            window,
+            |this, _, event: &PromptInputEvent, _, cx| {
+                let demo = (this.ai_sidebar.log.clone(), this.ai_sidebar.list.clone());
+                match event {
+                    PromptInputEvent::Send(sent) => ask(&demo.0, &demo.1, sent.text.clone(), cx),
+                    PromptInputEvent::Stop => stop(&demo.0, cx),
+                    _ => {}
+                }
+            },
+        )];
+        (Self { log, list, prompt }, subscriptions)
+    }
+}
+
+/// Adds what was sent to the conversation, and a reply that streams in.
+fn ask(log: &Entity<SidebarLog>, list: &Entity<ChatListState>, text: SharedString, cx: &mut App) {
+    let reply = cx.new(MarkdownState::new);
+    let writer = log.downgrade();
+    let streamed = reply.clone();
+    log.update(cx, |log, cx| {
+        let id = log.next;
+        log.next += 2;
+        log.entries.push(Entry::Asked { id, text });
+        log.entries.push(Entry::Answered {
+            id: id + 1,
+            reply: reply.clone(),
+        });
+        log.replying = true;
+        log.writing = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(THINKING).await;
+            let chars: Vec<char> = REPLY.chars().collect();
+            for piece in chars.chunks(PIECE) {
+                let piece: String = piece.iter().collect();
+                let pushed = writer.update(cx, |_, cx| {
+                    streamed.update(cx, |reply, cx| reply.push(&piece, cx));
+                });
+                if pushed.is_err() {
+                    return;
+                }
+                cx.background_executor().timer(EVERY).await;
+            }
+            let _ = writer.update(cx, |log, cx| {
+                streamed.update(cx, |reply, cx| reply.finish(cx));
+                log.replying = false;
+                log.writing = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    });
+    list.update(cx, |list, cx| list.push(2, cx));
+}
+
+/// Stops the reply being written where it is.
+fn stop(log: &Entity<SidebarLog>, cx: &mut App) {
+    log.update(cx, |log, cx| {
+        log.writing = None;
+        if let Some(Entry::Answered { reply, .. }) = log.entries.last() {
+            reply.update(cx, |reply, cx| {
+                reply.push("\n\n*（已停止）*", cx);
+                reply.finish(cx);
+            });
+        }
+        log.replying = false;
+        cx.notify();
+    });
+}
+
+/// The document beside the sidebar: a few paragraphs on paper.
+pub(crate) fn document(cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    let paragraph = |text: &'static str| div().text_size(BODY).child(text);
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .p_6()
+        .gap_3()
+        .bg(card(cx))
+        .text_color(theme.foreground)
+        .child(div().text_size(HEADING).child("第二季度经营情况"))
+        .child(
+            div()
+                .text_size(CAPTION)
+                .text_color(theme.muted_foreground)
+                .child("草稿 · 第 2 节，共 5 节"),
+        )
+        .child(paragraph(
+            "第二季度公司收入 5.6 亿元，比第一季度的 5.0 亿元多 12%。增长主要来自华东区：那里新签了 38 家客户，贡献了新增收入的七成。",
+        ))
+        .child(paragraph(
+            "华北区和华南区的收入和上季度差不多。华北区有两家大客户续约推迟到了第三季度，按合同预计 8 月前签完；华南区新开的两个城市还在铺渠道，收入要到年底才看得出来。",
+        ))
+        .child(paragraph(
+            "退款率从 2.6% 降到了 1.8%，主要是因为发货前多了一道检查。客服的平均回复时间也从 6 小时缩短到了 2 小时。",
+        ))
+}
+
+impl Gallery {
+    pub(super) fn ai_sidebar_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
+        vec![Sample::new(
+            "ai_sidebar",
+            include_str!("samples/ai_sidebar.rs"),
+            include!("samples/ai_sidebar.rs"),
+        )]
+    }
+}
+
+/// Says what a button of the sidebar's header would do.
+pub(crate) fn said(what: &'static str) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    move |_, window, cx| Toast::info(what).show(window, cx)
+}
+
+/// The sidebar's header: its title, and its buttons on the right.
+pub(crate) fn header(cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    h_flex()
+        .w_full()
+        .flex_none()
+        .items_center()
+        .gap_1()
+        .px_3()
+        .py_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(BODY)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("AI 助手"),
+        )
+        .child(
+            Button::new("ai-sidebar-new")
+                .ghost()
+                .small()
+                .icon(IconName::SquarePen)
+                .tooltip("新对话")
+                .accessibility_label("新对话")
+                .on_click(said("新对话：应用在这里清空对话")),
+        )
+        .child(
+            Button::new("ai-sidebar-close")
+                .ghost()
+                .small()
+                .icon(IconName::PanelRightClose)
+                .tooltip("收起侧栏")
+                .accessibility_label("收起侧栏")
+                .on_click(said("收起：应用在这里收起侧栏")),
+        )
+}
+
+/// The sidebar's frame: the line between it and the document.
+pub(crate) fn rounded(cx: &App) -> Div {
+    div()
+        .w_full()
+        .h(rems(31.))
+        .flex()
+        .rounded(radius_lg(cx))
+        .border_1()
+        .border_color(cx.theme().border)
+        .overflow_hidden()
+}
+
+/// One entry of `log` drawn as a message.
+pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement {
+    let log = log.read(cx);
+    let latest = ix + 1 == log.entries.len();
+    match &log.entries[ix] {
+        Entry::Asked { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::User)
+            .text(text.clone())
+            .copy_text(text.clone())
+            .into_any_element(),
+        Entry::Answered { id, reply } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("14:02")
+            .reply(reply)
+            .copy_text(reply.read(cx).text().to_string())
+            .on_retry(said("重试：应用在这里重新请求这条回复"))
+            .latest(latest)
+            .into_any_element(),
+        Entry::Failed { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Error)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("14:01")
+            .text(text.clone())
+            .on_retry(said("重试：应用在这里重新请求这条回复"))
+            .into_any_element(),
+    }
+}
+
+/// Turns "only answer" on or off.
+pub(crate) fn toggle_answer_only(log: &Entity<SidebarLog>, cx: &mut App) {
+    log.update(cx, |log, cx| {
+        log.answer_only = !log.answer_only;
+        cx.notify();
+    });
+}
+
+/// The list of the sidebar's conversation.
+pub(crate) fn conversation(demo: &SidebarDemo) -> ChatList {
+    let log = demo.log.clone();
+    ChatList::new("ai-sidebar-list", &demo.list, move |ix, _, cx| {
+        div().px_3().child(entry(&log, ix, cx))
+    })
+}

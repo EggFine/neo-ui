@@ -28,6 +28,7 @@ pub enum Page {
     Chat,
     ChatList,
     Prompt,
+    AiSidebar,
     Select,
     Combobox,
     Tabs,
@@ -87,6 +88,7 @@ pub const GROUPS: &[Group] = &[
             Page::Chat,
             Page::ChatList,
             Page::Prompt,
+            Page::AiSidebar,
         ],
     },
     Group {
@@ -148,6 +150,7 @@ impl Page {
             Page::Chat => "chat",
             Page::ChatList => "chat_list",
             Page::Prompt => "prompt",
+            Page::AiSidebar => "ai_sidebar",
             Page::Select => "select",
             Page::Combobox => "combobox",
             Page::Tabs => "tabs",
@@ -198,6 +201,7 @@ impl Page {
             Page::Chat => Lucide::MessagesSquare,
             Page::ChatList => Lucide::ScrollText,
             Page::Prompt => Lucide::SendHorizontal,
+            Page::AiSidebar => Lucide::PanelRight,
             Page::Select => Lucide::ChevronsUpDown,
             Page::Combobox => Lucide::TextCursorInput,
             Page::Tabs => Lucide::LayoutDashboard,
@@ -270,6 +274,9 @@ impl Page {
             }
             Page::Prompt => {
                 "use neo_ui::chat::{\n    AttachmentStatus, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState,\n    PromptSuggestion, PromptTrigger,\n};"
+            }
+            Page::AiSidebar => {
+                "use neo_ui::chat::{ChatList, ChatListState, ChatMessage, PromptInput, PromptInputState};"
             }
             Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",

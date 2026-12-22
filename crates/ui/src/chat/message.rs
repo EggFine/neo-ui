@@ -29,6 +29,10 @@ pub(super) const BUBBLE_MAX: f32 = 0.8;
 /// line, and that line sits on the middle of Retry beside it.
 const ERROR_LINE: Rems = Rems(1.375);
 
+/// How wide an error's words are at least before its buttons go under
+/// them.
+const ERROR_WORDS: Rems = Rems(10.);
+
 /// The space over a message: one from another sender (or a note) has
 /// [`TURN_GAP`] over it, one that continues a run [`RUN_GAP`].
 pub(super) const TURN_GAP: Rems = Rems(1.25);
@@ -681,6 +685,9 @@ impl ChatMessage {
                 .children(content)
         };
         let mut under = None;
+        // Room on the left of a person's bubble for its toolbar, which the
+        // bubble does not grow into, even in a narrow column.
+        let mut keep_left = None;
         if streaming {
             under = (!user).then(|| {
                 Spinner::new(self.part("working"))
@@ -701,6 +708,7 @@ impl ChatMessage {
                 // Left of the bubble, on the middle of its first line, in
                 // the room a bubble leaves on its left.
                 let top = rems(0.5).to_pixels(rem) + top;
+                keep_left = Some(room);
                 words = words.relative().child(
                     div()
                         .absolute()
@@ -729,6 +737,7 @@ impl ChatMessage {
             .min_w_0()
             .gap_1()
             .when(user, |column| column.items_end())
+            .when_some(keep_left, |column, room| column.pl(room))
             .children(header.map(|header| header.test_support()))
             .child(words)
             .children(under);
@@ -908,11 +917,14 @@ impl ChatMessage {
         } else {
             Rems(0.)
         };
+        // In a narrow column the buttons go under the words, at the right,
+        // rather than leave the words a sliver beside them.
         let panel = h_flex()
             .id(self.part("panel"))
             .test_support()
             .w_full()
             .min_w_0()
+            .flex_wrap()
             .items_start()
             .gap_2p5()
             .px_3()
@@ -941,7 +953,7 @@ impl ChatMessage {
                     .id(self.part("words"))
                     .test_support()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(ERROR_WORDS)
                     .mt(drop)
                     .text_size(BODY)
                     .line_height(ERROR_LINE)
@@ -952,6 +964,7 @@ impl ChatMessage {
                 panel.child(
                     h_flex()
                         .flex_none()
+                        .ml_auto()
                         .items_center()
                         .gap_1()
                         .children(copy)

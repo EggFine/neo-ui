@@ -1028,8 +1028,8 @@ sample:
       en: Gallery of icons
       zh-CN: 图标样式库
     note:
-      en: Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.
-      zh-CN: 每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。
+      en: Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it.
+      zh-CN: 每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。当前选项排在后面时，这一排会往后挪，把它露出来。
   ribbon_backstage:
     title:
       en: Backstage

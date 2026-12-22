@@ -107,7 +107,12 @@ impl RibbonGallery {
         self
     }
 
-    /// How many choices the row shows; the rest are under "more".
+    /// How many choices the row shows; the rest are under "more". The row
+    /// shows the run of `count` choices that holds the current one, as
+    /// Word's gallery does, so that what is current is always in sight: the
+    /// first `count` while the current one is among them, or none is, and
+    /// the last `count` when the current one is in a last, shorter run, so
+    /// that the row stays full and as wide as before.
     pub fn visible(mut self, count: usize) -> Self {
         self.visible = count.max(1);
         self
@@ -121,6 +126,19 @@ impl RibbonGallery {
         self.on_select = Some(Rc::new(handler));
         self
     }
+}
+
+/// Where the row starts among `len` choices that show `visible` at a time:
+/// at the run of `visible` that holds the current choice, at `selected`. A
+/// last run shorter than the others starts earlier, at the last `visible`
+/// choices, so that the row stays full: as wide whatever is current, it
+/// moves nothing beside it when a choice is picked.
+fn row_start(len: usize, visible: usize, selected: Option<usize>) -> usize {
+    let Some(at) = selected else {
+        return 0;
+    };
+    let run = at / visible * visible;
+    run.min(len.saturating_sub(visible))
 }
 
 /// One choice as a tile: its preview or its icon over its label, marked
@@ -214,9 +232,15 @@ impl RenderOnce for RibbonGallery {
         let row_scope = self.id.to_string();
         let all_scope = format!("{}-all", self.id);
         let more_needed = self.items.len() > self.visible;
+        let current = self
+            .selected
+            .as_ref()
+            .and_then(|selected| self.items.iter().position(|item| &item.id == selected));
+        let start = row_start(self.items.len(), self.visible, current);
         let row: Vec<Button> = self
             .items
             .iter()
+            .skip(start)
             .take(self.visible)
             .map(|item| {
                 let selected = self.selected.as_ref() == Some(&item.id);

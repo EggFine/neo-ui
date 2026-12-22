@@ -1303,3 +1303,172 @@ async fn an_icon_tile_is_named_and_marked_and_picks_its_choice(cx: &mut TestAppC
     settle(window, cx);
     cx.update(|cx| assert_eq!(view.read(cx).picked.as_ref(), "split"));
 }
+
+// ----- The row follows the current choice ------------------------------------
+
+/// A gallery of `count` choices, `c1` to `c{count}`, four to a row.
+struct Choices {
+    count: usize,
+    picked: Option<SharedString>,
+}
+
+impl Render for Choices {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items = (1..=self.count).map(|at| {
+            let id = format!("c{at}");
+            RibbonGalleryItem::new(id.clone(), id)
+        });
+        div().size_full().p_4().child(
+            RibbonGallery::new("choices", "选项")
+                .visible(4)
+                .items(items)
+                .selected(self.picked.clone())
+                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                    this.picked = Some(id.clone());
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+async fn open_choices(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Choices>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Choices {
+        count: 12,
+        picked: None,
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// Shows `count` choices with `picked` current.
+fn show_choices(
+    count: usize,
+    picked: Option<&str>,
+    window: AnyWindowHandle,
+    view: &Entity<Choices>,
+    cx: &mut TestAppContext,
+) {
+    view.update(cx, |view, cx| {
+        view.count = count;
+        view.picked = picked.map(SharedString::from);
+        cx.notify();
+    });
+    settle(window, cx);
+}
+
+/// The choices the row shows, in order.
+fn row_of_choices(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<String> {
+    cx.update_window(window, |_, window, _| {
+        (1..=12)
+            .map(|at| format!("c{at}"))
+            .filter(|id| window.try_find(format!("choices-{id}")).is_some())
+            .collect()
+    })
+    .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn the_row_shows_the_run_of_choices_with_the_current_one(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    // The tenth of twelve is in the third run of four.
+    show_choices(12, Some("c10"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c9", "c10", "c11", "c12"]);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("choices-c10").selected(), Some(true));
+        assert_eq!(window.find("choices-c9").selected(), Some(false));
+        window.click("choices-more", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        for at in 1..=12 {
+            assert!(
+                window.try_find(format!("choices-all-c{at}")).is_some(),
+                "\"more\" still shows all of them, c{at} too"
+            );
+        }
+        assert_eq!(window.find("choices-all-c10").selected(), Some(true));
+    })
+    .expect("window is open");
+
+    // In the first run, with none current or with one that is not there,
+    // the row is the first four, as before.
+    for picked in [Some("c2"), Some("c4"), None, Some("gone")] {
+        show_choices(12, picked, window, &view, cx);
+        assert_eq!(
+            row_of_choices(window, cx),
+            ["c1", "c2", "c3", "c4"],
+            "with {picked:?} current"
+        );
+    }
+    show_choices(12, Some("c5"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c5", "c6", "c7", "c8"]);
+}
+
+#[gpui_kit::test]
+async fn a_short_last_run_shows_the_last_full_row(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    // Ten choices: the last run, c9 and c10, would leave the row half
+    // empty and narrower, so the row is the last four.
+    for picked in ["c9", "c10"] {
+        show_choices(10, Some(picked), window, &view, cx);
+        assert_eq!(
+            row_of_choices(window, cx),
+            ["c7", "c8", "c9", "c10"],
+            "with {picked} current"
+        );
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(
+                window.find(format!("choices-{picked}")).selected(),
+                Some(true)
+            );
+        })
+        .expect("window is open");
+    }
+    // Four choices or fewer need no "more", and show as they are.
+    show_choices(3, Some("c3"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c1", "c2", "c3"]);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("choices-more").is_none());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn a_choice_picked_among_all_of_them_comes_into_the_row(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    show_choices(12, Some("c2"), window, &view, cx);
+    cx.update_window(window, |_, window, cx| window.click("choices-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("choices-all-c11", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_deref(), Some("c11")));
+    assert_eq!(row_of_choices(window, cx), ["c9", "c10", "c11", "c12"]);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("choices-c11").selected(), Some(true));
+    })
+    .expect("window is open");
+}

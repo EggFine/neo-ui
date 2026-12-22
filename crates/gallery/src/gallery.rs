@@ -423,7 +423,7 @@ impl Gallery {
             ribbon_in_table: false,
             ribbon_said: SharedString::default(),
             ribbon_style: "正文".into(),
-            ribbon_transition: "淡出".into(),
+            ribbon_transition: "覆盖".into(),
             backstage_open: true,
             backstage_page: "open".into(),
             backstage_focus: cx.focus_handle(),

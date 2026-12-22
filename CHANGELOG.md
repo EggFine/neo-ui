@@ -721,6 +721,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   the number, and the two did not read as a pair. The number is now as wide
   as its text and its copy button follows it after a small gap, on the same
   line; the contacts' names stay where they were, lined up in their column.
+- A `RibbonGallery` showed the first `visible` choices in its row whatever
+  was current, so a current choice further along, such as one picked under
+  "more", was not in the row and nothing there was marked. The row now shows
+  the run of `visible` choices that holds the current one, as Word's
+  gallery does: with four to a row and the tenth of twelve current, the
+  ninth to the twelfth. When the current choice is in a last run that is
+  shorter, the row shows the last `visible` choices, so that it stays full
+  and as wide as before and nothing beside it moves when a choice is
+  picked. With no choice current, or one in the first run, the row is as
+  before, and "more" still shows all the choices.
 
 ### Migrating to 0.3
 

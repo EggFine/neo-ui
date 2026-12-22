@@ -41,6 +41,11 @@ impl Gallery {
                 include!("samples/ribbon_gallery.rs"),
             ),
             Sample::new(
+                "ribbon_gallery_icons",
+                include_str!("samples/ribbon_gallery_icons.rs"),
+                include!("samples/ribbon_gallery_icons.rs"),
+            ),
+            Sample::new(
                 "ribbon_backstage",
                 include_str!("samples/ribbon_backstage.rs"),
                 include!("samples/ribbon_backstage.rs"),

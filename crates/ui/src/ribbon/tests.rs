@@ -1116,3 +1116,610 @@ async fn the_application_tab_drops_its_menu_whose_commands_run(cx: &mut TestAppC
         assert_eq!(view.read(cx).ran, ["save"]);
     });
 }
+
+// ----- A gallery of icons -----------------------------------------------------
+
+/// A window with a slide transition's gallery: each choice an icon over its
+/// name, and one with a preview as well.
+struct Transitions {
+    picked: SharedString,
+}
+
+const TRANSITIONS: [(&str, &str, IconName); 5] = [
+    ("none", "无", IconName::Ban),
+    ("fade", "淡出", IconName::Blend),
+    ("push", "推进", IconName::ArrowRightToLine),
+    ("wipe", "擦除", IconName::Eraser),
+    ("split", "分割", IconName::SquareSplitHorizontal),
+];
+
+impl Render for Transitions {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items =
+            TRANSITIONS.map(|(id, label, icon)| RibbonGalleryItem::new(id, label).icon(icon));
+        let drawn = RibbonGalleryItem::new("drawn", "自定义")
+            .icon(IconName::Zap)
+            .preview(|_, _| div().size(px(20.)).into_any_element());
+        div().size_full().p_4().child(
+            RibbonGallery::new("transitions", "切换效果")
+                .visible(3)
+                .items(items)
+                .item(drawn)
+                .selected(Some(self.picked.clone()))
+                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                    this.picked = id.clone();
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+async fn open_transitions(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Transitions>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Transitions {
+        picked: "fade".into(),
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// Where a tile and its icon and label were drawn in the last frame.
+fn icon_tile(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (
+    Bounds<Pixels>,
+    Option<Bounds<Pixels>>,
+    Option<Bounds<Pixels>>,
+) {
+    let bounds = cx
+        .update_window(window, |_, window, _| window.find(tile).bounds())
+        .expect("window is open");
+    let mut visual = gpui_kit::VisualTestContext::from_window(window, cx);
+    let icon = visual.debug_bounds(format!("{tile}-icon").leak());
+    let label = visual.debug_bounds(format!("{tile}-label").leak());
+    (bounds, icon, label)
+}
+
+/// An icon centered over a name centered under it, the two centered as one
+/// top to bottom, in the row and among all the choices, at a large ribbon
+/// button's icon size in a tile as tall as the ribbon's body.
+fn assert_centered_icon_over_name(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) {
+    let (bounds, icon, label) = icon_tile(tile, window, cx);
+    let icon = icon.unwrap_or_else(|| panic!("{tile} draws its icon"));
+    let label = label.unwrap_or_else(|| panic!("{tile} draws its label"));
+    let middle = bounds.center().x;
+    assert!(
+        (icon.center().x - middle).abs() < px(0.5),
+        "{tile}: the icon is centered, {icon:?} in {bounds:?}"
+    );
+    assert!(
+        (label.center().x - middle).abs() < px(0.5),
+        "{tile}: the label is centered, {label:?} in {bounds:?}"
+    );
+    assert!(
+        label.size.width < bounds.size.width - px(16.),
+        "{tile}: the label is as wide as its words, {label:?}"
+    );
+    let rem = cx
+        .update_window(window, |_, window, _| window.rem_size())
+        .expect("window is open");
+    let side = neo_look::RIBBON_ICON.to_pixels(rem);
+    assert_eq!(icon.size, size(side, side), "{tile}: a large button's icon");
+    assert_eq!(
+        bounds.size.height,
+        neo_look::RIBBON_BODY.to_pixels(rem),
+        "{tile}: as tall as the ribbon's body"
+    );
+    assert!(
+        icon.bottom() <= label.top(),
+        "{tile}: the icon is over its name"
+    );
+    // The icon and its name, as one, sit in the middle of the tile top to
+    // bottom, with as much room over the icon as under the name.
+    let group = (icon.top() + label.bottom()) / 2.;
+    assert!(
+        (group - bounds.center().y).abs() <= px(0.5),
+        "{tile}: the icon and its name are centered top to bottom, from {:?} to {:?} in {bounds:?}",
+        icon.top(),
+        label.bottom()
+    );
+}
+
+#[gpui_kit::test]
+async fn an_icon_tile_centers_its_icon_over_its_name(cx: &mut TestAppContext) {
+    let (window, _) = open_transitions(cx).await;
+    for tile in ["transitions-none", "transitions-fade", "transitions-push"] {
+        assert_centered_icon_over_name(tile, window, cx);
+    }
+    cx.update_window(window, |_, window, cx| window.click("transitions-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    for tile in [
+        "transitions-all-none",
+        "transitions-all-wipe",
+        "transitions-all-split",
+    ] {
+        assert_centered_icon_over_name(tile, window, cx);
+    }
+    // A preview wins over an icon.
+    let (_, icon, label) = icon_tile("transitions-all-drawn", window, cx);
+    assert_eq!(icon, None, "the preview is drawn, not the icon");
+    assert!(label.is_some());
+}
+
+#[gpui_kit::test]
+async fn an_icon_tile_is_named_and_marked_and_picks_its_choice(cx: &mut TestAppContext) {
+    let (window, view) = open_transitions(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        let fade = window.find("transitions-fade");
+        assert_eq!(fade.label(), Some("淡出"), "a screen reader says its name");
+        assert_eq!(fade.selected(), Some(true));
+        assert_eq!(window.find("transitions-none").selected(), Some(false));
+        window.click("transitions-push", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_ref(), "push"));
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("transitions-push").selected(), Some(true));
+        assert_eq!(window.find("transitions-fade").selected(), Some(false));
+        window.click("transitions-more", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| {
+        let push = window.find("transitions-all-push");
+        assert_eq!(push.selected(), Some(true), "marked among all of them too");
+        assert_eq!(window.find("transitions-all-split").label(), Some("分割"));
+        window.click("transitions-all-split", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_ref(), "split"));
+}
+
+// ----- The row follows the current choice ------------------------------------
+
+/// A gallery of `count` choices, `c1` to `c{count}`, four to a row.
+struct Choices {
+    count: usize,
+    picked: Option<SharedString>,
+}
+
+impl Render for Choices {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items = (1..=self.count).map(|at| {
+            let id = format!("c{at}");
+            RibbonGalleryItem::new(id.clone(), id)
+        });
+        div().size_full().p_4().child(
+            RibbonGallery::new("choices", "选项")
+                .visible(4)
+                .items(items)
+                .selected(self.picked.clone())
+                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                    this.picked = Some(id.clone());
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+async fn open_choices(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Choices>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let view = cx.new(|_| Choices {
+        count: 12,
+        picked: None,
+    });
+    let shown = view.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, _| shown,
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    (window, view)
+}
+
+/// Shows `count` choices with `picked` current.
+fn show_choices(
+    count: usize,
+    picked: Option<&str>,
+    window: AnyWindowHandle,
+    view: &Entity<Choices>,
+    cx: &mut TestAppContext,
+) {
+    view.update(cx, |view, cx| {
+        view.count = count;
+        view.picked = picked.map(SharedString::from);
+        cx.notify();
+    });
+    settle(window, cx);
+}
+
+/// The choices the row shows, in order.
+fn row_of_choices(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<String> {
+    cx.update_window(window, |_, window, _| {
+        (1..=12)
+            .map(|at| format!("c{at}"))
+            .filter(|id| window.try_find(format!("choices-{id}")).is_some())
+            .collect()
+    })
+    .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn the_row_shows_the_run_of_choices_with_the_current_one(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    // The tenth of twelve is in the third run of four.
+    show_choices(12, Some("c10"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c9", "c10", "c11", "c12"]);
+    cx.update_window(window, |_, window, cx| {
+        assert_eq!(window.find("choices-c10").selected(), Some(true));
+        assert_eq!(window.find("choices-c9").selected(), Some(false));
+        window.click("choices-more", cx);
+    })
+    .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, _| {
+        for at in 1..=12 {
+            assert!(
+                window.try_find(format!("choices-all-c{at}")).is_some(),
+                "\"more\" still shows all of them, c{at} too"
+            );
+        }
+        assert_eq!(window.find("choices-all-c10").selected(), Some(true));
+    })
+    .expect("window is open");
+
+    // In the first run, with none current or with one that is not there,
+    // the row is the first four, as before.
+    for picked in [Some("c2"), Some("c4"), None, Some("gone")] {
+        show_choices(12, picked, window, &view, cx);
+        assert_eq!(
+            row_of_choices(window, cx),
+            ["c1", "c2", "c3", "c4"],
+            "with {picked:?} current"
+        );
+    }
+    show_choices(12, Some("c5"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c5", "c6", "c7", "c8"]);
+}
+
+#[gpui_kit::test]
+async fn a_short_last_run_shows_the_last_full_row(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    // Ten choices: the last run, c9 and c10, would leave the row half
+    // empty and narrower, so the row is the last four.
+    for picked in ["c9", "c10"] {
+        show_choices(10, Some(picked), window, &view, cx);
+        assert_eq!(
+            row_of_choices(window, cx),
+            ["c7", "c8", "c9", "c10"],
+            "with {picked} current"
+        );
+        cx.update_window(window, |_, window, _| {
+            assert_eq!(
+                window.find(format!("choices-{picked}")).selected(),
+                Some(true)
+            );
+        })
+        .expect("window is open");
+    }
+    // Four choices or fewer need no "more", and show as they are.
+    show_choices(3, Some("c3"), window, &view, cx);
+    assert_eq!(row_of_choices(window, cx), ["c1", "c2", "c3"]);
+    cx.update_window(window, |_, window, _| {
+        assert!(window.try_find("choices-more").is_none());
+    })
+    .expect("window is open");
+}
+
+#[gpui_kit::test]
+async fn a_choice_picked_among_all_of_them_comes_into_the_row(cx: &mut TestAppContext) {
+    let (window, view) = open_choices(cx).await;
+    show_choices(12, Some("c2"), window, &view, cx);
+    cx.update_window(window, |_, window, cx| window.click("choices-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update_window(window, |_, window, cx| window.click("choices-all-c11", cx))
+        .expect("window is open");
+    settle(window, cx);
+    cx.update(|cx| assert_eq!(view.read(cx).picked.as_deref(), Some("c11")));
+    assert_eq!(row_of_choices(window, cx), ["c9", "c10", "c11", "c12"]);
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("choices-c11").selected(), Some(true));
+    })
+    .expect("window is open");
+}
+
+// ----- A tile's tip -----------------------------------------------------------
+
+/// A gallery whose choices tell their tip: their name, or a longer text
+/// given for them, with an icon, a preview or neither, three to a row.
+struct Tips;
+
+const PUSH_TIP: &str = "推进：下一张从右边推进来";
+const FACET_TIP: &str = "平面：标题用等线 Light，正文用等线";
+
+impl Render for Tips {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let swatch =
+            |_: &mut Window, _: &mut gpui_kit::App| div().w(px(40.)).h(px(24.)).into_any_element();
+        div().size_full().p_4().child(
+            RibbonGallery::new("tips", "主题")
+                .visible(3)
+                .item(RibbonGalleryItem::new("fade", "淡出").icon(IconName::Blend))
+                .item(RibbonGalleryItem::new("office", "Office").preview(swatch))
+                .item(
+                    RibbonGalleryItem::new("facet", "平面")
+                        .preview(swatch)
+                        .tooltip(FACET_TIP),
+                )
+                .item(
+                    RibbonGalleryItem::new("push", "推进")
+                        .icon(IconName::ArrowRightToLine)
+                        .tooltip(PUSH_TIP),
+                )
+                .item(RibbonGalleryItem::new("plain", "正文")),
+        )
+    }
+}
+
+async fn open_tips(cx: &mut TestAppContext) -> AnyWindowHandle {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(500.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| Tips),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    window
+}
+
+/// Moves the pointer to `at` and lets it rest there longer than a tooltip
+/// waits.
+fn rest_pointer(at: gpui_kit::Point<Pixels>, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    gpui_kit::VisualTestContext::from_window(window, cx).simulate_mouse_move(
+        at,
+        None,
+        gpui_kit::Modifiers::none(),
+    );
+    settle(window, cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1200));
+    settle(window, cx);
+}
+
+/// The tooltip shown while the pointer rests on the name of `tile`, under
+/// its icon or its preview, if any.
+fn tip_over_name(
+    tile: &'static str,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> Option<String> {
+    // Away first, so that no other tile's tip is still showing.
+    rest_pointer(gpui_kit::point(px(880.), px(480.)), window, cx);
+    let shown = cx
+        .update_window(window, |_, window, _| {
+            window.try_find("neo-tooltip").is_some()
+        })
+        .expect("window is open");
+    assert!(!shown, "no tip with the pointer away");
+    let name = gpui_kit::VisualTestContext::from_window(window, cx)
+        .debug_bounds(format!("{tile}-label").leak())
+        .unwrap_or_else(|| panic!("{tile} draws its name"));
+    rest_pointer(name.center(), window, cx);
+    cx.update_window(window, |_, window, _| {
+        window.try_find("neo-tooltip").map(|note| {
+            assert_eq!(note.role(), Some(gpui_kit::Role::Tooltip), "neo-ui's own");
+            note.label().unwrap_or_default().to_owned()
+        })
+    })
+    .expect("window is open")
+}
+
+#[gpui_kit::test]
+async fn a_tile_shows_its_tip_over_its_name_too(cx: &mut TestAppContext) {
+    let window = open_tips(cx).await;
+    // In the row: an icon's tile and a preview's, by their names, and a
+    // preview's with a longer text.
+    assert_eq!(
+        tip_over_name("tips-fade", window, cx).as_deref(),
+        Some("淡出")
+    );
+    assert_eq!(
+        tip_over_name("tips-office", window, cx).as_deref(),
+        Some("Office")
+    );
+    assert_eq!(
+        tip_over_name("tips-facet", window, cx).as_deref(),
+        Some(FACET_TIP)
+    );
+    // A screen reader still says the name, not the tip.
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(window.find("tips-facet").label(), Some("平面"));
+    })
+    .expect("window is open");
+
+    // Among all of them, under "more".
+    cx.update_window(window, |_, window, cx| window.click("tips-more", cx))
+        .expect("window is open");
+    settle(window, cx);
+    assert_eq!(
+        tip_over_name("tips-all-push", window, cx).as_deref(),
+        Some(PUSH_TIP)
+    );
+    assert_eq!(
+        tip_over_name("tips-all-office", window, cx).as_deref(),
+        Some("Office")
+    );
+    assert_eq!(
+        tip_over_name("tips-all-plain", window, cx).as_deref(),
+        Some("正文")
+    );
+}
+
+/// Large buttons of both kinds side by side with an icon gallery, as a
+/// ribbon's group of review commands mixes them.
+struct LargeFaces;
+
+impl Render for LargeFaces {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        gpui_kit::component::h_flex()
+            .items_start()
+            .gap_2()
+            .child(RibbonButton::new(
+                "plain",
+                IconName::MessageSquarePlus,
+                "新建批注",
+            ))
+            .child(RibbonButton::new("drop", IconName::Eye, "显示批注").caret())
+            .child(
+                RibbonSplitButton::new("split", IconName::ClipboardPaste, "粘贴")
+                    .large()
+                    .menu(|menu, _, _| menu.item("只保留文本")),
+            )
+            .child(
+                RibbonGallery::new("lines", "样式")
+                    .item(RibbonGalleryItem::new("a", "淡出").icon(IconName::Blend))
+                    .item(RibbonGalleryItem::new("b", "推进").icon(IconName::ArrowRightToLine)),
+            )
+    }
+}
+
+#[gpui_kit::test]
+async fn large_faces_put_their_icons_on_one_line_and_their_names_on_another(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(900.), px(300.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| LargeFaces),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    let found = |id: &'static str, cx: &mut TestAppContext| {
+        cx.update_window(window, |_, window, _| window.find(id).bounds())
+            .expect("window is open")
+    };
+    let (plain, drop) = (found("plain", cx), found("drop", cx));
+    let (body, arrow) = (found("split", cx), found("split-arrow", cx));
+    let tile = found("lines-a", cx);
+    let mut visual = gpui_kit::VisualTestContext::from_window(window, cx);
+    let mut part = |name: &'static str| {
+        visual
+            .debug_bounds(name)
+            .unwrap_or_else(|| panic!("{name} is drawn"))
+    };
+    let icons = [
+        part("plain-icon"),
+        part("drop-icon"),
+        part("split-icon"),
+        part("lines-a-icon"),
+    ];
+    let names = [
+        part("plain-label"),
+        part("drop-label"),
+        part("split-label"),
+        part("lines-a-label"),
+    ];
+    for icon in &icons[1..] {
+        assert!(
+            (icon.top() - icons[0].top()).abs() <= px(0.5),
+            "every large icon stands on one line: {icons:?}"
+        );
+    }
+    for name in &names[1..] {
+        assert!(
+            (name.top() - names[0].top()).abs() <= px(0.5)
+                && (name.bottom() - names[0].bottom()).abs() <= px(0.5),
+            "every name stands on one line: {names:?}"
+        );
+    }
+    // What lights up on hover or when chosen spans the same height: a large
+    // button whole, a split button its body and its arrow together.
+    for bounds in [drop, tile] {
+        assert_eq!(bounds.top(), plain.top(), "{bounds:?} against {plain:?}");
+        assert_eq!(bounds.size.height, plain.size.height);
+    }
+    assert_eq!(body.top(), plain.top());
+    assert_eq!(
+        body.bottom(),
+        arrow.top(),
+        "the arrow starts where the body ends"
+    );
+    assert_eq!(arrow.bottom(), plain.bottom());
+    assert!(
+        body.bottom() > icons[2].bottom() && body.bottom() < names[2].top(),
+        "the split button's body holds its icon and its arrow its name"
+    );
+}

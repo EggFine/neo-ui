@@ -633,3 +633,58 @@ fn code_takes_the_looks_colours_readable_in_every_look(cx: &mut TestAppContext) 
         assert!(faint.is_empty(), "{}", faint.join("\n"));
     });
 }
+
+/// The kit's code editor stands on the page's own colours, not on its own
+/// neutral white or black: its ground and text are the page's, its current
+/// line the page's quiet tint, a little apart from the ground, and its line
+/// numbers the quiet text, readable on the ground in every look.
+#[gpui_kit::test]
+fn the_code_editor_takes_the_looks_colours(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    use neo_look::{Accent, Mode, Tone};
+
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let (mut line, mut numbers) = ((f32::MAX, f32::MIN), f32::MAX);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let theme = cx.theme();
+                    let editor = &theme.highlight_theme.style;
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    assert_eq!(editor.editor_background, Some(theme.background), "{what}");
+                    assert_eq!(editor.editor_foreground, Some(theme.foreground), "{what}");
+                    assert_eq!(editor.editor_active_line, Some(theme.muted), "{what}");
+                    assert_eq!(
+                        editor.editor_line_number,
+                        Some(theme.muted_foreground),
+                        "{what}"
+                    );
+                    assert_eq!(
+                        editor.editor_active_line_number,
+                        Some(theme.foreground),
+                        "{what}"
+                    );
+                    let apart = contrast(theme.muted, theme.background);
+                    line = (line.0.min(apart), line.1.max(apart));
+                    assert!(
+                        apart > 1.02 && apart < 1.3,
+                        "the current line stands {apart:.3}:1 from the ground, {what}"
+                    );
+                    let reads = contrast(theme.muted_foreground, theme.background);
+                    numbers = numbers.min(reads);
+                    assert!(reads >= 3., "line numbers read at {reads:.2}:1, {what}");
+                }
+            }
+        }
+        eprintln!(
+            "current line {:.3}:1 to {:.3}:1 from the ground, line numbers {numbers:.2}:1",
+            line.0, line.1
+        );
+    });
+}

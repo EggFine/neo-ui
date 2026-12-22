@@ -19615,7 +19615,7 @@
         {
           "name": "visible",
           "signature": "pub fn visible(mut self, count: usize) -> Self",
-          "summary": "How many choices the row shows; the rest are under \"more\".",
+          "summary": "How many choices the row shows; the rest are under \"more\". The row shows the run of `count` choices that holds the current one, as Word's gallery does, so that what is current is always in sight: the first `count` while the current one is among them, or none is, and the last `count` when the current one is in a last, shorter run, so that the row stays full and as wide as before.",
           "receiver": "self",
           "builder": true
         },
@@ -19632,7 +19632,8 @@
         "RenderOnce"
       ],
       "samples": [
-        "ribbon_gallery"
+        "ribbon_gallery",
+        "ribbon_gallery_icons"
       ]
     },
     {
@@ -19653,6 +19654,20 @@
       ],
       "methods": [
         {
+          "name": "icon",
+          "signature": "pub fn icon(mut self, icon: impl Into<Icon>) -> Self",
+          "summary": "An icon drawn over the label, both centered, at the size of a large ribbon button's icon, as a slide transition's choices are; the two are centered as one top to bottom in the tile. A screen reader still says the label. When the item also has a [`preview`](Self::preview), the preview is drawn and the icon is not.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "tooltip",
+          "signature": "pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self",
+          "summary": "What the tile's tooltip says while the pointer rests anywhere on it, over its preview or icon and over its name alike, where a longer text than the name helps, such as what a theme's fonts are. Without it the tooltip says the label. A screen reader still says the label.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "preview",
           "signature": "pub fn preview(mut self, preview: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self",
           "summary": "What the choice looks like, drawn above its label, such as a style's sample text in that style. It is drawn in the row and again among all the choices, so it is a builder.",
@@ -19662,7 +19677,8 @@
         }
       ],
       "samples": [
-        "ribbon_gallery"
+        "ribbon_gallery",
+        "ribbon_gallery_icons"
       ]
     },
     {
@@ -23807,8 +23823,8 @@
         "zh-CN": "大按钮和拆分按钮"
       },
       "note": {
-        "en": "A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.",
-        "zh-CN": "大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。"
+        "en": "A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.",
+        "zh-CN": "大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。两种挨在一起时，图标在一条线上，名字在另一条线上。"
       },
       "page": "ribbon",
       "page_title": {
@@ -23862,6 +23878,42 @@
         }
       ],
       "code": "RibbonGallery::new(\"demo-styles\", \"样式\")\n    .visible(4)\n    .items(\n        [\"正文\", \"无间隔\", \"标题 1\", \"标题 2\", \"标题\", \"副标题\", \"引用\", \"强调\"]\n            .into_iter()\n            .map(|name| RibbonGalleryItem::new(name, name)),\n    )\n    .selected(Some(self.ribbon_style.clone()))\n    .on_select(cx.listener(|this, id: &SharedString, _, cx| {\n        this.ribbon_style = id.clone();\n        cx.notify();\n    }))",
+      "uses": [
+        "neo_ui::ribbon::RibbonGallery",
+        "neo_ui::ribbon::RibbonGalleryItem"
+      ]
+    },
+    {
+      "id": "ribbon_gallery_icons",
+      "title": {
+        "en": "Gallery of icons",
+        "zh-CN": "图标样式库"
+      },
+      "note": {
+        "en": "Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.",
+        "zh-CN": "每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。当前选项排在后面时，这一排会往后挪，把它露出来。指针停在选项上会显示它的名称。"
+      },
+      "page": "ribbon",
+      "page_title": {
+        "en": "Ribbon",
+        "zh-CN": "功能区"
+      },
+      "page_file": "crates/gallery/src/pages/ribbon.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};",
+        "use gpui_kit::*;",
+        "use neo_ui::ribbon::{Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup, RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows};",
+        "use neo_ui::{Button, Checkbox, DropdownMenu as _, Select, SelectSize, with_shortcut};"
+      ],
+      "state": [
+        {
+          "name": "ribbon_transition",
+          "ty": "SharedString",
+          "summary": ""
+        }
+      ],
+      "code": "RibbonGallery::new(\"demo-transitions\", \"切换效果\")\n    .visible(6)\n    .items(\n        [\n            (\"无\", IconName::Ban),\n            (\"淡出\", IconName::Blend),\n            (\"推进\", IconName::ArrowRightToLine),\n            (\"擦除\", IconName::Eraser),\n            (\"分割\", IconName::SquareSplitHorizontal),\n            (\"揭开\", IconName::PanelRightOpen),\n            (\"覆盖\", IconName::PanelLeftClose),\n            (\"闪光\", IconName::Zap),\n        ]\n        .into_iter()\n        .map(|(name, icon)| RibbonGalleryItem::new(name, name).icon(icon)),\n    )\n    .selected(Some(self.ribbon_transition.clone()))\n    .on_select(cx.listener(|this, id: &SharedString, _, cx| {\n        this.ribbon_transition = id.clone();\n        cx.notify();\n    }))",
       "uses": [
         "neo_ui::ribbon::RibbonGallery",
         "neo_ui::ribbon::RibbonGalleryItem"
@@ -26665,23 +26717,23 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 72
+      "uses": 74
     },
     {
       "name": "muted_foreground",
-      "uses": 58
+      "uses": 60
     },
     {
       "name": "primary",
       "uses": 47
     },
     {
-      "name": "border",
+      "name": "background",
       "uses": 35
     },
     {
-      "name": "background",
-      "uses": 32
+      "name": "border",
+      "uses": 35
     },
     {
       "name": "danger",
@@ -26689,7 +26741,7 @@
     },
     {
       "name": "muted",
-      "uses": 22
+      "uses": 24
     },
     {
       "name": "ring",
@@ -26762,6 +26814,10 @@
     {
       "name": "warning",
       "uses": 3
+    },
+    {
+      "name": "highlight_theme",
+      "uses": 2
     },
     {
       "name": "list_active",

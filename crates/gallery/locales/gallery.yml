@@ -1014,8 +1014,8 @@ sample:
       en: Large and split buttons
       zh-CN: 大按钮和拆分按钮
     note:
-      en: A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
-      zh-CN: 大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。
+      en: A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
+      zh-CN: 大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。两种挨在一起时，图标在一条线上，名字在另一条线上。
   ribbon_gallery:
     title:
       en: Gallery
@@ -1023,6 +1023,13 @@ sample:
     note:
       en: A row of choices with the current one marked; the button at its end shows them all.
       zh-CN: 一排可选的块，当前的那个有标记；末端的按钮展开全部。
+  ribbon_gallery_icons:
+    title:
+      en: Gallery of icons
+      zh-CN: 图标样式库
+    note:
+      en: Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says. When the current choice is further along, the row moves along to show it. Rest the pointer on a choice to see its name in a tooltip.
+      zh-CN: 每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。当前选项排在后面时，这一排会往后挪，把它露出来。指针停在选项上会显示它的名称。
   ribbon_backstage:
     title:
       en: Backstage

@@ -365,6 +365,22 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and goes keeps one chain, and `None` takes away a note given before.
 - `TaskRow` is `Styled`: a width, a margin or any other style given to it
   reaches the row, boxed or not.
+- `RibbonGalleryItem::icon(..)`: a gallery choice drawn as an icon over
+  its name, as a slide transition's choices are (None, Fade, Push, Wipe …).
+  The icon is centered at a large ribbon button's size
+  (`neo_look::RIBBON_ICON`), and the name is centered under it in the
+  caption size, cut short at the tile's edges; the two together are
+  centered top to bottom in the tile, so there is as much room over the
+  icon as under the name, also inside the accent edge of the current
+  choice. The tile is as tall as the gallery's other tiles and keeps their
+  quiet look and the accent edge that marks the current choice, in the row
+  and among all the choices, and a screen reader still says the name. An
+  item given a `preview` as well draws the preview and not the icon. The
+  gallery's Ribbon page has a sample.
+- `RibbonGalleryItem::tooltip(text)`: what a gallery tile's tooltip says,
+  where a longer text than the choice's name helps, such as which fonts a
+  theme uses. Without it the tooltip says the name. A screen reader still
+  says the name.
 
 ### Changed
 
@@ -376,6 +392,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   sentence looks the same whichever it is. Content that put room of its own
   over itself can drop it. The gallery's Dialogs page shows a form whose
   fields have labels.
+- Every `RibbonGallery` tile shows neo-ui's tooltip while the pointer rests
+  anywhere on it, over its preview or icon and over its name alike, in the
+  row and among all the choices: the choice's name, which a narrow tile may
+  cut short, or the text given with `RibbonGalleryItem::tooltip`. Before,
+  a tile had none of its own, and one an app hung on its preview showed
+  only over the preview.
 - The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
   and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
   say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
@@ -552,6 +574,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- A large `RibbonButton` and a large `RibbonSplitButton` side by side put
+  their icons on one line and their names on another, as an icon tile of a
+  `RibbonGallery` does: the icon and the name stand as one in the middle of
+  the ribbon's body, where a large button had its icon at the top and a
+  large split button its icon in the middle of its upper part and its name
+  at the bottom. A split button's body now ends between its icon and its
+  name, so what lights up on hover is as tall in both.
 - Turning a mouse's wheel over a `DataGrid` crashed the app while motion
   was on (`Motion::Full`, the default, unless the system asks for reduced
   motion). The eased scroll asked for its next frame from the wheel's
@@ -703,6 +732,30 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   it is out of date, and so does the release before it packages. The macOS
   package also lacked `LICENSE` (it was left beside the app, outside the
   zip); both files are now inside the app, in `Contents/Resources`.
+- The kit's code editor kept its own neutral surfaces in every look: a
+  pure white ground in a light look and a neutral black one in a dark look,
+  its line numbers' column on the same, and a neutral gray current line, so
+  beside the page's tinted colors it showed as a strip. neo-look now sets
+  the editor's colors in the highlight theme as well: its ground and text
+  are the page's (`background`, `foreground`), its current line the page's
+  quiet tint (`muted`, a little apart from the ground: 1.07:1 to 1.23:1),
+  and its line numbers the quiet text (`muted_foreground`, 5.6:1 or more on
+  the ground), the current line's number in the text's own color.
+- On an `About` page a contact's number stretched across the row, so its
+  copy button stood at the row's far end, a hundred pixels and more from
+  the number, and the two did not read as a pair. The number is now as wide
+  as its text and its copy button follows it after a small gap, on the same
+  line; the contacts' names stay where they were, lined up in their column.
+- A `RibbonGallery` showed the first `visible` choices in its row whatever
+  was current, so a current choice further along, such as one picked under
+  "more", was not in the row and nothing there was marked. The row now shows
+  the run of `visible` choices that holds the current one, as Word's
+  gallery does: with four to a row and the tenth of twelve current, the
+  ninth to the twelfth. When the current choice is in a last run that is
+  shorter, the row shows the last `visible` choices, so that it stays full
+  and as wide as before and nothing beside it moves when a choice is
+  picked. With no choice current, or one in the first run, the row is as
+  before, and "more" still shows all the choices.
 
 ### Migrating to 0.3
 

@@ -21,16 +21,55 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuBuilder = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 type ArrowWrapper = Box<dyn FnOnce(Button) -> AnyElement>;
 
+/// The line the name under a large icon stands on: set, so that every large
+/// face of a ribbon (a [`RibbonButton`], a large [`RibbonSplitButton`], an
+/// icon tile of a [`super::RibbonGallery`]) puts it at one height.
+pub(super) const LABEL_LINE: Rems = Rems(1.);
+
+/// Between a large icon and the name under it.
+pub(super) const ICON_GAP: Rems = Rems(0.25);
+
+/// Over a large icon: the room the ribbon's body leaves once the icon, the
+/// gap and the name are centred in it. The same over every large face, so
+/// that their icons stand on one line and their names on another.
+const ICON_TOP: Rems = Rems((RIBBON_BODY.0 - RIBBON_ICON.0 - ICON_GAP.0 - LABEL_LINE.0) / 2.);
+
+/// How far down the body of a large split button reaches: over its icon,
+/// the icon, and half the gap, where the part that holds the name begins.
+const SPLIT_BODY: Rems = Rems(ICON_TOP.0 + RIBBON_ICON.0 + ICON_GAP.0 / 2.);
+
+/// The edge every [`Button`] draws round itself, inside which its content
+/// starts.
+const EDGE: Pixels = px(1.);
+
+/// A large icon, named `{id}-icon` for the tests.
+fn large_icon(icon: Icon, id: &ElementId) -> Div {
+    let selector = cfg!(test).then(|| SharedString::from(format!("{id}-icon")));
+    div()
+        .flex_none()
+        .when_some(selector, |this, name| {
+            this.debug_selector(move || name.to_string())
+        })
+        .child(icon.size(RIBBON_ICON).flex_shrink_0())
+}
+
 /// A label under a large icon, with the arrow after it when the button opens
-/// something.
-fn label_line(label: SharedString, caret_shown: bool) -> Div {
+/// something, named `{id}-label` for the tests.
+fn label_line(label: SharedString, caret_shown: bool, id: &ElementId) -> Div {
+    let selector = cfg!(test).then(|| SharedString::from(format!("{id}-label")));
     div()
         .flex()
         .flex_row()
+        .flex_none()
         .items_center()
         .gap_0p5()
+        .h(LABEL_LINE)
+        .line_height(LABEL_LINE)
         .text_size(CAPTION)
         .whitespace_nowrap()
+        .when_some(selector, |this, name| {
+            this.debug_selector(move || name.to_string())
+        })
         .child(label)
         .when(caret_shown, |line| line.child(caret()))
 }
@@ -40,6 +79,7 @@ fn label_line(label: SharedString, caret_shown: bool) -> Div {
 /// (`.dropdown_menu(...)`) or a popover rather than running a command.
 #[derive(IntoElement)]
 pub struct RibbonButton {
+    id: ElementId,
     button: Button,
     icon: Icon,
     label: SharedString,
@@ -52,8 +92,9 @@ impl RibbonButton {
         icon: impl Into<Icon>,
         label: impl Into<SharedString>,
     ) -> Self {
-        let label = label.into();
+        let (id, label) = (id.into(), label.into());
         Self {
+            id: id.clone(),
             button: Button::new(id)
                 .ghost()
                 .xsmall()
@@ -133,11 +174,13 @@ impl RenderOnce for RibbonButton {
             .min_w(RIBBON_LARGE_MIN)
             .px_1()
             .flex_col()
-            .justify_start()
-            .pt_1()
-            .gap_1()
-            .child(self.icon.size(RIBBON_ICON).flex_shrink_0())
-            .child(label_line(self.label, self.caret));
+            .items_center()
+            // The icon, the gap and the name fill a set height, so centred
+            // they stand [`ICON_TOP`] down, inside the edge as out of it.
+            .justify_center()
+            .gap(ICON_GAP)
+            .child(large_icon(self.icon, &self.id))
+            .child(label_line(self.label, self.caret, &self.id));
         button.style().refine(&asked);
         button
     }
@@ -243,14 +286,15 @@ impl RibbonSplitButton {
 }
 
 impl RenderOnce for RibbonSplitButton {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        let rem = window.rem_size();
         let arrow_label = self
             .arrow_label
             .unwrap_or_else(|| split_arrow_label(&self.label));
         let body_id = ElementId::Name(self.id.clone());
         let arrow_id = ElementId::Name(format!("{}-arrow", self.id).into());
         let disabled = self.disabled;
-        let body = Button::new(body_id)
+        let body = Button::new(body_id.clone())
             .ghost()
             .compact()
             .accessibility_label(self.label.clone())
@@ -269,17 +313,28 @@ impl RenderOnce for RibbonSplitButton {
 
         let (body, arrow) = if self.large {
             (
+                // The body holds the icon, and the part under it the name,
+                // each where a large button has them.
                 body.w_full()
-                    .h(RIBBON_BODY - RIBBON_ROW)
+                    .h(SPLIT_BODY)
+                    .flex_col()
+                    .items_center()
+                    .justify_start()
+                    .pt(ICON_TOP.to_pixels(rem) - EDGE)
                     .rounded_bl(px(0.))
                     .rounded_br(px(0.))
-                    .child(self.icon.size(RIBBON_ICON).flex_shrink_0()),
+                    .child(large_icon(self.icon, &body_id)),
                 arrow
                     .w_full()
+                    .h(rems(RIBBON_BODY.0 - SPLIT_BODY.0))
                     .px_1()
+                    .flex_col()
+                    .items_center()
+                    .justify_start()
+                    .pt(rems(ICON_GAP.0 / 2.).to_pixels(rem) - EDGE)
                     .rounded_tl(px(0.))
                     .rounded_tr(px(0.))
-                    .child(label_line(self.label, true)),
+                    .child(label_line(self.label, true, &body_id)),
             )
         } else {
             (

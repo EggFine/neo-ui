@@ -23,6 +23,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   edge still resizes the shown neighbour. The gallery's sheet hides
   column H.
 
+### Changed
+
+- The name box of a `DataGrid` (`CellEdit::name`, which `FormulaBar` shows)
+  shows the active cell once a range is picked, as Excel's does: column D
+  picked whole shows "D1" (its active cell, the top row in view), row 5
+  "A5", a merge its top-left cell, and the size ("3R × 2C") only while a
+  drag is under way. It showed the whole range ("B3:D7", or "D1:D1048576"
+  for a column, which the box cut off). An app that wants the range takes
+  it from the selection: `a1_range(grid.selection().bounds())`.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

@@ -15245,7 +15245,7 @@
         {
           "name": "name",
           "signature": "pub fn name(&self) -> SharedString",
-          "summary": "What the name box shows: \"B3\", \"B3:D7\", or \"3R × 2C\" while a range is dragged out.",
+          "summary": "What the name box shows: the active cell (\"B3\"), or \"3R × 2C\" while a range is dragged out.",
           "receiver": "&self"
         },
         {
@@ -15864,7 +15864,7 @@
       "kind": "element",
       "source": "crates/ui/src/grid/formula_bar.rs",
       "summary": "The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.",
-      "docs": "The formula bar over a [`DataGrid`](super::DataGrid), sharing its\n[`CellEdit`]: one text field, here or over the cell, never both.\n\nThe name box shows the active cell (\"B3\"), the range (\"B3:D7\"), or the\nsize of the range being dragged (\"3R × 2C\"); a name typed into it goes\nto [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being\ntyped; fx asks for a function. The field shows the active cell's\ncontents, its formula with the `=`; a click in it edits the cell there.\nWhile the cell is edited over itself, the field shows what is typed,\nand a click moves the typing here with its text and caret.\n\nKeys in the field: Enter keeps the text and moves down, Tab right (with\nShift up and left), Ctrl+Enter keeps it in every selected cell, Escape\nlets it go and gives the grid the focus, Alt+Enter breaks the line, and\nCtrl+Shift+U anywhere in the bar expands or collapses it.",
+      "docs": "The formula bar over a [`DataGrid`](super::DataGrid), sharing its\n[`CellEdit`]: one text field, here or over the cell, never both.\n\nThe name box shows the active cell (\"B3\"), or the size of the range\nbeing dragged (\"3R × 2C\") until the button is let go, as Excel's does; a\nname typed into it goes to [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being\ntyped; fx asks for a function. The field shows the active cell's\ncontents, its formula with the `=`; a click in it edits the cell there.\nWhile the cell is edited over itself, the field shows what is typed,\nand a click moves the typing here with its text and caret.\n\nKeys in the field: Enter keeps the text and moves down, Tab right (with\nShift up and left), Ctrl+Enter keeps it in every selected cell, Escape\nlets it go and gives the grid the focus, Alt+Enter breaks the line, and\nCtrl+Shift+U anywhere in the bar expands or collapses it.",
       "signature": "pub struct FormulaBar",
       "constructors": [
         {

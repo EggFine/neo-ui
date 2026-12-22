@@ -405,7 +405,7 @@ impl<D: GridDelegate> DataGrid<D> {
         };
         self.pointer = None;
         self.auto_scroll = None;
-        // The name box shows the range again, not its size.
+        // The name box shows the active cell again, not the range's size.
         self.sync_edit(cx);
         if let Drag::Resize {
             divider,

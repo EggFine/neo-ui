@@ -26,7 +26,7 @@ use super::edit::{
 use super::frame::{CELL_PAD, Inks, LINE_HEIGHT, measure};
 use super::hit::Geometry;
 use super::keys::Command;
-use super::types::{CellCommit, CommitMove, Direction, GridRange, a1_cell, a1_range};
+use super::types::{CellCommit, CommitMove, Direction, GridRange, a1_cell};
 use super::{DataGrid, Drag};
 use crate::input::field_accessibility;
 use crate::ui_text;
@@ -231,19 +231,18 @@ impl<D: GridDelegate> DataGrid<D> {
             .update(cx, |edit, cx| edit.sync(target, shown, name, editable, cx));
     }
 
-    /// What the name box shows: the active cell, the one range selected,
-    /// or the size of the range a drag is making.
+    /// What the name box shows, as Excel's does: the size of the range a
+    /// drag is making while it is made, and otherwise the active cell, the
+    /// top left of a merge (a whole column shows its active cell too).
     pub(crate) fn name_text(&self) -> SharedString {
         let single = self.selection.is_single(&self.merges);
-        let last = self.selection.last();
         if !single && matches!(self.drag, Some(Drag::Cells | Drag::Columns | Drag::Rows)) {
+            let last = self.selection.last();
             let rows = u64::from(last.end.row - last.start.row) + 1;
             let cols = u64::from(last.end.col - last.start.col) + 1;
             ui_text!("grid.size", rows = rows, cols = cols)
-        } else if single || self.selection.ranges().len() > 1 {
-            a1_cell(self.selection.active())
         } else {
-            a1_range(last)
+            a1_cell(self.selection.active())
         }
     }
 

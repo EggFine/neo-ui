@@ -42,9 +42,9 @@ type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 /// The formula bar over a [`DataGrid`](super::DataGrid), sharing its
 /// [`CellEdit`]: one text field, here or over the cell, never both.
 ///
-/// The name box shows the active cell ("B3"), the range ("B3:D7"), or the
-/// size of the range being dragged ("3R × 2C"); a name typed into it goes
-/// to [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being
+/// The name box shows the active cell ("B3"), or the size of the range
+/// being dragged ("3R × 2C") until the button is let go, as Excel's does; a
+/// name typed into it goes to [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being
 /// typed; fx asks for a function. The field shows the active cell's
 /// contents, its formula with the `=`; a click in it edits the cell there.
 /// While the cell is edited over itself, the field shows what is typed,

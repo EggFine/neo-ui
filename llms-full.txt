@@ -5100,7 +5100,7 @@ pub struct CellEdit
 - `surface(&self) -> Option<EditSurface>` — Where the text is being typed, while editing.
 - `target(&self) -> GridCell` — The cell being edited, or the active cell, which editing would start in.
 - `text(&self, cx: &App) -> SharedString` — The text being typed, or what editing the active cell starts from: a formula with its `=`.
-- `name(&self) -> SharedString` — What the name box shows: "B3", "B3:D7", or "3R × 2C" while a range is dragged out.
+- `name(&self) -> SharedString` — What the name box shows: the active cell ("B3"), or "3R × 2C" while a range is dragged out.
 - `error(&self) -> Option<SharedString>` — Why the text was not kept: what the grid's delegate said. It shows by the field until the text changes.
 - `references(&self) -> &[FormulaReference]` — The references in the formula being typed, as the delegate finds them.
 - `is_editable(&self) -> bool` — Whether the active cell may be edited.
@@ -5443,9 +5443,9 @@ pub struct FormulaBar
 The formula bar over a [`DataGrid`](super::DataGrid), sharing its
 [`CellEdit`]: one text field, here or over the cell, never both.
 
-The name box shows the active cell ("B3"), the range ("B3:D7"), or the
-size of the range being dragged ("3R × 2C"); a name typed into it goes
-to [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being
+The name box shows the active cell ("B3"), or the size of the range
+being dragged ("3R × 2C") until the button is let go, as Excel's does; a
+name typed into it goes to [`FormulaBar::on_go_to`]. ✗ and ✓ let go of and keep what is being
 typed; fx asks for a function. The field shows the active cell's
 contents, its formula with the `=`; a click in it edits the cell there.
 While the cell is edited over itself, the field shows what is typed,

@@ -2,8 +2,10 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! `neo-ui-mcp`: the generator of the catalog of neo-ui's API.
+//! `neo-ui-mcp`: the MCP server (`serve`, the default) and the generator of
+//! the catalog it serves (`generate`).
 //!
+//!   neo-ui-mcp [serve]
 //!   neo-ui-mcp generate [--check] [--root PATH]
 
 #![forbid(unsafe_code)]
@@ -17,6 +19,7 @@ const USAGE: &str = "\
 neo-ui-mcp: neo-ui's API for AI coding assistants
 
 Usage:
+  neo-ui-mcp [serve]                      Serve the catalog over MCP on stdin and stdout
   neo-ui-mcp generate [--root PATH]       Write ai/catalog.json, skills/neo-ui/ and llms*.txt
   neo-ui-mcp generate --check [--root PATH]
                                           Exit 1, listing what is stale, if any file differs
@@ -27,12 +30,19 @@ else the current directory).";
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        None | Some("serve") => match neo_ui_mcp::server::serve_stdio() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("neo-ui-mcp: {err:#}");
+                ExitCode::FAILURE
+            }
+        },
         Some("generate") => generate_command(&args[1..]),
         Some("--version" | "-V") => {
             println!("neo-ui-mcp {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        None | Some("--help" | "-h" | "help") => {
+        Some("--help" | "-h" | "help") => {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }

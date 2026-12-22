@@ -1,6 +1,6 @@
 [package]
 name = "neo-ui-mcp"
-description = "neo-ui for AI coding assistants: a catalog of the API generated from the source"
+description = "neo-ui for AI coding assistants: a catalog of the API generated from the source, served over MCP"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,9 +23,14 @@ proc-macro2 = { version = "1", default-features = false, features = ["span-locat
 quote = { version = "1", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+# The official MCP SDK: the server and the stdio transport, nothing over the network.
+rmcp = { version = "3.16", default-features = false, features = ["server", "macros", "transport-io"] }
+tokio = { workspace = true, features = ["io-std"] }
 
 [dev-dependencies]
+rmcp = { version = "3.16", default-features = false, features = ["client", "transport-child-process"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "process"] }
 
 [lints]
 workspace = true

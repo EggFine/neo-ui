@@ -173,9 +173,14 @@ pub struct Gallery {
     pub(crate) replying: bool,
     pub(crate) chat_reply: Entity<MarkdownState>,
     pub(crate) chat_replying: bool,
+    pub(crate) chat_undone: bool,
+    pub(crate) tool_running: bool,
+    pub(crate) approval: Option<neo_ui::chat::ApprovalChoice>,
+    pub(crate) approval_round: u64,
     pub(crate) chat_log: Entity<pages::chat_list::ChatLog>,
     pub(crate) chat_list: Entity<neo_ui::chat::ChatListState>,
     pub(crate) prompt_demo: pages::prompt::PromptDemo,
+    pub(crate) ai_sidebar: pages::ai_sidebar::SidebarDemo,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -289,6 +294,8 @@ impl Gallery {
         }
         let (prompt_demo, prompt_subscriptions) = pages::prompt::PromptDemo::new(window, cx);
         subscriptions.extend(prompt_subscriptions);
+        let (ai_sidebar, sidebar_subscriptions) = pages::ai_sidebar::SidebarDemo::new(window, cx);
+        subscriptions.extend(sidebar_subscriptions);
 
         Self {
             page,
@@ -450,9 +457,14 @@ impl Gallery {
             replying: false,
             chat_reply: pages::chat::new_reply(cx),
             chat_replying: false,
+            chat_undone: false,
+            tool_running: false,
+            approval: None,
+            approval_round: 0,
             chat_log,
             chat_list,
             prompt_demo,
+            ai_sidebar,
 
             _subscriptions: subscriptions,
         }

@@ -18,7 +18,9 @@ use neo_look::{
     BODY, CONTROL_2XS, CONTROL_SM, CONTROL_XS, TypeScale as _, radius_lg, radius_md, radius_xl,
 };
 
+use super::action::ChatAction;
 use super::said::{Heard, Urgency};
+use super::tool_call::ToolCall;
 use crate::markdown::{Markdown, MarkdownState};
 use crate::{Button, CopyButton, FEEDBACK_DEBOUNCE, Spinner, Tooltip, keyboard_focus, ui_text};
 
@@ -28,6 +30,10 @@ pub(super) const BUBBLE_MAX: f32 = 0.8;
 /// How tall one line of an error's words is. Its mark sits on the first
 /// line, and that line sits on the middle of Retry beside it.
 const ERROR_LINE: Rems = Rems(1.375);
+
+/// How wide an error's words are at least before its buttons go under
+/// them.
+const ERROR_WORDS: Rems = Rems(10.);
 
 /// The space over a message: one from another sender (or a note) has
 /// [`TURN_GAP`] over it, one that continues a run [`RUN_GAP`].
@@ -221,8 +227,9 @@ enum Body {
 /// [`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
 /// [`Self::reply`]; a long word breaks rather than runs out of the column.
 ///
-/// Its actions (copy, retry, edit) come only when the app gives them. The
-/// newest reply ([`Self::latest`]) shows them in a row under it, always.
+/// Its actions (copy, retry, edit, and the app's own, [`Self::action`])
+/// come only when the app gives them. The newest reply ([`Self::latest`])
+/// shows them in a row under it, always, which wraps in a narrow column.
 /// The others show them in a small toolbar at their top right (left of a
 /// person's bubble), over the space beside the name or the words, while
 /// the pointer is over the message or the focus is inside it, so Tab
@@ -252,6 +259,8 @@ pub struct ChatMessage {
     on_copied: Option<CopiedHandler>,
     on_retry: Option<Handler>,
     on_edit: Option<Handler>,
+    actions: Vec<ChatAction>,
+    tool_calls: Vec<ToolCall>,
     style: StyleRefinement,
 }
 
@@ -276,6 +285,8 @@ impl ChatMessage {
             on_copied: None,
             on_retry: None,
             on_edit: None,
+            actions: Vec::new(),
+            tool_calls: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -392,6 +403,35 @@ impl ChatMessage {
         self
     }
 
+    /// One of the app's own actions, after the message's copy, retry and
+    /// edit and shown with them: in the row under the newest reply, in the
+    /// toolbar of an older message, in an error's panel. A note shows none.
+    pub fn action(mut self, action: ChatAction) -> Self {
+        self.actions.push(action);
+        self
+    }
+
+    /// One thing the AI did with a tool while it wrote this reply, in a
+    /// column over its words, in the order given, as the reply comes in.
+    /// To put calls between parts of a reply instead, give each part and
+    /// each call as a child, in order.
+    pub fn tool_call(mut self, call: ToolCall) -> Self {
+        self.tool_calls.push(call);
+        self
+    }
+
+    /// Several of the tool calls [`Self::tool_call`] adds one of.
+    pub fn tool_calls(mut self, calls: impl IntoIterator<Item = ToolCall>) -> Self {
+        self.tool_calls.extend(calls);
+        self
+    }
+
+    /// Several of the app's own actions, as [`Self::action`] adds one.
+    pub fn actions(mut self, actions: impl IntoIterator<Item = ChatAction>) -> Self {
+        self.actions.extend(actions);
+        self
+    }
+
     fn part(&self, name: &'static str) -> ElementId {
         (self.id.clone(), name).into()
     }
@@ -477,11 +517,13 @@ impl RenderOnce for ChatMessage {
             }
         });
 
+        // An error with no words of its own says that the reply did not come.
+        let wordless = self.body.is_none() && self.children.is_empty();
         let content = self.content();
         let shown = self.latest || hovered || focus_within;
         let body = match role {
             ChatRole::System => self.system(content, cx),
-            ChatRole::Error => self.error(content, window, cx),
+            ChatRole::Error => self.error(content, wordless, window, cx),
             ChatRole::User | ChatRole::Assistant => {
                 self.conversation(content, streaming, shown, window, cx)
             }
@@ -556,9 +598,22 @@ fn end_later(state: &Entity<Remembered>, generation: u64, window: &mut Window, c
 }
 
 impl ChatMessage {
-    /// What it shows: its text or reply, then its children.
+    /// What it shows: its tool calls, its text or reply, then its children.
     fn content(&mut self) -> Vec<AnyElement> {
-        let mut content = Vec::with_capacity(self.children.len() + 1);
+        let mut content = Vec::with_capacity(self.children.len() + 2);
+        if !self.tool_calls.is_empty() {
+            let calls = std::mem::take(&mut self.tool_calls);
+            content.push(
+                v_flex()
+                    .id(self.part("tools"))
+                    .test_support()
+                    .w_full()
+                    .min_w_0()
+                    .pb_1()
+                    .children(calls)
+                    .into_any_element(),
+            );
+        }
         match self.body.take() {
             Some(Body::Text(text)) => content.push(
                 div()
@@ -681,6 +736,9 @@ impl ChatMessage {
                 .children(content)
         };
         let mut under = None;
+        // Room on the left of a person's bubble for its toolbar, which the
+        // bubble does not grow into, even in a narrow column.
+        let mut keep_left = None;
         if streaming {
             under = (!user).then(|| {
                 Spinner::new(self.part("working"))
@@ -701,6 +759,7 @@ impl ChatMessage {
                 // Left of the bubble, on the middle of its first line, in
                 // the room a bubble leaves on its left.
                 let top = rems(0.5).to_pixels(rem) + top;
+                keep_left = Some(room);
                 words = words.relative().child(
                     div()
                         .absolute()
@@ -729,6 +788,7 @@ impl ChatMessage {
             .min_w_0()
             .gap_1()
             .when(user, |column| column.items_end())
+            .when_some(keep_left, |column, room| column.pl(room))
             .children(header.map(|header| header.test_support()))
             .child(words)
             .children(under);
@@ -788,7 +848,22 @@ impl ChatMessage {
                 .on_click(move |event, window, cx| on_edit(event, window, cx))
                 .into_any_element()
         });
-        [copy, retry, edit].into_iter().flatten().collect()
+        let mut buttons: Vec<AnyElement> = [copy, retry, edit].into_iter().flatten().collect();
+        let theirs = std::mem::take(&mut self.actions);
+        buttons.extend(theirs.into_iter().map(|action| {
+            let id = ElementId::from((self.id.clone(), action.name.clone()));
+            let button = Button::new(id).ghost();
+            let button = if compact {
+                button.compact()
+            } else {
+                button.xsmall()
+            };
+            // Its label beside its icon only in the row that is always in
+            // sight, and only when the app asks for it.
+            let labelled = !compact && action.show_label;
+            their_button(button, action, labelled)
+        }));
+        buttons
     }
 
     /// The newest reply's actions: a row under it, always in sight.
@@ -798,7 +873,8 @@ impl ChatMessage {
             h_flex()
                 .id(self.part("actions"))
                 .test_support()
-                .flex_none()
+                .max_w_full()
+                .flex_wrap()
                 .gap_0p5()
                 .children(buttons)
                 .into_any_element()
@@ -873,10 +949,16 @@ impl ChatMessage {
 
     /// What went wrong, in a red panel, with Retry (and Copy) beside it;
     /// "The reply didn't come through" when the app says nothing more.
-    fn error(&mut self, mut content: Vec<AnyElement>, window: &Window, cx: &App) -> AnyElement {
-        if content.is_empty() {
+    fn error(
+        &mut self,
+        mut content: Vec<AnyElement>,
+        wordless: bool,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        if wordless {
             self.body = Some(Body::Text(ui_text!("chat.failed")));
-            content = self.content();
+            content.extend(self.content());
         }
         let theme = cx.theme();
         let (fill, edge) = danger_tint(cx);
@@ -900,19 +982,30 @@ impl ChatMessage {
                     button.on_copied(move |text, window, cx| on_copied(text, window, cx))
                 })
         });
+        let theirs: Vec<AnyElement> = std::mem::take(&mut self.actions)
+            .into_iter()
+            .map(|action| {
+                let id = ElementId::from((self.id.clone(), action.name.clone()));
+                let labelled = action.show_label;
+                their_button(Button::new(id).outline().small(), action, labelled)
+            })
+            .collect();
         // The first line of the words, and the mark on it, sit on the middle
         // of the buttons beside them; more lines run on under it.
-        let buttons = retry.is_some() || copy.is_some();
+        let buttons = retry.is_some() || copy.is_some() || !theirs.is_empty();
         let drop = if buttons {
             Rems((CONTROL_SM.0 - ERROR_LINE.0) / 2.)
         } else {
             Rems(0.)
         };
+        // In a narrow column the buttons go under the words, at the right,
+        // rather than leave the words a sliver beside them.
         let panel = h_flex()
             .id(self.part("panel"))
             .test_support()
             .w_full()
             .min_w_0()
+            .flex_wrap()
             .items_start()
             .gap_2p5()
             .px_3()
@@ -941,7 +1034,7 @@ impl ChatMessage {
                     .id(self.part("words"))
                     .test_support()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(ERROR_WORDS)
                     .mt(drop)
                     .text_size(BODY)
                     .line_height(ERROR_LINE)
@@ -952,9 +1045,11 @@ impl ChatMessage {
                 panel.child(
                     h_flex()
                         .flex_none()
+                        .ml_auto()
                         .items_center()
                         .gap_1()
                         .children(copy)
+                        .children(theirs)
                         .children(retry),
                 )
             });
@@ -974,4 +1069,28 @@ impl ChatMessage {
             )
             .into_any_element()
     }
+}
+
+/// The button of one of the app's own actions, from `button`, which has its
+/// id, look and size: its icon, its label beside it when `labelled`, what it
+/// does, and its name for a screen reader.
+fn their_button(button: Button, action: ChatAction, labelled: bool) -> AnyElement {
+    let ChatAction {
+        icon,
+        label,
+        tooltip,
+        disabled,
+        on_click,
+        ..
+    } = action;
+    button
+        .icon(icon)
+        .when(labelled, |button| button.label(label.clone()))
+        .tooltip(tooltip.unwrap_or_else(|| label.clone()))
+        .accessibility_label(label)
+        .disabled(disabled)
+        .when_some(on_click, |button, on_click| {
+            button.on_click(move |event, window, cx| on_click(event, window, cx))
+        })
+        .into_any_element()
 }

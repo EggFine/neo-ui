@@ -135,7 +135,50 @@ one group named by who said it and when ("Assistant, 9:41"), is told once
 that a reply is done and at once that one failed, and never hears a reply
 piece by piece.
 
+The app's own actions go with these: `.action(ChatAction::new(name, icon,
+label))`, such as "Undo this change" under a reply that edited the
+document, with `.on_click(..)`, `.disabled(..)` and `.tooltip(..)` (what it
+would undo, or why it cannot). Under the newest reply each is a button after
+the message's own, with its label beside the icon when `.show_label(true)`;
+on older messages it is the icon alone in the toolbar, named by its label.
+Its element id is the message's id with `name`.
+
 <!-- snippet: chat.rs -->
+
+## What the AI did with its tools
+
+`neo_ui::chat::ToolCall` is one thing the model did with a tool while it
+answered ("Read section 2", "Made 3 edits"), on one compact line: an icon
+(`.icon(..)`, a wrench without it), those words, and how it went
+(`.status(ToolCallStatus::Running)`, `Done`, or
+`ToolCallStatus::failed(reason)`, whose reason shows under the line). Give
+them to the reply with `ChatMessage::tool_call(..)` or `.tool_calls(..)`,
+which puts them over its words in the order given, and say the reply is
+`.streaming(true)` while the model works before its first words. One with
+`.details(text)`, or any element as a child, opens under its words to show
+them: its line is then a button with a chevron (the pointer, Enter and
+Space), open or shut by itself, or as the app keeps it with
+`.expanded(..)` and `.on_toggle(..)`. A screen reader hears its line by its
+words and status ("Read section 2, done") and is told once when a call it
+saw running ends. A running call's spinner stands still at reduced motion.
+
+<!-- snippet: tool_call.rs -->
+
+Before the model does something that needs the person's say, such as
+sending part of a document to another service's tool, put an
+`ApprovalCard::new(id, what)` in the conversation: `what` says what will be
+done and sent where ("Send the 3 selected paragraphs to the tool at
+example.com"), `.description(..)` more about it. Its three buttons, Allow
+once, Allow for this conversation and Don't allow (`.allow_once_label(..)`,
+`.allow_conversation_label(..)`, `.deny_label(..)` for the app's own words),
+run `.on_decide(..)` once with an `ApprovalChoice`; the card then says what
+was chosen and disables them. Keep the answer and give it back with
+`.decided(..)`, so a card drawn again from history stays answered. A screen
+reader is told of a new card at once, once; `.focus_on_appear(true)` moves
+the keyboard's focus to its first button as it appears, for a question the
+conversation waits on.
+
+<!-- snippet: approval.rs -->
 
 ## A whole conversation
 
@@ -196,7 +239,12 @@ one `PromptInputEvent::Refused`, for the view to say why. The view says how an
 upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
 nothing is sent while one is uploading or has failed, and a failed one's chip
 asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
-(a model picker) in the row under the words.
+(a model picker) in the row under the words, which wraps in a narrow box
+with the send button at the end. `.context(..)` puts a control in a row at
+the top of the box, over the attachments and the words, for what goes with
+the prompt (the selection, the whole document, nothing): a small ghost
+button with a caret that opens a menu (`.dropdown_menu(..)`), named by what
+it chooses and what is chosen. Tab meets it before the words.
 
 Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
 opens a list as `/` is typed at the very start of the box (and as a Chinese
@@ -220,6 +268,19 @@ hears how many suggestions there are, the row the keys move to and what was
 taken.
 
 <!-- snippet: prompt.rs -->
+
+## A password or key field
+
+A field whose text is a secret, such as a password or an AI service's key,
+is an `Input` on an `InputState` made `.masked(true)`: it draws dots, a
+screen reader meets it as a password field and reads none of it.
+`.mask_toggle(true)` puts an eye at its end that shows what is typed and
+hides it again ("Show password", "Hide password"); off by default, so turn
+it on where the person may need to check what they pasted. Tab reaches it,
+a press with the pointer leaves the focus and the selection in the text,
+and the value never changes, only how it is drawn.
+
+<!-- snippet: password.rs -->
 
 ## Panes the user resizes
 

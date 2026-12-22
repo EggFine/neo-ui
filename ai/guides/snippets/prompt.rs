@@ -121,6 +121,16 @@ impl Render for Composer {
             .accessibility_label("Message the assistant")
             // The send button is a stop button while a reply comes.
             .running(self.replying)
+            // What goes with the prompt, at the top of the box.
+            .context(
+                Button::new("scope")
+                    .ghost()
+                    .small()
+                    .icon(IconName::FileText)
+                    .label("Whole document")
+                    .caret()
+                    .accessibility_label("Send: whole document"),
+            )
             .attach_button(true)
             .tool(Button::new("model").ghost().small().label("Fast model").caret())
     }

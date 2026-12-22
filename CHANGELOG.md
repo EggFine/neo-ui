@@ -12,6 +12,75 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- A question in the conversation before an AI acts (`neo_ui::chat`):
+  `ApprovalCard::new(id, what)`, a card with a shield in the warning colour,
+  what will be done and sent where, `.description(..)` and any child under
+  it, and three buttons, Allow once (the accent's), Allow for this
+  conversation and Don't allow, which wrap in a narrow column and take the
+  app's own words with `.allow_once_label(..)`, `.allow_conversation_label(..)`
+  and `.deny_label(..)`. A press runs `.on_decide(..)` once with an
+  `ApprovalChoice` (`Once`, `Conversation`, `Deny`); the card is then
+  decided: it says what was chosen ("Allowed this once", "已允许这一次"),
+  the chosen button stays marked and all three are disabled, and the
+  keyboard's focus stays on the card. The app gives its record back with
+  `.decided(..)`. A screen reader meets it as a group named by what will be
+  done, with the answer as its description, and is told at once, once, as
+  an undecided card first appears (not one met again in a list's history);
+  `.focus_on_appear(true)` moves the keyboard's focus to its first button as
+  it appears. The gallery's Chat message page has a sample (Ask again
+  brings a new card), the AI sidebar a card to answer, and the patterns
+  guide a section.
+- What an AI did with its tools while it answered (`neo_ui::chat`):
+  `ToolCall::new(id, title)`, one compact line with an icon (`.icon(..)`, a
+  wrench by default), what was done ("Read section 2") and how it went,
+  `.status(ToolCallStatus::Running | Done | Failed(reason))` (with
+  `ToolCallStatus::failed(reason)`): a small spinner that stands still at
+  reduced motion, a check, or a cross with the reason under the line in the
+  danger colour, each readable on the page in every look. The words are cut
+  short with an ellipsis only when the line is full, and the line's ground
+  reaches a little past the text it stands among, so its icon lines up with
+  it. With `.details(text)` (in the code font) or any element as a child it
+  opens under its words: its line is then a button with a chevron that the
+  pointer, Enter and Space open and shut, kept by itself or by the app
+  (`.expanded(..)`, `.on_toggle(..)`). A screen reader meets the line as a
+  button (a group when there is nothing to open) named by its words and
+  status ("Read section 2, done"), with whether it is expanded, and is told
+  once when a call it saw running ends: politely when it is done, at once
+  when it failed. `ChatMessage::tool_call(..)` and `.tool_calls(..)` put
+  calls over a reply's words, in order. The gallery's Chat message page has
+  a sample, the AI sidebar shows calls running and done as a reply comes in,
+  and the patterns guide a section.
+- `Input::mask_toggle(true)`: an eye at the end of a password field (a
+  state made `masked`) that shows what is typed and hides it again, as the
+  kit's own field offers. Its icon is Eye while the text is hidden and
+  EyeOff while it is shown, and its tooltip and name for a screen reader say
+  "Show password" or "Hide password" ("显示密码", "隐藏密码"); the field is a
+  password field to a screen reader while hidden and a text field while
+  shown. Unlike the kit's, Tab reaches it after the text; a press with the
+  pointer leaves the focus, the caret and the selection in the text. The
+  value never changes. Off by default, as in the kit. The gallery's
+  password sample has it, and the patterns guide a section.
+- `PromptInput::context(control)`: a row at the top of the prompt box, over
+  the attachments and the words, for the app's own controls that say what
+  goes with the prompt, such as how much of a document to send (the
+  selection, the whole document, nothing): in sight before anything is
+  sent, wrapping in a narrow box, met by Tab before the words. A small
+  ghost button with a caret that opens a menu sits best there. The
+  gallery's Prompt input page has a sample, and the AI sidebar uses it for
+  its choice of what to send and its "只回答" switch.
+- The app's own actions on a chat message: `ChatMessage::action(ChatAction)`
+  and `.actions(..)`, with `ChatAction::new(name, icon, label)`,
+  `.on_click(..)`, `.disabled(..)`, `.tooltip(..)` and `.show_label(..)`,
+  such as "Undo this change" under a reply that edited a document. They come
+  after the message's copy, retry and edit and by the same rules: under the
+  newest reply a button in the row that is always in sight (which now wraps
+  in a narrow column), with its label beside its icon when `show_label` says
+  so; on older messages the icon alone in the toolbar that shows under the
+  pointer or with the focus, its label as its tooltip; in an error's panel
+  an outline button before Retry; none on a note or while a reply is being
+  written. Tab reaches each, and a screen reader names it by its label. Its
+  element id is the message's with `name`. The gallery's Chat message page
+  has a sample, and the AI sidebar's newest reply a "替换原文" button.
 - A split view (`neo_ui::split`): `Split::new(id, &state)` lays panes side
   by side or one over another (`SplitAxis`), each given with `.pane(..)` or
   `.named_pane(name, ..)`, with a divider between each two. A
@@ -303,6 +372,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
   say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
   where they said only that each would leave the API.
+- The chat fits a column as narrow as an AI sidebar's (340 pixels): a
+  Markdown code block narrower than four times the room its language and
+  copy button take beside its first line puts them in a band over the code,
+  which keeps the block's whole width (a wider block keeps them beside the
+  first line); a person's bubble leaves room on its left for the toolbar of
+  its actions, so the toolbar stays in the column; an error's Retry and
+  Copy go under its words, at the right, once the words would be narrower
+  than 10 rem; the row of tools under a `PromptInput` wraps onto more lines,
+  with the send button at the end of the last; and the list of suggestions
+  opens no further right than the box's own edge. The gallery has an AI
+  sidebar page: a 340-pixel conversation and prompt box beside a document.
 - `CellView` has a fourth field, `decoration`: code that writes a
   `CellView { .. }` literal adds `decoration: None` (or
   `..CellView::default()`); `CellView::text`, `number` and the builders are

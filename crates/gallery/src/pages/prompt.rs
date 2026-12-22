@@ -20,7 +20,7 @@ use neo_ui::chat::{
 };
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Tag, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -65,6 +65,9 @@ pub(crate) enum Turn {
 pub(crate) struct PromptDemo {
     pub(crate) prompt: Entity<PromptInputState>,
     pub(crate) chips: Entity<PromptInputState>,
+    /// The box with a choice of what goes with the prompt, and the choice.
+    pub(crate) scoped: Entity<PromptInputState>,
+    pub(crate) scope: usize,
     pub(crate) turns: Vec<Turn>,
     pub(crate) replying: bool,
     next: u64,
@@ -108,6 +111,11 @@ impl PromptDemo {
             );
             state
         });
+        let scoped = cx.new(|cx| {
+            PromptInputState::new(window, cx)
+                .placeholder("问问这份文档")
+                .clear_on_send(false)
+        });
         let answer = cx.new(|cx| {
             let mut reply = MarkdownState::new(cx);
             reply.push(
@@ -132,6 +140,8 @@ impl PromptDemo {
         let demo = Self {
             prompt,
             chips,
+            scoped,
+            scope: 0,
             turns: vec![
                 Turn::Asked {
                     id: 0,
@@ -335,7 +345,7 @@ fn upload(prompt: &Entity<PromptInputState>, id: neo_ui::chat::AttachmentId, cx:
 }
 
 impl Gallery {
-    pub(super) fn prompt_samples(&mut self) -> Vec<Sample> {
+    pub(super) fn prompt_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
         vec![
             Sample::new(
                 "prompt_conversation",
@@ -346,6 +356,11 @@ impl Gallery {
                 "prompt_attachments",
                 include_str!("samples/prompt_attachments.rs"),
                 include!("samples/prompt_attachments.rs"),
+            ),
+            Sample::new(
+                "prompt_context",
+                include_str!("samples/prompt_context.rs"),
+                include!("samples/prompt_context.rs"),
             ),
         ]
     }

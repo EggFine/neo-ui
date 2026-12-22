@@ -28,6 +28,7 @@ pub enum Page {
     Chat,
     ChatList,
     Prompt,
+    AiSidebar,
     Select,
     Combobox,
     Tabs,
@@ -87,6 +88,7 @@ pub const GROUPS: &[Group] = &[
             Page::Chat,
             Page::ChatList,
             Page::Prompt,
+            Page::AiSidebar,
         ],
     },
     Group {
@@ -148,6 +150,7 @@ impl Page {
             Page::Chat => "chat",
             Page::ChatList => "chat_list",
             Page::Prompt => "prompt",
+            Page::AiSidebar => "ai_sidebar",
             Page::Select => "select",
             Page::Combobox => "combobox",
             Page::Tabs => "tabs",
@@ -198,6 +201,7 @@ impl Page {
             Page::Chat => Lucide::MessagesSquare,
             Page::ChatList => Lucide::ScrollText,
             Page::Prompt => Lucide::SendHorizontal,
+            Page::AiSidebar => Lucide::PanelRight,
             Page::Select => Lucide::ChevronsUpDown,
             Page::Combobox => Lucide::TextCursorInput,
             Page::Tabs => Lucide::LayoutDashboard,
@@ -263,13 +267,16 @@ impl Page {
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
             Page::Markdown => "use neo_ui::markdown::{Markdown, MarkdownState};",
             Page::Chat => {
-                "use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;"
+                "use neo_ui::chat::{\n    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole,\n    ToolCall, ToolCallStatus,\n};\nuse neo_ui::markdown::MarkdownState;"
             }
             Page::ChatList => {
                 "use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole};"
             }
             Page::Prompt => {
                 "use neo_ui::chat::{\n    AttachmentStatus, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState,\n    PromptSuggestion, PromptTrigger,\n};"
+            }
+            Page::AiSidebar => {
+                "use neo_ui::chat::{\n    ApprovalCard, ChatAction, ChatList, ChatListState, ChatMessage, PromptInput,\n    PromptInputState, ToolCall, ToolCallStatus,\n};"
             }
             Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",

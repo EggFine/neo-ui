@@ -419,9 +419,17 @@ one group named by who said it and when ("Assistant, 9:41"), is told once
 that a reply is done and at once that one failed, and never hears a reply
 piece by piece.
 
+The app's own actions go with these: `.action(ChatAction::new(name, icon,
+label))`, such as "Undo this change" under a reply that edited the
+document, with `.on_click(..)`, `.disabled(..)` and `.tooltip(..)` (what it
+would undo, or why it cannot). Under the newest reply each is a button after
+the message's own, with its label beside the icon when `.show_label(true)`;
+on older messages it is the icon alone in the toolbar, named by its label.
+Its element id is the message's id with `name`.
+
 ```rust
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::prelude::*;
 
@@ -431,6 +439,8 @@ pub struct Conversation {
     answer: Entity<MarkdownState>,
     /// What went wrong, when the answer did not come.
     failed: Option<SharedString>,
+    /// Whether the answer's edits to the document can still be undone.
+    can_undo: bool,
 }
 
 impl Conversation {
@@ -439,6 +449,7 @@ impl Conversation {
             question,
             answer: cx.new(MarkdownState::new),
             failed: None,
+            can_undo: false,
         }
     }
 
@@ -448,6 +459,13 @@ impl Conversation {
         self.answer.update(cx, |answer, cx| answer.clear(cx));
         // Send `self.question` to the model here, and `push` each piece of
         // its answer into `self.answer` as it comes, then `finish` it.
+        cx.notify();
+    }
+
+    /// Undoes, in one step, what the answer changed in the document.
+    fn undo_answer(&mut self, cx: &mut Context<Self>) {
+        // Undo the answer's edits here.
+        self.can_undo = false;
         cx.notify();
     }
 }
@@ -466,6 +484,13 @@ impl Render for Conversation {
                 .reply(&self.answer)
                 .copy_text(self.answer.read(cx).text().to_string())
                 .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+                // The app's own action, after Copy and Retry.
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "Undo this change")
+                        .show_label(true)
+                        .disabled(!self.can_undo)
+                        .on_click(cx.listener(|this, _, _, cx| this.undo_answer(cx))),
+                )
                 .latest(true),
         };
         v_flex()
@@ -476,6 +501,154 @@ impl Render for Conversation {
                     .copy_text(self.question.clone()),
             )
             .child(answer)
+    }
+}
+```
+
+## What the AI did with its tools
+
+`neo_ui::chat::ToolCall` is one thing the model did with a tool while it
+answered ("Read section 2", "Made 3 edits"), on one compact line: an icon
+(`.icon(..)`, a wrench without it), those words, and how it went
+(`.status(ToolCallStatus::Running)`, `Done`, or
+`ToolCallStatus::failed(reason)`, whose reason shows under the line). Give
+them to the reply with `ChatMessage::tool_call(..)` or `.tool_calls(..)`,
+which puts them over its words in the order given, and say the reply is
+`.streaming(true)` while the model works before its first words. One with
+`.details(text)`, or any element as a child, opens under its words to show
+them: its line is then a button with a chevron (the pointer, Enter and
+Space), open or shut by itself, or as the app keeps it with
+`.expanded(..)` and `.on_toggle(..)`. A screen reader hears its line by its
+words and status ("Read section 2, done") and is told once when a call it
+saw running ends. A running call's spinner stands still at reduced motion.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
+use neo_ui::markdown::MarkdownState;
+use neo_ui::prelude::*;
+
+/// One call the model made while it answered, as the app hears of it.
+pub struct Call {
+    pub id: u64,
+    pub said: SharedString,
+    pub arguments: SharedString,
+    /// None while it runs; then whether it worked, and why not.
+    pub ended: Option<Result<(), SharedString>>,
+}
+
+/// A reply, with what the model did with its tools on the way.
+pub struct Answer {
+    reply: Entity<MarkdownState>,
+    calls: Vec<Call>,
+    replying: bool,
+}
+
+impl Answer {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            reply: cx.new(MarkdownState::new),
+            calls: Vec::new(),
+            replying: true,
+        }
+    }
+
+    /// The model asked for a tool: it shows as running.
+    pub fn called(&mut self, call: Call, cx: &mut Context<Self>) {
+        self.calls.push(call);
+        cx.notify();
+    }
+
+    /// The tool came back: the call shows how it went.
+    pub fn ended(&mut self, id: u64, result: Result<(), SharedString>, cx: &mut Context<Self>) {
+        if let Some(call) = self.calls.iter_mut().find(|call| call.id == id) {
+            call.ended = Some(result);
+            cx.notify();
+        }
+    }
+}
+
+impl Render for Answer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let calls = self.calls.iter().map(|call| {
+            let status = match &call.ended {
+                None => ToolCallStatus::Running,
+                Some(Ok(())) => ToolCallStatus::Done,
+                Some(Err(why)) => ToolCallStatus::failed(why.clone()),
+            };
+            ToolCall::new(("call", call.id), call.said.clone())
+                .icon(IconName::FileSearch)
+                .status(status)
+                // Opens, under its words, to show what it was given.
+                .details(call.arguments.clone())
+        });
+        ChatMessage::new("answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("Assistant")
+            // Over the reply's words, in the order they were made.
+            .tool_calls(calls)
+            .reply(&self.reply)
+            // Using its tools before its first words: being written all the same.
+            .streaming(self.replying)
+            .latest(true)
+    }
+}
+```
+
+Before the model does something that needs the person's say, such as
+sending part of a document to another service's tool, put an
+`ApprovalCard::new(id, what)` in the conversation: `what` says what will be
+done and sent where ("Send the 3 selected paragraphs to the tool at
+example.com"), `.description(..)` more about it. Its three buttons, Allow
+once, Allow for this conversation and Don't allow (`.allow_once_label(..)`,
+`.allow_conversation_label(..)`, `.deny_label(..)` for the app's own words),
+run `.on_decide(..)` once with an `ApprovalChoice`; the card then says what
+was chosen and disables them. Keep the answer and give it back with
+`.decided(..)`, so a card drawn again from history stays answered. A screen
+reader is told of a new card at once, once; `.focus_on_appear(true)` moves
+the keyboard's focus to its first button as it appears, for a question the
+conversation waits on.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ApprovalCard, ApprovalChoice};
+
+/// A tool call that waits for the person's say before it runs.
+pub struct Ask {
+    id: u64,
+    what: SharedString,
+    answer: Option<ApprovalChoice>,
+    /// Allowed for the rest of the conversation: not asked again.
+    allowed_here: bool,
+}
+
+impl Ask {
+    pub fn new(id: u64, what: SharedString) -> Self {
+        Self {
+            id,
+            what,
+            answer: None,
+            allowed_here: false,
+        }
+    }
+
+    fn answered(&mut self, choice: ApprovalChoice, cx: &mut Context<Self>) {
+        self.answer = Some(choice);
+        self.allowed_here = choice == ApprovalChoice::Conversation;
+        // Run the tool, or tell the model it was not allowed.
+        cx.notify();
+    }
+}
+
+impl Render for Ask {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ApprovalCard::new(("ask", self.id), self.what.clone())
+            .description("The text goes to the tool's own server, and is kept there.")
+            // The app's record, so that the card stays answered when drawn again.
+            .decided(self.answer)
+            // The conversation waits for this: the keyboard goes to it.
+            .focus_on_appear(true)
+            .on_decide(cx.listener(|this, choice: &ApprovalChoice, _, cx| this.answered(*choice, cx)))
     }
 }
 ```
@@ -610,7 +783,12 @@ one `PromptInputEvent::Refused`, for the view to say why. The view says how an
 upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
 nothing is sent while one is uploading or has failed, and a failed one's chip
 asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
-(a model picker) in the row under the words.
+(a model picker) in the row under the words, which wraps in a narrow box
+with the send button at the end. `.context(..)` puts a control in a row at
+the top of the box, over the attachments and the words, for what goes with
+the prompt (the selection, the whole document, nothing): a small ghost
+button with a caret that opens a menu (`.dropdown_menu(..)`), named by what
+it chooses and what is chosen. Tab meets it before the words.
 
 Commands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`
 opens a list as `/` is typed at the very start of the box (and as a Chinese
@@ -753,8 +931,64 @@ impl Render for Composer {
             .accessibility_label("Message the assistant")
             // The send button is a stop button while a reply comes.
             .running(self.replying)
+            // What goes with the prompt, at the top of the box.
+            .context(
+                Button::new("scope")
+                    .ghost()
+                    .small()
+                    .icon(IconName::FileText)
+                    .label("Whole document")
+                    .caret()
+                    .accessibility_label("Send: whole document"),
+            )
             .attach_button(true)
             .tool(Button::new("model").ghost().small().label("Fast model").caret())
+    }
+}
+```
+
+## A password or key field
+
+A field whose text is a secret, such as a password or an AI service's key,
+is an `Input` on an `InputState` made `.masked(true)`: it draws dots, a
+screen reader meets it as a password field and reads none of it.
+`.mask_toggle(true)` puts an eye at its end that shows what is typed and
+hides it again ("Show password", "Hide password"); off by default, so turn
+it on where the person may need to check what they pasted. Tab reaches it,
+a press with the pointer leaves the focus and the selection in the text,
+and the value never changes, only how it is drawn.
+
+```rust
+use gpui_kit::*;
+use neo_ui::Input;
+use neo_ui::input::InputState;
+
+/// Where the person pastes the key of an AI service, hidden as it is typed.
+pub struct KeyForm {
+    key: Entity<InputState>,
+}
+
+impl KeyForm {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            // Masked: the field draws dots, and is a password field to a
+            // screen reader.
+            key: cx.new(|cx| InputState::new(window, cx).masked(true)),
+        }
+    }
+
+    /// The key as typed, whether it is shown or hidden.
+    pub fn key(&self, cx: &App) -> SharedString {
+        self.key.read(cx).value()
+    }
+}
+
+impl Render for KeyForm {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Input::new(&self.key)
+            .accessibility_label("API key")
+            // An eye at the end shows what is typed, and hides it again.
+            .mask_toggle(true)
     }
 }
 ```

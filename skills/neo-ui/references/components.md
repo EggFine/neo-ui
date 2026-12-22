@@ -141,13 +141,16 @@ neo-ui's controls, window chrome and shell motion.
 
 ### `neo_ui::chat`
 
-A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).
+A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit, and the app's own [`ChatAction`]s, such as undoing what a reply changed).
 
+- `neo_ui::chat::ApprovalCard` (element) — A question in the conversation before the AI does something that needs the person's say, such as sending part of a document to another service's tool: what wil…
+- `neo_ui::chat::ApprovalChoice` (enum) — What the person chose on an [`ApprovalCard`].
 - `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
 - `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
 - `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
 - `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
 - `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+- `neo_ui::chat::ChatAction` (struct) — One of the app's own actions on a [`ChatMessage`](super::ChatMessage), such as "Undo this change" under a reply that edited a document: an icon and what it doe…
 - `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
 - `neo_ui::chat::PromptCommand` (struct) — A command the person took that [runs](PromptSuggestion::runs).
 - `neo_ui::chat::PromptMention` (struct) — A mention in the words: who or what, and where.
@@ -157,6 +160,8 @@ A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from 
 - `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
 - `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
 - `neo_ui::chat::SuggestionQuery` (struct) — What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::se…
+- `neo_ui::chat::ToolCall` (element) — One thing an AI did with a tool while it answered, such as "Read section 2" or "Made 3 edits": its icon, those words and how it went, on one compact line that…
+- `neo_ui::chat::ToolCallStatus` (enum) — How a [`ToolCall`] is going.
 
 ### `neo_ui::chrome`
 

@@ -2,16 +2,207 @@
 
 The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the app's own locale files instead.
 
+## `crates/gallery/src/pages/ai_sidebar.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
+use neo_ui::chat::{ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
+```
+
+### `ai_sidebar`: Beside a document (page `ai_sidebar`)
+
+Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
+
+State: `ai_sidebar: pages::ai_sidebar::SidebarDemo`.
+
+```rust
+// An AI sidebar 340 pixels wide beside the document it talks about: the
+// conversation scrolls over the prompt box. Every part of the chat fits the
+// narrow column: bubbles, a code block's copy button over its code, what
+// goes with the prompt at the top of the box, the row of tools (which wraps
+// when it must) and the list of commands under /.
+rounded(cx)
+    .child(document(cx))
+    .child(
+        v_flex()
+            .w(px(SIDEBAR))
+            .flex_none()
+            .h_full()
+            .border_l_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
+            .child(header(cx))
+            .child(div().flex_1().min_h_0().child(conversation(&self.ai_sidebar)))
+            .child(
+                div().flex_none().p_3().child(
+                    PromptInput::new(&self.ai_sidebar.prompt)
+                        .accessibility_label("给 AI 助手发消息")
+                        .running(self.ai_sidebar.log.read(cx).replying)
+                        // What goes with the prompt, in sight before it is sent.
+                        .context(scope_picker(&self.ai_sidebar.log, cx))
+                        .context({
+                            let log = self.ai_sidebar.log.clone();
+                            Button::new("ai-sidebar-answer-only")
+                                .ghost()
+                                .small()
+                                .icon(IconName::BookOpen)
+                                .label("只回答")
+                                .tooltip("只回答，不改文档")
+                                .selected(self.ai_sidebar.log.read(cx).answer_only)
+                                .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
+                        })
+                        .attach_button(true)
+                        .tool(
+                            Button::new("ai-sidebar-model")
+                                .ghost()
+                                .small()
+                                .label("Claude Opus 5.6")
+                                .caret(),
+                        )
+
+                ),
+            ),
+    )
+```
+
 ## `crates/gallery/src/pages/chat.rs`
 
 ```rust
 use std::time::Duration;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
+```
+
+### `chat_actions`: The app's own actions (page `chat`)
+
+Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns gray once it is done.
+
+State: `chat_undone: bool`.
+
+```rust
+// The app's own actions on a message, after its copy and retry. Under the
+// newest reply they are in the row that is always in sight, with a label
+// where the action matters; on an older message each is an icon in the
+// toolbar that shows under the pointer or with the focus.
+{
+    let undone = self.chat_undone;
+    let said = |what: &'static str| {
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            Toast::info(what).show(window, cx);
+        }
+    };
+    v_flex()
+        .w_full()
+        .child(
+            ChatMessage::new("actions-older", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("10:02")
+                .text("把标题改成了“第二季度经营情况”。")
+                .copy_text("把标题改成了“第二季度经营情况”。")
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                        .on_click(said("撤销：应用在这里撤回标题的修改")),
+                ),
+        )
+        .child(
+            ChatMessage::new("actions-latest", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("10:03")
+                .markdown("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
+                .copy_text("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
+                .on_retry(said("重试：应用在这里重新请求这条回复"))
+                .action(
+                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                        .show_label(true)
+                        .disabled(undone)
+                        .tooltip(if undone {
+                            "这次修改已经撤销了"
+                        } else {
+                            "一次撤回这条回答改的 3 处"
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.chat_undone = true;
+                            Toast::info("已撤销这次修改").show(window, cx);
+                            cx.notify();
+                        })),
+                )
+                .action(
+                    ChatAction::new("good", IconName::ThumbsUp, "回答得好")
+                        .on_click(said("谢谢反馈")),
+                )
+                .latest(true),
+        )
+}
+```
+
+### `chat_approval`: Asking before it acts (page `chat`)
+
+The card says what will be done and sent where. A press answers it once, and it then says what was chosen; Ask again brings a new one, which takes the keyboard's focus as it appears.
+
+State: `approval_round: u64`, `approval: Option<neo_ui::chat::ApprovalChoice>`.
+
+```rust
+// A question in the conversation before the assistant does something that
+// needs a yes: what will be done and sent where, and three answers. A press
+// decides it once; the card then says what was chosen. A new question takes
+// the keyboard's focus as it appears, and a screen reader hears it at once.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(h_flex().child(
+        Button::new("approval-again")
+            .label("再问一次")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.approval = None;
+                this.approval_round += 1;
+                cx.notify();
+            })),
+    ))
+    .child(
+        ChatMessage::new("approval-answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("10:06")
+            .text("要查最新的数据，得用网上的搜索工具。")
+            .child(
+                div().pt_2().child(
+                    ApprovalCard::new(
+                        ("approval", self.approval_round),
+                        "把选中的 3 段发给 example.com 的搜索工具",
+                    )
+                    .description("search_web：文字会发到 example.com，并在那里保存 30 天。")
+                    .decided(self.approval)
+                    .focus_on_appear(self.approval_round > 0)
+                    .on_decide(cx.listener(|this, choice: &ApprovalChoice, window, cx| {
+                        this.approval = Some(*choice);
+                        let said = match choice {
+                            ApprovalChoice::Deny => "没有发送",
+                            _ => "应用在这里调用工具",
+                        };
+                        Toast::info(said).show(window, cx);
+                        cx.notify();
+                    })),
+                ),
+            ),
+    )
+    .child(
+        // One answered earlier, as the conversation's history keeps it.
+        ApprovalCard::new("approval-earlier", "把整篇文档发给 example.com 的翻译工具")
+            .decided(Some(ApprovalChoice::Deny)),
+    )
 ```
 
 ### `chat_conversation`: A conversation (page `chat`)
@@ -117,6 +308,62 @@ v_flex()
             .copy_text(self.chat_reply.read(cx).text().to_string())
             .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
             .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
+            .latest(true),
+    )
+```
+
+### `chat_tool_calls`: What the assistant did with its tools (page `chat`)
+
+Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
+
+State: `tool_running: bool`.
+
+```rust
+// What the AI did with its tools while it answered, each on one compact line
+// over its reply: under way, done, or failed and why. One with details opens
+// under the pointer, Enter or Space, and a screen reader hears once when one
+// it saw running ends.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(h_flex().child(
+        Button::new("tool-run")
+            .label(if self.tool_running {
+                "正在修改…"
+            } else {
+                "再改一次"
+            })
+            .disabled(self.tool_running)
+            .on_click(cx.listener(|this, _, _, cx| this.run_tool_demo(cx))),
+    ))
+    .child(
+        ChatMessage::new("tools-answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("10:05")
+            // What it did with its tools, over what it says.
+            .tool_call(
+                ToolCall::new("tool-read", "读取了第 2 节")
+                    .icon(IconName::FileSearch)
+                    .status(ToolCallStatus::Done)
+                    .details("read_section({\"section\": 2})\n→ 3 段，412 字"),
+            )
+            .tool_call(
+                ToolCall::new("tool-edit", "修改了 3 处")
+                    .icon(IconName::FilePenLine)
+                    .status(if self.tool_running {
+                        ToolCallStatus::Running
+                    } else {
+                        ToolCallStatus::Done
+                    })
+                    .details("replace_text({\"paragraph\": 2, \"edits\": 3})"),
+            )
+            .tool_call(
+                ToolCall::new("tool-web", "打开 example.com 上的报告")
+                    .icon(IconName::Globe)
+                    .status(ToolCallStatus::failed("侧栏里的助手不能上网")),
+            )
+            .markdown("第二段改短了一半，两个错别字也改好了。")
             .latest(true),
     )
 ```
@@ -2238,7 +2485,7 @@ use gpui_kit::*;
 use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, RefusalReason, SuggestionQuery};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
-use neo_ui::{Button, Tag, Toast};
+use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 ```
 
 ### `prompt_attachments`: Attachments as they go up (page `prompt`)
@@ -2253,6 +2500,52 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
 // sent while one is going up or has failed. Backspace in the empty box takes
 // the last one away.
 PromptInput::new(&self.prompt_demo.chips).attach_button(true)
+```
+
+### `prompt_context`: What goes with the prompt (page `prompt`)
+
+A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
+
+State: `prompt_demo: pages::prompt::PromptDemo`.
+
+```rust
+// What goes with the prompt, chosen at the top of the box before anything is
+// sent: here how much of a document, from a menu. The button says what it
+// chooses and what is chosen, for the eye and for a screen reader.
+{
+    let scopes = ["选中的内容", "整篇文档", "不带文档"];
+    let scope = self.prompt_demo.scope;
+    let view = cx.weak_entity();
+    PromptInput::new(&self.prompt_demo.scoped)
+        .context(
+            Button::new("prompt-scope")
+                .ghost()
+                .small()
+                .icon(if scope == 2 {
+                    IconName::FileX
+                } else {
+                    IconName::FileText
+                })
+                .label(scopes[scope])
+                .caret()
+                .tooltip("发送时带上什么")
+                .accessibility_label(format!("带上：{}", scopes[scope]))
+                .dropdown_menu(move |menu, _, _| {
+                    scopes.into_iter().enumerate().fold(menu, |menu, (place, label)| {
+                        let view = view.clone();
+                        menu.item(MenuItem::new(label).checked(place == scope).on_click(
+                            move |_, _, cx| {
+                                view.update(cx, |this, cx| {
+                                    this.prompt_demo.scope = place;
+                                    cx.notify();
+                                })
+                                .ok();
+                            },
+                        ))
+                    })
+                }),
+        )
+}
 ```
 
 ### `prompt_conversation`: Under a conversation (page `prompt`)
@@ -3311,7 +3604,7 @@ Input::new(&self.name).w(rems(18.))
 
 ### `input_password`: Password (page `input`)
 
-The state is created masked; the field hides what is typed.
+The state is created masked, so the field hides what is typed; the eye at its end shows it and hides it again, and Tab reaches it.
 
 State: `password: Entity<InputState>`.
 
@@ -3319,6 +3612,8 @@ State: `password: Entity<InputState>`.
 Input::new(&self.password)
     .accessibility_label("密码")
     .prefix(Icon::new(IconName::KeyRound).xsmall())
+    // The eye at the end shows what is typed, and hides it again.
+    .mask_toggle(true)
     .w(rems(18.))
 ```
 

@@ -28,8 +28,9 @@ use crate::{Button, ui_text, with_shortcut};
 
 /// The box a prompt to an AI is written in, at the foot of a conversation:
 /// the words, growing from one line to a few and then scrolling; what is
-/// attached, as chips above them; and a row under them with the app's own
-/// tools on the left and the send button on the right.
+/// attached, as chips above them; what goes with the prompt, in a row of the
+/// app's own controls at the top ([`Self::context`]); and a row under them
+/// with the app's own tools on the left and the send button on the right.
 ///
 /// Enter sends and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on
 /// macOS) sends too. While an input method is composing, Enter takes what
@@ -66,6 +67,7 @@ pub struct PromptInput {
     running: Option<bool>,
     attach: bool,
     tools: Vec<AnyElement>,
+    context: Vec<AnyElement>,
     style: StyleRefinement,
 }
 
@@ -78,6 +80,7 @@ impl PromptInput {
             running: None,
             attach: false,
             tools: Vec::new(),
+            context: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -123,6 +126,21 @@ impl PromptInput {
     pub fn tools(mut self, tools: impl IntoIterator<Item = impl IntoElement>) -> Self {
         self.tools
             .extend(tools.into_iter().map(IntoElement::into_any_element));
+        self
+    }
+
+    /// One of the app's own controls in a row at the top of the box, over
+    /// the attachments and the words, in sight before anything is sent: what
+    /// goes with the prompt, such as how much of a document (the selection,
+    /// the whole document, nothing). A small ghost button with a caret that
+    /// opens a menu of the choices ([`Button::caret`],
+    /// [`DropdownMenu`](crate::DropdownMenu)) sits best there, or a small
+    /// [`Select`](crate::Select) or [`Segmented`](crate::Segmented); name it
+    /// for a screen reader by what it chooses as well as what is chosen.
+    /// Several make a row that wraps in a narrow box. Tab meets them before
+    /// the words.
+    pub fn context(mut self, control: impl IntoElement) -> Self {
+        self.context.push(control.into_any_element());
         self
     }
 }
@@ -188,6 +206,18 @@ impl RenderOnce for PromptInput {
             theme.primary,
             theme.danger,
         );
+
+        let context = (!self.context.is_empty()).then(|| {
+            h_flex()
+                .id(part("neo-prompt-context", entity))
+                .test_support()
+                .w_full()
+                .min_w_0()
+                .flex_wrap()
+                .items_center()
+                .gap_1()
+                .children(self.context)
+        });
 
         let chips = (!attachments.is_empty()).then(|| {
             h_flex()
@@ -267,14 +297,27 @@ impl RenderOnce for PromptInput {
         }
         .rounded_full();
 
+        // The tools wrap onto more lines in a narrow box, such as a
+        // sidebar's, and the send button stays at the end of the last.
         let row = h_flex()
+            .id(part("neo-prompt-row", entity))
+            .test_support()
             .w_full()
             .min_w_0()
-            .items_center()
+            .items_end()
             .gap_1()
-            .children(attach)
-            .children(self.tools)
-            .child(div().flex_1())
+            .child(
+                h_flex()
+                    .id(part("neo-prompt-tools", entity))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_1()
+                    .children(attach)
+                    .children(self.tools),
+            )
             .child(send);
 
         let said = said.map(|words| {
@@ -404,6 +447,7 @@ impl RenderOnce for PromptInput {
                     field.update(cx, |field, cx| field.focus(window, cx));
                 }
             })
+            .children(context)
             .children(chips)
             .child(
                 div()

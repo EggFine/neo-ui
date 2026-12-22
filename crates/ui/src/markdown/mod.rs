@@ -22,11 +22,12 @@ mod tests;
 
 pub use state::MarkdownState;
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::base::text::CodeBlock;
+use gpui_kit::base::{ElementExt as _, TestSupportExt as _};
 use gpui_kit::component::text::{MarkdownExtensions, TextView, TextViewStyle};
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -52,6 +53,12 @@ const CODE_GAP: Rems = Rems(0.5);
 const LANGUAGE_GAP: Rems = Rems(0.25);
 /// The language's own padding on each side.
 const LANGUAGE_PAD: Rems = Rems(0.25);
+
+/// A code block narrower than this many times the room its language and
+/// copy button take beside its first line puts them in a band over the code
+/// instead, so that in a narrow column, such as an AI sidebar, the code
+/// keeps the whole width of the block.
+const NARROW_SHARE: f32 = 4.;
 
 /// The parser's options: raw HTML is the text it is written as. One value,
 /// so a frame that hands it over again parses nothing again.
@@ -190,6 +197,18 @@ impl RenderOnce for Markdown {
                 (ElementId::from(("neo-markdown", state.entity_id())), view)
             }
         };
+        // How wide the text was last drawn: a narrow one puts each code
+        // block's language and copy button over its code.
+        let width = window
+            .use_keyed_state((key.clone(), "neo-markdown-width"), cx, |_, _| {
+                Rc::new(Cell::new(None::<Pixels>))
+            })
+            .read(cx)
+            .clone();
+        let narrow = |width: Option<Pixels>, room: Pixels| {
+            width.is_some_and(|width| width < room * NARROW_SHARE)
+        };
+        let banded = room.is_some_and(|room| narrow(width.get(), room));
         let links = window.use_keyed_state((key, "neo-markdown-links"), cx, |_, _| Links(None));
         links.update(cx, |links, _| links.0 = self.on_link_click);
         let links = links.downgrade();
@@ -224,19 +243,48 @@ impl RenderOnce for Markdown {
             let block = StyleRefinement::default()
                 .px(CODE_PAD_X)
                 .py(CODE_PAD_Y)
-                .pr(room)
                 .text_size(CAPTION)
                 .line_height(CODE_LINE);
+            // Beside the first line, or in a band over the code.
+            let block = if banded {
+                block.pt(BAND)
+            } else {
+                block.pr(room)
+            };
             style = style.code_block(block);
-            view = view.code_block_actions(code_header);
+            view = if banded {
+                view.code_block_actions(banded_code_header)
+            } else {
+                view.code_block_actions(code_header)
+            };
         }
         // Folded onto the theme's own, so the colours stay the theme's.
         view = view.style(style);
         if let Some(lines) = self.max_lines {
             view = view.max_lines(lines);
         }
-        Styled::style(&mut view).refine(&self.style);
-        view
+        let Some(room) = room else {
+            Styled::style(&mut view).refine(&self.style);
+            return view.into_any_element();
+        };
+        // Measured, to know next time whether the code blocks are narrow; a
+        // frame that finds them otherwise than it drew them draws again.
+        // The text keeps the type it was given, as it inherits none of the
+        // frame's.
+        Styled::style(&mut view).text.refine(&self.style.text);
+        let measure = move |bounds: Bounds<Pixels>, window: &mut Window, _: &mut App| {
+            let was = width.replace(Some(bounds.size.width));
+            if narrow(Some(bounds.size.width), room) != narrow(was, room) {
+                window.request_animation_frame();
+            }
+        };
+        let mut measured = div()
+            .w_full()
+            .min_w_0()
+            .child(view.w_full())
+            .on_prepaint(measure);
+        measured.style().refine(&self.style);
+        measured.into_any_element()
     }
 }
 
@@ -294,16 +342,32 @@ fn code_room(text: &str, window: &mut Window, cx: &App) -> Pixels {
     CODE_PAD_X.to_pixels(rem) + CONTROL_2XS.to_pixels(rem) + CODE_GAP.to_pixels(rem) + language
 }
 
+/// How tall the band over a narrow code block's code is: the language and
+/// the copy button in its corner, and a little space under them.
+const BAND: Rems = Rems(CODE_HEADER_INSET.0 + CONTROL_2XS.0 + LANGUAGE_GAP.0);
+
 /// The top of a code block: its language, when its fence names one, and a
 /// button that copies its code, in the corner of its padding beside the
 /// first line.
-fn code_header(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
+fn code_header(block: &CodeBlock, window: &mut Window, cx: &mut App) -> Div {
+    let down = Rems(CODE_PAD_Y.0 + (CODE_LINE.0 - CONTROL_2XS.0) / 2. - CODE_HEADER_INSET.0);
+    header(block, down, window, cx)
+}
+
+/// The top of a narrow code block: its language and copy button in the
+/// corner of a band over the code, which keeps the block's whole width.
+fn banded_code_header(block: &CodeBlock, window: &mut Window, cx: &mut App) -> Div {
+    header(block, Rems(0.), window, cx)
+}
+
+/// A code block's language and copy button, `down` under where the kit puts
+/// what goes in its corner.
+fn header(block: &CodeBlock, down: Rems, _: &mut Window, cx: &mut App) -> Div {
     let copy = ui_text!("markdown.copy_code");
     let muted = cx.theme().muted_foreground;
     // The kit puts this `CODE_HEADER_INSET` in from the corner; the copy
     // button sits as far in as the code's padding, its middle on the first
-    // line's.
-    let down = Rems(CODE_PAD_Y.0 + (CODE_LINE.0 - CONTROL_2XS.0) / 2. - CODE_HEADER_INSET.0);
+    // line's, or at the top of a band over the code.
     h_flex()
         .mt(down)
         .mr(Rems(CODE_PAD_X.0 - CODE_HEADER_INSET.0))

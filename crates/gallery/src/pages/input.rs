@@ -63,6 +63,11 @@ impl Gallery {
                 include!("samples/switch_basic.rs"),
             ),
             Sample::new(
+                "switch_rows",
+                include_str!("samples/switch_rows.rs"),
+                include!("samples/switch_rows.rs"),
+            ),
+            Sample::new(
                 "checkbox_basic",
                 include_str!("samples/checkbox_basic.rs"),
                 include!("samples/checkbox_basic.rs"),

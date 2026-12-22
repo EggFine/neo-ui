@@ -810,9 +810,14 @@ const CODE_APART: f32 = 0.1;
 /// 3:1 for the parts of a control that say what it is.
 const CONTROL_EDGE: f32 = 3.;
 
-/// The track of a switch that is off: the text's colour over the page, as
-/// little of it as stands at [`CONTROL_EDGE`] against every surface a
-/// switch sits on (the page, a card, a popover, the sidebar, a tint).
+/// How much of the text's colour a switch that is off lays over what it sits
+/// on, at most (under the pointer): its light fill.
+const OFF_FILL: f32 = 0.08;
+
+/// The outline and thumb of a switch that is off: the text's colour over the
+/// page, as little of it as stands at [`CONTROL_EDGE`] against every surface
+/// a switch sits on (the page, a card, a popover, the sidebar, a tint) and
+/// against its own light fill over each.
 fn off_track(look: &Tokens) -> Hsla {
     let surfaces = [
         look.background,
@@ -821,11 +826,13 @@ fn off_track(look: &Tokens) -> Hsla {
         look.sidebar,
         look.muted,
     ];
+    let filled = surfaces.map(|surface| mix(look.foreground, OFF_FILL, surface));
     (0..=40)
         .map(|step| mix(look.foreground, step as f32 / 40., look.background))
         .find(|tried| {
             surfaces
                 .iter()
+                .chain(&filled)
                 .all(|surface| contrast(*tried, *surface) >= CONTROL_EDGE + 0.05)
         })
         .unwrap_or(look.foreground)

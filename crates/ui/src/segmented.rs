@@ -83,8 +83,10 @@ struct ChoiceInteraction {
     pressed: bool,
 }
 
-/// One out of a few, side by side, in one of three looks. Which one to use
-/// for picking one of several:
+/// One out of several choices side by side, in one of three looks, each
+/// for one kind of choice.
+///
+/// Which look picks what:
 ///
 /// - **Joined** ([`Segmented::joined`]): one short value picked from two to
 ///   five short options that fit on one row, such as light or dark, or a

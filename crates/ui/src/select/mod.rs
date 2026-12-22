@@ -76,6 +76,7 @@ impl SelectSize {
 pub struct SelectOption<V> {
     value: V,
     label: SharedString,
+    aliases: Vec<SharedString>,
     hint: Option<SharedString>,
     disabled: bool,
     preview: Option<Preview>,
@@ -86,10 +87,25 @@ impl<V> SelectOption<V> {
         Self {
             value,
             label: label.into(),
+            aliases: Vec::new(),
             hint: None,
             disabled: false,
             preview: None,
         }
+    }
+
+    /// Other names a [searchable](Select::searchable) select's search also
+    /// finds it by, such as a font's English and Chinese names (宋体 by
+    /// "SimSun"). They are never shown or read out: the row and a screen
+    /// reader still give its label. Typing a name into a select that is not
+    /// searchable goes by the labels alone, as their first letters are what
+    /// the user sees.
+    pub fn search_aliases(
+        mut self,
+        aliases: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.aliases = aliases.into_iter().map(Into::into).collect();
+        self
     }
 
     /// A quieter note at the end of its row, such as a shortcut or a size.
@@ -334,9 +350,16 @@ impl Memory {
     }
 }
 
-/// Whether `option` is found by `query`: its label holds it, case aside.
-fn found(label: &str, query: &str) -> bool {
-    query.is_empty() || label.to_lowercase().contains(&query.to_lowercase())
+/// Whether an option is found by `query`: its label or one of its search
+/// aliases holds it, case aside.
+fn found(label: &str, aliases: &[SharedString], query: &str) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let query = query.to_lowercase();
+    std::iter::once(label)
+        .chain(aliases.iter().map(SharedString::as_ref))
+        .any(|name| name.to_lowercase().contains(&query))
 }
 
 impl<V: Clone + PartialEq + 'static> RenderOnce for Select<V> {
@@ -602,7 +625,7 @@ impl<V: Clone + PartialEq + 'static> Select<V> {
             .unwrap_or_default();
         // The options in sight, by their place among all of them.
         let shown: Vec<usize> = (0..options.len())
-            .filter(|&at| found(&options[at].label, &searched_for))
+            .filter(|&at| found(&options[at].label, &options[at].aliases, &searched_for))
             .collect();
         let rows: Rc<Vec<Row>> = Rc::new(
             shown

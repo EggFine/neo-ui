@@ -177,6 +177,13 @@ page:
     summary:
       en: One message of a conversation with an AI, from the person, the AI or the app, or a reply that failed, with copy, retry and edit.
       zh-CN: 和 AI 对话里的一条消息：用户说的、AI 的回复、应用的提示，或者没能完成的回复，带复制、重试和编辑。
+  prompt:
+    title:
+      en: Prompt input
+      zh-CN: 消息输入框
+    summary:
+      en: The box a prompt to an AI is written in. Enter sends, Shift+Enter starts a new line, and the send button stops a reply being written. Files pasted, dropped or chosen go with the words.
+      zh-CN: 给 AI 写消息的输入框：Enter 发送，Shift+Enter 换行，回复生成时发送按钮变成停止。粘贴、拖进来或者选的文件会跟着消息一起发出去。
   select:
     title:
       en: Select
@@ -632,6 +639,20 @@ sample:
     note:
       en: While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
       zh-CN: 生成时会显示“正在回复”，操作先藏起来；生成完，读屏软件只播报一次。
+  prompt_conversation:
+    title:
+      en: Under a conversation
+      zh-CN: 对话下面的输入框
+    note:
+      en: Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own.
+      zh-CN: 按 Enter 发送，会有一条演示回复一点点写出来，这时发送按钮可以停止它。把文件粘贴或拖到框里，或者点回形针添加；粘贴很长的文字会变成一个单独的附件。
+  prompt_attachments:
+    title:
+      en: Attachments as they go up
+      zh-CN: 附件的上传状态
+    note:
+      en: Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
+      zh-CN: 每个附件显示名字、大小和上传进度；上传失败的可以重试。所有附件都准备好之前不能发送。
   select_basic:
     title:
       en: Select

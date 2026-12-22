@@ -476,6 +476,22 @@ chat:
     en: "Jump to latest, %{count} new messages"
     zh-CN: "跳到最新，有 %{count} 条新消息"
 
+tool_call:
+  said:
+    en: "%{what}, %{status}"
+    zh-CN: "%{what}，%{status}"
+  running:
+    en: running
+    zh-CN: 正在进行
+  done:
+    en: done
+    zh-CN: 完成
+  failed:
+    en: failed
+    zh-CN: 没成功
+  failed_because:
+    en: "failed: %{reason}"
+    zh-CN: "没成功：%{reason}"
 prompt:
   placeholder:
     en: Write a message…

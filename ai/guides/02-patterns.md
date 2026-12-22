@@ -126,6 +126,25 @@ Its element id is the message's id with `name`.
 
 <!-- snippet: chat.rs -->
 
+## What the AI did with its tools
+
+`neo_ui::chat::ToolCall` is one thing the model did with a tool while it
+answered ("Read section 2", "Made 3 edits"), on one compact line: an icon
+(`.icon(..)`, a wrench without it), those words, and how it went
+(`.status(ToolCallStatus::Running)`, `Done`, or
+`ToolCallStatus::failed(reason)`, whose reason shows under the line). Give
+them to the reply with `ChatMessage::tool_call(..)` or `.tool_calls(..)`,
+which puts them over its words in the order given, and say the reply is
+`.streaming(true)` while the model works before its first words. One with
+`.details(text)`, or any element as a child, opens under its words to show
+them: its line is then a button with a chevron (the pointer, Enter and
+Space), open or shut by itself, or as the app keeps it with
+`.expanded(..)` and `.on_toggle(..)`. A screen reader hears its line by its
+words and status ("Read section 2, done") and is told once when a call it
+saw running ends. A running call's spinner stands still at reduced motion.
+
+<!-- snippet: tool_call.rs -->
+
 ## A whole conversation
 
 `neo_ui::chat::ChatList` scrolls a whole conversation, however long: it

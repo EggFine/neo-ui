@@ -159,6 +159,8 @@ A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from 
 - `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
 - `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
 - `neo_ui::chat::SuggestionQuery` (struct) — What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::se…
+- `neo_ui::chat::ToolCall` (element) — One thing an AI did with a tool while it answered, such as "Read section 2" or "Made 3 edits": its icon, those words and how it went, on one compact line that…
+- `neo_ui::chat::ToolCallStatus` (enum) — How a [`ToolCall`] is going.
 
 ### `neo_ui::chrome`
 

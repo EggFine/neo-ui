@@ -267,7 +267,7 @@ impl Page {
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
             Page::Markdown => "use neo_ui::markdown::{Markdown, MarkdownState};",
             Page::Chat => {
-                "use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;"
+                "use neo_ui::chat::{\n    ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus,\n};\nuse neo_ui::markdown::MarkdownState;"
             }
             Page::ChatList => {
                 "use neo_ui::chat::{ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole};"

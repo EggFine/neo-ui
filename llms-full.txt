@@ -546,6 +546,96 @@ impl Render for Conversation {
 }
 ```
 
+### What the AI did with its tools
+
+`neo_ui::chat::ToolCall` is one thing the model did with a tool while it
+answered ("Read section 2", "Made 3 edits"), on one compact line: an icon
+(`.icon(..)`, a wrench without it), those words, and how it went
+(`.status(ToolCallStatus::Running)`, `Done`, or
+`ToolCallStatus::failed(reason)`, whose reason shows under the line). Give
+them to the reply with `ChatMessage::tool_call(..)` or `.tool_calls(..)`,
+which puts them over its words in the order given, and say the reply is
+`.streaming(true)` while the model works before its first words. One with
+`.details(text)`, or any element as a child, opens under its words to show
+them: its line is then a button with a chevron (the pointer, Enter and
+Space), open or shut by itself, or as the app keeps it with
+`.expanded(..)` and `.on_toggle(..)`. A screen reader hears its line by its
+words and status ("Read section 2, done") and is told once when a call it
+saw running ends. A running call's spinner stands still at reduced motion.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
+use neo_ui::markdown::MarkdownState;
+use neo_ui::prelude::*;
+
+/// One call the model made while it answered, as the app hears of it.
+pub struct Call {
+    pub id: u64,
+    pub said: SharedString,
+    pub arguments: SharedString,
+    /// None while it runs; then whether it worked, and why not.
+    pub ended: Option<Result<(), SharedString>>,
+}
+
+/// A reply, with what the model did with its tools on the way.
+pub struct Answer {
+    reply: Entity<MarkdownState>,
+    calls: Vec<Call>,
+    replying: bool,
+}
+
+impl Answer {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            reply: cx.new(MarkdownState::new),
+            calls: Vec::new(),
+            replying: true,
+        }
+    }
+
+    /// The model asked for a tool: it shows as running.
+    pub fn called(&mut self, call: Call, cx: &mut Context<Self>) {
+        self.calls.push(call);
+        cx.notify();
+    }
+
+    /// The tool came back: the call shows how it went.
+    pub fn ended(&mut self, id: u64, result: Result<(), SharedString>, cx: &mut Context<Self>) {
+        if let Some(call) = self.calls.iter_mut().find(|call| call.id == id) {
+            call.ended = Some(result);
+            cx.notify();
+        }
+    }
+}
+
+impl Render for Answer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let calls = self.calls.iter().map(|call| {
+            let status = match &call.ended {
+                None => ToolCallStatus::Running,
+                Some(Ok(())) => ToolCallStatus::Done,
+                Some(Err(why)) => ToolCallStatus::failed(why.clone()),
+            };
+            ToolCall::new(("call", call.id), call.said.clone())
+                .icon(IconName::FileSearch)
+                .status(status)
+                // Opens, under its words, to show what it was given.
+                .details(call.arguments.clone())
+        });
+        ChatMessage::new("answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("Assistant")
+            // Over the reply's words, in the order they were made.
+            .tool_calls(calls)
+            .reply(&self.reply)
+            // Using its tools before its first words: being written all the same.
+            .streaming(self.replying)
+            .latest(true)
+    }
+}
+```
+
 ### A whole conversation
 
 `neo_ui::chat::ChatList` scrolls a whole conversation, however long: it
@@ -1701,10 +1791,10 @@ pub struct Button
 - `button_variants`: Variants — Danger is for what removes something; filled danger for what cannot be undone.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
-- `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
-- and 25 more
+- and 26 more
 
 ### `neo_ui::ChatAvatar`
 
@@ -1730,6 +1820,7 @@ pub struct ChatAvatar
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 #### Documentation
@@ -1923,6 +2014,8 @@ pub struct ChatMessage
 - `latest(mut self, latest: bool) -> Self` — Whether it is the newest reply, whose actions show all the time, in a row under it, not only in a toolbar under the pointer or the focus.
 - `copy_text(mut self, text: impl Into<SharedString>) -> Self` — The text its copy button puts on the clipboard, such as the reply's Markdown. Without it there is no copy button.
 - `action(mut self, action: ChatAction) -> Self` — One of the app's own actions, after the message's copy, retry and edit and shown with them: in the row under the newest reply, in the toolbar of an older message, in an error's panel. A note shows none.
+- `tool_call(mut self, call: ToolCall) -> Self` — One thing the AI did with a tool while it wrote this reply, in a column over its words, in the order given, as the reply comes in. To put calls between parts of a reply instead, give each part and each call as a child, in order.
+- `tool_calls(mut self, calls: impl IntoIterator<Item = ToolCall>) -> Self` — Several of the tool calls [`Self::tool_call`] adds one of.
 - `actions(mut self, actions: impl IntoIterator<Item = ChatAction>) -> Self` — Several of the app's own actions, as [`Self::action`] adds one.
 
 #### Callbacks
@@ -1941,6 +2034,7 @@ pub struct ChatMessage
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 #### Documentation
@@ -2015,6 +2109,7 @@ pub enum ChatRole
 - `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
 - `chat_list`: A long conversation — Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 - `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 - `prompt_conversation`: Under a conversation — Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
 ### `neo_ui::Checkbox`
@@ -5155,6 +5250,8 @@ pub mod neo_ui::chat
 - `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
 - `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
 - `neo_ui::chat::SuggestionQuery` (struct) — What a list of suggestions asks the app to show, for a trigger that is [asynchronous](PromptTrigger::asynchronous): the app answers with [`PromptInputState::se…
+- `neo_ui::chat::ToolCall` (element) — One thing an AI did with a tool while it answered, such as "Read section 2" or "Made 3 edits": its icon, those words and how it went, on one compact line that…
+- `neo_ui::chat::ToolCallStatus` (enum) — How a [`ToolCall`] is going.
 
 #### Documentation
 
@@ -5591,6 +5688,108 @@ pub struct SuggestionQuery
 
 - `trigger: char` — The trigger's character, as the app gave it (`@`, even when `＠` was typed).
 - `query: SharedString` — What is typed after it, up to the caret: empty as the list opens.
+
+### `neo_ui::chat::ToolCall`
+
+element builder · `crates/ui/src/chat/tool_call.rs`
+
+One thing an AI did with a tool while it answered, such as "Read section 2" or "Made 3 edits": its icon, those words and how it went, on one compact line that fits a narrow sidebar, the words cut short with an ellipsis when they must be.
+
+Import: `use neo_ui::chat::ToolCall;`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct ToolCall
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self` — A call that says `title` of what it did ("Read section 2"), running until told otherwise. `id` stays the same from frame to frame.
+
+#### Builder methods
+
+- `icon(mut self, icon: impl Into<Icon>) -> Self` — The icon before its words: what kind of thing it did. A wrench without it.
+- `status(mut self, status: ToolCallStatus) -> Self` — How it is going.
+- `details(mut self, details: impl Into<SharedString>) -> Self` — What it was given and what it gave back, as plain text, shown when it is opened, in the code font, its lines broken where they break.
+- `expanded(mut self, expanded: bool) -> Self` — Whether it is open, as the app keeps it: then a press asks [`Self::on_toggle`] to change it. Without it the call keeps it by itself, shut at first.
+
+#### Callbacks
+
+- `on_toggle(mut self, on_toggle: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self` — Runs when it is opened or shut, with whether it is open now.
+
+#### Implements
+
+`ParentElement`, `RenderOnce`, `Styled`
+
+#### Examples
+
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
+
+#### Documentation
+
+One thing an AI did with a tool while it answered, such as "Read
+section 2" or "Made 3 edits": its icon, those words and how it went,
+on one compact line that fits a narrow sidebar, the words cut short with
+an ellipsis when they must be.
+
+```ignore
+ChatMessage::new("a-7", ChatRole::Assistant)
+    .child(
+        ToolCall::new("read-2", "Read section 2")
+            .icon(IconName::FileSearch)
+            .status(ToolCallStatus::Done)
+            .details("{\"section\": 2}"),
+    )
+    .child(
+        ToolCall::new("edit-3", "Made 3 edits")
+            .icon(IconName::FilePenLine)
+            .status(ToolCallStatus::failed("The document was closed")),
+    )
+    .reply(&self.reply)
+```
+
+While it runs it has a small spinner, which stands still when the look
+asks for less motion; once done a check; if it failed a cross, and the
+reason under the line in the danger colour. One with details
+([`Self::details`], or any element as a child, such as a
+[`Markdown`](crate::markdown::Markdown) of its arguments and result)
+opens to show them under its words: its line is then a button with a
+chevron, which the pointer, Enter and Space open and close. It keeps
+whether it is open by itself, or as the app says ([`Self::expanded`],
+[`Self::on_toggle`]). Several in a column read as a list.
+
+A screen reader meets its line as a button (or, with nothing to open,
+a group) named by its words and its status ("Read section 2, done"),
+with whether it is expanded; and is told once when a call it saw
+running ends: politely when it is done, at once when it failed. A call
+drawn for the first time already done says nothing.
+
+### `neo_ui::chat::ToolCallStatus`
+
+enum · `crates/ui/src/chat/tool_call.rs`
+
+How a [`ToolCall`] is going.
+
+Import: `use neo_ui::chat::ToolCallStatus;`.
+
+```rust
+pub enum ToolCallStatus
+```
+
+#### Variants
+
+- `Running` — Under way: a small spinner, which stands still when the look asks for less motion.
+- `Done` — Done: a check.
+- `Failed(Option<SharedString>)` — It did not work, and why, when the app knows: a cross, and the reason under the line.
+
+#### Constructors
+
+- `failed(reason: impl Into<SharedString>) -> Self` — A call that did not work, for `reason`.
+
+#### Examples
+
+- `chat_tool_calls`: What the assistant did with its tools — Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
 
 ### `neo_ui::chrome`
 
@@ -15061,7 +15260,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (62), `muted_foreground` (54), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (64), `muted_foreground` (55), `primary` (47), `background` (33), `border` (33), `danger` (30), `muted` (22), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `success` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
@@ -15262,7 +15461,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
 use gpui_kit::prelude::FluentBuilder as _;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
@@ -15328,9 +15527,9 @@ rounded(cx)
 
 ```rust
 use std::time::Duration;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -15503,6 +15702,62 @@ v_flex()
             .copy_text(self.chat_reply.read(cx).text().to_string())
             .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
             .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
+            .latest(true),
+    )
+```
+
+#### `chat_tool_calls`: What the assistant did with its tools (page `chat`)
+
+Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
+
+State: `tool_running: bool`.
+
+```rust
+// What the AI did with its tools while it answered, each on one compact line
+// over its reply: under way, done, or failed and why. One with details opens
+// under the pointer, Enter or Space, and a screen reader hears once when one
+// it saw running ends.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(h_flex().child(
+        Button::new("tool-run")
+            .label(if self.tool_running {
+                "正在修改…"
+            } else {
+                "再改一次"
+            })
+            .disabled(self.tool_running)
+            .on_click(cx.listener(|this, _, _, cx| this.run_tool_demo(cx))),
+    ))
+    .child(
+        ChatMessage::new("tools-answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("10:05")
+            // What it did with its tools, over what it says.
+            .tool_call(
+                ToolCall::new("tool-read", "读取了第 2 节")
+                    .icon(IconName::FileSearch)
+                    .status(ToolCallStatus::Done)
+                    .details("read_section({\"section\": 2})\n→ 3 段，412 字"),
+            )
+            .tool_call(
+                ToolCall::new("tool-edit", "修改了 3 处")
+                    .icon(IconName::FilePenLine)
+                    .status(if self.tool_running {
+                        ToolCallStatus::Running
+                    } else {
+                        ToolCallStatus::Done
+                    })
+                    .details("replace_text({\"paragraph\": 2, \"edits\": 3})"),
+            )
+            .tool_call(
+                ToolCall::new("tool-web", "打开 example.com 上的报告")
+                    .icon(IconName::Globe)
+                    .status(ToolCallStatus::failed("侧栏里的助手不能上网")),
+            )
+            .markdown("第二段改短了一半，两个错别字也改好了。")
             .latest(true),
     )
 ```

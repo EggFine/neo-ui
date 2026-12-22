@@ -673,6 +673,13 @@ sample:
     note:
       en: Under the newest reply they stand after copy and retry, here with a label for Undo this change; on an older message each is an icon in its toolbar, named by its label. Undo turns grey once it is done.
       zh-CN: 最新回答下面，它们排在复制和重试后面，“撤销这次修改”带着文字；旧消息上每个都是工具条里的一个图标，读屏软件读它的名字。撤销过一次就变灰。
+  chat_tool_calls:
+    title:
+      en: What the assistant did with its tools
+      zh-CN: AI 用工具做了什么
+    note:
+      en: Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
+      zh-CN: 每次调用是回答上面的一行小字：进行中转圈，完成打勾，没成功打叉并写明原因。有详情的可以点开，键盘上按 Enter 或空格也行；点上面的按钮再跑一次修改。
   chat_list:
     title:
       en: A long conversation

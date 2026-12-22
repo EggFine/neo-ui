@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
 use gpui_kit::prelude::FluentBuilder as _;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
@@ -76,9 +76,9 @@ rounded(cx)
 
 ```rust
 use std::time::Duration;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -251,6 +251,62 @@ v_flex()
             .copy_text(self.chat_reply.read(cx).text().to_string())
             .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
             .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
+            .latest(true),
+    )
+```
+
+### `chat_tool_calls`: What the assistant did with its tools (page `chat`)
+
+Each call is one small line over the reply, with a spinner while it runs, a check when it is done, or a cross and why when it failed. Press one with details, or Enter or Space on it, to open it; press the button to run the edit again.
+
+State: `tool_running: bool`.
+
+```rust
+// What the AI did with its tools while it answered, each on one compact line
+// over its reply: under way, done, or failed and why. One with details opens
+// under the pointer, Enter or Space, and a screen reader hears once when one
+// it saw running ends.
+v_flex()
+    .w_full()
+    .gap_3()
+    .child(h_flex().child(
+        Button::new("tool-run")
+            .label(if self.tool_running {
+                "正在修改…"
+            } else {
+                "再改一次"
+            })
+            .disabled(self.tool_running)
+            .on_click(cx.listener(|this, _, _, cx| this.run_tool_demo(cx))),
+    ))
+    .child(
+        ChatMessage::new("tools-answer", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .time("10:05")
+            // What it did with its tools, over what it says.
+            .tool_call(
+                ToolCall::new("tool-read", "读取了第 2 节")
+                    .icon(IconName::FileSearch)
+                    .status(ToolCallStatus::Done)
+                    .details("read_section({\"section\": 2})\n→ 3 段，412 字"),
+            )
+            .tool_call(
+                ToolCall::new("tool-edit", "修改了 3 处")
+                    .icon(IconName::FilePenLine)
+                    .status(if self.tool_running {
+                        ToolCallStatus::Running
+                    } else {
+                        ToolCallStatus::Done
+                    })
+                    .details("replace_text({\"paragraph\": 2, \"edits\": 3})"),
+            )
+            .tool_call(
+                ToolCall::new("tool-web", "打开 example.com 上的报告")
+                    .icon(IconName::Globe)
+                    .status(ToolCallStatus::failed("侧栏里的助手不能上网")),
+            )
+            .markdown("第二段改短了一半，两个错别字也改好了。")
             .latest(true),
     )
 ```

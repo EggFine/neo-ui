@@ -12,6 +12,26 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- What an AI did with its tools while it answered (`neo_ui::chat`):
+  `ToolCall::new(id, title)`, one compact line with an icon (`.icon(..)`, a
+  wrench by default), what was done ("Read section 2") and how it went,
+  `.status(ToolCallStatus::Running | Done | Failed(reason))` (with
+  `ToolCallStatus::failed(reason)`): a small spinner that stands still at
+  reduced motion, a check, or a cross with the reason under the line in the
+  danger colour, each readable on the page in every look. The words are cut
+  short with an ellipsis only when the line is full, and the line's ground
+  reaches a little past the text it stands among, so its icon lines up with
+  it. With `.details(text)` (in the code font) or any element as a child it
+  opens under its words: its line is then a button with a chevron that the
+  pointer, Enter and Space open and shut, kept by itself or by the app
+  (`.expanded(..)`, `.on_toggle(..)`). A screen reader meets the line as a
+  button (a group when there is nothing to open) named by its words and
+  status ("Read section 2, done"), with whether it is expanded, and is told
+  once when a call it saw running ends: politely when it is done, at once
+  when it failed. `ChatMessage::tool_call(..)` and `.tool_calls(..)` put
+  calls over a reply's words, in order. The gallery's Chat message page has
+  a sample, the AI sidebar shows calls running and done as a reply comes in,
+  and the patterns guide a section.
 - `Input::mask_toggle(true)`: an eye at the end of a password field (a
   state made `masked`) that shows what is typed and hides it again, as the
   kit's own field offers. Its icon is Eye while the text is hidden and

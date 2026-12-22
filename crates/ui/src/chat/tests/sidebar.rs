@@ -8,8 +8,9 @@
 //! buttons go under its words, the prompt box's tools wrap and its list of
 //! suggestions stays inside it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestSupportExt as _;
@@ -22,7 +23,11 @@ use gpui_kit::{
 use neo_look::{Look, Motion};
 
 use super::prompt::{PromptInput, PromptInputState, part as prompt_part};
-use super::{ChatAction, ChatAvatar, ChatMessage, ChatRole, PromptSuggestion, PromptTrigger};
+use super::message::SAID_FOR;
+use super::{
+    ChatAction, ChatAvatar, ChatMessage, ChatRole, PromptSuggestion, PromptTrigger, ToolCall,
+    ToolCallStatus,
+};
 use crate::Button;
 
 /// How wide the sidebar's column is.
@@ -600,4 +605,313 @@ async fn what_goes_with_the_prompt_is_chosen_at_the_top_of_the_box(cx: &mut Test
     with_window(window, cx, |window, cx| window.click("scope", cx));
     settle(window, cx);
     assert_eq!(pressed.get(), 2);
+}
+
+/// What a screen reader is being told: each live region's words.
+fn announcements(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<String> {
+    let mut reader = VisualTestContext::from_window(window, cx);
+    let tree = reader
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("a tree was captured");
+    tree.split("\"aria\"")
+        .filter(|node| node.contains("\"role\": \"Status\""))
+        .filter_map(|node| {
+            let (_, rest) = node.split_once("\"label\": \"")?;
+            let (label, _) = rest.split_once('"')?;
+            Some(label.to_string())
+        })
+        .collect()
+}
+
+fn redraw(window: AnyWindowHandle, cx: &mut TestAppContext) {
+    with_window(window, cx, |window, _| window.refresh());
+    settle(window, cx);
+}
+
+#[gpui_kit::test]
+async fn a_tool_calls_line_says_what_it_did_and_how_it_went(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(
+        cx,
+        |state| state,
+        |_, _, _| {
+            ChatMessage::new("answer", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("Assistant")
+                .child(
+                    ToolCall::new("read", "Read section 2")
+                        .icon(IconName::FileSearch)
+                        .status(ToolCallStatus::Done),
+                )
+                .child(ToolCall::new("edit", "Made 3 edits to the second paragraph of the report"))
+                .child(
+                    ToolCall::new("web", "Opened the report on example.com")
+                        .icon(IconName::Globe)
+                        .status(ToolCallStatus::failed("There is no network here")),
+                )
+                .text("Done.")
+                .into_any_element()
+        },
+    )
+    .await;
+    let column = column(window, cx);
+    let body = bounds(window, part("answer", "body"), cx);
+    for call in ["read", "edit", "web"] {
+        let line = bounds(window, part(call, "line"), cx);
+        // Its ground reaches a little past the text, into the column's
+        // padding, and no further.
+        let padding = Bounds::from_corners(
+            point(column.left() - px(7.), column.top()),
+            point(column.right() + px(7.), column.bottom()),
+        );
+        assert!(inside(line, padding), "{call}: {line:?} in {column:?}");
+        let title = bounds(window, part(call, "title"), cx);
+        let mark = bounds(window, part(call, "status"), cx);
+        assert!(inside(title, line) && inside(mark, line), "{call}");
+        assert!(mark.left() >= title.right() - px(1.), "{call}: its status after its words");
+        let control = with_window(window, cx, |window, _| {
+            neo_look::CONTROL_XS.to_pixels(window.rem_size())
+        });
+        assert!(line.size.height <= control + px(1.), "{call} is one compact line");
+        assert!(
+            (line.left() - body.left()).abs() <= px(7.),
+            "{call}'s icon lines up with the text: {line:?}, {body:?}"
+        );
+    }
+    let label = |id: &'static str, cx: &mut TestAppContext| label(window, part(id, "line"), cx);
+    assert_eq!(label("read", cx).as_deref(), Some("Read section 2, done"));
+    assert_eq!(
+        label("edit", cx).as_deref(),
+        Some("Made 3 edits to the second paragraph of the report, running")
+    );
+    assert_eq!(
+        label("web", cx).as_deref(),
+        Some("Opened the report on example.com, failed: There is no network here")
+    );
+    let reason = bounds(window, part("web", "reason"), cx);
+    assert!(reason.top() >= bounds(window, part("web", "line"), cx).bottom() - px(1.));
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find(part("edit", "status")).role()),
+        Some(gpui_kit::Role::ProgressIndicator),
+        "a spinner while it runs"
+    );
+    // With nothing to open, it is no button and has no chevron.
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find(part("read", "line")).role()),
+        Some(gpui_kit::Role::Group)
+    );
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find(part("read", "line")).expanded()),
+        None
+    );
+}
+
+#[gpui_kit::test]
+async fn a_call_with_details_opens_by_the_pointer_enter_and_space(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let heard: Rc<RefCell<Vec<bool>>> = Rc::default();
+    let kept = Rc::new(Cell::new(false));
+    let (said, open_now) = (heard.clone(), kept.clone());
+    let (window, _) = open(
+        cx,
+        |state| state,
+        move |_, _, _| {
+            let said = said.clone();
+            div()
+                .child(
+                    ToolCall::new("read", "Read section 2")
+                        .status(ToolCallStatus::Done)
+                        .details("read_section({\"section\": 2})\n-> 3 paragraphs"),
+                )
+                .child(
+                    // Kept open or shut by the app.
+                    ToolCall::new("kept", "Made 3 edits")
+                        .status(ToolCallStatus::Done)
+                        .expanded(open_now.get())
+                        .on_toggle(move |open, _, _| said.borrow_mut().push(*open))
+                        .child(div().child("3 edits in paragraph 2")),
+                )
+                .into_any_element()
+        },
+    )
+    .await;
+    let shown = |id: &'static str, cx: &mut TestAppContext| {
+        with_window(window, cx, |window, _| window.try_find(part(id, "details")).is_some())
+    };
+    let expanded = |id: &'static str, cx: &mut TestAppContext| {
+        with_window(window, cx, |window, _| window.find(part(id, "line")).expanded())
+    };
+    assert_eq!(expanded("read", cx), Some(false));
+    assert!(!shown("read", cx), "shut at first");
+    assert_eq!(
+        with_window(window, cx, |window, _| window.find(part("read", "line")).role()),
+        Some(gpui_kit::Role::Button)
+    );
+
+    with_window(window, cx, |window, cx| window.click(part("read", "line"), cx));
+    settle(window, cx);
+    assert!(shown("read", cx), "the pointer opens it");
+    assert!(focused(window, part("read", "line"), cx));
+    assert_eq!(expanded("read", cx), Some(true));
+    let details = bounds(window, part("read", "details"), cx);
+    let title = bounds(window, part("read", "title"), cx);
+    assert!(details.top() >= title.bottom() - px(1.) && inside(details, column(window, cx)));
+    assert!(
+        (details.left() - title.left()).abs() <= px(1.),
+        "under its words: {details:?}, {title:?}"
+    );
+
+    press("enter", window, cx);
+    assert!(!shown("read", cx), "Enter shuts it");
+    press("space", window, cx);
+    assert!(shown("read", cx), "Space opens it");
+
+    // The app's own: a press asks, and the app decides.
+    press("tab", window, cx);
+    assert!(focused(window, part("kept", "line"), cx));
+    press("enter", window, cx);
+    assert_eq!(*heard.borrow(), [true]);
+    assert!(!shown("kept", cx), "shut until the app opens it");
+    kept.set(true);
+    redraw(window, cx);
+    assert!(shown("kept", cx));
+    assert_eq!(expanded("kept", cx), Some(true));
+    press("space", window, cx);
+    assert_eq!(*heard.borrow(), [true, false]);
+}
+
+#[gpui_kit::test]
+async fn a_call_is_announced_once_when_it_ends(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let status = Rc::new(RefCell::new(ToolCallStatus::Running));
+    let drawn = status.clone();
+    let (window, _) = open(
+        cx,
+        |state| state,
+        move |_, _, _| {
+            div()
+                .child(ToolCall::new("edit", "Made 3 edits").status(drawn.borrow().clone()))
+                .child(ToolCall::new("old", "Read section 1").status(ToolCallStatus::Done))
+                .into_any_element()
+        },
+    )
+    .await;
+    VisualTestContext::from_window(window, cx).simulate_accessibility_activation();
+    settle(window, cx);
+    assert!(announcements(window, cx).is_empty(), "nothing while it runs, nor of an old one");
+
+    *status.borrow_mut() = ToolCallStatus::Done;
+    redraw(window, cx);
+    assert_eq!(announcements(window, cx), ["Made 3 edits, done"]);
+    for _ in 0..3 {
+        redraw(window, cx);
+        assert_eq!(announcements(window, cx).len(), 1, "said once");
+    }
+    cx.executor().advance_clock(SAID_FOR + Duration::from_millis(50));
+    settle(window, cx);
+    assert!(announcements(window, cx).is_empty(), "and then gone");
+    redraw(window, cx);
+    assert!(announcements(window, cx).is_empty(), "not said again");
+
+    // Run again, and failed: said at once.
+    *status.borrow_mut() = ToolCallStatus::Running;
+    redraw(window, cx);
+    assert!(announcements(window, cx).is_empty());
+    *status.borrow_mut() = ToolCallStatus::failed("The document was closed");
+    redraw(window, cx);
+    // Said at once rather than politely: see `tool_call::tests`.
+    assert_eq!(
+        announcements(window, cx),
+        ["Made 3 edits, failed: The document was closed"]
+    );
+}
+
+#[gpui_kit::test]
+fn a_calls_marks_and_reason_are_readable_in_every_look(cx: &mut TestAppContext) {
+    use crate::contrast::{MARK_CONTRAST, TEXT_CONTRAST, contrast};
+    use gpui_kit::component::ActiveTheme as _;
+    use neo_look::{Accent, Mode, Tone};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default().with_mode(mode).with_accent(accent).with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let inks = super::tool_call::Inks::new(cx);
+                    let paper = cx.theme().background;
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    for (name, ink, least) in [
+                        ("quiet words", inks.quiet, TEXT_CONTRAST),
+                        ("done", inks.done, MARK_CONTRAST),
+                        ("failed", inks.failed, MARK_CONTRAST),
+                        ("reason", inks.reason, TEXT_CONTRAST),
+                    ] {
+                        let seen = contrast(ink, paper);
+                        assert!(seen >= least, "{name} {seen:.2}:1 in {what}");
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
+async fn a_calls_words_are_in_each_language(cx: &mut TestAppContext) {
+    let _ = cx;
+    for (locale, done, failed) in [
+        ("en", "Read, done", "Read, failed: no file"),
+        ("zh-CN", "Read，完成", "Read，没成功：no file"),
+    ] {
+        let _locale = crate::test_locale(locale);
+        let said = |status: &ToolCallStatus| {
+            crate::ui_text!("tool_call.said", what = "Read", status = match status {
+                ToolCallStatus::Done => crate::ui_text!("tool_call.done"),
+                _ => crate::ui_text!("tool_call.failed_because", reason = "no file"),
+            })
+            .to_string()
+        };
+        assert_eq!(said(&ToolCallStatus::Done), done);
+        assert_eq!(said(&ToolCallStatus::failed("no file")), failed);
+        assert!(!crate::ui_text!("tool_call.running").is_empty());
+        assert!(!crate::ui_text!("tool_call.failed").is_empty());
+    }
+}
+
+#[gpui_kit::test]
+async fn a_replys_tool_calls_stand_over_its_words(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let (window, _) = open(
+        cx,
+        |state| state,
+        |_, _, _| {
+            div()
+                .child(
+                    ChatMessage::new("answer", ChatRole::Assistant)
+                        .text("I shortened it.")
+                        .tool_call(ToolCall::new("read", "Read section 2").status(ToolCallStatus::Done))
+                        .tool_calls([ToolCall::new("edit", "Made 1 edit")]),
+                )
+                .child(
+                    // An error with calls and no words of its own still says
+                    // that the reply did not come.
+                    ChatMessage::new("failed", ChatRole::Error)
+                        .tool_call(ToolCall::new("web", "Opened a page")),
+                )
+                .into_any_element()
+        },
+    )
+    .await;
+    let (read, edit, words) = (
+        bounds(window, part("read", "line"), cx),
+        bounds(window, part("edit", "line"), cx),
+        bounds(window, part("answer", "text"), cx),
+    );
+    assert!(read.bottom() <= edit.top() + px(1.), "in the order given");
+    assert!(edit.bottom() <= words.top() + px(1.), "over the words");
+    assert!(inside(bounds(window, part("answer", "tools"), cx), bounds(window, part("answer", "body"), cx)));
+    assert_eq!(
+        label(window, part("failed", "text"), cx).as_deref(),
+        Some("The reply didn't come through")
+    );
 }

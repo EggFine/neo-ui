@@ -7,9 +7,9 @@
 
 use std::time::Duration;
 
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::chat::{ChatAction, ChatAvatar, ChatMessage, ChatRole, ToolCall, ToolCallStatus};
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
 use neo_ui::{Button, Toast};
@@ -37,6 +37,8 @@ ChatMessage::new(\"reply\", ChatRole::Assistant)
 /// characters come at a time after that, and how often.
 const THINKING: Duration = Duration::from_millis(900);
 const PIECE: usize = 3;
+/// How long the made-up edit of the tool calls' sample takes.
+const TOOL_TAKES: Duration = Duration::from_millis(1600);
 const EVERY: Duration = Duration::from_millis(40);
 
 impl Gallery {
@@ -57,7 +59,30 @@ impl Gallery {
                 include_str!("samples/chat_actions.rs"),
                 include!("samples/chat_actions.rs"),
             ),
+            Sample::new(
+                "chat_tool_calls",
+                include_str!("samples/chat_tool_calls.rs"),
+                include!("samples/chat_tool_calls.rs"),
+            ),
         ]
+    }
+
+    /// Runs the made-up edit of the tool calls' sample again: under way for
+    /// a moment, then done.
+    pub(crate) fn run_tool_demo(&mut self, cx: &mut Context<Self>) {
+        if self.tool_running {
+            return;
+        }
+        self.tool_running = true;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(TOOL_TAKES).await;
+            let _ = this.update(cx, |this, cx| {
+                this.tool_running = false;
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     /// Writes [`REPLY`] into `self.chat_reply` again, after a moment's

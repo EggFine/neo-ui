@@ -171,4 +171,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (62), `muted_foreground` (54), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (64), `muted_foreground` (55), `primary` (47), `background` (33), `border` (33), `danger` (30), `muted` (22), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `success` (2), `switch` (2), `warning` (2)

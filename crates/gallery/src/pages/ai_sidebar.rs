@@ -13,8 +13,8 @@ use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
 use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{
-    ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput, PromptInputEvent,
-    PromptInputState, PromptSuggestion, PromptTrigger,
+    ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput,
+    PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus,
 };
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
@@ -47,13 +47,43 @@ const EVERY: Duration = Duration::from_millis(40);
 pub(crate) enum Entry {
     /// What the person sent.
     Asked { id: u64, text: SharedString },
-    /// A reply, written already or still coming in.
+    /// A reply, written already or still coming in, with what the AI did
+    /// with its tools on the way.
     Answered {
         id: u64,
         reply: Entity<MarkdownState>,
+        tools: Vec<Tool>,
     },
     /// A reply that did not come.
     Failed { id: u64, text: SharedString },
+}
+
+/// One thing the AI did with a tool while it answered.
+pub(crate) struct Tool {
+    pub(crate) title: &'static str,
+    pub(crate) icon: IconName,
+    pub(crate) status: ToolCallStatus,
+    pub(crate) details: &'static str,
+}
+
+impl Tool {
+    fn read(status: ToolCallStatus) -> Self {
+        Self {
+            title: "读取了第 2 节",
+            icon: IconName::FileSearch,
+            status,
+            details: "read_section({\"section\": 2})\n→ 3 段，412 字",
+        }
+    }
+
+    fn edit(status: ToolCallStatus) -> Self {
+        Self {
+            title: "改写了第 2 段",
+            icon: IconName::FilePenLine,
+            status,
+            details: "replace_paragraph({\"paragraph\": 2})\n→ 改了 1 处",
+        }
+    }
 }
 
 /// The conversation the sidebar shows.
@@ -104,6 +134,7 @@ impl SidebarDemo {
             Entry::Answered {
                 id: 1,
                 reply: first,
+                tools: vec![Tool::read(ToolCallStatus::Done)],
             },
             Entry::Asked {
                 id: 2,
@@ -121,6 +152,7 @@ impl SidebarDemo {
             Entry::Answered {
                 id: 5,
                 reply: second,
+                tools: Vec::new(),
             },
         ];
         let count = entries.len();
@@ -176,10 +208,25 @@ fn ask(log: &Entity<SidebarLog>, list: &Entity<ChatListState>, text: SharedStrin
         log.entries.push(Entry::Answered {
             id: id + 1,
             reply: reply.clone(),
+            tools: vec![Tool::read(ToolCallStatus::Running)],
         });
         log.replying = true;
         log.writing = Some(cx.spawn(async move |_, cx| {
+            // It reads the section, then rewrites the paragraph, then says
+            // what it did.
             cx.background_executor().timer(THINKING).await;
+            let _ = writer.update(cx, |log, cx| {
+                log.set_tools(|tools| {
+                    tools[0].status = ToolCallStatus::Done;
+                    tools.push(Tool::edit(ToolCallStatus::Running));
+                });
+                cx.notify();
+            });
+            cx.background_executor().timer(THINKING).await;
+            let _ = writer.update(cx, |log, cx| {
+                log.set_tools(|tools| tools[1].status = ToolCallStatus::Done);
+                cx.notify();
+            });
             let chars: Vec<char> = REPLY.chars().collect();
             for piece in chars.chunks(PIECE) {
                 let piece: String = piece.iter().collect();
@@ -201,6 +248,15 @@ fn ask(log: &Entity<SidebarLog>, list: &Entity<ChatListState>, text: SharedStrin
         cx.notify();
     });
     list.update(cx, |list, cx| list.push(2, cx));
+}
+
+impl SidebarLog {
+    /// Changes the tool calls of the newest reply.
+    fn set_tools(&mut self, change: impl FnOnce(&mut Vec<Tool>)) {
+        if let Some(Entry::Answered { tools, .. }) = self.entries.last_mut() {
+            change(tools);
+        }
+    }
 }
 
 /// Stops the reply being written where it is.
@@ -325,11 +381,21 @@ pub(crate) fn entry(log: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElement
             .text(text.clone())
             .copy_text(text.clone())
             .into_any_element(),
-        Entry::Answered { id, reply } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
+        Entry::Answered { id, reply, tools } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
             .name("助手")
             .time("14:02")
+            // What it did with its tools, over what it says.
+            .tool_calls(tools.iter().enumerate().map(|(at, tool)| {
+                ToolCall::new(("ai-sidebar-tool", *id * 10 + at as u64), tool.title)
+                    .icon(tool.icon)
+                    .status(tool.status.clone())
+                    .details(tool.details)
+            }))
             .reply(reply)
+            // Thinking and using its tools, before its first words: being
+            // written all the same.
+            .streaming(latest && log.replying)
             .copy_text(reply.read(cx).text().to_string())
             .on_retry(said("重试：应用在这里重新请求这条回复"))
             // A reply to what was sent here can replace the paragraph.

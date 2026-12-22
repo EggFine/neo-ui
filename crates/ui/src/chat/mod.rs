@@ -96,6 +96,7 @@ mod said;
 #[path = "tests/sidebar.rs"]
 mod sidebar_tests;
 mod suggest;
+mod tool_call;
 #[cfg(test)]
 #[path = "tests/suggest.rs"]
 mod suggest_tests;
@@ -113,3 +114,4 @@ pub use prompt::{
     LONG_PASTE_CHARS, PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, StopReply,
 };
 pub use suggest::{PromptCommand, PromptMention, PromptSuggestion, PromptTrigger, SuggestionQuery};
+pub use tool_call::{ToolCall, ToolCallStatus};

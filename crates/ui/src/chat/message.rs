@@ -20,6 +20,7 @@ use neo_look::{
 
 use super::action::ChatAction;
 use super::said::{Heard, Urgency};
+use super::tool_call::ToolCall;
 use crate::markdown::{Markdown, MarkdownState};
 use crate::{Button, CopyButton, FEEDBACK_DEBOUNCE, Spinner, Tooltip, keyboard_focus, ui_text};
 
@@ -259,6 +260,7 @@ pub struct ChatMessage {
     on_retry: Option<Handler>,
     on_edit: Option<Handler>,
     actions: Vec<ChatAction>,
+    tool_calls: Vec<ToolCall>,
     style: StyleRefinement,
 }
 
@@ -284,6 +286,7 @@ impl ChatMessage {
             on_retry: None,
             on_edit: None,
             actions: Vec::new(),
+            tool_calls: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -408,6 +411,21 @@ impl ChatMessage {
         self
     }
 
+    /// One thing the AI did with a tool while it wrote this reply, in a
+    /// column over its words, in the order given, as the reply comes in.
+    /// To put calls between parts of a reply instead, give each part and
+    /// each call as a child, in order.
+    pub fn tool_call(mut self, call: ToolCall) -> Self {
+        self.tool_calls.push(call);
+        self
+    }
+
+    /// Several of the tool calls [`Self::tool_call`] adds one of.
+    pub fn tool_calls(mut self, calls: impl IntoIterator<Item = ToolCall>) -> Self {
+        self.tool_calls.extend(calls);
+        self
+    }
+
     /// Several of the app's own actions, as [`Self::action`] adds one.
     pub fn actions(mut self, actions: impl IntoIterator<Item = ChatAction>) -> Self {
         self.actions.extend(actions);
@@ -499,11 +517,13 @@ impl RenderOnce for ChatMessage {
             }
         });
 
+        // An error with no words of its own says that the reply did not come.
+        let wordless = self.body.is_none() && self.children.is_empty();
         let content = self.content();
         let shown = self.latest || hovered || focus_within;
         let body = match role {
             ChatRole::System => self.system(content, cx),
-            ChatRole::Error => self.error(content, window, cx),
+            ChatRole::Error => self.error(content, wordless, window, cx),
             ChatRole::User | ChatRole::Assistant => {
                 self.conversation(content, streaming, shown, window, cx)
             }
@@ -578,9 +598,22 @@ fn end_later(state: &Entity<Remembered>, generation: u64, window: &mut Window, c
 }
 
 impl ChatMessage {
-    /// What it shows: its text or reply, then its children.
+    /// What it shows: its tool calls, its text or reply, then its children.
     fn content(&mut self) -> Vec<AnyElement> {
-        let mut content = Vec::with_capacity(self.children.len() + 1);
+        let mut content = Vec::with_capacity(self.children.len() + 2);
+        if !self.tool_calls.is_empty() {
+            let calls = std::mem::take(&mut self.tool_calls);
+            content.push(
+                v_flex()
+                    .id(self.part("tools"))
+                    .test_support()
+                    .w_full()
+                    .min_w_0()
+                    .pb_1()
+                    .children(calls)
+                    .into_any_element(),
+            );
+        }
         match self.body.take() {
             Some(Body::Text(text)) => content.push(
                 div()
@@ -916,10 +949,16 @@ impl ChatMessage {
 
     /// What went wrong, in a red panel, with Retry (and Copy) beside it;
     /// "The reply didn't come through" when the app says nothing more.
-    fn error(&mut self, mut content: Vec<AnyElement>, window: &Window, cx: &App) -> AnyElement {
-        if content.is_empty() {
+    fn error(
+        &mut self,
+        mut content: Vec<AnyElement>,
+        wordless: bool,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        if wordless {
             self.body = Some(Body::Text(ui_text!("chat.failed")));
-            content = self.content();
+            content.extend(self.content());
         }
         let theme = cx.theme();
         let (fill, edge) = danger_tint(cx);

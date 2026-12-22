@@ -59,6 +59,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   outline and the tint did not show. On white paper they now take the
   accent of the look's light mode (`neo_look::light_primary`, new), kept at
   3:1 or more against the paper; the headers keep the interface's accent.
+- A `DataGrid` merge across the freeze line (frozen rows, frozen columns or
+  both) is drawn by every pane it reaches, as Excel draws it: each pane
+  draws its part of the fill or paper over the gridlines, the borders that
+  fall in it and the text, laid out against the whole merge and clipped to
+  the pane, so that the parts meet as one cell while nothing is scrolled
+  and come apart with the scroll. Only the pane of its top left drew it:
+  the gallery's title across A1:F1 showed cut off in column A, over
+  B1:F1's gridlines. The cells under it are still not asked of the
+  delegate, its top left once a frame, and a screen reader still hears one
+  cell. A merge's text is laid out against the whole merge, not only the
+  part near the view, and every pane places the selection, the copied
+  range's marquee, the fill handle's reach and a formula's references at
+  its own scroll, so that the frozen panes no longer show a side of a
+  range scrolled away.
 
 ## [0.2.0] - 2026-12-22
 

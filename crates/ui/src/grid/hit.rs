@@ -66,7 +66,14 @@ pub(crate) struct Pane {
     pub(crate) cols: Range<u32>,
     /// Where it is drawn, in the window.
     pub(crate) clip: Bounds<Pixels>,
+    /// Whether its rows and its columns move with the scroll: the frozen
+    /// ones stay.
+    pub(crate) scrolled: (bool, bool),
 }
+
+/// How far past a pane the edges of a range it draws are kept, on screen:
+/// farther ones are brought in, so that those near the view stay exact.
+const FAR: f64 = 100_000.;
 
 impl Geometry {
     fn zoom(&self) -> f64 {
@@ -75,27 +82,41 @@ impl Geometry {
 
     /// The left of column `col`, from the grid's left, on screen.
     pub(crate) fn col_left(&self, cols: &AxisSizes, col: u32) -> f64 {
+        self.col_left_in(cols, col, col >= self.frozen.1)
+    }
+
+    /// The left of column `col` as a pane puts it, whichever part the
+    /// column is in: unscrolled in the panes of the frozen columns, at the
+    /// scroll in those of the others (`scrolled`).
+    pub(crate) fn col_left_in(&self, cols: &AxisSizes, col: u32, scrolled: bool) -> f64 {
         let z = self.zoom();
         let header = f64::from(self.header.width);
-        if col < self.frozen.1 {
-            header + cols.start(col) * z
-        } else {
+        if scrolled {
             header
                 + self.frozen_width * z
                 + (cols.start(col) - self.frozen_width - self.scroll_x) * z
+        } else {
+            header + cols.start(col) * z
         }
     }
 
     /// The top of row `row`, from the grid's top, on screen.
     pub(crate) fn row_top(&self, rows: &AxisSizes, row: u32) -> f64 {
+        self.row_top_in(rows, row, row >= self.frozen.0)
+    }
+
+    /// The top of row `row` as a pane puts it, whichever part the row is
+    /// in: unscrolled in the panes of the frozen rows, at the scroll in
+    /// those of the others (`scrolled`).
+    pub(crate) fn row_top_in(&self, rows: &AxisSizes, row: u32, scrolled: bool) -> f64 {
         let z = self.zoom();
         let header = f64::from(self.header.height);
-        if row < self.frozen.0 {
-            header + rows.start(row) * z
-        } else {
+        if scrolled {
             header
                 + self.frozen_height * z
                 + (rows.start(row) - self.frozen_height - self.scroll_y) * z
+        } else {
+            header + rows.start(row) * z
         }
     }
 
@@ -112,6 +133,42 @@ impl Geometry {
             self.col_left(cols, range.end.col) + f64::from(cols.size(range.end.col)) * self.zoom();
         let bottom =
             self.row_top(rows, range.end.row) + f64::from(rows.size(range.end.row)) * self.zoom();
+        Bounds::new(
+            self.bounds.origin + point(px(left as f32), px(top as f32)),
+            size(px((right - left) as f32), px((bottom - top) as f32)),
+        )
+    }
+
+    /// Where `pane` draws `range`, in the window: every line of it where
+    /// that pane puts its lines, so that a range across the freeze has a
+    /// part in each pane it reaches, and the parts meet while nothing is
+    /// scrolled. Edges more than [`FAR`] past the pane are brought in.
+    pub(crate) fn range_bounds_in(
+        &self,
+        rows: &AxisSizes,
+        cols: &AxisSizes,
+        range: GridRange,
+        pane: &Pane,
+    ) -> Bounds<Pixels> {
+        let z = self.zoom();
+        let (down, across) = pane.scrolled;
+        let near = pane.clip;
+        let (x0, y0) = (
+            f64::from(near.left() - self.bounds.left()) - FAR,
+            f64::from(near.top() - self.bounds.top()) - FAR,
+        );
+        let (x1, y1) = (
+            f64::from(near.right() - self.bounds.left()) + FAR,
+            f64::from(near.bottom() - self.bounds.top()) + FAR,
+        );
+        let left = self.col_left_in(cols, range.start.col, across);
+        let top = self.row_top_in(rows, range.start.row, down);
+        let right =
+            self.col_left_in(cols, range.end.col, across) + f64::from(cols.size(range.end.col)) * z;
+        let bottom =
+            self.row_top_in(rows, range.end.row, down) + f64::from(rows.size(range.end.row)) * z;
+        let (left, right) = (left.max(x0).min(x1), right.max(x0).min(x1));
+        let (top, bottom) = (top.max(y0).min(y1), bottom.max(y0).min(y1));
         Bounds::new(
             self.bounds.origin + point(px(left as f32), px(top as f32)),
             size(px((right - left) as f32), px((bottom - top) as f32)),
@@ -337,6 +394,7 @@ impl Geometry {
                     rows: pane_rows,
                     cols: pane_cols,
                     clip: Bounds::new(origin + point(left, top), size(right - left, bottom - top)),
+                    scrolled: (!frozen_rows, !frozen_cols),
                 });
             }
         }

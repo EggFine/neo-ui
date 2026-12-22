@@ -6,7 +6,7 @@
 //! the headers' size for the view, each pane's cells (see `cells`), and the
 //! headers, with the selected rows and columns picked out.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -302,6 +302,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 .unwrap_or_else(|| window.text_style().font_family.clone()),
             asked: Cell::new(0),
             references: self.reference_boxes(cx),
+            merged: RefCell::default(),
         };
         for pane in &panes {
             let pane_frame = self.prepare_pane(pane, &lay, window, cx);

@@ -23,8 +23,8 @@ use gpui_kit::{
 };
 use neo_look::{Look, Motion};
 
-use super::prompt::{PromptInput, PromptInputState, part as prompt_part};
 use super::message::SAID_FOR;
+use super::prompt::{PromptInput, PromptInputState, part as prompt_part};
 use super::{
     ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatMessage, ChatRole, PromptSuggestion,
     PromptTrigger, ToolCall, ToolCallStatus,
@@ -34,7 +34,8 @@ use crate::Button;
 /// How wide the sidebar's column is.
 const SIDEBAR: f32 = 340.;
 
-type Draw = Box<dyn Fn(&Entity<PromptInputState>, &mut Window, &mut Context<Harness>) -> AnyElement>;
+type Draw =
+    Box<dyn Fn(&Entity<PromptInputState>, &mut Window, &mut Context<Harness>) -> AnyElement>;
 
 /// A view that draws whatever the test hands it in a sidebar's column, with
 /// a prompt box's state to draw a box from.
@@ -60,8 +61,7 @@ impl Render for Harness {
 async fn open(
     cx: &mut TestAppContext,
     make: impl FnOnce(PromptInputState) -> PromptInputState + 'static,
-    draw: impl Fn(&Entity<PromptInputState>, &mut Window, &mut Context<Harness>) -> AnyElement
-    + 'static,
+    draw: impl Fn(&Entity<PromptInputState>, &mut Window, &mut Context<Harness>) -> AnyElement + 'static,
 ) -> (AnyWindowHandle, Entity<Harness>) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -140,7 +140,9 @@ fn noop(_: &ClickEvent, _: &mut Window, _: &mut App) {}
 /// The sidebar's column, inside its padding.
 fn column(window: AnyWindowHandle, cx: &mut TestAppContext) -> Bounds<Pixels> {
     let sidebar = bounds(window, "sidebar".into(), cx);
-    let pad = with_window(window, cx, |window, _| gpui_kit::rems(0.75).to_pixels(window.rem_size()));
+    let pad = with_window(window, cx, |window, _| {
+        gpui_kit::rems(0.75).to_pixels(window.rem_size())
+    });
     Bounds::from_corners(
         gpui_kit::point(sidebar.left() + pad, sidebar.top()),
         gpui_kit::point(sidebar.right() - pad, sidebar.bottom()),
@@ -190,7 +192,9 @@ async fn a_code_block_puts_its_copy_button_over_its_code(cx: &mut TestAppContext
             ChatMessage::new("answer", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(gpui_kit::assets::IconName::Bot))
                 .name("Assistant")
-                .markdown("Growth:\n\n```text\n(this quarter - last quarter) / last quarter = 0.12\n```")
+                .markdown(
+                    "Growth:\n\n```text\n(this quarter - last quarter) / last quarter = 0.12\n```",
+                )
                 .into_any_element()
         },
     )
@@ -200,7 +204,10 @@ async fn a_code_block_puts_its_copy_button_over_its_code(cx: &mut TestAppContext
     let copy = with_window(window, cx, |window, _| window.find("copy-code").bounds());
     let code = painted_at(window, "(this quarter", cx);
     assert!(inside(body, column));
-    assert!(inside(copy, body), "the copy button {copy:?} is in {body:?}");
+    assert!(
+        inside(copy, body),
+        "the copy button {copy:?} is in {body:?}"
+    );
     assert!(
         code.top() >= copy.bottom() - px(1.),
         "the code {code:?} starts under the copy button {copy:?}"
@@ -222,10 +229,9 @@ async fn a_code_block_in_a_wide_column_keeps_its_copy_button_beside_the_code(
         |_, _, _| {
             div()
                 .w(px(600.))
-                .child(
-                    ChatMessage::new("answer", ChatRole::Assistant)
-                        .markdown("```text\nlet total = rows.iter().map(|row| row.amount).sum::<u64>();\n```"),
-                )
+                .child(ChatMessage::new("answer", ChatRole::Assistant).markdown(
+                    "```text\nlet total = rows.iter().map(|row| row.amount).sum::<u64>();\n```",
+                ))
                 .into_any_element()
         },
     )
@@ -280,8 +286,19 @@ async fn the_prompts_tools_wrap_and_send_stays_at_the_end(cx: &mut TestAppContex
         |prompt, _, _| {
             PromptInput::new(prompt)
                 .attach_button(true)
-                .tool(Button::new("model").ghost().small().label("A long model name").caret())
-                .tool(Button::new("only-answer").ghost().small().label("Only answer"))
+                .tool(
+                    Button::new("model")
+                        .ghost()
+                        .small()
+                        .label("A long model name")
+                        .caret(),
+                )
+                .tool(
+                    Button::new("only-answer")
+                        .ghost()
+                        .small()
+                        .label("Only answer"),
+                )
                 .tool(Button::new("web").ghost().small().label("Search the web"))
                 .into_any_element()
         },
@@ -296,13 +313,19 @@ async fn the_prompts_tools_wrap_and_send_stays_at_the_end(cx: &mut TestAppContex
     for tool in ["model", "only-answer", "web"] {
         let tool = bounds(window, tool.into(), cx);
         assert!(inside(tool, frame), "{tool:?} in {frame:?}");
-        assert!(tool.right() <= send.left() + px(1.), "{tool:?} before {send:?}");
+        assert!(
+            tool.right() <= send.left() + px(1.),
+            "{tool:?} before {send:?}"
+        );
     }
     assert!(inside(send, frame), "send {send:?} in {frame:?}");
     let control = with_window(window, cx, |window, _| {
         neo_look::CONTROL_SM.to_pixels(window.rem_size())
     });
-    assert!(tools.size.height > control * 1.5, "the tools wrap: {tools:?}");
+    assert!(
+        tools.size.height > control * 1.5,
+        "the tools wrap: {tools:?}"
+    );
     assert!(
         (send.bottom() - tools.bottom()).abs() <= px(1.),
         "send {send:?} sits on the last line of tools {tools:?}"
@@ -315,10 +338,14 @@ async fn the_list_of_suggestions_stays_inside_the_box(cx: &mut TestAppContext) {
     let (window, harness) = open(
         cx,
         |state| {
-            state.trigger(PromptTrigger::commands('/').suggestions([
-                PromptSuggestion::new("summarise", "summarise").description("Sum up this section"),
-                PromptSuggestion::new("shorten", "shorten").description("Make the paragraph shorter"),
-            ]))
+            state.trigger(
+                PromptTrigger::commands('/').suggestions([
+                    PromptSuggestion::new("summarise", "summarise")
+                        .description("Sum up this section"),
+                    PromptSuggestion::new("shorten", "shorten")
+                        .description("Make the paragraph shorter"),
+                ]),
+            )
         },
         |prompt, _, _| {
             div()
@@ -352,7 +379,10 @@ fn actions_shown(window: AnyWindowHandle, message: &'static str, cx: &mut TestAp
     let mut visual = VisualTestContext::from_window(window, cx);
     let shown = visual.debug_bounds(selector("shown"));
     let hidden = visual.debug_bounds(selector("hidden"));
-    assert!(shown.is_some() != hidden.is_some(), "{message} is drawn once");
+    assert!(
+        shown.is_some() != hidden.is_some(),
+        "{message} is drawn once"
+    );
     shown.is_some()
 }
 
@@ -362,11 +392,15 @@ fn press(key: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
 }
 
 fn focused(window: AnyWindowHandle, id: ElementId, cx: &mut TestAppContext) -> bool {
-    with_window(window, cx, |window, _| window.find(id).focused() == Some(true))
+    with_window(window, cx, |window, _| {
+        window.find(id).focused() == Some(true)
+    })
 }
 
 fn label(window: AnyWindowHandle, id: ElementId, cx: &mut TestAppContext) -> Option<String> {
-    with_window(window, cx, |window, _| window.find(id).label().map(str::to_string))
+    with_window(window, cx, |window, _| {
+        window.find(id).label().map(str::to_string)
+    })
 }
 
 /// An "undo" action that counts its presses in `pressed`.
@@ -406,7 +440,10 @@ async fn the_apps_action_is_in_the_newest_replys_row_after_its_own(cx: &mut Test
         bounds(window, part("answer", "undo"), cx),
     );
     assert!(inside(undo, row) && inside(row, column(window, cx)));
-    assert!(copy.right() <= retry.left() && retry.right() <= undo.left(), "after its own");
+    assert!(
+        copy.right() <= retry.left() && retry.right() <= undo.left(),
+        "after its own"
+    );
     assert!(
         undo.size.width > copy.size.width * 2.,
         "with its label beside its icon, as asked: {undo:?}"
@@ -416,7 +453,9 @@ async fn the_apps_action_is_in_the_newest_replys_row_after_its_own(cx: &mut Test
         Some("Undo this change")
     );
 
-    with_window(window, cx, |window, cx| window.click(part("answer", "undo"), cx));
+    with_window(window, cx, |window, cx| {
+        window.click(part("answer", "undo"), cx)
+    });
     settle(window, cx);
     assert_eq!(pressed.get(), 1);
     // Tab reaches it after the message's own.
@@ -489,7 +528,9 @@ async fn on_an_older_message_the_action_is_an_icon_in_its_toolbar(cx: &mut TestA
     press("space", window, cx);
     assert_eq!(pressed.get(), 1);
 
-    with_window(window, cx, |window, cx| window.hover(part("older", "text"), cx));
+    with_window(window, cx, |window, cx| {
+        window.hover(part("older", "text"), cx)
+    });
     settle(window, cx);
     assert!(actions_shown(window, "older", cx), "under the pointer");
 }
@@ -539,10 +580,14 @@ async fn an_action_shows_with_the_messages_own_and_not_while_it_is_written(
     let panel = bounds(window, part("failed", "panel"), cx);
     assert!(inside(bounds(window, part("failed", "undo"), cx), panel));
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(part("failed", "undo")).disabled()),
+        with_window(window, cx, |window, _| window
+            .find(part("failed", "undo"))
+            .disabled()),
         Some(true)
     );
-    with_window(window, cx, |window, cx| window.click(part("failed", "undo"), cx));
+    with_window(window, cx, |window, cx| {
+        window.click(part("failed", "undo"), cx)
+    });
     settle(window, cx);
     assert_eq!(pressed.get(), 0, "a disabled one does nothing");
 }
@@ -568,7 +613,12 @@ async fn what_goes_with_the_prompt_is_chosen_at_the_top_of_the_box(cx: &mut Test
                         .accessibility_label("Send: the selected paragraphs")
                         .on_click(move |_, _, _| counter.set(counter.get() + 1)),
                 )
-                .context(Button::new("only-answer").ghost().small().label("Only answer, no edits"))
+                .context(
+                    Button::new("only-answer")
+                        .ghost()
+                        .small()
+                        .label("Only answer, no edits"),
+                )
                 .attach_button(true)
                 .into_any_element()
         },
@@ -585,8 +635,14 @@ async fn what_goes_with_the_prompt_is_chosen_at_the_top_of_the_box(cx: &mut Test
     });
     assert!(inside(frame, column(window, cx)));
     assert!(inside(row, frame) && inside(scope, row) && inside(only, row));
-    assert!(row.top() >= frame.top() && row.bottom() <= field.top(), "over the words");
-    assert!(only.top() >= scope.bottom() - px(1.), "the row wraps in a narrow box");
+    assert!(
+        row.top() >= frame.top() && row.bottom() <= field.top(),
+        "over the words"
+    );
+    assert!(
+        only.top() >= scope.bottom() - px(1.),
+        "the row wraps in a narrow box"
+    );
     assert_eq!(
         label(window, "scope".into(), cx).as_deref(),
         Some("Send: the selected paragraphs")
@@ -644,7 +700,10 @@ async fn a_tool_calls_line_says_what_it_did_and_how_it_went(cx: &mut TestAppCont
                         .icon(IconName::FileSearch)
                         .status(ToolCallStatus::Done),
                 )
-                .child(ToolCall::new("edit", "Made 3 edits to the second paragraph of the report"))
+                .child(ToolCall::new(
+                    "edit",
+                    "Made 3 edits to the second paragraph of the report",
+                ))
                 .child(
                     ToolCall::new("web", "Opened the report on example.com")
                         .icon(IconName::Globe)
@@ -669,11 +728,17 @@ async fn a_tool_calls_line_says_what_it_did_and_how_it_went(cx: &mut TestAppCont
         let title = bounds(window, part(call, "title"), cx);
         let mark = bounds(window, part(call, "status"), cx);
         assert!(inside(title, line) && inside(mark, line), "{call}");
-        assert!(mark.left() >= title.right() - px(1.), "{call}: its status after its words");
+        assert!(
+            mark.left() >= title.right() - px(1.),
+            "{call}: its status after its words"
+        );
         let control = with_window(window, cx, |window, _| {
             neo_look::CONTROL_XS.to_pixels(window.rem_size())
         });
-        assert!(line.size.height <= control + px(1.), "{call} is one compact line");
+        assert!(
+            line.size.height <= control + px(1.),
+            "{call} is one compact line"
+        );
         assert!(
             (line.left() - body.left()).abs() <= px(7.),
             "{call}'s icon lines up with the text: {line:?}, {body:?}"
@@ -692,17 +757,23 @@ async fn a_tool_calls_line_says_what_it_did_and_how_it_went(cx: &mut TestAppCont
     let reason = bounds(window, part("web", "reason"), cx);
     assert!(reason.top() >= bounds(window, part("web", "line"), cx).bottom() - px(1.));
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(part("edit", "status")).role()),
+        with_window(window, cx, |window, _| window
+            .find(part("edit", "status"))
+            .role()),
         Some(gpui_kit::Role::ProgressIndicator),
         "a spinner while it runs"
     );
     // With nothing to open, it is no button and has no chevron.
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(part("read", "line")).role()),
+        with_window(window, cx, |window, _| window
+            .find(part("read", "line"))
+            .role()),
         Some(gpui_kit::Role::Group)
     );
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(part("read", "line")).expanded()),
+        with_window(window, cx, |window, _| window
+            .find(part("read", "line"))
+            .expanded()),
         None
     );
 }
@@ -737,19 +808,27 @@ async fn a_call_with_details_opens_by_the_pointer_enter_and_space(cx: &mut TestA
     )
     .await;
     let shown = |id: &'static str, cx: &mut TestAppContext| {
-        with_window(window, cx, |window, _| window.try_find(part(id, "details")).is_some())
+        with_window(window, cx, |window, _| {
+            window.try_find(part(id, "details")).is_some()
+        })
     };
     let expanded = |id: &'static str, cx: &mut TestAppContext| {
-        with_window(window, cx, |window, _| window.find(part(id, "line")).expanded())
+        with_window(window, cx, |window, _| {
+            window.find(part(id, "line")).expanded()
+        })
     };
     assert_eq!(expanded("read", cx), Some(false));
     assert!(!shown("read", cx), "shut at first");
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(part("read", "line")).role()),
+        with_window(window, cx, |window, _| window
+            .find(part("read", "line"))
+            .role()),
         Some(gpui_kit::Role::Button)
     );
 
-    with_window(window, cx, |window, cx| window.click(part("read", "line"), cx));
+    with_window(window, cx, |window, cx| {
+        window.click(part("read", "line"), cx)
+    });
     settle(window, cx);
     assert!(shown("read", cx), "the pointer opens it");
     assert!(focused(window, part("read", "line"), cx));
@@ -799,7 +878,10 @@ async fn a_call_is_announced_once_when_it_ends(cx: &mut TestAppContext) {
     .await;
     VisualTestContext::from_window(window, cx).simulate_accessibility_activation();
     settle(window, cx);
-    assert!(announcements(window, cx).is_empty(), "nothing while it runs, nor of an old one");
+    assert!(
+        announcements(window, cx).is_empty(),
+        "nothing while it runs, nor of an old one"
+    );
 
     *status.borrow_mut() = ToolCallStatus::Done;
     redraw(window, cx);
@@ -808,7 +890,8 @@ async fn a_call_is_announced_once_when_it_ends(cx: &mut TestAppContext) {
         redraw(window, cx);
         assert_eq!(announcements(window, cx).len(), 1, "said once");
     }
-    cx.executor().advance_clock(SAID_FOR + Duration::from_millis(50));
+    cx.executor()
+        .advance_clock(SAID_FOR + Duration::from_millis(50));
     settle(window, cx);
     assert!(announcements(window, cx).is_empty(), "and then gone");
     redraw(window, cx);
@@ -837,7 +920,10 @@ fn a_calls_marks_and_reason_are_readable_in_every_look(cx: &mut TestAppContext) 
         for &mode in Mode::ALL {
             for &accent in Accent::ALL {
                 for &tone in Tone::ALL {
-                    let look = Look::default().with_mode(mode).with_accent(accent).with_tone(tone);
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
                     neo_look::choose(look, cx);
                     let inks = super::tool_call::Inks::new(cx);
                     let paper = cx.theme().background;
@@ -866,10 +952,14 @@ async fn a_calls_words_are_in_each_language(cx: &mut TestAppContext) {
     ] {
         let _locale = crate::test_locale(locale);
         let said = |status: &ToolCallStatus| {
-            crate::ui_text!("tool_call.said", what = "Read", status = match status {
-                ToolCallStatus::Done => crate::ui_text!("tool_call.done"),
-                _ => crate::ui_text!("tool_call.failed_because", reason = "no file"),
-            })
+            crate::ui_text!(
+                "tool_call.said",
+                what = "Read",
+                status = match status {
+                    ToolCallStatus::Done => crate::ui_text!("tool_call.done"),
+                    _ => crate::ui_text!("tool_call.failed_because", reason = "no file"),
+                }
+            )
             .to_string()
         };
         assert_eq!(said(&ToolCallStatus::Done), done);
@@ -890,7 +980,9 @@ async fn a_replys_tool_calls_stand_over_its_words(cx: &mut TestAppContext) {
                 .child(
                     ChatMessage::new("answer", ChatRole::Assistant)
                         .text("I shortened it.")
-                        .tool_call(ToolCall::new("read", "Read section 2").status(ToolCallStatus::Done))
+                        .tool_call(
+                            ToolCall::new("read", "Read section 2").status(ToolCallStatus::Done),
+                        )
                         .tool_calls([ToolCall::new("edit", "Made 1 edit")]),
                 )
                 .child(
@@ -910,7 +1002,10 @@ async fn a_replys_tool_calls_stand_over_its_words(cx: &mut TestAppContext) {
     );
     assert!(read.bottom() <= edit.top() + px(1.), "in the order given");
     assert!(edit.bottom() <= words.top() + px(1.), "over the words");
-    assert!(inside(bounds(window, part("answer", "tools"), cx), bounds(window, part("answer", "body"), cx)));
+    assert!(inside(
+        bounds(window, part("answer", "tools"), cx),
+        bounds(window, part("answer", "body"), cx)
+    ));
     assert_eq!(
         label(window, part("failed", "text"), cx).as_deref(),
         Some("The reply didn't come through")
@@ -957,9 +1052,13 @@ async fn an_approval_card_asks_and_is_answered_once(cx: &mut TestAppContext) {
         );
     }
     assert_eq!(label(window, "ask".into(), cx).as_deref(), Some(ASKED));
-    assert!(!with_window(window, cx, |window, _| window.try_find(part("ask", "decided")).is_some()));
+    assert!(!with_window(window, cx, |window, _| window
+        .try_find(part("ask", "decided"))
+        .is_some()));
 
-    with_window(window, cx, |window, cx| window.click(choice("conversation"), cx));
+    with_window(window, cx, |window, cx| {
+        window.click(choice("conversation"), cx)
+    });
     settle(window, cx);
     assert_eq!(*heard.borrow(), [ApprovalChoice::Conversation]);
     for name in ["once", "conversation", "deny"] {
@@ -973,12 +1072,19 @@ async fn an_approval_card_asks_and_is_answered_once(cx: &mut TestAppContext) {
         window.find(part("ask", "decided")).bounds().size.width > px(0.)
     }));
     assert_eq!(
-        with_window(window, cx, |window, _| window.find("ask").description().map(str::to_string)),
+        with_window(window, cx, |window, _| window
+            .find("ask")
+            .description()
+            .map(str::to_string)),
         Some("Allowed for this conversation".to_string())
     );
     with_window(window, cx, |window, cx| window.click(choice("deny"), cx));
     settle(window, cx);
-    assert_eq!(*heard.borrow(), [ApprovalChoice::Conversation], "answered once");
+    assert_eq!(
+        *heard.borrow(),
+        [ApprovalChoice::Conversation],
+        "answered once"
+    );
 }
 
 #[gpui_kit::test]
@@ -1000,20 +1106,31 @@ async fn an_answered_card_shows_the_apps_record(cx: &mut TestAppContext) {
     VisualTestContext::from_window(window, cx).simulate_accessibility_activation();
     redraw(window, cx);
     assert_eq!(label(window, choice("deny"), cx).as_deref(), Some("No"));
-    assert_eq!(label(window, choice("once"), cx).as_deref(), Some("Yes, once"));
+    assert_eq!(
+        label(window, choice("once"), cx).as_deref(),
+        Some("Yes, once")
+    );
     assert_eq!(
         label(window, choice("conversation"), cx).as_deref(),
         Some("Yes, always here")
     );
     assert_eq!(
-        with_window(window, cx, |window, _| window.find(choice("once")).disabled()),
+        with_window(window, cx, |window, _| window
+            .find(choice("once"))
+            .disabled()),
         Some(true)
     );
     assert_eq!(
-        with_window(window, cx, |window, _| window.find("ask").description().map(str::to_string)),
+        with_window(window, cx, |window, _| window
+            .find("ask")
+            .description()
+            .map(str::to_string)),
         Some("Not allowed".to_string())
     );
-    assert!(announcements(window, cx).is_empty(), "an answered card says nothing");
+    assert!(
+        announcements(window, cx).is_empty(),
+        "an answered card says nothing"
+    );
 }
 
 #[gpui_kit::test]
@@ -1041,13 +1158,20 @@ async fn a_new_card_is_said_at_once_and_can_take_the_focus(cx: &mut TestAppConte
 
     shown.set(true);
     redraw(window, cx);
-    assert_eq!(announcements(window, cx), [format!("Needs your approval: {ASKED}")]);
-    assert!(focused(window, choice("once"), cx), "the focus moved to its first button");
+    assert_eq!(
+        announcements(window, cx),
+        [format!("Needs your approval: {ASKED}")]
+    );
+    assert!(
+        focused(window, choice("once"), cx),
+        "the focus moved to its first button"
+    );
     for _ in 0..3 {
         redraw(window, cx);
         assert_eq!(announcements(window, cx).len(), 1, "said once");
     }
-    cx.executor().advance_clock(SAID_FOR + Duration::from_millis(50));
+    cx.executor()
+        .advance_clock(SAID_FOR + Duration::from_millis(50));
     settle(window, cx);
     assert!(announcements(window, cx).is_empty());
     redraw(window, cx);
@@ -1058,7 +1182,10 @@ async fn a_new_card_is_said_at_once_and_can_take_the_focus(cx: &mut TestAppConte
     press("enter", window, cx);
     assert!(!focused(window, choice("once"), cx));
     press("tab", window, cx);
-    assert!(focused(window, "after".into(), cx), "Tab goes on after the card");
+    assert!(
+        focused(window, "after".into(), cx),
+        "Tab goes on after the card"
+    );
 }
 
 #[gpui_kit::test]
@@ -1072,7 +1199,10 @@ async fn a_card_takes_no_focus_unless_asked(cx: &mut TestAppContext) {
     .await;
     assert!(!focused(window, choice("once"), cx));
     press("tab", window, cx);
-    assert!(focused(window, choice("once"), cx), "Tab reaches its buttons");
+    assert!(
+        focused(window, choice("once"), cx),
+        "Tab reaches its buttons"
+    );
     press("tab", window, cx);
     assert!(focused(window, choice("conversation"), cx));
 }
@@ -1087,7 +1217,10 @@ fn an_approval_cards_mark_and_words_are_readable_in_every_look(cx: &mut TestAppC
         for &mode in Mode::ALL {
             for &accent in Accent::ALL {
                 for &tone in Tone::ALL {
-                    let look = Look::default().with_mode(mode).with_accent(accent).with_tone(tone);
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
                     neo_look::choose(look, cx);
                     let inks = super::approval::Inks::new(cx);
                     let what = format!("{mode:?} {accent:?} {tone:?}");
@@ -1115,7 +1248,10 @@ async fn an_approval_cards_words_are_in_each_language(cx: &mut TestAppContext) {
         "approval.denied",
     ];
     let _locale = crate::test_locale("zh-CN");
-    let chinese: Vec<String> = keys.iter().map(|key| crate::ui_text!(*key).to_string()).collect();
+    let chinese: Vec<String> = keys
+        .iter()
+        .map(|key| crate::ui_text!(*key).to_string())
+        .collect();
     assert_eq!(chinese[0], "允许一次");
     assert_eq!(chinese[1], "这个对话里都允许");
     assert_eq!(chinese[2], "不允许");

@@ -9,12 +9,13 @@
 use std::time::Duration;
 
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, HEADING, card, radius_lg};
-use gpui_kit::prelude::FluentBuilder as _;
 use neo_ui::chat::{
-    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage, ChatRole, PromptInput,
-    PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger, ToolCall, ToolCallStatus,
+    ApprovalCard, ApprovalChoice, ChatAction, ChatAvatar, ChatList, ChatListState, ChatMessage,
+    ChatRole, PromptInput, PromptInputEvent, PromptInputState, PromptSuggestion, PromptTrigger,
+    ToolCall, ToolCallStatus,
 };
 use neo_ui::icon::IconName;
 use neo_ui::markdown::MarkdownState;
@@ -179,17 +180,19 @@ impl SidebarDemo {
         let prompt = cx.new(|cx| {
             PromptInputState::new(window, cx)
                 .placeholder("问问这份文档，输入 / 选命令")
-                .trigger(PromptTrigger::commands('/').suggestions([
-                    PromptSuggestion::new("summarise", "/总结")
-                        .description("把这一节总结成三条要点")
-                        .icon(IconName::Sparkles),
-                    PromptSuggestion::new("shorten", "/改短")
-                        .description("把选中的段落改短，意思不变")
-                        .icon(IconName::Scissors),
-                    PromptSuggestion::new("proofread", "/查错别字")
-                        .description("找出这一节里写错的字和标点")
-                        .icon(IconName::SpellCheck),
-                ]))
+                .trigger(
+                    PromptTrigger::commands('/').suggestions([
+                        PromptSuggestion::new("summarise", "/总结")
+                            .description("把这一节总结成三条要点")
+                            .icon(IconName::Sparkles),
+                        PromptSuggestion::new("shorten", "/改短")
+                            .description("把选中的段落改短，意思不变")
+                            .icon(IconName::Scissors),
+                        PromptSuggestion::new("proofread", "/查错别字")
+                            .description("找出这一节里写错的字和标点")
+                            .icon(IconName::SpellCheck),
+                    ]),
+                )
         });
         let subscriptions = vec![cx.subscribe_in(
             &prompt,
@@ -397,7 +400,8 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
             .text(text.clone())
             .copy_text(text.clone())
             .into_any_element(),
-        Entry::Answered { id, reply, tools } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
+        Entry::Answered { id, reply, tools } => {
+            ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
             .name("助手")
             .time("14:02")
@@ -423,36 +427,39 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
                 )
             })
             .latest(latest)
-            .into_any_element(),
+            .into_any_element()
+        }
         Entry::Approval { id, what, decided } => {
             let log = handle.downgrade();
             let asked = *id;
             // Across the column, under the reply that asked.
-            div().pt_3().child(
-                ApprovalCard::new(("ai-sidebar-ask", *id), what.clone())
-                    .description("check_link：只发这个网址，不发文档里的字。")
-                    .decided(*decided)
-                    .on_decide(move |choice, window, cx| {
-                        let choice = *choice;
-                        log.update(cx, |log, cx| {
-                            for entry in &mut log.entries {
-                                if let Entry::Approval { id, decided, .. } = entry
-                                    && *id == asked
-                                {
-                                    *decided = Some(choice);
+            div()
+                .pt_3()
+                .child(
+                    ApprovalCard::new(("ai-sidebar-ask", *id), what.clone())
+                        .description("check_link：只发这个网址，不发文档里的字。")
+                        .decided(*decided)
+                        .on_decide(move |choice, window, cx| {
+                            let choice = *choice;
+                            log.update(cx, |log, cx| {
+                                for entry in &mut log.entries {
+                                    if let Entry::Approval { id, decided, .. } = entry
+                                        && *id == asked
+                                    {
+                                        *decided = Some(choice);
+                                    }
                                 }
-                            }
-                            cx.notify();
-                        })
-                        .ok();
-                        let said = match choice {
-                            ApprovalChoice::Deny => "没有发送",
-                            _ => "应用在这里调用工具",
-                        };
-                        Toast::info(said).show(window, cx);
-                    }),
-            )
-            .into_any_element()
+                                cx.notify();
+                            })
+                            .ok();
+                            let said = match choice {
+                                ApprovalChoice::Deny => "没有发送",
+                                _ => "应用在这里调用工具",
+                            };
+                            Toast::info(said).show(window, cx);
+                        }),
+                )
+                .into_any_element()
         }
         Entry::Failed { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Error)
             .avatar(ChatAvatar::icon(IconName::Bot))

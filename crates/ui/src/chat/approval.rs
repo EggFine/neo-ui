@@ -218,7 +218,12 @@ impl Inks {
         Self {
             paper,
             mark: readable_on(theme.warning, paper, theme.foreground),
-            quiet: readable(theme.muted_foreground, paper, theme.foreground, TEXT_CONTRAST),
+            quiet: readable(
+                theme.muted_foreground,
+                paper,
+                theme.foreground,
+                TEXT_CONTRAST,
+            ),
         }
     }
 }
@@ -266,47 +271,48 @@ impl RenderOnce for ApprovalCard {
             ApprovalChoice::Deny,
         ];
         let autofocus = self.focus_on_appear && decided.is_none() && !history;
-        let buttons = choices.into_iter().zip(labels).enumerate().map(|(at, (choice, label))| {
-            let (keeper, on_decide, focus) = (
-                state.downgrade(),
-                self.on_decide.clone(),
-                focus.clone(),
-            );
-            let button = Button::new((self.id.clone(), choice.name())).small();
-            // Allow once stands out while it asks; once decided, none does.
-            let button = if choice == ApprovalChoice::Once && decided.is_none() {
-                button.primary()
-            } else {
-                button.outline()
-            };
-            button
-                .label(label)
-                .selected(decided == Some(choice))
-                .disabled(decided.is_some())
-                .autofocus(autofocus && at == 0)
-                .on_click(move |_, window, cx| {
-                    let first = keeper
-                        .upgrade()
-                        .map(|state| {
-                            state.update(cx, |state, cx| {
-                                let first = state.chosen.is_none();
-                                state.chosen.get_or_insert(choice);
-                                cx.notify();
-                                first
+        let buttons = choices
+            .into_iter()
+            .zip(labels)
+            .enumerate()
+            .map(|(at, (choice, label))| {
+                let (keeper, on_decide, focus) =
+                    (state.downgrade(), self.on_decide.clone(), focus.clone());
+                let button = Button::new((self.id.clone(), choice.name())).small();
+                // Allow once stands out while it asks; once decided, none does.
+                let button = if choice == ApprovalChoice::Once && decided.is_none() {
+                    button.primary()
+                } else {
+                    button.outline()
+                };
+                button
+                    .label(label)
+                    .selected(decided == Some(choice))
+                    .disabled(decided.is_some())
+                    .autofocus(autofocus && at == 0)
+                    .on_click(move |_, window, cx| {
+                        let first = keeper
+                            .upgrade()
+                            .map(|state| {
+                                state.update(cx, |state, cx| {
+                                    let first = state.chosen.is_none();
+                                    state.chosen.get_or_insert(choice);
+                                    cx.notify();
+                                    first
+                                })
                             })
-                        })
-                        .unwrap_or(false);
-                    if !first {
-                        return;
-                    }
-                    // The pressed button is disabled now: the focus stays on
-                    // the card, for Tab to go on from.
-                    focus.focus(window, cx);
-                    if let Some(on_decide) = &on_decide {
-                        on_decide(&choice, window, cx);
-                    }
-                })
-        });
+                            .unwrap_or(false);
+                        if !first {
+                            return;
+                        }
+                        // The pressed button is disabled now: the focus stays on
+                        // the card, for Tab to go on from.
+                        focus.focus(window, cx);
+                        if let Some(on_decide) = &on_decide {
+                            on_decide(&choice, window, cx);
+                        }
+                    })
+            });
 
         let outcome = decided.map(|choice| {
             h_flex()

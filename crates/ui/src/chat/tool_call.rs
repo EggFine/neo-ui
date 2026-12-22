@@ -294,8 +294,11 @@ impl RenderOnce for ToolCall {
             })
             .size(ICON)
             .flex_shrink_0();
-            let (keeper, on_toggle, controlled) =
-                (state.downgrade(), self.on_toggle.clone(), self.expanded.is_some());
+            let (keeper, on_toggle, controlled) = (
+                state.downgrade(),
+                self.on_toggle.clone(),
+                self.expanded.is_some(),
+            );
             Button::new(self.part("line"))
                 .ghost()
                 .xsmall()
@@ -308,9 +311,7 @@ impl RenderOnce for ToolCall {
                 .accessibility_expanded(expanded)
                 .on_click(move |_, window, cx| {
                     let now = !expanded;
-                    if !controlled
-                        && let Some(state) = keeper.upgrade()
-                    {
+                    if !controlled && let Some(state) = keeper.upgrade() {
                         state.update(cx, |state, cx| {
                             state.expanded = now;
                             cx.notify();
@@ -477,10 +478,20 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn a_call_is_told_once_as_it_ends_politely_or_at_once() {
-        assert_eq!(ended(Some(Kind::Running), Kind::Done), Some(Urgency::Polite));
-        assert_eq!(ended(Some(Kind::Running), Kind::Failed), Some(Urgency::Assertive));
+        assert_eq!(
+            ended(Some(Kind::Running), Kind::Done),
+            Some(Urgency::Polite)
+        );
+        assert_eq!(
+            ended(Some(Kind::Running), Kind::Failed),
+            Some(Urgency::Assertive)
+        );
         for kind in [Kind::Running, Kind::Done, Kind::Failed] {
-            assert_eq!(ended(None, kind), None, "met for the first time as {kind:?}");
+            assert_eq!(
+                ended(None, kind),
+                None,
+                "met for the first time as {kind:?}"
+            );
             assert_eq!(ended(Some(kind), kind), None, "drawn again as {kind:?}");
         }
         assert_eq!(ended(Some(Kind::Done), Kind::Failed), None);

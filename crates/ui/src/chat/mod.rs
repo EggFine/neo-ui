@@ -97,12 +97,12 @@ mod said;
 #[path = "tests/sidebar.rs"]
 mod sidebar_tests;
 mod suggest;
-mod tool_call;
 #[cfg(test)]
 #[path = "tests/suggest.rs"]
 mod suggest_tests;
 #[cfg(test)]
 mod tests;
+mod tool_call;
 
 pub use action::ChatAction;
 pub use approval::{ApprovalCard, ApprovalChoice};

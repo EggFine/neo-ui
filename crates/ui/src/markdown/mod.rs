@@ -26,8 +26,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use gpui_kit::base::{ElementExt as _, TestSupportExt as _};
 use gpui_kit::base::text::CodeBlock;
+use gpui_kit::base::{ElementExt as _, TestSupportExt as _};
 use gpui_kit::component::text::{MarkdownExtensions, TextView, TextViewStyle};
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -272,16 +272,17 @@ impl RenderOnce for Markdown {
         // The text keeps the type it was given, as it inherits none of the
         // frame's.
         Styled::style(&mut view).text.refine(&self.style.text);
+        let measure = move |bounds: Bounds<Pixels>, window: &mut Window, _: &mut App| {
+            let was = width.replace(Some(bounds.size.width));
+            if narrow(Some(bounds.size.width), room) != narrow(was, room) {
+                window.request_animation_frame();
+            }
+        };
         let mut measured = div()
             .w_full()
             .min_w_0()
             .child(view.w_full())
-            .on_prepaint(move |bounds, window, _| {
-                let was = width.replace(Some(bounds.size.width));
-                if narrow(Some(bounds.size.width), room) != narrow(was, room) {
-                    window.request_animation_frame();
-                }
-            });
+            .on_prepaint(measure);
         measured.style().refine(&self.style);
         measured.into_any_element()
     }

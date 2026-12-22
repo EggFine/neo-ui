@@ -691,7 +691,9 @@ mod reveal {
                                     .default_value("sk-hunter2")
                             }),
                             plain_secret: cx.new(|cx| {
-                                InputState::new(window, cx).masked(true).default_value("1234")
+                                InputState::new(window, cx)
+                                    .masked(true)
+                                    .default_value("1234")
                             }),
                         })
                     },
@@ -757,10 +759,10 @@ mod reveal {
         // Tab reaches it, and Space hides it again.
         with_window(window, cx, |window, cx| window.press("tab", cx));
         settle(window, cx);
-        assert_eq!(
-            with_window(window, cx, |window, _| window.find(reveal(&secret)).focused()),
-            Some(true)
-        );
+        let eye = with_window(window, cx, |window, _| {
+            window.find(reveal(&secret)).focused()
+        });
+        assert_eq!(eye, Some(true));
         with_window(window, cx, |window, cx| window.press("space", cx));
         settle(window, cx);
         let hidden = state(cx);
@@ -777,8 +779,12 @@ mod reveal {
         assert_eq!(crate::ui_text!("input.hide_password").as_ref(), "隐藏密码");
         drop(_locale);
         let _locale = crate::test_locale("en");
-        assert_eq!(crate::ui_text!("input.show_password").as_ref(), "Show password");
-        assert_eq!(crate::ui_text!("input.hide_password").as_ref(), "Hide password");
+        let show = crate::ui_text!("input.show_password");
+        let hide = crate::ui_text!("input.hide_password");
+        assert_eq!(
+            (show.as_ref(), hide.as_ref()),
+            ("Show password", "Hide password")
+        );
         let _ = cx;
     }
 }

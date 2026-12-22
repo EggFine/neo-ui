@@ -11,6 +11,7 @@ pub(crate) mod grid;
 
 mod input;
 mod layout;
+pub(crate) mod markdown;
 mod motion;
 pub(crate) mod office;
 mod overlay;
@@ -46,6 +47,7 @@ pub fn render(
         Page::Colour => gallery.colour_samples(cx),
         Page::Input => gallery.input_samples(cx),
         Page::Search => gallery.search_samples(cx),
+        Page::Markdown => gallery.markdown_samples(cx),
         Page::Select => gallery.select_samples(cx),
         Page::Combobox => gallery.combobox_samples(cx),
         Page::Tabs => gallery.tab_samples(cx),

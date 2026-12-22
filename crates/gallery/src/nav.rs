@@ -24,6 +24,7 @@ pub enum Page {
     Colour,
     Input,
     Search,
+    Markdown,
     Select,
     Combobox,
     Tabs,
@@ -75,7 +76,7 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "text",
-        pages: &[Page::Input, Page::Search],
+        pages: &[Page::Input, Page::Search, Page::Markdown],
     },
     Group {
         id: "choose",
@@ -132,6 +133,7 @@ impl Page {
             Page::Colour => "colour",
             Page::Input => "input",
             Page::Search => "search",
+            Page::Markdown => "markdown",
             Page::Select => "select",
             Page::Combobox => "combobox",
             Page::Tabs => "tabs",
@@ -177,6 +179,7 @@ impl Page {
             Page::Colour => Lucide::Sparkles,
             Page::Input => Lucide::Pencil,
             Page::Search => Lucide::Search,
+            Page::Markdown => Lucide::FileText,
             Page::Select => Lucide::ChevronsUpDown,
             Page::Combobox => Lucide::TextCursorInput,
             Page::Tabs => Lucide::LayoutDashboard,
@@ -239,6 +242,7 @@ impl Page {
                 "use neo_ui::{Input, Textarea};\nuse gpui_kit::base::input::{InputState, TextareaState};"
             }
             Page::Search => "use neo_ui::SearchField;\nuse gpui_kit::base::input::InputState;",
+            Page::Markdown => "use neo_ui::markdown::{Markdown, MarkdownState};",
             Page::Select => "use neo_ui::{Select, SelectOption, SelectSize};",
             Page::Combobox => "use neo_ui::{ComboBox, ComboFilter, SelectSize};",
             Page::Tabs => "use neo_ui::{PageTab, PageTabs, PageTabsVariant};",

@@ -163,6 +163,13 @@ page:
     summary:
       en: Filters a list as you type, with a shortcut, a count of what matches and a busy state.
       zh-CN: 边输入边筛选列表，带快捷键、匹配数量和搜索中的状态。
+  markdown:
+    title:
+      en: Markdown
+      zh-CN: Markdown
+    summary:
+      en: Text with headings, lists, tables and code, written already or still coming in, as an AI's reply does.
+      zh-CN: 带标题、列表、表格和代码的文字，可以是写好的，也可以像 AI 的回复那样一边写一边显示。
   select:
     title:
       en: Select
@@ -590,6 +597,20 @@ sample:
     note:
       en: Press / to jump in. The count says how many of how many match.
       zh-CN: 按 / 键可以直接聚焦。右侧显示匹配数和总数。
+  markdown_static:
+    title:
+      en: Markdown text
+      zh-CN: Markdown 文本
+    note:
+      en: Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
+      zh-CN: 每个代码块都有语言名和复制按钮。链接只做应用让它做的事，图片不会加载。
+  markdown_stream:
+    title:
+      en: A reply coming in
+      zh-CN: 一边写一边显示的回复
+    note:
+      en: Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
+      zh-CN: 每来一段就推进去，每帧只画一次；还没写完的代码块也先按代码块显示。
   select_basic:
     title:
       en: Select

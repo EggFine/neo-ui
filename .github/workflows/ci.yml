@@ -50,7 +50,44 @@ jobs:
         run: python3 scripts/check-guardrails.py --all-strict
 
       - name: Validate Python automation scripts syntax
-        run: python3 -B -c "compile(open('scripts/check-guardrails.py', encoding='utf-8').read(), 'check-guardrails.py', 'exec')"
+        run: |
+          python3 -B -c "compile(open('scripts/check-guardrails.py', encoding='utf-8').read(), 'check-guardrails.py', 'exec')"
+          python3 -B -c "compile(open('scripts/third-party-notices.py', encoding='utf-8').read(), 'third-party-notices.py', 'exec')"
+
+  # THIRD-PARTY-NOTICES.md ships in the gallery's release packages; this fails,
+  # with the difference, when a dependency change has made it stale.
+  third-party-notices:
+    name: Third-party notices
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      # Keeps the crates' sources and the installed cargo-about between runs.
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: notices-v1-${{ runner.os }}
+
+      # The version the script pins, from crates.io.
+      - name: Install cargo-about
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^CARGO_ABOUT_VERSION=//p' scripts/third-party-notices.sh)
+          if [ "$(cargo about --version 2>/dev/null || true)" != "cargo-about $version" ]; then
+            cargo install cargo-about --locked --features cli --version "$version"
+          fi
+          cargo about --version
+
+      - name: Check THIRD-PARTY-NOTICES.md is up to date
+        shell: bash
+        run: scripts/third-party-notices.sh --check
 
   cargo-deny:
     name: Dependency & Security Advisories (cargo-deny)

@@ -23,8 +23,41 @@ env:
   RUST_TOOLCHAIN: '1.100.0'
 
 jobs:
+  # The packages ship THIRD-PARTY-NOTICES.md as it is checked in; a release
+  # stops here when it no longer matches the dependencies.
+  notices:
+    name: Check the third-party notices
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: gallery-notices-v1-${{ runner.os }}
+
+      # The version scripts/third-party-notices.sh pins, from crates.io.
+      - name: Install cargo-about
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^CARGO_ABOUT_VERSION=//p' scripts/third-party-notices.sh)
+          if [ "$(cargo about --version 2>/dev/null || true)" != "cargo-about $version" ]; then
+            cargo install cargo-about --locked --features cli --version "$version"
+          fi
+          cargo about --version
+
+      - name: Check THIRD-PARTY-NOTICES.md is up to date
+        run: scripts/third-party-notices.sh --check
+
   build:
     name: Build (${{ matrix.label }})
+    needs: notices
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

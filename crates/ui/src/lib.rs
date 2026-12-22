@@ -7,17 +7,18 @@
 //! Each control is one of the kit's unstyled controls (`gpui_kit::base`),
 //! which owns how it behaves, dressed here in neo-ui's own styling: heights,
 //! paddings, radii, states and motion all come from `neo_look`, so they follow
-//! the chosen `Look`. The shell pieces (`neo_chrome`, `neo_settings`) and the
+//! the chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the
 //! shell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)
 //! are built from the same parts.
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
 //! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
-//! [`select`](mod@select), [`slider`](mod@slider) and [`chrome`] (the window
-//! chrome of [`neo_chrome`], with the options a window drawing its own title
-//! bar opens with). Everything that was at the root before these modules
-//! came stays there too.
+//! [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window
+//! chrome, with the options a window drawing its own title bar opens with)
+//! and [`settings`] (the settings pages and their parts).
+//! Everything that was at the root before these modules came stays there
+//! too; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.
 
 // Touchpoint for rust_i18n locale table rebuilds (`locales/ui.yml`).
 rust_i18n::i18n!("locales", fallback = "en");
@@ -32,10 +33,19 @@ mod copy;
 mod error_localize;
 mod field;
 pub mod format;
+pub mod grid;
 pub mod input;
 mod kbd;
 pub mod motion;
+#[deprecated(
+    since = "0.2.0",
+    note = "use `neo_ui::chrome`, whose items lost the `Neo` prefix"
+)]
 pub mod neo_chrome;
+#[deprecated(
+    since = "0.2.0",
+    note = "use `neo_ui::settings`, whose items lost the `Neo` prefix"
+)]
 pub mod neo_settings;
 mod overlay_motion;
 mod overlays;
@@ -69,6 +79,7 @@ pub mod focus;
 pub mod icon;
 pub mod menu;
 pub mod prelude;
+pub mod settings;
 pub mod shortcut;
 
 neo_i18n::define_crate_text_macro!(ui_text);
@@ -80,16 +91,18 @@ pub use colour::{
     AlphaPicked, ColourMenu, ColourPicked, ColourPicker, ColourSwatches, theme_shades,
 };
 pub use confirm::Confirm;
-pub use copy::CopyButton;
+pub use copy::{Copied, CopyButton};
 pub use error_localize::localize_backend_error;
-pub use field::{Field, FieldSet, field, field_grid, field_set, fields};
+pub use field::{Field, FieldControl, FieldSet, field, field_grid, field_set, fields};
 pub use input::{Input, Textarea};
 pub use kbd::{
     format_shortcut_chord, format_shortcut_chord_for, kbd, with_shortcut, with_shortcut_for,
 };
+#[doc(hidden)]
+pub use motion::MotionStageElement;
 pub use motion::{
-    MotionDirection, MotionStage, MotionStageElement, RAPID_KEY_CHANGE_WINDOW, SmoothColor,
-    TAB_STAGE_DISTANCE, transition_color,
+    MotionDirection, MotionStage, RAPID_KEY_CHANGE_WINDOW, SmoothColor, TAB_STAGE_DISTANCE,
+    transition_color,
 };
 pub use overlay_motion::{OverlayMotion, OverlayPhase};
 pub use overlays::{
@@ -100,9 +113,11 @@ pub use page_tabs::{PageTab, PageTabs, PageTabsVariant};
 pub use progress::Progress;
 pub use question::Question;
 pub use reveal::{
-    BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha, reveal_centre,
-    reveal_clip_bounds, reveal_should_run,
+    BACKDROP_SETTLE, RevealOrigin, THEME_REVEAL, ThemeReveal, reveal_backdrop_alpha,
+    reveal_should_run,
 };
+#[allow(deprecated)]
+pub use reveal::{reveal_centre, reveal_clip_bounds};
 pub use save_bar::SaveBar;
 pub use scroll::{
     ScrollWheelObserver, SmoothScroll, SmoothScrollExt, SmoothScrollable, SmoothUniformListExt,
@@ -118,9 +133,9 @@ pub use sidebar_fold::{SidebarFold, SidebarFoldSample};
 pub use slider::Slider;
 #[allow(deprecated)]
 pub use slider::slider;
-pub use states::{
-    ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, LoadErrorState, StateVariant,
-};
+#[allow(deprecated)]
+pub use states::LoadErrorState;
+pub use states::{ClearFiltersButton, EmptyState, ErrorState, InlineErrorAlert, StateVariant};
 pub use surface::{floating, inset, separator};
 pub use switch::Switch;
 pub use tag::Tag;
@@ -134,7 +149,7 @@ pub use toast::{Toast, ToastKind};
 
 /// What a popover or a menu needs of the thing that opens it: to show that
 /// it is open. [`Button`], [`ribbon::RibbonButton`], [`Choice`] and
-/// [`neo_chrome::ChannelPill`] have it.
+/// [`chrome::ChannelPill`] have it.
 pub use gpui_kit::component::Selectable;
 
 use std::time::Duration;

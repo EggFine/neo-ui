@@ -7,6 +7,7 @@
 //! code that drew what is above it.
 
 mod feedback;
+pub(crate) mod grid;
 
 mod input;
 mod layout;
@@ -34,7 +35,7 @@ pub fn render(
 ) -> AnyElement {
     let samples = match page {
         Page::Home => return gallery.home(cx),
-        Page::Appearance => return gallery.appearance(window, cx),
+        Page::Appearance => return gallery.appearance(cx),
         Page::Tokens => gallery.token_samples(cx),
         Page::Motion => return gallery.motion(window, cx),
         Page::Button => gallery.button_samples(cx),
@@ -60,9 +61,10 @@ pub fn render(
         Page::Headers => gallery.header_samples(cx),
         Page::Ribbon => gallery.ribbon_samples(cx),
         Page::SheetTabs => gallery.sheet_tab_samples(cx),
+        Page::Grid => gallery.grid_samples(cx),
         Page::Thumbnails => gallery.thumbnail_samples(cx),
         Page::Metrics => gallery.metric_samples(cx),
-        Page::About => gallery.about_samples(window, cx),
+        Page::About => gallery.about_samples(),
 
         Page::Toast => gallery.toast_samples(cx),
         Page::Dialog => gallery.dialog_samples(cx),

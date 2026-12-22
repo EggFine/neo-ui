@@ -111,6 +111,15 @@ pub const THUMB_NUMBER: Rems = Rems(1.75);
 /// One square of the chequered ground an opacity is shown over.
 pub const CHECKER: Rems = Rems(0.25);
 
+/// How tall a spreadsheet's column headers are at 100%, as Excel's: the
+/// grid scales them with its zoom.
+pub const GRID_HEADER: Rems = Rems(1.25);
+
+/// How wide a formula bar's name box is, and how tall its formula field
+/// grows to when the bar is expanded, in lines.
+pub const NAME_BOX: Rems = Rems(7.);
+pub const FORMULA_BAR_LINES: usize = 4;
+
 /// How long a pause between keys starts typing a choice's name afresh, in a
 /// select that is not searched (the web's and Windows' one second).
 pub const TYPEAHEAD_RESET: Duration = Duration::from_secs(1);

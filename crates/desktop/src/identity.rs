@@ -16,7 +16,12 @@ use gpui_kit::{Image, ImageFormat};
 /// Parameterizing IPC, tray, window icons, URL protocol registration, and crash
 /// reporting through `AppIdentity` lets every app share the same desktop
 /// integration code: every name the user or the system sees comes from here.
+///
+/// Built with [`AppIdentity::new`] and its `with_*` setters, which are all
+/// `const fn`; the fields stay readable, and a field added later is not a
+/// break.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AppIdentity {
     /// Reverse-DNS application identifier (e.g. `"com.example.notes"`).
     pub app_id: &'static str,

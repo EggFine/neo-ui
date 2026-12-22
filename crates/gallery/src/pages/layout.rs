@@ -7,7 +7,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use neo_ui::neo_settings::{neo_setting_row, neo_setting_stacked};
+use neo_ui::settings::SettingRow;
 use neo_ui::{
     Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields,
     floating, inset, separator,

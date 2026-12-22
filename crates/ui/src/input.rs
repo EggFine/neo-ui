@@ -167,6 +167,13 @@ impl Input {
     }
 }
 
+impl crate::FieldControl for Input {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
+        self
+    }
+}
+
 impl Styled for Input {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
@@ -281,6 +288,13 @@ impl Textarea {
     /// over it says what the placeholder does not, as in a form.
     pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
+        self
+    }
+}
+
+impl crate::FieldControl for Textarea {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
         self
     }
 }

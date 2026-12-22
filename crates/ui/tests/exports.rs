@@ -97,17 +97,9 @@ fn the_prelude_brings_neo_uis_own_controls() {
 /// not copies.
 #[::core::prelude::v1::test]
 fn each_module_names_the_roots_items() {
-    use neo_ui::{chrome, icon, input, menu, motion, neo_chrome, reveal, scroll};
+    use neo_ui::{icon, input, menu, motion, reveal, scroll};
 
     let same = [
-        (
-            type_name::<chrome::NeoTitlebarProps>(),
-            type_name::<neo_chrome::NeoTitlebarProps>(),
-        ),
-        (
-            type_name::<chrome::ChannelPill>(),
-            type_name::<neo_chrome::ChannelPill>(),
-        ),
         (type_name::<menu::Menu>(), type_name::<neo_ui::Menu>()),
         (
             type_name::<menu::MenuItem>(),
@@ -232,22 +224,136 @@ fn each_module_names_the_roots_items() {
     assert_eq!(reveal::BACKDROP_SETTLE, neo_ui::BACKDROP_SETTLE);
 }
 
+/// The 0.1 paths name what the new modules hold: the same items, under
+/// their old names where they had others.
+#[::core::prelude::v1::test]
+#[allow(deprecated)]
+fn the_0_1_paths_name_the_new_modules_items() {
+    use neo_ui::{chrome, neo_chrome, neo_settings, settings};
+
+    let same = [
+        (
+            type_name::<chrome::ChannelPill>(),
+            type_name::<neo_chrome::ChannelPill>(),
+        ),
+        (
+            type_name::<chrome::Copied>(),
+            type_name::<settings::Copied>(),
+        ),
+        (
+            type_name::<chrome::Contact>(),
+            type_name::<settings::Contact>(),
+        ),
+        (
+            type_name::<chrome::TitlebarHistory>(),
+            type_name::<neo_chrome::NeoTitlebarHistory>(),
+        ),
+        (
+            type_name::<chrome::TitlebarHistory>(),
+            type_name::<neo_chrome::titlebar::NeoTitlebarHistory>(),
+        ),
+        (
+            type_name::<chrome::EntityHeader>(),
+            type_name::<neo_chrome::NeoEntityHeader>(),
+        ),
+        (
+            type_name::<chrome::HeroBanner>(),
+            type_name::<neo_chrome::hero::NeoHeroBanner>(),
+        ),
+        (
+            type_name::<chrome::TaskStatus>(),
+            type_name::<neo_chrome::metrics::NeoTaskStatus>(),
+        ),
+        (
+            type_name::<settings::AboutIcon>(),
+            type_name::<neo_settings::NeoAboutIcon>(),
+        ),
+        (
+            type_name::<settings::ChannelStyle>(),
+            type_name::<neo_settings::about::NeoAboutChannelStyle>(),
+        ),
+    ];
+    for (module, old) in same {
+        assert_eq!(module, old);
+    }
+    assert_eq!(neo_chrome::NEO_TITLEBAR_HEIGHT, chrome::TITLEBAR_HEIGHT);
+    assert_eq!(neo_settings::NEO_SETTINGS_WIDE_REMS, settings::WIDE_REMS);
+    assert_eq!(
+        neo_settings::chrome::NEO_SETTINGS_SIDEBAR_WIDTH,
+        settings::SIDEBAR_WIDTH
+    );
+    assert_eq!(
+        type_name::<neo_settings::NeoThemePreset>(),
+        type_name::<neo_look::ThemePreset>()
+    );
+}
+
+/// The 0.1 functions that neo-ui keeps for itself from 0.3, by name.
+#[allow(dead_code, unused_imports, deprecated)]
+mod named_until_0_3 {
+    use neo_ui::reveal::{reveal_centre, reveal_clip_bounds};
+    use neo_ui::{reveal_centre as _, reveal_clip_bounds as _};
+}
+
 /// The functions and traits the modules hold, by name.
 #[allow(dead_code, unused_imports)]
 mod named {
     use neo_ui::Selectable;
-    use neo_ui::chrome::{render_neo_titlebar, titlebar_options, window_options};
+    use neo_ui::chrome::{
+        Breadcrumb, CAPTION_WIDTH, CAPTIONS_WIDTH, ChannelPill, ChannelPopover, EntityHeader,
+        EntityIcon, HeroBanner, Kpi, KpiStrip, SectionHeader, Sparkline, StatusIndicator,
+        TITLEBAR_HEIGHT, TaskRow, TaskStatus, TaskStatusIcon, Titlebar, TitlebarHistory,
+        monogram_initials, titlebar_options, window_options,
+    };
     use neo_ui::focus::keyboard_focus;
     use neo_ui::menu::{ContextMenuExt, DropdownMenu, menu_picker, more_button, track_open_row};
     use neo_ui::motion::{Interpolate, transition_color};
-    use neo_ui::reveal::{
-        reveal_backdrop_alpha, reveal_centre, reveal_clip_bounds, reveal_should_run,
-    };
+    use neo_ui::reveal::{reveal_backdrop_alpha, reveal_should_run};
     use neo_ui::scroll::{
         SmoothScrollExt, SmoothScrollable, SmoothUniformListExt, observe_scroll_wheel,
+    };
+    use neo_ui::settings::{
+        About, AboutLink, Appearance, Contact, Copied, Header, NavItem, Picked, SIDEBAR_WIDTH,
+        SettingRow, Sidebar, ThemeSketch, WIDE_REMS, backdrop_kinds, nav_row, os_summary,
+        search_placeholder, theme_label,
     };
     use neo_ui::shortcut::{
         format_shortcut_chord, format_shortcut_chord_for, kbd, primary_shortcut, with_shortcut,
         with_shortcut_for,
     };
+}
+
+/// What a downstream app's 0.1 title bar writes (Kernova's, as of its
+/// `feat/sheets-and-slides`) still builds through the deprecated forwarders,
+/// with the types it had.
+#[allow(dead_code, deprecated)]
+mod a_0_1_title_bar {
+    use gpui_kit::*;
+    use neo_ui::Button;
+    use neo_ui::neo_chrome::{NeoTitlebarCallbacks, NeoTitlebarProps, render_neo_titlebar};
+
+    fn title_bar(dark: bool, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+        let props = NeoTitlebarProps::new("App", div())
+            .navigation(false)
+            .mode_toggle(false)
+            .is_dark(dark)
+            .push_left(Button::new("quick-save").ghost())
+            .center(div().id("document-title"))
+            .push_right(Button::new("find").ghost());
+        render_neo_titlebar(props, window_buttons(), window, cx)
+    }
+
+    fn window_buttons() -> NeoTitlebarCallbacks {
+        NeoTitlebarCallbacks::new()
+            .on_minimize(|window, _| window.minimize_window())
+            .on_maximize(|window, _| window.zoom_window())
+            .on_close(move |window, _| window.remove_window())
+    }
+
+    fn titlebar_options() -> TitlebarOptions {
+        TitlebarOptions {
+            title: Some("App".into()),
+            ..neo_ui::chrome::titlebar_options()
+        }
+    }
 }

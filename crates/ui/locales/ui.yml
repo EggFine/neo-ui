@@ -407,3 +407,35 @@ markdown:
   copy_code:
     en: Copy code
     zh-CN: 复制代码
+
+chat:
+  you:
+    en: You
+    zh-CN: 你
+  assistant:
+    en: Assistant
+    zh-CN: 助手
+  system:
+    en: Note
+    zh-CN: 提示
+  error:
+    en: Error
+    zh-CN: 错误
+  said_at:
+    en: "%{who}, %{time}"
+    zh-CN: "%{who}，%{time}"
+  replying:
+    en: Replying…
+    zh-CN: 正在回复…
+  finished:
+    en: "%{who} finished replying"
+    zh-CN: "%{who}已回复完毕"
+  failed:
+    en: The reply didn't come through
+    zh-CN: 回复没能完成
+  copy:
+    en: Copy message
+    zh-CN: 复制消息
+  edit:
+    en: Edit message
+    zh-CN: 编辑消息

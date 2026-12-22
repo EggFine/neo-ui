@@ -434,6 +434,93 @@ impl Render for Reply {
 }
 ```
 
+### A conversation
+
+`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
+by its `ChatRole`: the person's words (`User`) in a bubble on the right,
+tinted with the accent; the AI's reply (`Assistant`) across the column, with
+no bubble; a note about the conversation (`System`) small and centred; a
+reply that did not come (`Error`) in a red panel with Retry. It shows
+`.text(..)` for plain words, `.markdown(..)` for a finished reply,
+`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
+being written says so under it and holds back its actions until it is done.
+`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when
+(`.full_time(..)` for the pointer and a screen reader), and
+`.continued(true)` leaves them out of a message that follows one from the
+same sender.
+
+Its actions come only when given: `.copy_text(..)`, the text Copy puts on
+the clipboard; `.on_retry(..)`; and, on the person's own words only,
+`.on_edit(..)`, where the app swaps in its own editor. They sit under the
+message: under the newest reply all the time (`.latest(true)`), under the
+others while the pointer is over it or the focus is inside it, so Tab
+reaches them. They keep their room either way, so in a run of continued
+messages give them to the last one. A screen reader meets each message as
+one group named by who said it and when ("Assistant, 9:41"), is told once
+that a reply is done and at once that one failed, and never hears a reply
+piece by piece.
+
+```rust
+use gpui_kit::*;
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::markdown::MarkdownState;
+use neo_ui::prelude::*;
+
+/// A question and the AI's answer to it, as the answer comes in.
+pub struct Conversation {
+    question: SharedString,
+    answer: Entity<MarkdownState>,
+    /// What went wrong, when the answer did not come.
+    failed: Option<SharedString>,
+}
+
+impl Conversation {
+    pub fn new(question: SharedString, cx: &mut Context<Self>) -> Self {
+        Self {
+            question,
+            answer: cx.new(MarkdownState::new),
+            failed: None,
+        }
+    }
+
+    /// Asks again: the old answer goes, and the new one comes in its place.
+    fn ask_again(&mut self, cx: &mut Context<Self>) {
+        self.failed = None;
+        self.answer.update(cx, |answer, cx| answer.clear(cx));
+        // Send `self.question` to the model here, and `push` each piece of
+        // its answer into `self.answer` as it comes, then `finish` it.
+        cx.notify();
+    }
+}
+
+impl Render for Conversation {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let answer = match &self.failed {
+            // The answer did not come: what went wrong, with Retry.
+            Some(error) => ChatMessage::new("answer", ChatRole::Error)
+                .text(error.clone())
+                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx))),
+            // The answer, as Markdown, being written while it comes in.
+            None => ChatMessage::new("answer", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("Assistant")
+                .reply(&self.answer)
+                .copy_text(self.answer.read(cx).text().to_string())
+                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+                .latest(true),
+        };
+        v_flex()
+            .w_full()
+            .child(
+                ChatMessage::new("question", ChatRole::User)
+                    .text(self.question.clone())
+                    .copy_text(self.question.clone()),
+            )
+            .child(answer)
+    }
+}
+```
+
 ### The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from
@@ -1141,13 +1228,163 @@ pub struct Button
 - `button_sizes`: Sizes — Small in toolbars and dense rows; large for the one action a page is about.
 - `button_states`: States — Loading keeps the button's width, so nothing beside it moves.
 - `button_variants`: Variants — Danger is for what removes something; filled danger for what cannot be undone.
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `collapse_section`: Collapsible section — The view keeps whether it is open; the section animates the height.
 - `colour_menu`: Colour menu — What an Office colour button drops, in a popover the owner keeps open or closes. The latest colours come first under Recent Colours.
 - `colour_transition`: Colour transition — transition_color eases from the colour shown to the new one, also from and to transparent.
 - `confirm_ask`: Confirm — Ask only before what cannot be undone, and name it in the button.
 - `dialog_choice`: A choice — The destructive answer stands apart at the start. Enter picks none of the answers when they weigh the same.
-- `dialog_form`: A short form — Make the input's state before opening; the dialog reads it each time it draws. DialogFooter puts Cancel before the answer.
-- and 19 more
+- and 20 more
+
+### `neo_ui::ChatAvatar`
+
+struct · `crates/ui/src/chat/message.rs`
+
+The picture beside a message: initials, a picture, or an icon, in a circle.
+
+Import: `use neo_ui::ChatAvatar;`; also at `neo_ui::chat::ChatAvatar`.
+
+```rust
+pub struct ChatAvatar
+```
+
+#### Constructors
+
+- `initials(name: impl Into<SharedString>) -> Self` — The first letters of `name`, in a colour that is always the same for the same name.
+- `image(source: impl Into<ImageSource>, name: impl Into<SharedString>) -> Self` — A picture, cropped to the circle; `name`'s initials while it loads and if it cannot be had.
+- `icon(icon: impl Into<Icon>) -> Self` — An icon on the accent colour, such as an assistant's mark.
+
+#### Examples
+
+- `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+
+#### Documentation
+
+The picture beside a message: initials, a picture, or an icon, in a
+circle.
+
+```ignore
+ChatAvatar::initials("Ada Lovelace")       // "AL", in a colour of its own
+ChatAvatar::image("avatars/ada.png", "Ada") // the initials if it can't be had
+ChatAvatar::icon(IconName::Bot)             // on the accent colour
+```
+
+It is drawn for the eye only: a screen reader hears who said a message
+from the message itself.
+
+### `neo_ui::ChatMessage`
+
+element builder · `crates/ui/src/chat/message.rs`
+
+One message of a conversation with an AI: a person's words, a reply, a note about the conversation, or an error.
+
+Import: `use neo_ui::ChatMessage;`; also at `neo_ui::chat::ChatMessage`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct ChatMessage
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, role: ChatRole) -> Self` — A message from `role`. `id` stays the same from frame to frame, and differs from every other message's: make it from the message's own key, not its place.
+
+#### Builder methods
+
+- `text(mut self, text: impl Into<SharedString>) -> Self` — Plain text, as it is written: what a person typed, a note, an error. Its lines break where it has line breaks, and a screen reader reads it as a paragraph.
+- `markdown(self, text: impl Into<SharedString>) -> Self` — A Markdown text that is complete, such as a reply in the history: `.child(Markdown::new(..))` with an id of its own.
+- `reply(mut self, reply: &Entity<MarkdownState>) -> Self` — The reply in `reply`, drawn as Markdown as it grows, and [streaming](Self::streaming) while it is.
+- `avatar(mut self, avatar: ChatAvatar) -> Self` — The picture beside it. A [continued](Self::continued) message keeps the place and draws none, so give it the same avatar for its text to line up with the one before it.
+- `name(mut self, name: impl Into<SharedString>) -> Self` — Who said it, over it. A screen reader hears it even where it is not shown; without it, "You", "Assistant", "Note" or "Error".
+- `time(mut self, time: impl Into<SharedString>) -> Self` — When it was said, as the app writes it ("9:41", "Yesterday"), beside the name.
+- `full_time(mut self, full_time: impl Into<SharedString>) -> Self` — The whole date and time, shown while the pointer rests on the time and said by a screen reader after the message's name.
+- `continued(mut self, continued: bool) -> Self` — Whether it follows a message from the same sender: it then draws no avatar, name or time, and sits closer to the one before it, as one group. A message with actions keeps their room under it, seen or not, so give the actions to the last message of such a run.
+- `streaming(mut self, streaming: bool) -> Self` — Whether it is still being written. A reply then says so under it, with a small spinner that stands still when the look asks for less motion, and has no actions until it is done; a screen reader is told once that it is done. [`Self::reply`] sets it from its state.
+- `latest(mut self, latest: bool) -> Self` — Whether it is the newest reply, whose actions show all the time, not only under the pointer or the focus.
+- `copy_text(mut self, text: impl Into<SharedString>) -> Self` — The text its copy button puts on the clipboard, such as the reply's Markdown. Without it there is no copy button.
+
+#### Callbacks
+
+- `on_copied(mut self, on_copied: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self` — Runs after each copy, with what was copied.
+- `on_retry(mut self, on_retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self` — What Retry does: ask for the reply again. Without it there is no Retry; an error shows it in its panel, a reply among its actions.
+- `on_edit(mut self, on_edit: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self` — What Edit does, on a person's own message only: the app shows its editor in the message's place. Without it there is no Edit.
+
+#### Implements
+
+`ParentElement`, `RenderOnce`, `Styled`
+
+#### Examples
+
+- `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+
+#### Documentation
+
+One message of a conversation with an AI: a person's words, a reply, a
+note about the conversation, or an error.
+
+Each [`ChatRole`] is drawn as desktop AI apps draw it: the person's
+words in a bubble on the right, tinted with the accent; the AI's reply
+across the column with no bubble; a note small and centred; an error in
+a red panel with Retry.
+
+```ignore
+ChatMessage::new("q-1", ChatRole::User)
+    .text("How do I stream a reply?")
+    .time("9:41")
+    .copy_text("How do I stream a reply?")
+    .on_edit(cx.listener(|this, _, _, cx| this.edit("q-1", cx)))
+
+ChatMessage::new("a-1", ChatRole::Assistant)
+    .avatar(ChatAvatar::icon(IconName::Bot))
+    .name("Claude")
+    .time("9:41")
+    .reply(&self.reply) // Markdown, streaming while the reply is
+    .copy_text(self.reply.read(cx).text().to_string())
+    .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+    .latest(true)
+```
+
+What it shows is any element ([`ParentElement`]), such as a
+[`Markdown`], or one of [`Self::text`], [`Self::markdown`] and
+[`Self::reply`]; a long word breaks rather than runs out of the column.
+
+Its actions (copy, retry, edit) come only when the app gives them, and
+sit under it: on the newest reply always ([`Self::latest`]), on the
+others when the pointer is over the message or the focus is inside it,
+so Tab reaches them. While it is [streaming](Self::streaming) a reply
+says it is being written instead, and has no actions.
+
+A screen reader meets each message as one group named by who said it
+and when ("Claude, 9:41"), and hears a reply once, as it finishes, and
+an error at once, as it comes: never a piece of a reply as it streams
+in.
+
+### `neo_ui::ChatRole`
+
+enum · `crates/ui/src/chat/message.rs`
+
+Who a message is from, which decides how it is drawn.
+
+Import: `use neo_ui::ChatRole;`; also at `neo_ui::chat::ChatRole`.
+
+```rust
+pub enum ChatRole
+```
+
+#### Variants
+
+- `User` — The person using the app: their words, in a bubble on the right.
+- `Assistant` — The AI: its reply across the whole column, with no bubble.
+- `System` — A note about the conversation itself, such as a change of model: small, quiet and centred.
+- `Error` — A reply that did not come: what went wrong, in a red panel, with a way to try again.
+
+#### Examples
+
+- `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 
 ### `neo_ui::Checkbox`
 
@@ -2225,6 +2462,7 @@ pub struct MarkdownState
 
 #### Examples
 
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `markdown_stream`: A reply coming in — Push each piece as it comes; it is drawn once a frame, and an unfinished code block already shows as one.
 
 #### Documentation
@@ -3875,6 +4113,8 @@ pub struct Toast
 
 #### Examples
 
+- `chat_conversation`: A conversation — Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+- `chat_stream`: A reply being written — While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
 - `markdown_static`: Markdown text — Each code block has its language and a copy button. A link does only what the app says; images are not loaded.
 - `toast_action`: With an action — A toast with an action stays until it is closed. The action runs once and closes the toast; .autohide(true) lets it go after a few seconds anyway.
 - `toast_kinds`: Four kinds — Success, info, warning and error, each with its own icon. A title goes above the message when the message is the detail. Pushing the same toast again replaces the one still showing.
@@ -4012,6 +4252,52 @@ The level drops the [presets](ZoomControl::presets) and the
 [centre](ZoomControl::centred_on). A screen reader hears a group called
 "Zoom" holding the slider, whose value it reads as "120%", and the three
 buttons.
+
+### `neo_ui::chat`
+
+module · `crates/ui/src/lib.rs`
+
+A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).
+
+Import: `use neo_ui::chat::..;`.
+
+```rust
+pub mod neo_ui::chat
+```
+
+#### Documentation
+
+A conversation with an AI, a message at a time: [`ChatMessage`] draws
+one, from the person ([`ChatRole::User`]), the AI
+([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply
+that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a
+name, a time) and what can be done with it (copy, retry, edit).
+
+A reply is a [`Markdown`](crate::markdown::Markdown), and one still
+coming in a [`MarkdownState`](crate::markdown::MarkdownState) given to
+[`ChatMessage::reply`]: it says it is being written while it is, and a
+screen reader is told once that it is done.
+
+```ignore
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+
+v_flex()
+    .child(
+        ChatMessage::new("q-1", ChatRole::User)
+            .text("Can you sum up the release notes?")
+            .time("9:41"),
+    )
+    .child(
+        ChatMessage::new("a-1", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("Claude")
+            .time("9:41")
+            .reply(&self.reply)
+            .copy_text(self.reply.read(cx).text().to_string())
+            .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))
+            .latest(true),
+    )
+```
 
 ### `neo_ui::chrome`
 
@@ -12897,7 +13183,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (50), `muted_foreground` (44), `primary` (36), `border` (26), `danger` (19), `background` (16), `input` (16), `muted` (16), `ring` (7), `transparent` (6), `primary_foreground` (5), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (56), `muted_foreground` (48), `primary` (39), `border` (26), `danger` (23), `background` (20), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
 
 ## Migrating
 
@@ -13089,6 +13375,124 @@ They still build, with a warning; use what each note names instead.
 ## neo-ui examples
 
 The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the app's own locale files instead.
+
+### `crates/gallery/src/pages/chat.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, Toast};
+```
+
+#### `chat_conversation`: A conversation (page `chat`)
+
+Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+
+```rust
+// A short conversation: the person's words on the right, the replies across
+// the column, a note about the conversation and a reply that failed. Each
+// action here only says what it would do.
+{
+    let answer = r#"把每一段文字推进 `MarkdownState`，再交给消息画出来：
+
+~~~rust
+let reply = cx.new(MarkdownState::new);
+reply.update(cx, |reply, cx| reply.push(piece, cx));
+~~~
+
+全部写完了调用 `finish`。"#;
+    let said = |what: &'static str| {
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            Toast::info(what).show(window, cx);
+        }
+    };
+    v_flex()
+        .w_full()
+        .child(
+            ChatMessage::new("chat-ask", ChatRole::User)
+                .text("怎么让回复一边生成一边显示？")
+                .time("9:41")
+                .full_time("2026年12月22日 星期二 9:41")
+                .copy_text("怎么让回复一边生成一边显示？")
+                .on_copied(|_, window, cx| Toast::info("已复制问题").show(window, cx))
+                .on_edit(said("编辑：应用在这里换上自己的输入框")),
+        )
+        .child(
+            ChatMessage::new("chat-answer", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("9:41")
+                .markdown(answer),
+        )
+        .child(
+            // From the same sender just after: no avatar, name or time. The
+            // last of the run has the actions, so the run stays together.
+            ChatMessage::new("chat-answer-more", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .continued(true)
+                .text("要中途停下，不再推送，调用 finish 就行。")
+                .copy_text(answer)
+                .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
+                .on_retry(said("重试：应用在这里重新请求这条回复")),
+        )
+        .child(
+            ChatMessage::new("chat-note", ChatRole::System)
+                .text("已换用更快的模型")
+                .time("9:42"),
+        )
+        .child(
+            ChatMessage::new("chat-failed", ChatRole::Error)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("9:42")
+                .text("模型正忙，这条回复没能完成。")
+                .on_retry(said("重试：应用在这里重新请求这条回复")),
+        )
+}
+```
+
+#### `chat_stream`: A reply being written (page `chat`)
+
+While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+
+State: `chat_reply: Entity<MarkdownState>`, `chat_replying: bool`.
+
+```rust
+// A reply coming in: `stream_chat_reply` pushes each piece into
+// `self.chat_reply` and finishes it at the end. While it is written the
+// message says so and holds back its actions; when it is done, a screen
+// reader hears it once.
+v_flex()
+    .w_full()
+    .items_start()
+    .gap_3()
+    .child(
+        Button::new("chat-simulate")
+            .label(if self.chat_replying {
+                "正在回复…"
+            } else {
+                "模拟回复"
+            })
+            .disabled(self.chat_replying)
+            .on_click(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx))),
+    )
+    .child(
+        ChatMessage::new("chat-streamed", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .reply(&self.chat_reply)
+            // Thinking, before its first words: being written all the same.
+            .streaming(self.chat_replying)
+            .copy_text(self.chat_reply.read(cx).text().to_string())
+            .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
+            .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
+            .latest(true),
+    )
+```
 
 ### `crates/gallery/src/pages/feedback.rs`
 

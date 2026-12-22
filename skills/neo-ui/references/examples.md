@@ -2,6 +2,124 @@
 
 The gallery's samples (`crates/gallery/src/pages/samples/`), which the gallery compiles and draws. Each is one expression inside a view's `render`; `self.<field>` is the view's state. The imports are listed once per page; in an app, `use gpui_kit::*;` and `use neo_ui::prelude::*;` cover them, and the words a sample writes out come from the app's own locale files instead.
 
+## `crates/gallery/src/pages/chat.rs`
+
+```rust
+use std::time::Duration;
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};
+use neo_ui::icon::IconName;
+use neo_ui::markdown::MarkdownState;
+use neo_ui::{Button, Toast};
+```
+
+### `chat_conversation`: A conversation (page `chat`)
+
+Point at a message, or Tab into it, to see its actions; the newest reply always shows them. A continued message leaves out its avatar and name.
+
+```rust
+// A short conversation: the person's words on the right, the replies across
+// the column, a note about the conversation and a reply that failed. Each
+// action here only says what it would do.
+{
+    let answer = r#"把每一段文字推进 `MarkdownState`，再交给消息画出来：
+
+~~~rust
+let reply = cx.new(MarkdownState::new);
+reply.update(cx, |reply, cx| reply.push(piece, cx));
+~~~
+
+全部写完了调用 `finish`。"#;
+    let said = |what: &'static str| {
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            Toast::info(what).show(window, cx);
+        }
+    };
+    v_flex()
+        .w_full()
+        .child(
+            ChatMessage::new("chat-ask", ChatRole::User)
+                .text("怎么让回复一边生成一边显示？")
+                .time("9:41")
+                .full_time("2026年12月22日 星期二 9:41")
+                .copy_text("怎么让回复一边生成一边显示？")
+                .on_copied(|_, window, cx| Toast::info("已复制问题").show(window, cx))
+                .on_edit(said("编辑：应用在这里换上自己的输入框")),
+        )
+        .child(
+            ChatMessage::new("chat-answer", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("9:41")
+                .markdown(answer),
+        )
+        .child(
+            // From the same sender just after: no avatar, name or time. The
+            // last of the run has the actions, so the run stays together.
+            ChatMessage::new("chat-answer-more", ChatRole::Assistant)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .continued(true)
+                .text("要中途停下，不再推送，调用 finish 就行。")
+                .copy_text(answer)
+                .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
+                .on_retry(said("重试：应用在这里重新请求这条回复")),
+        )
+        .child(
+            ChatMessage::new("chat-note", ChatRole::System)
+                .text("已换用更快的模型")
+                .time("9:42"),
+        )
+        .child(
+            ChatMessage::new("chat-failed", ChatRole::Error)
+                .avatar(ChatAvatar::icon(IconName::Bot))
+                .name("助手")
+                .time("9:42")
+                .text("模型正忙，这条回复没能完成。")
+                .on_retry(said("重试：应用在这里重新请求这条回复")),
+        )
+}
+```
+
+### `chat_stream`: A reply being written (page `chat`)
+
+While it is written it says so and holds back its actions; when it is done, a screen reader hears it once.
+
+State: `chat_reply: Entity<MarkdownState>`, `chat_replying: bool`.
+
+```rust
+// A reply coming in: `stream_chat_reply` pushes each piece into
+// `self.chat_reply` and finishes it at the end. While it is written the
+// message says so and holds back its actions; when it is done, a screen
+// reader hears it once.
+v_flex()
+    .w_full()
+    .items_start()
+    .gap_3()
+    .child(
+        Button::new("chat-simulate")
+            .label(if self.chat_replying {
+                "正在回复…"
+            } else {
+                "模拟回复"
+            })
+            .disabled(self.chat_replying)
+            .on_click(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx))),
+    )
+    .child(
+        ChatMessage::new("chat-streamed", ChatRole::Assistant)
+            .avatar(ChatAvatar::icon(IconName::Bot))
+            .name("助手")
+            .reply(&self.chat_reply)
+            // Thinking, before its first words: being written all the same.
+            .streaming(self.chat_replying)
+            .copy_text(self.chat_reply.read(cx).text().to_string())
+            .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
+            .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
+            .latest(true),
+    )
+```
+
 ## `crates/gallery/src/pages/feedback.rs`
 
 ```rust

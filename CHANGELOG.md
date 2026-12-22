@@ -54,6 +54,21 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   code in Markdown code blocks with the kit's syntect highlighter (pure
   Rust). It adds syntect, two-face, fancy-regex and bincode, and makes a
   binary a few MB larger.
+- Chat messages (`neo_ui::chat`): `ChatMessage::new(id, role)` draws one
+  message of a conversation with an AI by its `ChatRole`: the person's words
+  in an accent-tinted bubble on the right, the AI's reply across the column,
+  a system note small and centred, an error in a red panel with Retry. It
+  shows `text`, `markdown`, a streaming `reply(&state)` or any child, with
+  an optional `ChatAvatar` (initials, a picture or an icon), `name`, `time`
+  and `full_time`; `continued` leaves them out for the next message from
+  the same sender. Copy (`copy_text`, `on_copied`), `on_retry` and, on the
+  person's words, `on_edit` sit under it, always under the `latest` reply
+  and under the others on hover or with the focus inside, so Tab reaches
+  them; a reply being written (`streaming`) says so and holds them back. A
+  screen reader meets each message as a group named by who and when, is
+  told once that a reply is done and at once that one failed. The gallery
+  has a Chat message page, and the patterns guide a section on a
+  conversation.
 
 ### Changed
 

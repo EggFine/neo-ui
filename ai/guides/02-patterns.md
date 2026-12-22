@@ -90,6 +90,34 @@ MB larger.
 
 <!-- snippet: reply.rs -->
 
+## A conversation
+
+`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,
+by its `ChatRole`: the person's words (`User`) in a bubble on the right,
+tinted with the accent; the AI's reply (`Assistant`) across the column, with
+no bubble; a note about the conversation (`System`) small and centred; a
+reply that did not come (`Error`) in a red panel with Retry. It shows
+`.text(..)` for plain words, `.markdown(..)` for a finished reply,
+`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply
+being written says so under it and holds back its actions until it is done.
+`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when
+(`.full_time(..)` for the pointer and a screen reader), and
+`.continued(true)` leaves them out of a message that follows one from the
+same sender.
+
+Its actions come only when given: `.copy_text(..)`, the text Copy puts on
+the clipboard; `.on_retry(..)`; and, on the person's own words only,
+`.on_edit(..)`, where the app swaps in its own editor. They sit under the
+message: under the newest reply all the time (`.latest(true)`), under the
+others while the pointer is over it or the focus is inside it, so Tab
+reaches them. They keep their room either way, so in a run of continued
+messages give them to the last one. A screen reader meets each message as
+one group named by who said it and when ("Assistant, 9:41"), is told once
+that a reply is done and at once that one failed, and never hears a reply
+piece by piece.
+
+<!-- snippet: chat.rs -->
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

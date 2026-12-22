@@ -11,6 +11,9 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::AlphaPicked` (struct) — How opaque the colour is was changed, to this, from 0 (not at all) to 1 (wholly): told by a picker [with a strip for it](ColourPicker::with_alpha).
 - `neo_ui::BACKDROP_SETTLE` (const) — How long a native backdrop takes to ease back to its translucency after a reveal.
 - `neo_ui::Button` (element) — A button. Filled and quiet looks, four sizes, a label, an icon before it, or an icon alone.
+- `neo_ui::ChatAvatar` (struct) — The picture beside a message: initials, a picture, or an icon, in a circle.
+- `neo_ui::ChatMessage` (element) — One message of a conversation with an AI: a person's words, a reply, a note about the conversation, or an error.
+- `neo_ui::ChatRole` (enum) — Who a message is from, which decides how it is drawn.
 - `neo_ui::Checkbox` (element)
 - `neo_ui::CheckboxState` (reexport)
 - `neo_ui::Choice` (element) — One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).

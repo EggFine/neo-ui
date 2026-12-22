@@ -13,10 +13,10 @@
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
-//! [`markdown`], [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
-//! [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window
-//! chrome, with the options a window drawing its own title bar opens with)
-//! and [`settings`] (the settings pages and their parts).
+//! [`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],
+//! [`focus`], [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the
+//! window chrome, with the options a window drawing its own title bar opens
+//! with) and [`settings`] (the settings pages and their parts).
 //! Everything that was at the root before these modules came stays there
 //! too; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.
 
@@ -25,6 +25,7 @@ rust_i18n::i18n!("locales", fallback = "en");
 
 mod arrows;
 mod button;
+pub mod chat;
 mod checkbox;
 mod collapse;
 mod colour;
@@ -86,6 +87,7 @@ pub mod shortcut;
 neo_i18n::define_crate_text_macro!(ui_text);
 
 pub use button::Button;
+pub use chat::{ChatAvatar, ChatMessage, ChatRole};
 pub use checkbox::{Checkbox, CheckboxState};
 pub use collapse::CollapsibleSection;
 pub use colour::{

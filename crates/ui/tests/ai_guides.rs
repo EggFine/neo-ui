@@ -60,6 +60,10 @@ mod testing {
     include!("../../../ai/guides/snippets/testing.rs");
 }
 
+mod grid_basic {
+    include!("../../../ai/guides/snippets/grid_basic.rs");
+}
+
 /// The dependency lines the getting-started guide gives pin the kit as the
 /// workspace itself does.
 #[test]
@@ -73,6 +77,32 @@ fn the_cargo_snippet_pins_the_kit_as_the_workspace_does() {
     assert_eq!(
         kit_line(include_str!("../../../ai/guides/snippets/cargo.toml")),
         kit_line(include_str!("../../../Cargo.toml")),
+    );
+}
+
+/// The Rust the getting-started guide tells an app to build with is the
+/// workspace's own: its edition, its oldest Rust and its toolchain.
+#[test]
+fn the_guides_rust_is_the_workspaces() {
+    let value = |text: &'static str, key: &str| {
+        text.lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once('=')?;
+                (name.trim() == key).then(|| value.trim().trim_matches('"').to_owned())
+            })
+            .unwrap_or_else(|| panic!("no {key}"))
+    };
+    let snippet = include_str!("../../../ai/guides/snippets/cargo.toml");
+    let workspace = include_str!("../../../Cargo.toml");
+    for key in ["edition", "rust-version"] {
+        assert_eq!(value(snippet, key), value(workspace, key), "{key}");
+    }
+    assert_eq!(
+        value(
+            include_str!("../../../ai/guides/snippets/rust-toolchain.toml"),
+            "channel"
+        ),
+        value(include_str!("../../../rust-toolchain.toml"), "channel"),
     );
 }
 
@@ -94,6 +124,94 @@ fn the_dictionary_snippet_has_what_the_code_asks_for() {
             .unwrap_or_else(|| panic!("app.greeting.{locale}"));
         assert!(line.contains("%{name}"), "{line}");
     }
+}
+
+/// Every word the grid guide's code asks for is in its dictionary, in both
+/// languages.
+#[test]
+fn the_grid_dictionary_has_what_the_grid_code_asks_for() {
+    let dictionary = include_str!("../../../ai/guides/snippets/grid.yml");
+    let code = include_str!("../../../ai/guides/snippets/grid_basic.rs");
+    let keys: Vec<&str> = code
+        .split("app_text!(\"expenses.")
+        .skip(1)
+        .map(|rest| rest.split('"').next().expect("a key"))
+        .collect();
+    assert!(keys.len() >= 5, "{keys:?}");
+    for key in keys {
+        let entry = dictionary
+            .split_once(&format!("\n  {key}:\n"))
+            .map(|(_, rest)| rest)
+            .unwrap_or_else(|| panic!("expenses.{key} in the dictionary"));
+        for locale in ["en", "zh-CN"] {
+            let line = entry
+                .lines()
+                .take(2)
+                .find(|line| line.trim_start().starts_with(&format!("{locale}:")));
+            assert!(line.is_some(), "expenses.{key}.{locale}");
+        }
+    }
+}
+
+/// The grid guide's table draws its rows, names its button, and takes one
+/// more row when the button is pressed.
+#[gpui_kit::test]
+async fn the_grid_guides_table_adds_a_row(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+    use grid_basic::{Expense, Ledger};
+    use neo_ui::grid::GridDelegate as _;
+
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(
+            neo_look::Look::default().with_motion(neo_look::Motion::Off),
+            cx,
+        );
+    });
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            Default::default(),
+            size(px(640.), px(360.)),
+        ))),
+        ..Default::default()
+    };
+    let (window, ledger) = cx
+        .update(|cx| {
+            gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| {
+                    let rows = vec![Expense {
+                        date: "2026-12-01".into(),
+                        item: "Coffee".into(),
+                        amount: 3.5,
+                    }];
+                    Ledger::new(rows, window, cx)
+                })
+            })
+        })
+        .await
+        .expect("open test window");
+    let rows = |cx: &mut gpui_kit::TestAppContext| {
+        cx.update(|cx| ledger.read(cx).grid.read(cx).rows().count())
+    };
+    assert_eq!(rows(cx), 1);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("add-row", cx);
+        window.render_frame(cx);
+    })
+    .expect("window is open");
+    assert_eq!(rows(cx), 2);
+    cx.update(|cx| {
+        let grid = ledger.read(cx).grid.read(cx);
+        assert_eq!(grid.columns().count(), 3);
+        let amount = grid
+            .delegate()
+            .cell(neo_ui::grid::GridCell::new(0, 2), cx)
+            .expect("a cell");
+        assert_eq!(amount.text.as_ref(), "3.50");
+        assert_eq!(amount.kind, neo_ui::grid::CellKind::Number);
+    });
 }
 
 /// The locale guard of the testing guide puts back the locale it found.

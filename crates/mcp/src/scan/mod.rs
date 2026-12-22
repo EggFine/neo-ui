@@ -742,8 +742,9 @@ impl World {
                         Some(_) => self.slice(file, f.sig.span(), Some(until)),
                         None => self.slice(file, f.sig.span(), None),
                     };
-                    def.trait_methods
-                        .push(method_of(&f.attrs, &f.sig, signature, &def.name));
+                    let mut method = method_of(&f.attrs, &f.sig, signature, &def.name);
+                    method.provided = f.default.is_some();
+                    def.trait_methods.push(method);
                 }
             }
             Item::Fn(f) => {

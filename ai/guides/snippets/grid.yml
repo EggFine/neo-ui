@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+# Licensed under GPL-3.0; see LICENSE.
+
+_version: 2
+
+expenses:
+  title:
+    en: "Expenses"
+    zh-CN: "支出"
+  date:
+    en: "Date"
+    zh-CN: "日期"
+  item:
+    en: "Item"
+    zh-CN: "项目"
+  amount:
+    en: "Amount"
+    zh-CN: "金额"
+  add_row:
+    en: "Add row"
+    zh-CN: "添加一行"
+  new_item:
+    en: "New item"
+    zh-CN: "新项目"

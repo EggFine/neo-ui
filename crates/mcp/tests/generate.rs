@@ -131,6 +131,16 @@ const UI_WIDGETS: &str = r#"//! Widgets.
 
 /// A thing.
 pub struct Thing;
+
+/// What a table asks of its app.
+pub trait Rows {
+    /// The text of a row.
+    fn row(&self, at: u32) -> String;
+    /// A row's label; its number unless the app says otherwise.
+    fn label(&self, at: u32) -> String {
+        at.to_string()
+    }
+}
 "#;
 
 const UI_SELECT: &str = r#"//! Choosing one of several.
@@ -491,6 +501,35 @@ fn deprecated_items_methods_and_paths_carry_their_notes() {
     );
     assert!(migration.contains("`neo_ui::Button::text`"));
     assert!(migration.contains("`neo_ui::old_widgets::Thing` (now `neo_ui::widgets::Thing`)"));
+}
+
+#[test]
+fn a_traits_methods_are_required_or_provided() {
+    let dir = fixture();
+    let catalog = catalog(dir.path());
+    let rows = item(&catalog, "neo_ui::widgets::Rows", Kind::Trait);
+    let provided = |name: &str| {
+        rows.methods
+            .iter()
+            .find(|m| m.name == name)
+            .unwrap_or_else(|| panic!("no method {name}"))
+            .provided
+    };
+    assert!(!provided("row"), "no body: an implementation writes it");
+    assert!(provided("label"), "a body of its own: a default");
+    let page = neo_ui_mcp::render::component(&catalog, rows, 1);
+    let required_at = page
+        .find("## Required methods")
+        .expect("a required section");
+    let provided_at = page
+        .find("## Provided methods")
+        .expect("a provided section");
+    let row_at = page.find("- `row(").expect("row listed");
+    let label_at = page.find("- `label(").expect("label listed");
+    assert!(
+        required_at < row_at && row_at < provided_at && provided_at < label_at,
+        "{page}"
+    );
 }
 
 #[test]

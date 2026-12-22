@@ -254,7 +254,15 @@ their colours from the theme (`cx.theme().border`, `.foreground`,
 `.muted_foreground`, `.primary`) or neo-look's colour functions
 (`neo_look::card(cx)`): nothing is written out as a number, so everything
 follows the chosen look. `neo_look::choose` changes the look of the whole
-interface.
+interface; a window draws it the next time it draws, so call `cx.notify()`
+in the callback that chose it (or `cx.refresh_windows()` for every open
+window), as after `neo_i18n::set_locale`. A light and dark switch is
+`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.
+
+The type sizes are `CAPTION` (second lines, counts), `BODY` (what controls
+and labels are written in) and `HEADING` (a heading over a group). A page's
+or a section's heading, with a quiet line under it and actions on the
+right, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.
 
 ```rust
 use gpui_kit::*;

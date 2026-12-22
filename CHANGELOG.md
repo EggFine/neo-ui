@@ -239,7 +239,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   neo-look's tokens, the guides in `ai/guides/` and the migration table
   below) by `cargo run -p neo-ui-mcp -- generate`, and CI fails when they
   are stale (`generate --check`); `crates/ui/tests/ai_guides.rs` compiles
-  every snippet the guides show. `AGENTS.md`, for agents working on neo-ui.
+  every snippet the guides show and runs the testing and data grid guides'
+  code. A trait's page says which methods an implementation must write and
+  which have a default. Seven guides: getting started (with the Rust and the
+  toolchain to build with), patterns, i18n, accessibility, testing, common
+  mistakes and the data grid. `AGENTS.md`, for agents working on neo-ui.
 - `scripts/check-guardrails.py --strict-skills` (part of `--all-strict`): an
   Agent Skill's frontmatter follows the Agent Skills format, its page stays
   under 500 lines, and every file it links to exists.

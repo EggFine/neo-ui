@@ -34,6 +34,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `ATTACHMENT_CHIP` | `Rems` | `Rems(15.)` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
 | `CAPTION` | `Rems` | `Rems(0.8125)` | The small type size (the web interface's `--text-xs`): second lines and counts. |
 | `BODY` | `Rems` | `Rems(0.8824)` | The type size controls and labels are written in (`--text-sm`). |
 | `HEADING` | `Rems` | `Rems(1.)` | The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it. |
@@ -140,6 +141,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_MAX` | `u8` | `32` |  |
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
+| `PROMPT_LINES` | `usize` | `8` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
 | `THEME_PRESET_NEO_DAWN` | `&str` | `"neo-dawn"` | Canonical preset identifier for the default Neo Dawn theme. |
 | `THEME_PRESET_NEO_NIGHT` | `&str` | `"neo-night"` | Canonical preset identifier for the Neo Night theme. |
 | `THEME_PRESET_GRAPHITE` | `&str` | `"graphite"` | Canonical preset identifier for the Graphite theme. |
@@ -156,4 +158,4 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (56), `muted_foreground` (48), `primary` (39), `border` (26), `danger` (23), `background` (20), `input` (16), `muted` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)
+`foreground` (57), `muted_foreground` (50), `primary` (40), `border` (27), `danger` (26), `background` (23), `muted` (17), `input` (16), `primary_foreground` (7), `ring` (7), `transparent` (6), `sidebar` (5), `danger_foreground` (4), `popover` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent` (3), `sidebar_foreground` (3), `accent_foreground` (2), `secondary_foreground` (2), `warning` (2)

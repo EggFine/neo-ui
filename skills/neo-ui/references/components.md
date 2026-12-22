@@ -60,6 +60,10 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::Popover` (element) — A panel that opens from its trigger: a button, a badge, anything that can show it is open.
 - `neo_ui::PopoverPanel` (struct) — The panel of an open [`Popover`], handed to [`Popover::content`]: kept by what the panel holds to close it.
 - `neo_ui::Progress` (element)
+- `neo_ui::PromptAttachment` (struct) — Something that goes with a prompt besides its words: a file, a picture, or a long text that was pasted in. It is drawn as a chip above the text, with its name,…
+- `neo_ui::PromptInput` (element) — The box a prompt to an AI is written in, at the foot of a conversation: the words, growing from one line to a few and then scrolling; what is attached, as chip…
+- `neo_ui::PromptInputEvent` (enum) — What the person did in the box.
+- `neo_ui::PromptInputState` (entity) — The state of a [`PromptInput`]: the words, what is attached, whether a reply is being written, and what the box takes. The app makes it once, keeps it, and hea…
 - `neo_ui::Question` (struct) — What to ask, the lines under it and the answers, as [`Question::ask`] puts it up.
 - `neo_ui::RAPID_KEY_CHANGE_WINDOW` (const) — Rapid key-change window (`RAPID_KEY_CHANGE_MS` in `src/lib/motion.tsx`): key switches closer together than 250ms do not restart from `opacity: 0`.
 - `neo_ui::RevealOrigin` (enum) — Where the circle opens from.
@@ -133,6 +137,20 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::with_shortcut` (fn) — `label` with its shortcut after it, the way a tooltip shows it: "Save (Ctrl+S)", "保存（⌘S）". The chord is written as [`format_shortcut_chord`] takes it, and come…
 - `neo_ui::with_shortcut_for` (fn) — [`with_shortcut`] for a given platform.
 - `neo_ui::zoom_to_fraction` (fn) — Where a zoom of `percent` sits along a slider from `least` to `most` with `centre` in its middle: each half of the slider covers its side of the range evenly,…
+
+### `neo_ui::chat`
+
+A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).
+
+- `neo_ui::chat::AttachmentContent` (enum) — Where an attachment's content is.
+- `neo_ui::chat::AttachmentId` (struct) — Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.
+- `neo_ui::chat::AttachmentKind` (enum) — What an attachment holds, which decides its icon.
+- `neo_ui::chat::AttachmentOrigin` (enum) — How an attachment came to be in the box.
+- `neo_ui::chat::AttachmentStatus` (enum) — Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).
+- `neo_ui::chat::LONG_PASTE_CHARS` (const) — How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]…
+- `neo_ui::chat::PromptSubmission` (struct) — What the person sent: the words, with what was attached.
+- `neo_ui::chat::RefusalReason` (enum) — Why something the person offered was not attached.
+- `neo_ui::chat::RefusedAttachment` (struct) — Something the person pasted, dropped or chose that was not attached, and why: the app tells them.
 
 ### `neo_ui::chrome`
 
@@ -411,6 +429,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 
 ### `neo_look`
 
+- `neo_look::ATTACHMENT_CHIP` (const) — The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.
 - `neo_look::Accent` (enum) — The colour of what is pressed and what is chosen.
 - `neo_look::BACKDROP_BLUR_DEFAULT` (const)
 - `neo_look::BACKDROP_BLUR_MAX` (const)
@@ -448,6 +467,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::NeoThemeDocument` (struct) — Parsed portable `*.neotheme.json` document.
 - `neo_look::OnPicture` (struct) — The colours of what is drawn on top of a picture: the same in either mode, since the picture is what they have to be read against.
 - `neo_look::PAGE_TITLE` (const) — A backstage, the page a ribbon's application tab opens: how wide its column of commands is, and how large the name over the page it shows.
+- `neo_look::PROMPT_LINES` (const) — The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.
 - `neo_look::RIBBON_ARROW` (const) — How wide an arrow beside a button is (a split button's, a gallery's "more"), and how large the launcher at the end of a group's name is.
 - `neo_look::RIBBON_BODY` (const) — A ribbon, the band of commands across the top of a document window: its row of tabs; one row of a group's small controls (a `2xs` control's height); a group's…
 - `neo_look::RIBBON_ICON` (const) — A large ribbon button's icon, and how narrow such a button gets.

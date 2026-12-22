@@ -3049,6 +3049,17 @@
       "signature": "pub fn text_with_owned(key: &str, args: &[(&str, &str)]) -> String"
     },
     {
+      "name": "ATTACHMENT_CHIP",
+      "path": "neo_look::ATTACHMENT_CHIP",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.",
+      "signature": "pub const ATTACHMENT_CHIP: Rems",
+      "value": "Rems(15.)"
+    },
+    {
       "name": "Accent",
       "path": "neo_look::Accent",
       "crate": "neo_look",
@@ -4055,6 +4066,17 @@
       "summary": "A backstage, the page a ribbon's application tab opens: how wide its column of commands is, and how large the name over the page it shows.",
       "signature": "pub const PAGE_TITLE: Rems",
       "value": "Rems(1.75)"
+    },
+    {
+      "name": "PROMPT_LINES",
+      "path": "neo_look::PROMPT_LINES",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets.",
+      "signature": "pub const PROMPT_LINES: usize",
+      "value": "8"
     },
     {
       "name": "RIBBON_ARROW",
@@ -8725,6 +8747,7 @@
         "popover_basic",
         "popover_controlled",
         "progress_value",
+        "prompt_conversation",
         "question_ask",
         "ribbon_backstage",
         "ribbon_narrow",
@@ -8770,7 +8793,8 @@
       ],
       "samples": [
         "chat_conversation",
-        "chat_stream"
+        "chat_stream",
+        "prompt_conversation"
       ]
     },
     {
@@ -8903,7 +8927,8 @@
       ],
       "samples": [
         "chat_conversation",
-        "chat_stream"
+        "chat_stream",
+        "prompt_conversation"
       ]
     },
     {
@@ -8938,7 +8963,8 @@
       ],
       "samples": [
         "chat_conversation",
-        "chat_stream"
+        "chat_stream",
+        "prompt_conversation"
       ]
     },
     {
@@ -11546,6 +11572,429 @@
       ]
     },
     {
+      "name": "PromptAttachment",
+      "path": "neo_ui::PromptAttachment",
+      "also": [
+        "neo_ui::chat::PromptAttachment"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "struct",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Something that goes with a prompt besides its words: a file, a picture, or a long text that was pasted in. It is drawn as a chip above the text, with its name, its size, an icon (a thumbnail for a picture) and a button that takes it away.",
+      "docs": "Something that goes with a prompt besides its words: a file, a picture,\nor a long text that was pasted in. It is drawn as a chip above the text,\nwith its name, its size, an icon (a thumbnail for a picture) and a\nbutton that takes it away.\n\n```ignore\nPromptAttachment::file(\"/home/ada/report.pdf\")         // name and size from the file\nPromptAttachment::image(Arc::new(image), \"chart.png\")  // a picture's bytes\nPromptAttachment::text(long_text)                       // \"Pasted text, 3,214 characters\"\n```",
+      "signature": "pub struct PromptAttachment",
+      "constructors": [
+        {
+          "name": "file",
+          "signature": "pub fn file(path: impl Into<PathBuf>) -> Self",
+          "summary": "The file at `path`, named by its file name, a picture when its extension is a picture's, and as large as the file system says it is now (no size when it cannot say)."
+        },
+        {
+          "name": "image",
+          "signature": "pub fn image(image: Arc<Image>, name: impl Into<SharedString>) -> Self",
+          "summary": "A picture's bytes, named `name`."
+        },
+        {
+          "name": "text",
+          "signature": "pub fn text(text: impl Into<SharedString>) -> Self",
+          "summary": "A text, kept apart from the words typed: \"Pasted text\", with how many characters it has."
+        }
+      ],
+      "methods": [
+        {
+          "name": "with_name",
+          "signature": "pub fn with_name(mut self, name: impl Into<SharedString>) -> Self",
+          "summary": "The same attachment under another name.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "with_size",
+          "signature": "pub fn with_size(mut self, bytes: u64) -> Self",
+          "summary": "The same attachment, `bytes` large.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "with_status",
+          "signature": "pub fn with_status(mut self, status: AttachmentStatus) -> Self",
+          "summary": "The same attachment, in `status`.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "id",
+          "signature": "pub fn id(&self) -> AttachmentId",
+          "summary": "Which attachment it is.",
+          "receiver": "&self"
+        },
+        {
+          "name": "name",
+          "signature": "pub fn name(&self) -> &SharedString",
+          "summary": "Its name, as its chip shows it.",
+          "receiver": "&self"
+        },
+        {
+          "name": "size",
+          "signature": "pub fn size(&self) -> Option<u64>",
+          "summary": "How large it is, in bytes, when that is known.",
+          "receiver": "&self"
+        },
+        {
+          "name": "kind",
+          "signature": "pub fn kind(&self) -> AttachmentKind",
+          "summary": "What it holds.",
+          "receiver": "&self"
+        },
+        {
+          "name": "content",
+          "signature": "pub fn content(&self) -> &AttachmentContent",
+          "summary": "Where its content is.",
+          "receiver": "&self"
+        },
+        {
+          "name": "path",
+          "signature": "pub fn path(&self) -> Option<&Path>",
+          "summary": "The file it is, for one on disk.",
+          "receiver": "&self"
+        },
+        {
+          "name": "status",
+          "signature": "pub fn status(&self) -> &AttachmentStatus",
+          "summary": "Where it is on its way to the model.",
+          "receiver": "&self"
+        },
+        {
+          "name": "origin",
+          "signature": "pub fn origin(&self) -> AttachmentOrigin",
+          "summary": "How it came to be in the box.",
+          "receiver": "&self"
+        }
+      ]
+    },
+    {
+      "name": "PromptInput",
+      "path": "neo_ui::PromptInput",
+      "also": [
+        "neo_ui::chat::PromptInput"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "element",
+      "source": "crates/ui/src/chat/prompt.rs",
+      "summary": "The box a prompt to an AI is written in, at the foot of a conversation: the words, growing from one line to a few and then scrolling; what is attached, as chips above them; and a row under them with the app's own tools on the left and the send button on the right.",
+      "docs": "The box a prompt to an AI is written in, at the foot of a conversation:\nthe words, growing from one line to a few and then scrolling; what is\nattached, as chips above them; and a row under them with the app's own\ntools on the left and the send button on the right.\n\nEnter sends and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on\nmacOS) sends too. While an input method is composing, Enter takes what\nit composed instead. While a reply is being written\n([`PromptInputState::set_running`], or [`Self::running`]) the send\nbutton is a stop button, and Escape stops too. Files pasted or dropped\non the box are attached, and so is a picture pasted alone; Backspace in\nan empty box takes the last attachment away.\n\n```ignore\nPromptInput::new(&self.prompt)\n    .accessibility_label(\"Message Claude\")\n    .running(self.replying)\n    .attach_button(true)\n    .tool(model_picker)\n```\n\nA screen reader meets the words as a field of several lines, named by\n[`Self::accessibility_label`] or the placeholder; the attachments as a\nlist, each one by its name, size and state; and each button by what it\ndoes. It is told when something is attached or taken away.",
+      "signature": "pub struct PromptInput",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(state: &Entity<PromptInputState>) -> Self",
+          "summary": ""
+        }
+      ],
+      "methods": [
+        {
+          "name": "accessibility_label",
+          "signature": "pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self",
+          "summary": "The name a screen reader gives the words, such as \"Message Claude\". Without it they are named by the placeholder.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "placeholder",
+          "signature": "pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self",
+          "summary": "What the empty box says, in place of its state's ([`PromptInputState::placeholder`]).",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "running",
+          "signature": "pub fn running(mut self, running: bool) -> Self",
+          "summary": "Whether a reply is being written, from the view's own flag: the same as [`PromptInputState::set_running`], told on every frame.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "attach_button",
+          "signature": "pub fn attach_button(mut self, shown: bool) -> Self",
+          "summary": "Whether the row under the words starts with a paperclip button that opens the platform's dialog for choosing files to attach ([`PromptInputState::pick_files`]).",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "tool",
+          "signature": "pub fn tool(mut self, tool: impl IntoElement) -> Self",
+          "summary": "One of the app's own controls in the row under the words, on the left, after the attach button: a model picker, a tool switch. Small ghost buttons ([`Button::ghost`], [`Button::small`]) sit best there.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "tools",
+          "signature": "pub fn tools(mut self, tools: impl IntoIterator<Item = impl IntoElement>) -> Self",
+          "summary": "Several of the app's own controls, as [`Self::tool`] puts one.",
+          "receiver": "self",
+          "builder": true
+        }
+      ],
+      "traits": [
+        "RenderOnce",
+        "Styled"
+      ],
+      "samples": [
+        "prompt_attachments",
+        "prompt_conversation"
+      ]
+    },
+    {
+      "name": "PromptInputEvent",
+      "path": "neo_ui::PromptInputEvent",
+      "also": [
+        "neo_ui::chat::PromptInputEvent"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/prompt.rs",
+      "summary": "What the person did in the box.",
+      "signature": "pub enum PromptInputEvent",
+      "fields": [
+        {
+          "name": "Send",
+          "ty": "(PromptSubmission)",
+          "summary": "Sent, with Enter, Ctrl+Enter (Cmd+Enter on macOS) or the send button. The box is cleared, unless it was made not to be ([`PromptInputState::clear_on_send`])."
+        },
+        {
+          "name": "Stop",
+          "summary": "Asked to stop the reply being written, with the stop button or Escape. The box stays running until the app says it stopped ([`PromptInputState::set_running`])."
+        },
+        {
+          "name": "Changed",
+          "summary": "The words changed."
+        },
+        {
+          "name": "Added",
+          "ty": "(PromptAttachment)",
+          "summary": "The person attached something: pasted, dropped or chose it."
+        },
+        {
+          "name": "Removed",
+          "ty": "(PromptAttachment)",
+          "summary": "The person took an attachment away: with its button, or with Backspace in an empty box."
+        },
+        {
+          "name": "Refused",
+          "ty": "(Vec<RefusedAttachment>)",
+          "summary": "What the person offered and the box did not take, and why: the app says so to them."
+        },
+        {
+          "name": "Retry",
+          "ty": "(PromptAttachment)",
+          "summary": "The person asked for an attachment that failed to be tried again."
+        }
+      ]
+    },
+    {
+      "name": "PromptInputState",
+      "path": "neo_ui::PromptInputState",
+      "also": [
+        "neo_ui::chat::PromptInputState"
+      ],
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "entity",
+      "source": "crates/ui/src/chat/prompt.rs",
+      "summary": "The state of a [`PromptInput`]: the words, what is attached, whether a reply is being written, and what the box takes. The app makes it once, keeps it, and hears it through [`PromptInputEvent`]s.",
+      "docs": "The state of a [`PromptInput`]: the words, what is attached, whether a\nreply is being written, and what the box takes. The app makes it once,\nkeeps it, and hears it through [`PromptInputEvent`]s.\n\n```ignore\nlet prompt = cx.new(|cx| {\n    PromptInputState::new(window, cx)\n        .placeholder(\"Ask anything\")\n        .accept_extensions([\"png\", \"jpg\", \"pdf\", \"txt\"])\n        .max_attachments(10)\n});\ncx.subscribe_in(&prompt, window, |this, prompt, event, window, cx| match event {\n    PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),\n    PromptInputEvent::Stop => this.stop_reply(cx),\n    PromptInputEvent::Refused(refused) => this.say_why(refused, window, cx),\n    _ => {}\n})\n.detach();\n```",
+      "signature": "pub struct PromptInputState",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self",
+          "summary": "An empty box that grows to [`PROMPT_LINES`] lines, takes any file, and is cleared when it sends. The first one binds Escape in the box's key context (`PromptInput`)."
+        }
+      ],
+      "methods": [
+        {
+          "name": "placeholder",
+          "signature": "pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self",
+          "summary": "What the empty box says, such as \"Ask anything\": \"Write a message…\" without it. A screen reader names the box by it too, unless the box is given a name ([`PromptInput::accessibility_label`]).",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "max_lines",
+          "signature": "pub fn max_lines(mut self, lines: usize) -> Self",
+          "summary": "How many lines the text grows to before it scrolls inside the box: [`PROMPT_LINES`] without this, and never fewer than one.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "clear_on_send",
+          "signature": "pub fn clear_on_send(mut self, clear: bool) -> Self",
+          "summary": "Whether sending empties the box (it does without this). An app that keeps the words until it knows the prompt went through makes it `false` and calls [`Self::clear`] once it does; one that lets it be cleared puts a prompt that failed back with [`Self::restore`].",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "long_paste_as_attachment",
+          "signature": "pub fn long_paste_as_attachment(mut self, attach: bool) -> Self",
+          "summary": "Whether a pasted text longer than [`Self::long_paste_chars`] ([`LONG_PASTE_CHARS`] without it) becomes an attachment (\"Pasted text, 3,214 characters\") instead of going into the words, as some chat apps do. It does not without this.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "long_paste_chars",
+          "signature": "pub fn long_paste_chars(mut self, chars: usize) -> Self",
+          "summary": "How long a pasted text is, in characters, before it becomes an attachment, once [`Self::long_paste_as_attachment`] asks for that.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "accept_extensions",
+          "signature": "pub fn accept_extensions(mut self, extensions: impl IntoIterator<Item = impl AsRef<str>>) -> Self",
+          "summary": "The extensions of the files the box takes, such as `[\"png\", \"pdf\"]` (with or without the dot, in any case); a pasted picture is taken by its format's (`png`). It takes any file without this. What it does not take is [refused](PromptInputEvent::Refused).",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "max_attachments",
+          "signature": "pub fn max_attachments(mut self, count: usize) -> Self",
+          "summary": "How many attachments the box holds at most: what the person offers past that is [refused](PromptInputEvent::Refused).",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "max_attachment_size",
+          "signature": "pub fn max_attachment_size(mut self, bytes: u64) -> Self",
+          "summary": "How large, in bytes, an attachment may be: a larger one is [refused](PromptInputEvent::Refused). One whose size is not known is taken.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "set_running",
+          "signature": "pub fn set_running(&mut self, running: bool, cx: &mut Context<Self>)",
+          "summary": "Whether a reply is being written: the send button is then a stop button, Escape stops, and nothing is sent. The app sets it when it asks the model and clears it when the reply is done or stopped.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "is_running",
+          "signature": "pub fn is_running(&self) -> bool",
+          "summary": "Whether a reply is being written.",
+          "receiver": "&self"
+        },
+        {
+          "name": "text",
+          "signature": "pub fn text(&self, cx: &App) -> SharedString",
+          "summary": "The words, as they are written.",
+          "receiver": "&self"
+        },
+        {
+          "name": "set_text",
+          "signature": "pub fn set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>)",
+          "summary": "Puts `text` in the box in place of its words, with the caret at the start; it cannot be undone.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "clear",
+          "signature": "pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>)",
+          "summary": "Empties the box: its words and its attachments, with no events for them.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "restore",
+          "signature": "pub fn restore(&mut self, submission: PromptSubmission, window: &mut Window, cx: &mut Context<Self>)",
+          "summary": "Puts a prompt that was sent back in the box, its words and its attachments, as after a send that failed.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "focus",
+          "signature": "pub fn focus(&self, window: &mut Window, cx: &mut App)",
+          "summary": "Moves the focus to the words.",
+          "receiver": "&self"
+        },
+        {
+          "name": "attachments",
+          "signature": "pub fn attachments(&self) -> &[PromptAttachment]",
+          "summary": "What is attached, in the order it was attached.",
+          "receiver": "&self"
+        },
+        {
+          "name": "add_attachment",
+          "signature": "pub fn add_attachment(&mut self, attachment: PromptAttachment, cx: &mut Context<Self>) -> AttachmentId",
+          "summary": "Attaches `attachment` as the app's own: as it is, whatever the box takes from the person, and with no event.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "remove_attachment",
+          "signature": "pub fn remove_attachment(&mut self, id: AttachmentId, cx: &mut Context<Self>) -> Option<PromptAttachment>",
+          "summary": "Takes the attachment `id` away, with no event; what it was, if it was there.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "set_attachment_status",
+          "signature": "pub fn set_attachment_status(&mut self, id: AttachmentId, status: AttachmentStatus, cx: &mut Context<Self>) -> bool",
+          "summary": "Says where the attachment `id` is on its way: going up, failed, or ready. False when there is no such attachment.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "attach_paths",
+          "signature": "pub fn attach_paths(&mut self, paths: impl IntoIterator<Item = impl Into<PathBuf>>, cx: &mut Context<Self>)",
+          "summary": "Attaches the files at `paths` as if the person had chosen them, from a button or a menu of the app's own: what the box does not take is refused, and each one attached is [`PromptInputEvent::Added`] and told to a screen reader.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "pick_files",
+          "signature": "pub fn pick_files(&mut self, window: &mut Window, cx: &mut Context<Self>)",
+          "summary": "Opens the platform's dialog for choosing files, and attaches those chosen as [`Self::attach_paths`] does. The attach button ([`PromptInput::attach_button`]) does this.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "can_send",
+          "signature": "pub fn can_send(&self, cx: &App) -> bool",
+          "summary": "Whether the box would send now: it has words or attachments, no reply is being written, and every attachment is ready.",
+          "receiver": "&self"
+        },
+        {
+          "name": "send",
+          "signature": "pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool",
+          "summary": "Sends what is in the box, as Enter does, when it can ([`Self::can_send`]): [`PromptInputEvent::Send`], and the box emptied unless it keeps its words. Whether it sent.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "stop",
+          "signature": "pub fn stop(&mut self, cx: &mut Context<Self>) -> bool",
+          "summary": "Asks for the reply being written to stop, as the stop button and Escape do: [`PromptInputEvent::Stop`]. Whether one was being written.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "cursor",
+          "signature": "pub fn cursor(&self, cx: &App) -> usize",
+          "summary": "Where the caret is in the words, in bytes: for a list of suggestions the app opens as the person types (`/` for commands, `@` for people or files), with [`Self::caret_bounds`] and [`Self::replace_range`].",
+          "receiver": "&self"
+        },
+        {
+          "name": "caret_bounds",
+          "signature": "pub fn caret_bounds(&self, cx: &App) -> Option<Bounds<Pixels>>",
+          "summary": "Where the caret was drawn in the last frame, in the window: the place to open a list of suggestions under or over. None before the box is drawn.",
+          "receiver": "&self"
+        },
+        {
+          "name": "replace_range",
+          "signature": "pub fn replace_range(&mut self, range: Range<usize>, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>)",
+          "summary": "Writes `text` over the words in `range` (in bytes), with the caret after it, as a suggestion taken does; it can be undone.",
+          "receiver": "&mut self"
+        }
+      ],
+      "events": [
+        "PromptInputEvent"
+      ],
+      "traits": [
+        "EventEmitter<PromptInputEvent>",
+        "Focusable"
+      ]
+    },
+    {
       "name": "Question",
       "path": "neo_ui::Question",
       "crate": "neo_ui",
@@ -13194,6 +13643,7 @@
         "Styled"
       ],
       "samples": [
+        "prompt_conversation",
         "tag_kinds",
         "tag_small"
       ]
@@ -13829,9 +14279,237 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "A conversation with an AI, a message at a time: [`ChatMessage`] draws one, from the person ([`ChatRole::User`]), the AI ([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply that failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a name, a time) and what can be done with it (copy, retry, edit).",
-      "docs": "A conversation with an AI, a message at a time: [`ChatMessage`] draws\none, from the person ([`ChatRole::User`]), the AI\n([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply\nthat failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a\nname, a time) and what can be done with it (copy, retry, edit).\n\nA reply is a [`Markdown`](crate::markdown::Markdown), and one still\ncoming in a [`MarkdownState`](crate::markdown::MarkdownState) given to\n[`ChatMessage::reply`]: it says it is being written while it is, and a\nscreen reader is told once that it is done.\n\n```ignore\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\n\nv_flex()\n    .child(\n        ChatMessage::new(\"q-1\", ChatRole::User)\n            .text(\"Can you sum up the release notes?\")\n            .time(\"9:41\"),\n    )\n    .child(\n        ChatMessage::new(\"a-1\", ChatRole::Assistant)\n            .avatar(ChatAvatar::icon(IconName::Bot))\n            .name(\"Claude\")\n            .time(\"9:41\")\n            .reply(&self.reply)\n            .copy_text(self.reply.read(cx).text().to_string())\n            .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n            .latest(true),\n    )\n```",
+      "docs": "A conversation with an AI, a message at a time: [`ChatMessage`] draws\none, from the person ([`ChatRole::User`]), the AI\n([`ChatRole::Assistant`]), the app ([`ChatRole::System`]) or a reply\nthat failed ([`ChatRole::Error`]), with who said it ([`ChatAvatar`], a\nname, a time) and what can be done with it (copy, retry, edit).\n\nA reply is a [`Markdown`](crate::markdown::Markdown), and one still\ncoming in a [`MarkdownState`](crate::markdown::MarkdownState) given to\n[`ChatMessage::reply`]: it says it is being written while it is, and a\nscreen reader is told once that it is done.\n\nThe person writes to the AI in a [`PromptInput`], drawn from a\n[`PromptInputState`] the app keeps: Enter sends ([`PromptInputEvent::Send`]),\nthe send button turns into a stop button while a reply is written, and\nfiles pasted, dropped or chosen go with the words as\n[`PromptAttachment`]s, each drawn as a chip above them.\n\n```ignore\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\n\nv_flex()\n    .child(\n        ChatMessage::new(\"q-1\", ChatRole::User)\n            .text(\"Can you sum up the release notes?\")\n            .time(\"9:41\"),\n    )\n    .child(\n        ChatMessage::new(\"a-1\", ChatRole::Assistant)\n            .avatar(ChatAvatar::icon(IconName::Bot))\n            .name(\"Claude\")\n            .time(\"9:41\")\n            .reply(&self.reply)\n            .copy_text(self.reply.read(cx).text().to_string())\n            .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n            .latest(true),\n    )\n```\n\n```ignore\nuse neo_ui::chat::{PromptInput, PromptInputEvent, PromptInputState};\n\n// Made once, with the view.\nlet prompt = cx.new(|cx| PromptInputState::new(window, cx).placeholder(\"Ask anything\"));\ncx.subscribe_in(&prompt, window, |this, _, event, _, cx| match event {\n    PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),\n    PromptInputEvent::Stop => this.stop_reply(cx),\n    _ => {}\n})\n.detach();\n\n// Drawn every frame, under the conversation.\nPromptInput::new(&self.prompt)\n    .running(self.replying)\n    .attach_button(true)\n```",
       "signature": "pub mod neo_ui::chat",
       "target": "neo_ui::chat"
+    },
+    {
+      "name": "AttachmentContent",
+      "path": "neo_ui::chat::AttachmentContent",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Where an attachment's content is.",
+      "signature": "pub enum AttachmentContent",
+      "fields": [
+        {
+          "name": "File",
+          "ty": "(PathBuf)",
+          "summary": "A file on disk, which the app reads when it sends it."
+        },
+        {
+          "name": "Image",
+          "ty": "(Arc<Image>)",
+          "summary": "A picture's bytes, as the clipboard gave them."
+        },
+        {
+          "name": "Text",
+          "ty": "(SharedString)",
+          "summary": "A text, as it was pasted."
+        }
+      ]
+    },
+    {
+      "name": "AttachmentId",
+      "path": "neo_ui::chat::AttachmentId",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "struct",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Which attachment is which, from frame to frame and to the app: given once, when the attachment is made, and never given to another.",
+      "signature": "pub struct AttachmentId(u64)",
+      "methods": [
+        {
+          "name": "as_u64",
+          "signature": "pub fn as_u64(self) -> u64",
+          "summary": "The number it is, to key an app's own records by.",
+          "receiver": "self"
+        }
+      ]
+    },
+    {
+      "name": "AttachmentKind",
+      "path": "neo_ui::chat::AttachmentKind",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "What an attachment holds, which decides its icon.",
+      "signature": "pub enum AttachmentKind",
+      "fields": [
+        {
+          "name": "Image",
+          "summary": "A picture: a file with a picture's extension, or one pasted in."
+        },
+        {
+          "name": "File",
+          "summary": "Any other file."
+        },
+        {
+          "name": "Text",
+          "summary": "A long text that was pasted, kept apart from the words typed."
+        }
+      ]
+    },
+    {
+      "name": "AttachmentOrigin",
+      "path": "neo_ui::chat::AttachmentOrigin",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "How an attachment came to be in the box.",
+      "signature": "pub enum AttachmentOrigin",
+      "fields": [
+        {
+          "name": "App",
+          "summary": "The app put it there ([`PromptInputState::add_attachment`](super::PromptInputState::add_attachment))."
+        },
+        {
+          "name": "Pasted",
+          "summary": "Pasted from the clipboard."
+        },
+        {
+          "name": "Dropped",
+          "summary": "Dropped on the box."
+        },
+        {
+          "name": "Picked",
+          "summary": "Chosen in the platform's file dialog."
+        }
+      ]
+    },
+    {
+      "name": "AttachmentStatus",
+      "path": "neo_ui::chat::AttachmentStatus",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Where an attachment is on its way to the model, as the app says ([`PromptInputState::set_attachment_status`](super::PromptInputState::set_attachment_status)).",
+      "signature": "pub enum AttachmentStatus",
+      "constructors": [
+        {
+          "name": "uploading",
+          "signature": "pub fn uploading(progress: Option<f32>) -> Self",
+          "summary": "Going up, `progress` (0 to 1) of the way when it is known."
+        },
+        {
+          "name": "failed",
+          "signature": "pub fn failed(reason: Option<SharedString>) -> Self",
+          "summary": "Did not go up, for `reason` when there is one."
+        }
+      ],
+      "methods": [
+        {
+          "name": "is_uploading",
+          "signature": "pub fn is_uploading(&self) -> bool",
+          "summary": "Whether it is still going up.",
+          "receiver": "&self"
+        },
+        {
+          "name": "is_failed",
+          "signature": "pub fn is_failed(&self) -> bool",
+          "summary": "Whether it did not go up.",
+          "receiver": "&self"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Ready",
+          "summary": "Ready to go with the prompt."
+        },
+        {
+          "name": "Uploading",
+          "ty": "{ progress: Option<f32>, }",
+          "summary": "Going up: how far, from 0 to 1, when the app knows. Nothing is sent while one is."
+        },
+        {
+          "name": "Failed",
+          "ty": "{ reason: Option<SharedString>, }",
+          "summary": "It did not go up: why, in words the person can read, when the app knows. Its chip offers to try again; nothing is sent while one has failed."
+        }
+      ]
+    },
+    {
+      "name": "LONG_PASTE_CHARS",
+      "path": "neo_ui::chat::LONG_PASTE_CHARS",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "const",
+      "source": "crates/ui/src/chat/prompt.rs",
+      "summary": "How long a pasted text is, in characters, before it becomes an attachment, when the box is asked to make it one ([`PromptInputState::long_paste_as_attachment`]).",
+      "signature": "pub const LONG_PASTE_CHARS: usize",
+      "value": "2_000"
+    },
+    {
+      "name": "PromptSubmission",
+      "path": "neo_ui::chat::PromptSubmission",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "struct",
+      "source": "crates/ui/src/chat/prompt.rs",
+      "summary": "What the person sent: the words, with what was attached.",
+      "signature": "pub struct PromptSubmission",
+      "fields": [
+        {
+          "name": "text",
+          "ty": "SharedString",
+          "summary": "The words, without the blank lines before them or the space after. Empty when only attachments were sent."
+        },
+        {
+          "name": "attachments",
+          "ty": "Vec<PromptAttachment>",
+          "summary": "What went with them, in the order they were attached."
+        }
+      ]
+    },
+    {
+      "name": "RefusalReason",
+      "path": "neo_ui::chat::RefusalReason",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "enum",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Why something the person offered was not attached.",
+      "signature": "pub enum RefusalReason",
+      "fields": [
+        {
+          "name": "Kind",
+          "summary": "Not one of the kinds the box takes ([`PromptInputState::accept_extensions`](super::PromptInputState::accept_extensions)), or a folder."
+        },
+        {
+          "name": "TooMany",
+          "summary": "The box holds as many as it takes ([`PromptInputState::max_attachments`](super::PromptInputState::max_attachments))."
+        },
+        {
+          "name": "TooLarge",
+          "summary": "Larger than the box takes ([`PromptInputState::max_attachment_size`](super::PromptInputState::max_attachment_size))."
+        }
+      ]
+    },
+    {
+      "name": "RefusedAttachment",
+      "path": "neo_ui::chat::RefusedAttachment",
+      "crate": "neo_ui",
+      "module": "neo_ui::chat",
+      "kind": "struct",
+      "source": "crates/ui/src/chat/attachment.rs",
+      "summary": "Something the person pasted, dropped or chose that was not attached, and why: the app tells them.",
+      "signature": "pub struct RefusedAttachment",
+      "fields": [
+        {
+          "name": "attachment",
+          "ty": "PromptAttachment",
+          "summary": "What was offered, as it would have been attached."
+        },
+        {
+          "name": "reason",
+          "ty": "RefusalReason",
+          "summary": "Why it was not."
+        }
+      ]
     },
     {
       "name": "chrome",
@@ -24481,6 +25159,87 @@
       ]
     },
     {
+      "id": "prompt_attachments",
+      "title": {
+        "en": "Attachments as they go up",
+        "zh-CN": "附件的上传状态"
+      },
+      "note": {
+        "en": "Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.",
+        "zh-CN": "每个附件显示名字、大小和上传进度；上传失败的可以重试。所有附件都准备好之前不能发送。"
+      },
+      "page": "prompt",
+      "page_title": {
+        "en": "Prompt input",
+        "zh-CN": "消息输入框"
+      },
+      "page_file": "crates/gallery/src/pages/prompt.rs",
+      "imports": [
+        "use std::time::Duration;",
+        "use gpui_kit::component::{h_flex, v_flex};",
+        "use gpui_kit::prelude::FluentBuilder as _;",
+        "use gpui_kit::*;",
+        "use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, RefusalReason};",
+        "use neo_ui::icon::IconName;",
+        "use neo_ui::markdown::MarkdownState;",
+        "use neo_ui::{Button, Tag, Toast};"
+      ],
+      "state": [
+        {
+          "name": "prompt_demo",
+          "ty": "pages::prompt::PromptDemo",
+          "summary": ""
+        }
+      ],
+      "code": "// What the app says about each attachment: going up (with how far, when it\n// knows), failed (with why, and a button to try again), or ready. Nothing is\n// sent while one is going up or has failed. Backspace in the empty box takes\n// the last one away.\nPromptInput::new(&self.prompt_demo.chips).attach_button(true)",
+      "uses": [
+        "neo_ui::PromptInput"
+      ]
+    },
+    {
+      "id": "prompt_conversation",
+      "title": {
+        "en": "Under a conversation",
+        "zh-CN": "对话下面的输入框"
+      },
+      "note": {
+        "en": "Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own.",
+        "zh-CN": "按 Enter 发送，会有一条演示回复一点点写出来，这时发送按钮可以停止它。把文件粘贴或拖到框里，或者点回形针添加；粘贴很长的文字会变成一个单独的附件。"
+      },
+      "page": "prompt",
+      "page_title": {
+        "en": "Prompt input",
+        "zh-CN": "消息输入框"
+      },
+      "page_file": "crates/gallery/src/pages/prompt.rs",
+      "imports": [
+        "use std::time::Duration;",
+        "use gpui_kit::component::{h_flex, v_flex};",
+        "use gpui_kit::prelude::FluentBuilder as _;",
+        "use gpui_kit::*;",
+        "use neo_ui::chat::{AttachmentStatus, ChatAvatar, ChatMessage, ChatRole, PromptAttachment, PromptInput, PromptInputEvent, PromptInputState, RefusalReason};",
+        "use neo_ui::icon::IconName;",
+        "use neo_ui::markdown::MarkdownState;",
+        "use neo_ui::{Button, Tag, Toast};"
+      ],
+      "state": [
+        {
+          "name": "prompt_demo",
+          "ty": "pages::prompt::PromptDemo",
+          "summary": ""
+        }
+      ],
+      "code": "// A conversation over the box. Enter sends what is written, and a made-up\n// reply comes in a few words at a time, while the send button turns into a\n// stop button (Esc stops too). Paste or drop files on the box, or press the\n// paperclip: each one goes up for a moment before it can be sent.\nv_flex()\n    .w_full()\n    .gap_3()\n    .child(v_flex().w_full().children(self.prompt_demo.turns.iter().map(\n        |turn| match turn {\n            Turn::Asked { id, text, files } => {\n                ChatMessage::new((\"prompt-asked\", *id), ChatRole::User)\n                    .text(text.clone())\n                    // What went with the words, under them in the bubble.\n                    .when(!files.is_empty(), |message| {\n                        message.child(\n                            h_flex().flex_wrap().justify_end().gap_1().pt_1().children(\n                                files\n                                    .iter()\n                                    .map(|file| Tag::outline().small().child(file.clone())),\n                            ),\n                        )\n                    })\n            }\n            Turn::Answered { id, reply } => {\n                ChatMessage::new((\"prompt-answer\", *id), ChatRole::Assistant)\n                    .avatar(ChatAvatar::icon(IconName::Bot))\n                    .name(\"助手\")\n                    .reply(reply)\n            }\n        },\n    )))\n    .child(\n        PromptInput::new(&self.prompt_demo.prompt)\n            .accessibility_label(\"给助手发消息\")\n            // The send button is a stop button while this is true.\n            .running(self.prompt_demo.replying)\n            .attach_button(true)\n            .tool(\n                Button::new(\"prompt-model\")\n                    .ghost()\n                    .small()\n                    .label(\"快速模型\")\n                    .caret(),\n            ),\n    )",
+      "uses": [
+        "neo_ui::Button",
+        "neo_ui::ChatAvatar",
+        "neo_ui::ChatMessage",
+        "neo_ui::ChatRole",
+        "neo_ui::PromptInput",
+        "neo_ui::Tag"
+      ]
+    },
+    {
       "id": "question_ask",
       "title": {
         "en": "Question",
@@ -26519,6 +27278,14 @@
       "summary": "How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines."
     },
     {
+      "name": "ATTACHMENT_CHIP",
+      "path": "neo_look::ATTACHMENT_CHIP",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(15.)",
+      "summary": "The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets."
+    },
+    {
       "name": "CAPTION",
       "path": "neo_look::CAPTION",
       "group": "sizes",
@@ -27127,6 +27894,14 @@
       "summary": "How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines."
     },
     {
+      "name": "PROMPT_LINES",
+      "path": "neo_look::PROMPT_LINES",
+      "group": "limits",
+      "ty": "usize",
+      "value": "8",
+      "summary": "The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets."
+    },
+    {
       "name": "THEME_PRESET_NEO_DAWN",
       "path": "neo_look::THEME_PRESET_NEO_DAWN",
       "group": "limits",
@@ -27218,34 +27993,34 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 56
+      "uses": 57
     },
     {
       "name": "muted_foreground",
-      "uses": 48
+      "uses": 50
     },
     {
       "name": "primary",
-      "uses": 39
+      "uses": 40
     },
     {
       "name": "border",
-      "uses": 26
+      "uses": 27
     },
     {
       "name": "danger",
-      "uses": 23
+      "uses": 26
     },
     {
       "name": "background",
-      "uses": 20
-    },
-    {
-      "name": "input",
-      "uses": 16
+      "uses": 23
     },
     {
       "name": "muted",
+      "uses": 17
+    },
+    {
+      "name": "input",
       "uses": 16
     },
     {
@@ -27316,7 +28091,7 @@
       "topic": "patterns",
       "title": "Patterns",
       "summary": "How neo-ui code is written: views that keep state, element builders made afresh every frame, ids, state kept under an id, callbacks, the look's tokens, menus and dialogs.",
-      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## Showing an AI's reply\n\n`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,\ninline code, code blocks (each with its language and a copy button) and\nlinks. `Markdown::new(id, text)` takes a text that is complete; a reply that\ncomes in a few words at a time is a `MarkdownState`, made with\n`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into\nas it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.\nWhat is pushed between two frames goes to the page in one piece, so push\nevery piece as it comes rather than gathering them; an unfinished code\nblock or list already shows as one.\n\nA model's text is not to be trusted, so by itself it does nothing: a link\ndoes only what `.on_link_click(|url, window, cx| ..)` says (ask first, as\nbelow), an image is never loaded and shows as its alternative text, and raw\nHTML shows as the text it is written as. `.max_lines(n)` shows a reply short,\nin a list of earlier ones. Code is coloured by its language when neo-ui's\n`syntax-highlight` feature is on (`neo-ui = { .., features =\n[\"syntax-highlight\"] }`); it is off by default, as it makes a binary a few\nMB larger.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::markdown::{Markdown, MarkdownState};\nuse neo_ui::prelude::*;\n\n/// An AI's reply, drawn as it comes in.\npub struct Reply {\n    text: Entity<MarkdownState>,\n}\n\nimpl Reply {\n    pub fn new(cx: &mut Context<Self>) -> Self {\n        Self {\n            text: cx.new(MarkdownState::new),\n        }\n    }\n\n    /// Each piece the model sends, as it comes: it is drawn once a frame,\n    /// however many come in between.\n    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.push(piece, cx));\n    }\n\n    /// The model is done.\n    pub fn done(&mut self, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.finish(cx));\n    }\n}\n\nimpl Render for Reply {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        Markdown::stream(&self.text).on_link_click(|url, window, cx| {\n            // The link is the model's: ask before going where it points.\n            let url = url.clone();\n            Confirm::new(format!(\"Open {url}?\"), \"Open\", \"Cancel\")\n                .ask(window, cx, move |_, cx| cx.open_url(&url));\n        })\n    }\n}\n```\n\n## A conversation\n\n`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,\nby its `ChatRole`: the person's words (`User`) in a bubble on the right,\ntinted with the accent; the AI's reply (`Assistant`) across the column, with\nno bubble; a note about the conversation (`System`) small and centred; a\nreply that did not come (`Error`) in a red panel with Retry. It shows\n`.text(..)` for plain words, `.markdown(..)` for a finished reply,\n`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply\nbeing written says so under it and holds back its actions until it is done.\n`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when\n(`.full_time(..)` for the pointer and a screen reader), and\n`.continued(true)` leaves them out of a message that follows one from the\nsame sender.\n\nIts actions come only when given: `.copy_text(..)`, the text Copy puts on\nthe clipboard; `.on_retry(..)`; and, on the person's own words only,\n`.on_edit(..)`, where the app swaps in its own editor. They sit under the\nmessage: under the newest reply all the time (`.latest(true)`), under the\nothers while the pointer is over it or the focus is inside it, so Tab\nreaches them. They keep their room either way, so in a run of continued\nmessages give them to the last one. A screen reader meets each message as\none group named by who said it and when (\"Assistant, 9:41\"), is told once\nthat a reply is done and at once that one failed, and never hears a reply\npiece by piece.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;\nuse neo_ui::prelude::*;\n\n/// A question and the AI's answer to it, as the answer comes in.\npub struct Conversation {\n    question: SharedString,\n    answer: Entity<MarkdownState>,\n    /// What went wrong, when the answer did not come.\n    failed: Option<SharedString>,\n}\n\nimpl Conversation {\n    pub fn new(question: SharedString, cx: &mut Context<Self>) -> Self {\n        Self {\n            question,\n            answer: cx.new(MarkdownState::new),\n            failed: None,\n        }\n    }\n\n    /// Asks again: the old answer goes, and the new one comes in its place.\n    fn ask_again(&mut self, cx: &mut Context<Self>) {\n        self.failed = None;\n        self.answer.update(cx, |answer, cx| answer.clear(cx));\n        // Send `self.question` to the model here, and `push` each piece of\n        // its answer into `self.answer` as it comes, then `finish` it.\n        cx.notify();\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let answer = match &self.failed {\n            // The answer did not come: what went wrong, with Retry.\n            Some(error) => ChatMessage::new(\"answer\", ChatRole::Error)\n                .text(error.clone())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx))),\n            // The answer, as Markdown, being written while it comes in.\n            None => ChatMessage::new(\"answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"Assistant\")\n                .reply(&self.answer)\n                .copy_text(self.answer.read(cx).text().to_string())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n                .latest(true),\n        };\n        v_flex()\n            .w_full()\n            .child(\n                ChatMessage::new(\"question\", ChatRole::User)\n                    .text(self.question.clone())\n                    .copy_text(self.question.clone()),\n            )\n            .child(answer)\n    }\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
+      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## Showing an AI's reply\n\n`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,\ninline code, code blocks (each with its language and a copy button) and\nlinks. `Markdown::new(id, text)` takes a text that is complete; a reply that\ncomes in a few words at a time is a `MarkdownState`, made with\n`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into\nas it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.\nWhat is pushed between two frames goes to the page in one piece, so push\nevery piece as it comes rather than gathering them; an unfinished code\nblock or list already shows as one.\n\nA model's text is not to be trusted, so by itself it does nothing: a link\ndoes only what `.on_link_click(|url, window, cx| ..)` says (ask first, as\nbelow), an image is never loaded and shows as its alternative text, and raw\nHTML shows as the text it is written as. `.max_lines(n)` shows a reply short,\nin a list of earlier ones. Code is coloured by its language when neo-ui's\n`syntax-highlight` feature is on (`neo-ui = { .., features =\n[\"syntax-highlight\"] }`); it is off by default, as it makes a binary a few\nMB larger.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::markdown::{Markdown, MarkdownState};\nuse neo_ui::prelude::*;\n\n/// An AI's reply, drawn as it comes in.\npub struct Reply {\n    text: Entity<MarkdownState>,\n}\n\nimpl Reply {\n    pub fn new(cx: &mut Context<Self>) -> Self {\n        Self {\n            text: cx.new(MarkdownState::new),\n        }\n    }\n\n    /// Each piece the model sends, as it comes: it is drawn once a frame,\n    /// however many come in between.\n    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.push(piece, cx));\n    }\n\n    /// The model is done.\n    pub fn done(&mut self, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.finish(cx));\n    }\n}\n\nimpl Render for Reply {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        Markdown::stream(&self.text).on_link_click(|url, window, cx| {\n            // The link is the model's: ask before going where it points.\n            let url = url.clone();\n            Confirm::new(format!(\"Open {url}?\"), \"Open\", \"Cancel\")\n                .ask(window, cx, move |_, cx| cx.open_url(&url));\n        })\n    }\n}\n```\n\n## A conversation\n\n`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,\nby its `ChatRole`: the person's words (`User`) in a bubble on the right,\ntinted with the accent; the AI's reply (`Assistant`) across the column, with\nno bubble; a note about the conversation (`System`) small and centred; a\nreply that did not come (`Error`) in a red panel with Retry. It shows\n`.text(..)` for plain words, `.markdown(..)` for a finished reply,\n`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply\nbeing written says so under it and holds back its actions until it is done.\n`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when\n(`.full_time(..)` for the pointer and a screen reader), and\n`.continued(true)` leaves them out of a message that follows one from the\nsame sender.\n\nIts actions come only when given: `.copy_text(..)`, the text Copy puts on\nthe clipboard; `.on_retry(..)`; and, on the person's own words only,\n`.on_edit(..)`, where the app swaps in its own editor. They sit under the\nmessage: under the newest reply all the time (`.latest(true)`), under the\nothers while the pointer is over it or the focus is inside it, so Tab\nreaches them. They keep their room either way, so in a run of continued\nmessages give them to the last one. A screen reader meets each message as\none group named by who said it and when (\"Assistant, 9:41\"), is told once\nthat a reply is done and at once that one failed, and never hears a reply\npiece by piece.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;\nuse neo_ui::prelude::*;\n\n/// A question and the AI's answer to it, as the answer comes in.\npub struct Conversation {\n    question: SharedString,\n    answer: Entity<MarkdownState>,\n    /// What went wrong, when the answer did not come.\n    failed: Option<SharedString>,\n}\n\nimpl Conversation {\n    pub fn new(question: SharedString, cx: &mut Context<Self>) -> Self {\n        Self {\n            question,\n            answer: cx.new(MarkdownState::new),\n            failed: None,\n        }\n    }\n\n    /// Asks again: the old answer goes, and the new one comes in its place.\n    fn ask_again(&mut self, cx: &mut Context<Self>) {\n        self.failed = None;\n        self.answer.update(cx, |answer, cx| answer.clear(cx));\n        // Send `self.question` to the model here, and `push` each piece of\n        // its answer into `self.answer` as it comes, then `finish` it.\n        cx.notify();\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let answer = match &self.failed {\n            // The answer did not come: what went wrong, with Retry.\n            Some(error) => ChatMessage::new(\"answer\", ChatRole::Error)\n                .text(error.clone())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx))),\n            // The answer, as Markdown, being written while it comes in.\n            None => ChatMessage::new(\"answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"Assistant\")\n                .reply(&self.answer)\n                .copy_text(self.answer.read(cx).text().to_string())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n                .latest(true),\n        };\n        v_flex()\n            .w_full()\n            .child(\n                ChatMessage::new(\"question\", ChatRole::User)\n                    .text(self.question.clone())\n                    .copy_text(self.question.clone()),\n            )\n            .child(answer)\n    }\n}\n```\n\n## The prompt box\n\n`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn\nfrom a `PromptInputState` the view makes once (`cx.new(|cx|\nPromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends\nand Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,\nand an Enter that ends an input method's composition only ends it. A send is\n`PromptInputEvent::Send` with the words and the attachments, and the box is\nemptied: put a prompt the model would not take back with `restore`, or make\nthe box keep its words with `.clear_on_send(false)` and `clear` it once the\nprompt went through. The text grows to `neo_look::PROMPT_LINES` lines\n(`.max_lines(n)`) and then scrolls inside.\n\nWhile a reply comes, say so (`.running(true)` on the element, or\n`set_running` on the state): the send button is then a stop button, Escape\nstops too, and each is `PromptInputEvent::Stop`; nothing is sent until the\nview says the reply is done.\n\nFiles pasted or dropped on the box, or chosen with `.attach_button(true)`'s\npaperclip (the platform's file dialog, `pick_files`), are attached as\n`PromptAttachment`s, drawn as chips above the words, each a\n`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long\npasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,\n`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in\none `PromptInputEvent::Refused`, for the view to say why. The view says how an\nupload is going with `set_attachment_status(id, AttachmentStatus::..)`;\nnothing is sent while one is uploading or has failed, and a failed one's chip\nasks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls\n(a model picker) in the row under the words. For a list of suggestions under\nthe caret (`/` for commands, `@` for people), the state gives `cursor`,\n`caret_bounds` and `replace_range`.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::Toast;\nuse neo_ui::chat::{PromptInput, PromptInputEvent, PromptInputState, PromptSubmission};\nuse neo_ui::prelude::*;\n\n/// The box at the foot of a conversation, and whether a reply is coming.\npub struct Composer {\n    prompt: Entity<PromptInputState>,\n    replying: bool,\n    _events: Subscription,\n}\n\nimpl Composer {\n    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let prompt = cx.new(|cx| {\n            PromptInputState::new(window, cx)\n                .placeholder(\"Ask anything\")\n                .accept_extensions([\"png\", \"jpg\", \"pdf\", \"txt\", \"md\"])\n                .max_attachments(10)\n        });\n        let events = cx.subscribe_in(&prompt, window, |this, _, event, window, cx| match event {\n            PromptInputEvent::Send(sent) => this.ask(sent.clone(), cx),\n            PromptInputEvent::Stop => this.stop(cx),\n            PromptInputEvent::Refused(refused) => {\n                let names: Vec<String> = refused\n                    .iter()\n                    .map(|refused| refused.attachment.name().to_string())\n                    .collect();\n                Toast::warning(format!(\"Not attached: {}\", names.join(\", \"))).show(window, cx);\n            }\n            _ => {}\n        });\n        Self {\n            prompt,\n            replying: false,\n            _events: events,\n        }\n    }\n\n    /// What was sent: the box is empty again by now.\n    fn ask(&mut self, sent: PromptSubmission, cx: &mut Context<Self>) {\n        // Send `sent.text` and `sent.attachments` to the model here, and set\n        // `replying` back to false when its reply is done.\n        let _ = sent;\n        self.replying = true;\n        cx.notify();\n    }\n\n    /// The model would not take it: the words and files go back in the box.\n    pub fn failed(&mut self, sent: PromptSubmission, window: &mut Window, cx: &mut Context<Self>) {\n        self.replying = false;\n        self.prompt\n            .update(cx, |prompt, cx| prompt.restore(sent, window, cx));\n        cx.notify();\n    }\n\n    /// The stop button or Escape: stop the model's reply here.\n    fn stop(&mut self, cx: &mut Context<Self>) {\n        self.replying = false;\n        cx.notify();\n    }\n}\n\nimpl Render for Composer {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        PromptInput::new(&self.prompt)\n            .accessibility_label(\"Message the assistant\")\n            // The send button is a stop button while a reply comes.\n            .running(self.replying)\n            .attach_button(true)\n            .tool(Button::new(\"model\").ghost().small().label(\"Fast model\").caret())\n    }\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
     },
     {
       "topic": "i18n",

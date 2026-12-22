@@ -118,6 +118,40 @@ piece by piece.
 
 <!-- snippet: chat.rs -->
 
+## The prompt box
+
+`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn
+from a `PromptInputState` the view makes once (`cx.new(|cx|
+PromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends
+and Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,
+and an Enter that ends an input method's composition only ends it. A send is
+`PromptInputEvent::Send` with the words and the attachments, and the box is
+emptied: put a prompt the model would not take back with `restore`, or make
+the box keep its words with `.clear_on_send(false)` and `clear` it once the
+prompt went through. The text grows to `neo_look::PROMPT_LINES` lines
+(`.max_lines(n)`) and then scrolls inside.
+
+While a reply comes, say so (`.running(true)` on the element, or
+`set_running` on the state): the send button is then a stop button, Escape
+stops too, and each is `PromptInputEvent::Stop`; nothing is sent until the
+view says the reply is done.
+
+Files pasted or dropped on the box, or chosen with `.attach_button(true)`'s
+paperclip (the platform's file dialog, `pick_files`), are attached as
+`PromptAttachment`s, drawn as chips above the words, each a
+`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long
+pasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,
+`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in
+one `PromptInputEvent::Refused`, for the view to say why. The view says how an
+upload is going with `set_attachment_status(id, AttachmentStatus::..)`;
+nothing is sent while one is uploading or has failed, and a failed one's chip
+asks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls
+(a model picker) in the row under the words. For a list of suggestions under
+the caret (`/` for commands, `@` for people), the state gives `cursor`,
+`caret_bounds` and `replace_range`.
+
+<!-- snippet: prompt.rs -->
+
 ## The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from

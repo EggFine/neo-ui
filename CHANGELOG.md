@@ -69,6 +69,34 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   told once that a reply is done and at once that one failed. The gallery
   has a Chat message page, and the patterns guide a section on a
   conversation.
+- A prompt box for AI apps (`neo_ui::chat::PromptInput`, drawn from a
+  `PromptInputState` the app keeps): its words grow from one line to
+  `neo_look::PROMPT_LINES` (8, or `max_lines`) and then scroll inside;
+  Enter sends, Shift+Enter starts a new line, Ctrl+Enter (Cmd+Enter on
+  macOS) sends too, and an Enter that ends an input method's composition
+  only ends it. A send is `PromptInputEvent::Send` with the words and the
+  attachments, and empties the box unless `clear_on_send(false)` keeps it;
+  `restore` puts a prompt back. The send button at its bottom right is
+  disabled (and said to be) while there is nothing to send or an
+  attachment is uploading or failed, and is a stop button while the app
+  says a reply is running (`set_running`, or `running` on the element),
+  when Escape stops too (`PromptInputEvent::Stop`). Files pasted or
+  dropped on the box (with a highlight while they are dragged over it) or
+  chosen in the platform's dialog (`attach_button`, `pick_files`) are
+  `PromptAttachment`s, drawn as chips above the words with a thumbnail or
+  an icon, the name, the size, a remove button and the state the app sets
+  (`AttachmentStatus`: uploading with a bar or a spinner, failed with
+  retry); a picture pasted alone is attached too, and a long pasted text
+  with `long_paste_as_attachment`. `accept_extensions`, `max_attachments`
+  and `max_attachment_size` turn the rest away in one `Refused` event, and
+  Backspace in an empty box takes the last attachment away. `tool` puts
+  the app's own controls in the row under the words. A screen reader
+  meets a multi-line field, a list of attachments and named buttons, and
+  is told politely what was attached or taken away. `cursor`,
+  `caret_bounds` and `replace_range` are there for a list of `/` and `@`
+  suggestions. neo-look has `PROMPT_LINES` and `ATTACHMENT_CHIP` (how wide
+  a chip gets). The gallery has a Prompt input page, and the patterns
+  guide a section on the prompt box.
 
 ### Changed
 

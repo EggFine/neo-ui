@@ -45,6 +45,24 @@ python scripts/check-guardrails.py --all-strict
 
 `check-guardrails.py` 检查的是仓库自己的规矩：各 crate 版本一致、中英文案对齐、没有孤立或重复的素材、单个文件不超过 1,800 行、正式代码里没有 `unwrap()` 和 `panic!`、分层依赖没有越界、换行符是 LF。脚本开头有完整列表。
 
+### 第三方许可声明
+
+展示程序的发布包里带着 `THIRD-PARTY-NOTICES.md`：编进程序的各个 crate 的版权声明和许可证全文，以及其中一些 crate 自带的图标、语法定义和 FreeType 代码的声明。这个文件由 `scripts/third-party-notices.sh` 生成，不要手改。
+
+**什么时候要重新生成：** 改了 `Cargo.lock`（加、删、升级依赖）、改了展示程序或 neo-ui 的 feature，或者改了 `about.toml`、`about.hbs`、`scripts/third-party-notices.py`。CI 的 “Third-party notices” 会重新生成一遍，和提交的文件不一样就失败并列出差别；发布流程打包前也查一遍，不一致就不打包。
+
+```bash
+cargo install cargo-about --locked --features cli --version 0.9.3   # 只装一次，版本和脚本里的 CARGO_ABOUT_VERSION 一致
+scripts/third-party-notices.sh            # 重新生成，连同改动一起提交
+scripts/third-party-notices.sh --check    # 只检查，CI 跑的就是这个
+```
+
+脚本只读 `cargo metadata`，不编译，第一次会下载各 crate 的源码，之后一分多钟跑完。Windows 上在 Git Bash 里跑。
+
+**脚本报 cargo-about 的警告时：** `about.toml` 里给部分 crate 指明了许可文件（`clarify`），每条都记着文件的 SHA-256。新版本改了那个文件，或者那个 crate 已经不在依赖里，cargo-about 就会警告，脚本随之失败。打开新版本的许可文件看一眼：许可没变就更新校验和（`sha256sum` 算出来的值），许可变了就按新的写；crate 不在了就删掉那一条。
+
+**cargo-about 认不出某个 crate 的许可时**（报错，或者生成的文件里那个 crate 只有标准文本、丢了版权行）：在 `about.toml` 末尾给它加一条 `clarify`，写明许可表达式、许可文件的路径和校验和；一个文件里混着几种许可的，用 `start`、`end` 截出各自的一段。新出现的许可要先在 `deny.toml` 里允许，再加进 `about.toml` 的 `accepted`；只出现在某个 crate 捆绑的代码里、cargo-deny 看不到的（比如 freetype-sys 里 FreeType 的 FTL），写进那个 crate 自己的 `accepted`。
+
 ## 代码约定
 
 - **和具体产品无关。** neo-ui 只能依赖自己的 crate，代码、文案、测试里都不能出现 Minecraft 相关的词，正式代码和文案里也不写 NeoCraft、NeoMC 这些产品名；产品相关的内容（品牌、联系方式、主题目录）由应用传进来。护栏脚本的 `ui-layer` 和 `product-name` 检查会拦住越界的改动。

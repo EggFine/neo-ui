@@ -443,6 +443,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   line stays on one at every zoom; as before, it grows right over the next
   cells and wraps only at the grid's right edge (or keeps the cell's width
   in a cell that wraps).
+- The Gallery's release packages carry `THIRD-PARTY-NOTICES.md` beside
+  `LICENSE`: the copyright notices and licence texts of the crates built
+  into the program, and of the icons, syntax definitions and FreeType code
+  some of them bundle, which their licences ask to go with every copy.
+  `scripts/third-party-notices.sh` writes it with cargo-about, CI fails when
+  it is out of date, and so does the release before it packages. The macOS
+  package also lacked `LICENSE` (it was left beside the app, outside the
+  zip); both files are now inside the app, in `Contents/Resources`.
 
 ## [0.2.0] - 2026-12-22
 

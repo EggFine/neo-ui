@@ -379,6 +379,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   control by its English label in a test reads the new word.
   `check-guardrails.py --strict-en-style` now turns British spellings away
   in the English strings of `crates/*/locales/*.yml`, outside code names.
+- neo-ui-mcp's migration guide (`get_migration`, `neo-ui://migration`,
+  `skills/neo-ui/references/migration.md` and `llms-full.txt`) carries the
+  older releases' "Migrating" tables after the newest one and the
+  deprecated items, and the paragraphs under each table, so that code two
+  versions behind finds its way; `ai/catalog.json` has them as
+  `earlier_migrations` and each table's `notes`.
 
 ### Removed
 
@@ -845,18 +851,30 @@ name follows "Migrating to 0.2", under 0.2.0, first.
   On Windows the dialog runs on a thread of its own, so a panic on the UI
   thread does not have its windows handle messages while the box is open.
   A panic after startup is logged as `PANIC`, not `STARTUP_PANIC`.
-- neo-winres reads the release channel from `NEO_RELEASE_CHANNEL`;
-  `NEOCRAFT_RELEASE_CHANNEL` is still read, with a warning. CompanyName and
-  LegalCopyright default to the building package's authors.
+- **Breaking:** neo-winres's defaults name no product of its own. Without
+  `with_company_name`, CompanyName is the building package's authors (the
+  names in its `authors`, without their emails, joined with ", "), where
+  it was "NeoMC"; without `with_legal_copyright`, LegalCopyright is
+  "Copyright (C) " and those names, where it was "Copyright (C) 2026
+  EggFine". A package that lists no authors gets both empty, so an app
+  that relied on the old defaults sets the two itself. The release channel
+  is read from `NEO_RELEASE_CHANNEL` (`DEFAULT_CHANNEL_ENV_VAR`), where it
+  was `NEOCRAFT_RELEASE_CHANNEL`; that name (`LEGACY_CHANNEL_ENV_VAR`) is
+  still read when the new one is unset or blank, with a build warning, and
+  only while the config keeps the default variable.
 - Linux `.desktop` files carry the categories the app gives, and none by
   default, instead of `Game`.
 - An unnamed `TokioBridge` keeps Tokio's own thread names.
-- `common.about.website` is gone from neo-i18n, and so are the strings of
-  an updater and of text-file commands neo-ui never had:
+- **Breaking:** `common.about.website` is gone from neo-i18n, and so are
+  the ten strings of an updater and of text-file commands neo-ui never had:
   `common.update.downloading_stage` and `verified_stage`, and
   `common.errors.path_must_be_absolute`, `not_a_file`,
   `file_too_large_to_read`, `not_utf8_text`, `text_too_large_to_write`,
-  `path_is_folder`, `target_path_empty` and `path_does_not_exist`.
+  `path_is_folder`, `target_path_empty` and `path_does_not_exist`. Nothing
+  warns of it: an app that still asks for one shows the key itself
+  ("common.update.downloading_stage") where the text was, with no error at
+  build or run time, so an app that used them keeps them in its own
+  locale file.
 - Closing a collapse section or the save bar with the focus inside leaves
   the focus with the section or gives it back to where it was; a press on
   the ribbon's or the save bar's background no longer moves the focus.
@@ -1166,6 +1184,22 @@ takes its place. The deprecated rows still build, with a warning, until 0.3.
 | `EventPumpConfig { capacity, max_batch }`, `EventBatch { events, dropped_since_last }` | `EventPumpConfig::new(capacity, max_batch)`, `EventBatch::new(events).with_dropped_since_last(dropped)` |
 | `ThemePreset { id, i18n_key, mode, accent, tone, roundness, is_custom: false }`, `ThemeSpec { mode, accent, .. }`, `NeoThemeDocument { name, spec }` | `ThemePreset::new(id, i18n_key, mode, accent, tone, roundness)` (`ThemePreset::custom(id, i18n_key)` for the custom card), `ThemeSpec::from_look(&look)` and its fields set, `NeoThemeDocument::new(&name, spec)` |
 | a `match` with one arm for each variant of `IpcEvent`, `TrayEvent`, `MacOsShortcutKind`, `UrlValidationError`, `ImageDecodeError`, `ReadBoundedError`, `PushError`, `ThemeFileError`, `StateVariant`, `PageTabsVariant` or `ChannelStyle` | the same `match` with a `_ =>` arm; a pattern that takes a struct above apart ends in `..` |
+
+**`DropdownMenu` and the kit's menus.** neo-ui's `Button` and
+`RibbonButton` no longer carry the kit's trait of the same name
+(`gpui_kit::component::menu::DropdownMenu`): their `.dropdown_menu(..)` is
+neo-ui's (`use neo_ui::prelude::*`, or `use neo_ui::DropdownMenu as _`),
+filled with neo-ui's `Menu` and `MenuItem` from `neo_ui::menu`, not the
+kit's `PopupMenu`. Move an app's menus over together with the buttons: a
+closure that still takes a `PopupMenu` no longer builds on a neo-ui button,
+and the kit's own buttons keep the kit's menus, so a window with both opens
+two kinds of menu. Drop the import of the kit's trait, and write
+`popup.menu(label, Box::new(action))` as
+`menu.item(MenuItem::new(label).on_click(move |_, window, cx|
+window.dispatch_action(action.boxed_clone(), cx)))`; `separator`, `label`,
+`submenu`, `min_w`, `max_w`, `max_h`, `scrollable` and `check_side` keep
+their names. Import `Menu` and `MenuItem` by name: `gpui_kit::*` brings
+GPUI's application menu of the same names.
 
 ## [0.1.1] - 2026-12-21
 

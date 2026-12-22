@@ -27,9 +27,11 @@
 //! edge, with the pane showing between the frame and the picture, as
 //! PowerPoint frames a chosen slide: the frame stands out from the pane, and
 //! the strip of pane inside it from a white slide, or the frame from a dark
-//! one, in a light look and a dark one alike. The one under the pointer is
-//! framed in grey there, and the current one, while the keyboard has the
-//! list, is ringed whole, number and all.
+//! one, in a light look and a dark one alike. The frame is thick while the
+//! list has the focus and thin while it has not. The one under the pointer
+//! is framed in grey there. The frame is also the keyboard's focus: the
+//! current one, while the keyboard has the list, wears it in the focus
+//! line's colour if it is not chosen, and nothing else is drawn round it.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -45,13 +47,35 @@ use gpui_kit::*;
 use neo_look::{BODY, CAPTION, THUMB_GAP, THUMB_NUMBER, radius_md, radius_sm};
 
 use crate::contrast::readable_on;
-use crate::focus::{Ring, focus_ring};
 use crate::{SmoothUniformListExt as _, SmoothUniformScroll, ui_text};
 
-/// How thick the frame round a chosen thumbnail is, and how far out from
-/// the picture it stands: the pane shows between them.
+/// How thick the frame round a chosen thumbnail is while the list has the
+/// focus, and how far out from the picture it stands: the pane shows between
+/// them. While the list has not the focus the frame is [`MARK_IDLE`] thick,
+/// its outer edge where it was.
 const MARK: Pixels = px(2.);
+const MARK_IDLE: Pixels = px(1.);
 const MARK_GAP: Pixels = px(2.);
+
+/// The frame a thumbnail wears, if any, and how thick: `chosen`, in a list
+/// that is `focused` (by any means) or not, and `ringed` when the keyboard's
+/// keys act on it. The one frame is the keyboard's focus too, so that a
+/// chosen and focused one shows one line, not a ring round a frame.
+fn frame_of(
+    chosen: bool,
+    focused: bool,
+    ringed: bool,
+    marks: Marks,
+    ring: Hsla,
+) -> Option<(Pixels, Hsla)> {
+    if chosen {
+        Some((if focused { MARK } else { MARK_IDLE }, marks.chosen))
+    } else if ringed {
+        Some((MARK, ring))
+    } else {
+        None
+    }
+}
 
 /// The colours a thumbnail is marked in.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -740,10 +764,13 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
         let (primary, border, muted_fg) = (theme.primary, theme.border, theme.muted_foreground);
         let marks = Marks::new(cx);
         let (radius, ring_radius) = (radius_sm(cx), radius_md(cx));
-        let keyboard = self.focus.is_focused(window) && window.last_input_was_keyboard();
+        let focused = self.focus.is_focused(window);
+        let keyboard = focused && window.last_input_was_keyboard();
         // The ring shows where the keys act: on the current thumbnail, or
         // the first while there is none, which an arrow key makes current.
         let ringed = keyboard && (current || (self.active.is_none() && ix == 0));
+        let frame = frame_of(chosen, focused, ringed, marks, theme.ring);
+        let idle = if focused { MARK } else { MARK_IDLE };
         let vertical = self.axis == ThumbnailAxis::Vertical;
         let line = match self.drop {
             Some((over, after)) if over == ix && cx.has_active_drag() => Some(after),
@@ -814,27 +841,29 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
                             .when(dimmed, |this| this.opacity(0.5))
                             .child(picture),
                     )
-                    // The frame round a chosen one, or one under the pointer,
-                    // out from the picture with the pane between: it takes
-                    // no room, so choosing moves nothing.
+                    // The frame round a chosen one, the one the keys act on
+                    // or one under the pointer, out from the picture with the
+                    // pane between: it takes no room, so choosing moves
+                    // nothing.
                     .child(
                         div()
+                            .when(ringed && cfg!(test), |this| {
+                                this.debug_selector(|| "neo-focus-ring".into())
+                            })
                             .absolute()
                             .top(-(MARK + MARK_GAP))
                             .left(-(MARK + MARK_GAP))
                             .right(-(MARK + MARK_GAP))
                             .bottom(-(MARK + MARK_GAP))
                             .rounded(radius + MARK + MARK_GAP)
-                            .border(MARK)
-                            .map(|this| {
-                                if chosen {
-                                    this.border_color(marks.chosen)
-                                } else {
-                                    this.border_color(gpui_kit::transparent_black())
-                                        .group_hover("thumbnail", move |style| {
-                                            style.border_color(marks.hover)
-                                        })
-                                }
+                            .map(|this| match frame {
+                                Some((width, colour)) => this.border(width).border_color(colour),
+                                None => this
+                                    .border(idle)
+                                    .border_color(gpui_kit::transparent_black())
+                                    .group_hover("thumbnail", move |style| {
+                                        style.border_color(marks.hover)
+                                    }),
                             }),
                     ),
             )
@@ -892,10 +921,6 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
                     (false, true) => line.top_0().bottom_0().right_0().w(px(2.)),
                 }
             }))
-            // The current one while the keyboard has the list (or the first,
-            // while none is): the one focus ring, round the whole of it on its
-            // own edge, inside its room and apart from the chosen frame.
-            .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx))
             .into_any_element()
     }
 
@@ -1548,11 +1573,13 @@ mod window_tests {
         gpui_kit::VisualTestContext::from_window(window, cx).debug_bounds("neo-focus-ring")
     }
 
-    /// The keyboard's focus is one ring, round the whole of the thumbnail the
-    /// keys act on, number and all, on its own edge: the first while none is
-    /// current, then the one an arrow key makes current. A click shows none.
+    /// The keyboard's focus is the one frame round the picture of the
+    /// thumbnail the keys act on (the first while none is current, then the
+    /// one an arrow key makes current), out from the picture where the chosen
+    /// frame is, and nothing round the whole of it, number and all. A click
+    /// shows none.
     #[gpui_kit::test]
-    async fn the_keyboards_focus_is_one_ring_round_the_whole_thumbnail(cx: &mut TestAppContext) {
+    async fn the_keyboards_focus_is_the_one_frame_round_the_picture(cx: &mut TestAppContext) {
         let (window, _, _) = open(5, cx).await;
         assert_eq!(ring(window, cx), None, "nothing has the focus");
         for _ in 0..6 {
@@ -1563,23 +1590,58 @@ mod window_tests {
             }
             press("tab", window, cx);
         }
-        let near = |a: Bounds<Pixels>, b: Bounds<Pixels>| {
-            (a.left() - b.left()).abs() < px(0.5)
-                && (a.top() - b.top()).abs() < px(0.5)
-                && (a.right() - b.right()).abs() < px(0.5)
-                && (a.bottom() - b.bottom()).abs() < px(0.5)
-        };
+        let near = |a: Pixels, b: Pixels| (a - b).abs() < px(0.5);
         for (keys, key) in [("", 1), ("down", 1), ("down", 2)] {
             press(keys, window, cx);
-            let whole = with_window(window, cx, |window, _| window.find(thumb(key)).bounds());
+            let (whole, gap) = with_window(window, cx, |window, _| {
+                let gap = neo_look::THUMB_GAP.to_pixels(window.rem_size());
+                (window.find(thumb(key)).bounds(), gap)
+            });
             let drawn = ring(window, cx).unwrap_or_else(|| panic!("{key} wears no ring"));
+            // The frame stands MARK and MARK_GAP out from the picture, which
+            // sits `gap` in from the thumbnail's edges, its number beside it.
+            let out = super::MARK + super::MARK_GAP;
             assert!(
-                near(drawn, whole),
-                "the ring {drawn:?} is on {key}'s edge {whole:?}"
+                near(drawn.top(), whole.top() + gap - out)
+                    && near(drawn.right(), whole.right() - gap + out)
+                    && near(drawn.bottom(), whole.bottom() - gap + out)
+                    && drawn.left() > whole.left() + gap,
+                "the ring {drawn:?} is the frame round {key}'s picture in {whole:?}"
             );
         }
         click(4, Modifiers::default(), window, cx);
         assert_eq!(ring(window, cx), None, "a click wears no ring");
+    }
+
+    /// One line marks a thumbnail, never two: chosen, the frame is thick
+    /// while the list has the focus and thin while it has not, and it is the
+    /// keyboard's focus too; the one the keys act on without being chosen
+    /// wears the same frame in the focus line's colour.
+    #[gpui_kit::test]
+    fn a_thumbnail_wears_one_frame_thick_with_the_focus_and_thin_without(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default(), cx);
+            let marks = super::Marks::new(cx);
+            let ring = gpui_kit::component::ActiveTheme::theme(cx).ring;
+            let frame =
+                |chosen, focused, ringed| super::frame_of(chosen, focused, ringed, marks, ring);
+            let thick = Some((super::MARK, marks.chosen));
+            assert_eq!(frame(true, true, true), thick, "chosen with the keys on it");
+            assert_eq!(
+                frame(true, true, false),
+                thick,
+                "chosen, focused by a click"
+            );
+            assert_eq!(
+                frame(true, false, false),
+                Some((super::MARK_IDLE, marks.chosen))
+            );
+            assert!(super::MARK_IDLE < super::MARK);
+            assert_eq!(frame(false, true, true), Some((super::MARK, ring)));
+            assert_eq!(frame(false, true, false), None);
+            assert_eq!(frame(false, false, false), None);
+        });
     }
 }
 

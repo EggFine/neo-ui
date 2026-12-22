@@ -308,7 +308,8 @@ pub struct Guide {
     pub body: String,
 }
 
-/// CHANGELOG's "Migrating" section under Unreleased.
+/// CHANGELOG's newest "Migrating" section: Unreleased's, or the latest
+/// release's.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Migration {
     pub title: String,

@@ -519,7 +519,7 @@ pub fn migration(catalog: &Catalog) -> String {
             }
             out.push('\n');
         }
-        None => out.push_str("CHANGELOG's Unreleased section has no migration table.\n\n"),
+        None => out.push_str("CHANGELOG has no migration table.\n\n"),
     }
     let mut lines = Vec::new();
     for item in &catalog.items {

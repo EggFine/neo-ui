@@ -613,6 +613,30 @@ fn the_migration_table_comes_from_the_changelog() {
 }
 
 #[test]
+fn once_released_the_migration_table_comes_from_the_newest_release() {
+    let released = "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A bug.\n\n\
+                    ## [0.2.0] - 2026-12-22\n\n### Migrating to 0.2\n\nWhat changed.\n\n\
+                    | 0.1 | 0.2 |\n|---|---|\n| `a()` | `b()` |\n\n\
+                    ## [0.1.0] - 2026-12-20\n\n### Migrating to 0.1\n\nOlder.\n\n\
+                    | 0.0 | 0.1 |\n|---|---|\n| `x()` | `y()` |\n";
+    let migration = neo_ui_mcp::changelog::parse(released).expect("a table");
+    assert_eq!(
+        migration.title, "Migrating to 0.2",
+        "the newest, not the oldest"
+    );
+    assert_eq!(migration.rows.len(), 1);
+    assert_eq!(migration.rows[0].from, "`a()`");
+    // Unreleased's own table comes first.
+    let unreleased = released.replace(
+        "### Fixed\n\n- A bug.",
+        "### Migrating to 0.3\n\nNext.\n\n| 0.2 | 0.3 |\n|---|---|\n| `b()` | `c()` |",
+    );
+    let migration = neo_ui_mcp::changelog::parse(&unreleased).expect("a table");
+    assert_eq!(migration.title, "Migrating to 0.3");
+    assert!(neo_ui_mcp::changelog::parse("# Changelog\n\n## [Unreleased]\n").is_none());
+}
+
+#[test]
 fn guides_take_their_code_from_the_compiled_snippets() {
     let dir = fixture();
     let catalog = catalog(dir.path());

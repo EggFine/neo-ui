@@ -642,10 +642,14 @@ impl ColourPicker {
                             )),
                     ),
             )
-            .child(
-                knob(now.opacity(alpha), alpha, 0.5)
-                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
-            )
+            .child(knob(
+                "alpha",
+                now.opacity(alpha),
+                (alpha, 0.5),
+                ringed,
+                window,
+                cx,
+            ))
             .child(self.follows(Part::Alpha, cx))
     }
 }
@@ -699,9 +703,17 @@ fn checkered() -> impl IntoElement {
 }
 
 /// The knob that stands where the colour is.
-fn knob(fill: Hsla, across: f32, down: f32) -> Div {
+/// A thumb on the plane or a strip (`part`, which tests find its hair by).
+fn knob(
+    part: &'static str,
+    fill: Hsla,
+    (across, down): (f32, f32),
+    ringed: bool,
+    window: &Window,
+    cx: &App,
+) -> Div {
     let (white, black) = picker_inks();
-    div()
+    let knob = div()
         .absolute()
         .left(relative(across))
         .top(relative(down))
@@ -712,10 +724,18 @@ fn knob(fill: Hsla, across: f32, down: f32) -> Div {
         .border_2()
         .border_color(white)
         .shadow_md()
-        .bg(fill)
+        .bg(fill);
+    if ringed {
+        // The keyboard's focus takes the place of the hair: the white rim
+        // and one line round it, not a third ring outside both.
+        focus_ring(knob, Ring::Beside, window, cx)
+    } else {
         // A hair of dark round the white, so it shows on a pale colour too.
-        .child(
+        knob.child(
             div()
+                .when(cfg!(test), |this| {
+                    this.debug_selector(|| format!("colour-knob-hair-{part}"))
+                })
                 .absolute()
                 .top(px(-3.))
                 .left(px(-3.))
@@ -725,6 +745,7 @@ fn knob(fill: Hsla, across: f32, down: f32) -> Div {
                 .border_1()
                 .border_color(black.opacity(0.3)),
         )
+    }
 }
 
 impl Render for ColourPicker {
@@ -800,11 +821,14 @@ impl Render for ColourPicker {
                             .border_color(edge),
                     ),
             )
-            .child(
-                knob(now, self.saturation, 1. - self.value).when(plane_ringed, |this| {
-                    focus_ring(this, Ring::Outside, window, cx)
-                }),
-            )
+            .child(knob(
+                "plane",
+                now,
+                (self.saturation, 1. - self.value),
+                plane_ringed,
+                window,
+                cx,
+            ))
             .child(self.follows(Part::Plane, cx));
 
         // The strip: once round the wheel. A gradient has two ends, so the
@@ -847,9 +871,14 @@ impl Render for ColourPicker {
                         ))
                     })),
             )
-            .child(knob(pure, self.hue / 360., 0.5).when(hue_ringed, |this| {
-                focus_ring(this, Ring::Outside, window, cx)
-            }))
+            .child(knob(
+                "hue",
+                pure,
+                (self.hue / 360., 0.5),
+                hue_ringed,
+                window,
+                cx,
+            ))
             .child(self.follows(Part::Strip, cx));
 
         let alpha_strip = self

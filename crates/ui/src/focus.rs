@@ -30,9 +30,13 @@ pub(crate) enum Ring {
     /// a list or a tab of a bar, which touch their neighbours.
     Edge,
     /// A line [`FOCUS_GAP`] outside the control's edge: for a control with no
-    /// border of its own (a ghost or filled button, a switch, a check box), so
-    /// that the line is told apart from its fill.
+    /// border of its own (a ghost or filled button, a switch, a ticked check
+    /// box), so that the line is told apart from its fill.
     Outside,
+    /// A line just outside the control's edge, touching it: for a control
+    /// whose own rim already parts the line from its fill, such as a colour
+    /// picker's white-rimmed thumb, which sits on any colour at all.
+    Beside,
 }
 
 /// The one ring a control wears while the keyboard holds its focus: a line of
@@ -69,6 +73,7 @@ pub(crate) fn focus_ring<E: Styled + ParentElement>(
     let reach = match ring {
         Ring::Edge => px(0.),
         Ring::Outside => FOCUS_GAP + FOCUS_EDGE,
+        Ring::Beside => FOCUS_EDGE,
     };
     // Round the same centre as the control's own corners, a corner it
     // squares (a joined segment's) staying square.

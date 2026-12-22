@@ -305,6 +305,45 @@ async fn the_plane_and_the_strips_move_from_the_keys_and_say_so(cx: &mut TestApp
     .expect("window is open");
 }
 
+/// A thumb with the keyboard's focus is its white rim and one line just
+/// round it: the line takes the dark hair's place instead of standing off
+/// the thumb as a third ring.
+#[gpui_kit::test]
+async fn a_focused_thumb_is_its_white_rim_and_one_line(cx: &mut TestAppContext) {
+    let (window, _) = open(cx).await;
+    let drawn = |selector: &'static str, cx: &mut TestAppContext| {
+        gpui_kit::VisualTestContext::from_window(window, cx).debug_bounds(selector)
+    };
+    for hair in [
+        "colour-knob-hair-plane",
+        "colour-knob-hair-hue",
+        "colour-knob-hair-alpha",
+    ] {
+        assert!(drawn(hair, cx).is_some(), "{hair} round its thumb");
+    }
+    assert_eq!(drawn("neo-focus-ring", cx), None);
+    tab_to(window, cx, |window| is_focused(window, "colour-hue"));
+    press("right left", window, cx);
+    let (strip, rem) = cx
+        .update_window(window, |_, window, _| {
+            (window.find("colour-hue").bounds(), window.rem_size())
+        })
+        .expect("window is open");
+    let ring = drawn("neo-focus-ring", cx).expect("the hue's thumb wears the ring");
+    // The thumb is a rem across, on the strip's middle; the line is just
+    // outside it, as thick as a field's focused edge, in the hair's place.
+    let side = rem + neo_look::FOCUS_EDGE * 2.;
+    let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() < px(0.5);
+    assert!(
+        near(ring.size.width, side)
+            && near(ring.size.height, side)
+            && near(ring.center().y, strip.center().y),
+        "the ring {ring:?} hugs the thumb on {strip:?}"
+    );
+    assert_eq!(drawn("colour-knob-hair-hue", cx), None, "no hair inside it");
+    assert!(drawn("colour-knob-hair-plane", cx).is_some());
+}
+
 #[gpui_kit::test]
 async fn eight_digits_typed_set_the_colour_and_how_opaque(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("en");

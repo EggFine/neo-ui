@@ -19624,7 +19624,8 @@
         "RenderOnce"
       ],
       "samples": [
-        "ribbon_gallery"
+        "ribbon_gallery",
+        "ribbon_gallery_icons"
       ]
     },
     {
@@ -19645,6 +19646,13 @@
       ],
       "methods": [
         {
+          "name": "icon",
+          "signature": "pub fn icon(mut self, icon: impl Into<Icon>) -> Self",
+          "summary": "An icon drawn over the label, both centered, at the size of a large ribbon button's icon, as a slide transition's choices are. A screen reader still says the label. When the item also has a [`preview`](Self::preview), the preview is drawn and the icon is not.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "preview",
           "signature": "pub fn preview(mut self, preview: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self",
           "summary": "What the choice looks like, drawn above its label, such as a style's sample text in that style. It is drawn in the row and again among all the choices, so it is a builder.",
@@ -19654,7 +19662,8 @@
         }
       ],
       "samples": [
-        "ribbon_gallery"
+        "ribbon_gallery",
+        "ribbon_gallery_icons"
       ]
     },
     {
@@ -23817,6 +23826,42 @@
       ]
     },
     {
+      "id": "ribbon_gallery_icons",
+      "title": {
+        "en": "Gallery of icons",
+        "zh-CN": "图标样式库"
+      },
+      "note": {
+        "en": "Each choice is an icon over its name, as a slide transition's are. The name is what a screen reader says.",
+        "zh-CN": "每个选项是图标加下方的名称，像幻灯片的切换效果那样。读屏软件读的是名称。"
+      },
+      "page": "ribbon",
+      "page_title": {
+        "en": "Ribbon",
+        "zh-CN": "功能区"
+      },
+      "page_file": "crates/gallery/src/pages/ribbon.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};",
+        "use gpui_kit::*;",
+        "use neo_ui::ribbon::{Backstage, BackstageItem, Ribbon, RibbonButton, RibbonGallery, RibbonGalleryItem, RibbonGroup, RibbonSplitButton, RibbonTab, ribbon_row, ribbon_rows};",
+        "use neo_ui::{Button, Checkbox, DropdownMenu as _, Select, SelectSize, with_shortcut};"
+      ],
+      "state": [
+        {
+          "name": "ribbon_transition",
+          "ty": "SharedString",
+          "summary": ""
+        }
+      ],
+      "code": "RibbonGallery::new(\"demo-transitions\", \"切换效果\")\n    .visible(6)\n    .items(\n        [\n            (\"无\", IconName::Ban),\n            (\"淡出\", IconName::Blend),\n            (\"推进\", IconName::ArrowRightToLine),\n            (\"擦除\", IconName::Eraser),\n            (\"分割\", IconName::SquareSplitHorizontal),\n            (\"揭开\", IconName::PanelRightOpen),\n            (\"覆盖\", IconName::PanelLeftClose),\n            (\"闪光\", IconName::Zap),\n        ]\n        .into_iter()\n        .map(|(name, icon)| RibbonGalleryItem::new(name, name).icon(icon)),\n    )\n    .selected(Some(self.ribbon_transition.clone()))\n    .on_select(cx.listener(|this, id: &SharedString, _, cx| {\n        this.ribbon_transition = id.clone();\n        cx.notify();\n    }))",
+      "uses": [
+        "neo_ui::ribbon::RibbonGallery",
+        "neo_ui::ribbon::RibbonGalleryItem"
+      ]
+    },
+    {
       "id": "ribbon_narrow",
       "title": {
         "en": "In a narrow window",
@@ -26614,23 +26659,23 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 72
+      "uses": 74
     },
     {
       "name": "muted_foreground",
-      "uses": 58
+      "uses": 60
     },
     {
       "name": "primary",
       "uses": 47
     },
     {
-      "name": "border",
+      "name": "background",
       "uses": 35
     },
     {
-      "name": "background",
-      "uses": 32
+      "name": "border",
+      "uses": 35
     },
     {
       "name": "danger",
@@ -26638,7 +26683,7 @@
     },
     {
       "name": "muted",
-      "uses": 22
+      "uses": 24
     },
     {
       "name": "ring",
@@ -26711,6 +26756,10 @@
     {
       "name": "warning",
       "uses": 3
+    },
+    {
+      "name": "highlight_theme",
+      "uses": 2
     },
     {
       "name": "list_active",

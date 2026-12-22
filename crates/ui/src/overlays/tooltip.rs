@@ -22,6 +22,9 @@ use crate::format_shortcut_chord;
 
 type Draw = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
+/// How far under the pointer a tooltip starts.
+const UNDER_POINTER: Rems = Rems(1.625);
+
 enum Content {
     Text(SharedString),
     Element(Draw),
@@ -140,8 +143,13 @@ impl Render for Tooltip {
             .items_center()
             .justify_between()
             .gap_3()
-            // Off the pointer, which GPUI puts the tooltip's corner on.
-            .m_3()
+            // Off the pointer, which GPUI puts the tooltip's corner on: below
+            // it by about the height of the pointer's arrow, as the system's
+            // own tooltips sit, so that one under a control's middle clears
+            // the control instead of touching its lower edge.
+            .mx_3()
+            .mb_3()
+            .mt(UNDER_POINTER)
             .py_0p5()
             .px_2()
             .font_family(theme.font_family.clone())

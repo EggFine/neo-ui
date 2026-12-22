@@ -121,6 +121,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   a header drawn as a button was stretched across the section with its
   name in the middle of the row. A header that should fill the row says
   so with `w_full`.
+- A `Tooltip` starts 1.625 rem under the pointer, about the height of the
+  pointer's arrow, as the system's own tooltips do: 0.75 rem under it, one
+  shown for a pointer on a button's middle touched the button's lower
+  edge.
 
 ### Fixed
 

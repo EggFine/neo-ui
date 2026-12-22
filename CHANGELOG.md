@@ -285,6 +285,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   groups. The kind is found even where the locale has no text for it; pass
   the raw message, since a text that is already localized may read as
   `Other`. `localize_backend_error` is unchanged.
+- `Menu::items(list)`, `Menu::when(condition, |menu| ..)` and
+  `Menu::when_some(option, |menu, value| ..)`: a menu said from the app's
+  state (its recent files, a command only some documents have) stays one
+  chain. `items` takes anything `Menu::item` takes, in order. GPUI's
+  `FluentBuilder` does not reach a `Menu`, which is not an element.
 
 ### Changed
 

@@ -69,7 +69,11 @@ fill has come, for a button or a line that shows only then. One with
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 <!-- snippet: menus.rs -->
 

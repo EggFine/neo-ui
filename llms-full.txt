@@ -366,7 +366,11 @@ impl Render for RecentFiles {
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 ```rust
 use gpui_kit::*;
@@ -386,6 +390,22 @@ pub fn file_button() -> impl IntoElement {
                 .separator()
                 .item(MenuItem::new("Delete").icon(IconName::Trash).danger())
         })
+}
+
+/// A menu said from the app's state: its recent files, a line when there are
+/// none, and a command only a shared document has.
+pub fn recent_button(recent: Vec<SharedString>, link: Option<SharedString>) -> impl IntoElement {
+    Button::new("recent").label("Recent").caret().dropdown_menu(
+        move |menu: Menu, _: &mut Window, _: &mut App| {
+            menu.items(recent.iter().cloned().map(MenuItem::new))
+                .when(recent.is_empty(), |menu| {
+                    menu.item(MenuItem::new("No recent files").disabled(true))
+                })
+                .when_some(link.clone(), |menu, link| {
+                    menu.separator().item(MenuItem::new("Copy link").hint(link))
+                })
+        },
+    )
 }
 
 /// An icon alone says nothing to a screen reader: give it a name.
@@ -3240,7 +3260,8 @@ pub struct Menu
 
 #### Builder methods
 
-- `item(mut self, item: impl Into<MenuItem>) -> Self`
+- `item(mut self, item: impl Into<MenuItem>) -> Self` — One item: a [`MenuItem`], or a label alone (`"Rename"`), which does nothing until the menu gets an [`MenuItem::on_click`].
+- `items<I: Into<MenuItem>>(mut self, items: impl IntoIterator<Item = I>) -> Self` — Each of `items`, in order, as [`Menu::item`] would add it: a list the app keeps, such as its recent files.
 - `separator(mut self) -> Self` — A line between one group of items and the next. One at the top, at the bottom or next to another is left out.
 - `label(mut self, label: impl Into<SharedString>) -> Self` — A quiet heading over the items under it, which cannot be chosen.
 - `min_w(mut self, width: impl Into<AbsoluteLength>) -> Self` — How narrow it may get: `rems(13.)`, or a width in pixels. Eight rems until told otherwise.
@@ -3252,6 +3273,8 @@ pub struct Menu
 
 #### Callbacks
 
+- `when(self, condition: bool, then: impl FnOnce(Self) -> Self) -> Self` — What `then` makes of the menu when `condition` holds, else the menu as it is: an item or a group that only some menus have, in place.
+- `when_some<T>(self, value: Option<T>, then: impl FnOnce(Self, T) -> Self) -> Self` — What `then` makes of the menu and the value when there is one, else the menu as it is.
 - `submenu(self, label: impl Into<SharedString>, builder: impl Fn(Menu, &mut Window, &mut App) -> Menu + 'static) -> Self` — An item that opens a menu of its own beside this one.
 
 #### Examples

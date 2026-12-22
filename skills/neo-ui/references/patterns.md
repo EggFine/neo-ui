@@ -240,7 +240,11 @@ impl Render for RecentFiles {
 `.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
 `.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
 `Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
-menu types have the same names: import them from `neo_ui::menu`.
+menu types have the same names: import them from `neo_ui::menu`. A menu
+said from the app's state keeps one chain: `.items(list)` adds each of a
+list, `.when(condition, |menu| ..)` and `.when_some(option, |menu, value|
+..)` add what only some menus have (`FluentBuilder`'s do not reach a
+`Menu`, which is not an element).
 
 ```rust
 use gpui_kit::*;
@@ -260,6 +264,22 @@ pub fn file_button() -> impl IntoElement {
                 .separator()
                 .item(MenuItem::new("Delete").icon(IconName::Trash).danger())
         })
+}
+
+/// A menu said from the app's state: its recent files, a line when there are
+/// none, and a command only a shared document has.
+pub fn recent_button(recent: Vec<SharedString>, link: Option<SharedString>) -> impl IntoElement {
+    Button::new("recent").label("Recent").caret().dropdown_menu(
+        move |menu: Menu, _: &mut Window, _: &mut App| {
+            menu.items(recent.iter().cloned().map(MenuItem::new))
+                .when(recent.is_empty(), |menu| {
+                    menu.item(MenuItem::new("No recent files").disabled(true))
+                })
+                .when_some(link.clone(), |menu, link| {
+                    menu.separator().item(MenuItem::new("Copy link").hint(link))
+                })
+        },
+    )
 }
 
 /// An icon alone says nothing to a screen reader: give it a name.

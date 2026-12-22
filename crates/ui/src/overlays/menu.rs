@@ -67,9 +67,47 @@ enum Row {
 }
 
 impl Menu {
+    /// One item: a [`MenuItem`], or a label alone (`"Rename"`), which does
+    /// nothing until the menu gets an [`MenuItem::on_click`].
     pub fn item(mut self, item: impl Into<MenuItem>) -> Self {
         self.rows.push(Row::Item(Box::new(item.into())));
         self
+    }
+
+    /// Each of `items`, in order, as [`Menu::item`] would add it: a list the
+    /// app keeps, such as its recent files.
+    ///
+    /// ```
+    /// use neo_ui::{Menu, MenuItem};
+    ///
+    /// let recent = ["周报.knd", "预算.kns"];
+    /// let menu = Menu::default()
+    ///     .items(recent.map(|name| MenuItem::new(name)))
+    ///     .when(recent.is_empty(), |menu| menu.item(MenuItem::new("无").disabled(true)))
+    ///     .when_some(Some("清除列表"), |menu, clear| menu.separator().item(clear));
+    /// # let _ = menu;
+    /// ```
+    pub fn items<I: Into<MenuItem>>(mut self, items: impl IntoIterator<Item = I>) -> Self {
+        let rows = items
+            .into_iter()
+            .map(|item| Row::Item(Box::new(item.into())));
+        self.rows.extend(rows);
+        self
+    }
+
+    /// What `then` makes of the menu when `condition` holds, else the menu as
+    /// it is: an item or a group that only some menus have, in place.
+    pub fn when(self, condition: bool, then: impl FnOnce(Self) -> Self) -> Self {
+        if condition { then(self) } else { self }
+    }
+
+    /// What `then` makes of the menu and the value when there is one, else
+    /// the menu as it is.
+    pub fn when_some<T>(self, value: Option<T>, then: impl FnOnce(Self, T) -> Self) -> Self {
+        match value {
+            Some(value) => then(self, value),
+            None => self,
+        }
     }
 
     /// A line between one group of items and the next. One at the top, at
@@ -839,5 +877,66 @@ pub fn track_open_row<K: PartialEq>(open: &mut Option<K>, key: K, is_open: bool)
         *open = Some(key);
     } else if open.as_ref() == Some(&key) {
         *open = None;
+    }
+}
+
+#[cfg(test)]
+mod built {
+    use super::{Kind, Menu, MenuItem, Row};
+
+    /// What the menu holds, top down: a label, `-` for a line, `[heading]`.
+    fn rows(menu: &Menu) -> Vec<String> {
+        menu.rows
+            .iter()
+            .map(|row| match row {
+                Row::Item(item) => match &item.kind {
+                    Kind::Command { label, .. } | Kind::Submenu { label, .. } => label.to_string(),
+                    Kind::Element(_) => "(drawn)".to_owned(),
+                },
+                Row::Separator => "-".to_owned(),
+                Row::Label(label) => format!("[{label}]"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn items_adds_each_in_order_after_what_is_there() {
+        let menu = Menu::default()
+            .label("最近")
+            .items(["周报.knd", "预算.kns"])
+            .items(vec![MenuItem::new("发布会.knp").disabled(true)])
+            .items(Vec::<MenuItem>::new())
+            .separator()
+            .item("清除列表");
+        assert_eq!(
+            rows(&menu),
+            [
+                "[最近]",
+                "周报.knd",
+                "预算.kns",
+                "发布会.knp",
+                "-",
+                "清除列表"
+            ]
+        );
+        let Row::Item(kept) = &menu.rows[3] else {
+            panic!("an item")
+        };
+        assert!(kept.disabled, "an item keeps what it was given");
+    }
+
+    #[test]
+    fn when_and_when_some_add_only_what_holds() {
+        let pasted: Option<&str> = None;
+        let menu = Menu::default()
+            .item("复制")
+            .when(true, |menu| menu.item("剪切"))
+            .when(false, |menu| menu.item("删除"))
+            .when_some(Some("粘贴为纯文本"), |menu, label| menu.item(label))
+            .when_some(pasted, |menu, label| menu.item(label))
+            .when(true, |menu| {
+                menu.separator().submenu("更多", |menu, _, _| menu)
+            });
+        assert_eq!(rows(&menu), ["复制", "剪切", "粘贴为纯文本", "-", "更多"]);
     }
 }

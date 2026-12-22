@@ -123,6 +123,7 @@ async fn exercise(client: &RunningService<RoleClient, ()>) {
     }
     let method = call(client, "get_component", json!({ "name": "Button::label" })).await;
     assert!(method.contains("pub fn label"), "{method}");
+    assert!(!method.contains("\n\n\n"), "no empty paragraph: {method}");
 
     let example = call(client, "get_example", json!({ "id": "button_click" })).await;
     assert!(example.contains("cx.listener"), "{example}");

@@ -198,7 +198,10 @@ impl Answers {
             } else {
                 &found.docs
             };
-            let _ = writeln!(out, "{docs}\n\nOn `{}`: {}", item.path, item.summary);
+            if !docs.is_empty() {
+                let _ = writeln!(out, "{docs}\n");
+            }
+            let _ = writeln!(out, "On `{}`: {}", item.path, item.summary);
             return out;
         }
         let hits = search::search(&self.catalog, name, 8);

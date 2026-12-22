@@ -79,6 +79,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   drag is under way. It showed the whole range ("B3:D7", or "D1:D1048576"
   for a column, which the box cut off). An app that wants the range takes
   it from the selection: `a1_range(grid.selection().bounds())`.
+- A `Markdown` code block's language and copy button no longer take a row
+  of their own over the code: they sit in the corner of its padding, beside
+  the first line, as an app's own panel of code puts its copy button, and
+  the code starts at the padding. Each line keeps room on its right for
+  them, as wide as the widest language in the text, and wraps before them.
+  The code is set in the caption size on 1.35 rem lines, as the gallery's
+  panels of code are.
 
 ### Fixed
 

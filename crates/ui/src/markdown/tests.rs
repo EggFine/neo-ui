@@ -211,6 +211,50 @@ async fn a_code_block_says_its_language_and_copies_exactly_its_code(cx: &mut Tes
     );
 }
 
+/// The language and the copy button sit in the corner of a code block's
+/// padding, beside its first line, as an app's own panel of code puts its
+/// copy button: the code starts at the padding, and a long line wraps
+/// before them instead of running under them.
+#[gpui_kit::test]
+async fn a_code_blocks_language_and_copy_button_sit_beside_its_first_line(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    let long = format!(
+        "```typescript\nconst words = [{}];\n```\n",
+        "\"word\", ".repeat(24)
+    );
+    let window = open(Motion::Off, cx, move |_, _| {
+        Markdown::new("code", long.clone()).into_any_element()
+    })
+    .await;
+    settle(window, cx);
+
+    let code = painted_at(window, cx, "const words");
+    let (copy, language, rem) = cx
+        .update_window(window, |_, window, _| {
+            (
+                window.find("copy-code").bounds(),
+                window.find("code-language").bounds(),
+                window.rem_size(),
+            )
+        })
+        .expect("window is open");
+    let line = super::CODE_LINE.to_pixels(rem);
+    assert!(code.size.height > line * 1.5, "the long line wraps");
+    assert!(
+        code.right() <= language.left(),
+        "the code {code:?} stops before the language {language:?}"
+    );
+    assert!(language.right() <= copy.left());
+    let middle = |bounds: Bounds<gpui_kit::Pixels>| bounds.top() + bounds.size.height / 2.;
+    let first_line = code.top() + line / 2.;
+    assert!(
+        (middle(copy) - first_line).abs() <= px(1.),
+        "the copy button {copy:?} sits beside the first line, from {}",
+        code.top()
+    );
+    assert!((middle(language) - first_line).abs() <= px(1.));
+}
+
 #[gpui_kit::test]
 async fn the_copy_button_is_named_in_the_language_of_the_interface(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("zh-CN");

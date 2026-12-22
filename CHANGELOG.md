@@ -117,6 +117,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   pictures) is no longer shown as a row with one choice. `WIDE_REMS` and
   `content_width` now decide only how many theme cards share a row and
   whether the backdrop's sliders do.
+- A `CollapsibleSection`'s header keeps its own width, from the left edge:
+  a header drawn as a button was stretched across the section with its
+  name in the middle of the row. A header that should fill the row says
+  so with `w_full`.
 
 ### Fixed
 

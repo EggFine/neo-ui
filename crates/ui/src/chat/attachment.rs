@@ -527,9 +527,15 @@ fn preview(attachment: &PromptAttachment, window: &Window, cx: &App) -> AnyEleme
                     .size_full()
                     .object_fit(ObjectFit::Cover)
                     .with_fallback(move || {
-                        Icon::new(icon)
-                            .size_4()
+                        // A picture that cannot be had shows the icon, in
+                        // the middle as it would be without one.
+                        div()
+                            .size_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
                             .text_color(muted)
+                            .child(Icon::new(icon).size_4())
                             .into_any_element()
                     }),
             )

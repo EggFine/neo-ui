@@ -1154,6 +1154,28 @@ Segmented::new("view")
     }))
 ```
 
+### `segmented_described`: Notes on hover (page `segmented`)
+
+Each choice can carry a note, shown while the pointer rests on it and read by a screen reader after its name, such as the path an interpreter version stands for.
+
+State: `interpreter: usize`.
+
+```rust
+Segmented::new("interpreter")
+    .joined()
+    .child("Python 3.11")
+    .description("/usr/bin/python3.11")
+    .child("Python 3.12")
+    .description("/usr/bin/python3.12")
+    .child("自动")
+    .description("用项目要求的版本")
+    .selected_index(self.interpreter)
+    .on_click(cx.listener(|this, ix: &usize, _, cx| {
+        this.interpreter = *ix;
+        cx.notify();
+    }))
+```
+
 ### `segmented_kinds`: Kinds (page `segmented`)
 
 Small, separate buttons (the default, whose color fades over), joined, and disabled.

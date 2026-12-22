@@ -9569,6 +9569,13 @@
           "builder": true
         },
         {
+          "name": "description",
+          "signature": "pub fn description(mut self, description: impl Into<SharedString>) -> Self",
+          "summary": "A note shown in a tooltip while the pointer rests on it and read by a screen reader after its name: what it stands for, such as the path of an interpreter version.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "small",
           "signature": "pub fn small(mut self) -> Self",
           "summary": "",
@@ -13045,6 +13052,14 @@
           "builder": true
         },
         {
+          "name": "description",
+          "signature": "pub fn description(mut self, description: impl Into<SharedString>) -> Self",
+          "summary": "A note on the choice added last, shown in a tooltip while the pointer rests on it and read by a screen reader after its name: what it stands for, such as the path of an interpreter version. Before any choice is added it does nothing.",
+          "docs": "A note on the choice added last, shown in a tooltip while the\npointer rests on it and read by a screen reader after its name: what\nit stands for, such as the path of an interpreter version. Before any\nchoice is added it does nothing.\n\n```\nuse neo_ui::Segmented;\n\nlet interpreter = Segmented::new(\"interpreter\")\n    .child(\"Python 3.11\")\n    .description(\"/usr/bin/python3.11\")\n    .child(\"Python 3.12\")\n    .description(\"/usr/bin/python3.12\");\n# let _ = interpreter;\n```",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "small",
           "signature": "pub fn small(mut self) -> Self",
           "summary": "",
@@ -13116,6 +13131,7 @@
       "samples": [
         "motion_levels",
         "segmented_basic",
+        "segmented_described",
         "segmented_kinds",
         "segmented_marks",
         "setting_rows"
@@ -24075,6 +24091,43 @@
         }
       ],
       "code": "Segmented::new(\"view\")\n    .trough()\n    .child(\"列表\")\n    .child(\"网格\")\n    .child(\"看板\")\n    .selected_index(self.view)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.view = *ix;\n        cx.notify();\n    }))",
+      "uses": [
+        "neo_ui::Segmented"
+      ]
+    },
+    {
+      "id": "segmented_described",
+      "title": {
+        "en": "Notes on hover",
+        "zh-CN": "悬停说明"
+      },
+      "note": {
+        "en": "Each choice can carry a note, shown while the pointer rests on it and read by a screen reader after its name, such as the path an interpreter version stands for.",
+        "zh-CN": "每个选项都可以带一条说明，指针停在上面时显示，读屏软件也会在名称后读出，比如解释器版本对应的路径。"
+      },
+      "page": "segmented",
+      "page_title": {
+        "en": "Segmented",
+        "zh-CN": "分段选择"
+      },
+      "page_file": "crates/gallery/src/pages/input.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::ActiveTheme as _;",
+        "use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};",
+        "use gpui_kit::prelude::FluentBuilder as _;",
+        "use gpui_kit::*;",
+        "use neo_ui::{Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
+        "use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};"
+      ],
+      "state": [
+        {
+          "name": "interpreter",
+          "ty": "usize",
+          "summary": ""
+        }
+      ],
+      "code": "Segmented::new(\"interpreter\")\n    .joined()\n    .child(\"Python 3.11\")\n    .description(\"/usr/bin/python3.11\")\n    .child(\"Python 3.12\")\n    .description(\"/usr/bin/python3.12\")\n    .child(\"自动\")\n    .description(\"用项目要求的版本\")\n    .selected_index(self.interpreter)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.interpreter = *ix;\n        cx.notify();\n    }))",
       "uses": [
         "neo_ui::Segmented"
       ]

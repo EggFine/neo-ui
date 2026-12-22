@@ -2384,6 +2384,7 @@ pub struct Choice
 - `mark(mut self, mark: impl IntoElement) -> Self`
 - `dot(mut self, dot: impl IntoElement) -> Self`
 - `chosen(mut self, chosen: bool) -> Self`
+- `description(mut self, description: impl Into<SharedString>) -> Self` — A note shown in a tooltip while the pointer rests on it and read by a screen reader after its name: what it stands for, such as the path of an interpreter version.
 - `small(mut self) -> Self`
 - `disabled(mut self, disabled: bool) -> Self`
 
@@ -4449,6 +4450,7 @@ pub struct Segmented
 
 - `child(mut self, choice: impl Into<SharedString>) -> Self`
 - `child_with(mut self, mark: impl IntoElement, choice: impl Into<SharedString>) -> Self`
+- `description(mut self, description: impl Into<SharedString>) -> Self` — A note on the choice added last, shown in a tooltip while the pointer rests on it and read by a screen reader after its name: what it stands for, such as the path of an interpreter version. Before any choice is added it does nothing.
 - `small(mut self) -> Self`
 - `disabled(mut self, disabled: bool) -> Self`
 - `dotted(mut self) -> Self`
@@ -4470,6 +4472,7 @@ pub struct Segmented
 
 - `motion_levels`: How much moves — Full moves everything, Reduced only fades, Off changes at once. The system's reduced-motion setting turns Full into Reduced.
 - `segmented_basic`: Text choices — In a trough, the thumb slides to the chosen segment.
+- `segmented_described`: Notes on hover — Each choice can carry a note, shown while the pointer rests on it and read by a screen reader after its name, such as the path an interpreter version stands for.
 - `segmented_kinds`: Kinds — Small, separate buttons (the default, whose color fades over), joined, and disabled.
 - `segmented_marks`: With icons — An icon in front of each label, for choices people recognize by sight.
 - `setting_rows`: Setting rows — The rows of a settings page; stacked puts the control under the name.
@@ -15053,6 +15056,28 @@ Segmented::new("view")
     .selected_index(self.view)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.view = *ix;
+        cx.notify();
+    }))
+```
+
+#### `segmented_described`: Notes on hover (page `segmented`)
+
+Each choice can carry a note, shown while the pointer rests on it and read by a screen reader after its name, such as the path an interpreter version stands for.
+
+State: `interpreter: usize`.
+
+```rust
+Segmented::new("interpreter")
+    .joined()
+    .child("Python 3.11")
+    .description("/usr/bin/python3.11")
+    .child("Python 3.12")
+    .description("/usr/bin/python3.12")
+    .child("自动")
+    .description("用项目要求的版本")
+    .selected_index(self.interpreter)
+    .on_click(cx.listener(|this, ix: &usize, _, cx| {
+        this.interpreter = *ix;
         cx.notify();
     }))
 ```

@@ -77,7 +77,7 @@ jobs:
           case "${{ runner.os }}" in
             Windows)
               mkdir -p "stage/$name"
-              cp target/dist/neo-gallery.exe LICENSE "stage/$name/"
+              cp target/dist/neo-gallery.exe LICENSE THIRD-PARTY-NOTICES.md "stage/$name/"
               (cd stage && 7z a -tzip "../out/$name.zip" "$name" > /dev/null)
               ;;
             macOS)
@@ -85,6 +85,8 @@ jobs:
               mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
               cp target/dist/neo-gallery "$app/Contents/MacOS/"
               cp crates/gallery/assets/icon.icns "$app/Contents/Resources/AppIcon.icns"
+              # The licence and the notices go inside the bundle, sealed by its signature.
+              cp LICENSE THIRD-PARTY-NOTICES.md "$app/Contents/Resources/"
               cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -105,12 +107,11 @@ jobs:
           PLIST
               # Not notarised: an ad-hoc signature keeps the bundle whole.
               codesign --force --deep --sign - "$app"
-              cp LICENSE stage/
               (cd stage && ditto -c -k --keepParent "neo-ui Gallery.app" "../out/$name.zip")
               ;;
             Linux)
               mkdir -p "stage/$name"
-              cp target/dist/neo-gallery LICENSE "stage/$name/"
+              cp target/dist/neo-gallery LICENSE THIRD-PARTY-NOTICES.md "stage/$name/"
               tar -C stage -czf "out/$name.tar.gz" "$name"
               ;;
           esac

@@ -1109,6 +1109,10 @@ impl Render for Ledger {
   `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu
   under `bounds` (the button, in the window), for example with a
   `PointMenu` at `bounds.bottom_left()`.
+- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
+  subscribe to it for `CellEditEvent::CaretMoved`, and read
+  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
+  to put a hint, such as a function's arguments, under the caret.
 
 ### Its words
 
@@ -5334,6 +5338,7 @@ pub mod neo_ui::grid
 - `neo_ui::grid::DATA_EDGE_WALK` (const) — How far the default [`GridDelegate::data_edge`] walks before it stops.
 - `neo_ui::grid::DataGrid` (entity) — A grid of cells; see the [module](self).
 - `neo_ui::grid::Direction` (enum) — Which way a key moves.
+- `neo_ui::grid::EditCaret` (struct) — Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
 - `neo_ui::grid::EditMode` (enum) — What editing is doing, as Excel's status bar says it (Ready while nothing is being edited: [`CellEdit::mode`] is `None`).
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.
@@ -5611,6 +5616,7 @@ pub struct CellEdit
 
 #### Methods
 
+- `caret(&self, cx: &App) -> Option<EditCaret>` — Where the caret is while a cell is edited: its offset in the text, and where it was drawn, over the cell or in the bar; `None` while nothing is edited. [`CellEditEvent::CaretMoved`] says when it moves.
 - `is_editing(&self) -> bool` — Whether a cell is being edited.
 - `mode(&self) -> Option<EditMode>` — The mode while editing; `None` is Excel's Ready.
 - `surface(&self) -> Option<EditSurface>` — Where the text is being typed, while editing.
@@ -5657,6 +5663,7 @@ pub enum CellEditEvent
 - `Committed` — The text was kept.
 - `Cancelled` — The text was let go of.
 - `ModeChanged` — The mode or the surface changed.
+- `CaretMoved` — The caret moved, in the text or on the screen: read [`CellEdit::caret`]. Told once each frame it was drawn somewhere else, so where it is on screen is the frame's.
 
 ### `neo_ui::grid::CellKind`
 
@@ -5884,6 +5891,25 @@ pub enum Direction
 
 - `is_vertical(self) -> bool` — Whether it moves along a column (up or down).
 - `is_forward(self) -> bool` — Whether it moves towards higher rows or columns.
+
+### `neo_ui::grid::EditCaret`
+
+struct · `crates/ui/src/grid/edit.rs`
+
+Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
+
+Import: `use neo_ui::grid::EditCaret;`.
+
+```rust
+pub struct EditCaret
+```
+
+#### Fields
+
+- `offset: usize` — Where it is in the text, in bytes, as [`FormulaReference::span`] counts them.
+- `chars: usize` — How many characters of the text come before it.
+- `bounds: Option<Bounds<Pixels>>` — The caret in the window, a line of text tall, as last drawn: under it is where a hint about the argument being typed goes. `None` until the field is drawn.
+- `surface: EditSurface` — Where the field is: over the cell or in the bar.
 
 ### `neo_ui::grid::EditMode`
 

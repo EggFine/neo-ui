@@ -138,10 +138,17 @@ impl<D: GridDelegate> Element for GridElement<D> {
 
         // Text typed, or composed, while the grid has the focus starts
         // editing; while editing, the field takes it.
-        let (focus, editing) = {
+        let (focus, editing, edit) = {
             let grid = self.grid.read(cx);
-            (grid.focus.clone(), grid.edit.read(cx).is_editing())
+            (
+                grid.focus.clone(),
+                grid.edit.read(cx).is_editing(),
+                grid.edit.clone(),
+            )
         };
+        // The field has been laid out, over the cell or in the bar: where
+        // its caret is now is known.
+        edit.update(cx, |edit, cx| edit.tell_caret(cx));
         if !editing {
             window.handle_input(
                 &focus,

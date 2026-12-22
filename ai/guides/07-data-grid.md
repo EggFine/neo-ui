@@ -41,6 +41,10 @@ smallest table: three columns, a row added by a button, only read.
   `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu
   under `bounds` (the button, in the window), for example with a
   `PointMenu` at `bounds.bottom_left()`.
+- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
+  subscribe to it for `CellEditEvent::CaretMoved`, and read
+  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
+  to put a hint, such as a function's arguments, under the caret.
 
 ## Its words
 

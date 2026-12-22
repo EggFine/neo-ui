@@ -194,6 +194,7 @@ A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 colu
 - `neo_ui::grid::DATA_EDGE_WALK` (const) — How far the default [`GridDelegate::data_edge`] walks before it stops.
 - `neo_ui::grid::DataGrid` (entity) — A grid of cells; see the [module](self).
 - `neo_ui::grid::Direction` (enum) — Which way a key moves.
+- `neo_ui::grid::EditCaret` (struct) — Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
 - `neo_ui::grid::EditMode` (enum) — What editing is doing, as Excel's status bar says it (Ready while nothing is being edited: [`CellEdit::mode`] is `None`).
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.

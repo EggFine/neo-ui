@@ -354,7 +354,15 @@ pub(super) fn focus(
     })
 }
 
+/// What the edit told, but where the caret moved.
 fn heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<CellEditEvent> {
+    let mut heard = all_heard(harness, cx);
+    heard.retain(|event| *event != CellEditEvent::CaretMoved);
+    heard
+}
+
+/// Everything the edit told since last asked.
+pub(super) fn all_heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<CellEditEvent> {
     cx.update(|cx| harness.update(cx, |this, _| std::mem::take(&mut this.heard)))
 }
 

@@ -93,7 +93,7 @@ use gpui_kit::*;
 
 pub use axis::AxisSizes;
 pub use delegate::{DATA_EDGE_WALK, GridDelegate, walk_data_edge};
-pub use edit::{CellEdit, CellEditEvent, EditMode, EditSurface};
+pub use edit::{CellEdit, CellEditEvent, EditCaret, EditMode, EditSurface};
 pub use formula_bar::FormulaBar;
 pub use selection::GridSelection;
 pub use types::{

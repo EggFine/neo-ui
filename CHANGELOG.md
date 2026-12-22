@@ -98,6 +98,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   colours on the paper, so on a theme's dark paper they are lighter than
   before, and on white paper Excel's as before. Nothing is coloured once
   the text is kept or let go of.
+- `CellEdit::caret(cx)`: where the caret of the field a `DataGrid` cell
+  is edited in is, while it is, as the new `EditCaret`: its `offset` in the
+  text (bytes, as `FormulaReference::span` counts) and how many `chars`
+  come before it, its `bounds` in the window as last drawn (a line tall),
+  and the `surface`, over the cell or in the `FormulaBar`. The new
+  `CellEditEvent::CaretMoved` says when it moves, in the text or on the
+  screen (once a frame, after the field is laid out, so `bounds` are that
+  frame's): an app shows a function's argument hint under the argument
+  being typed.
 
 ### Changed
 

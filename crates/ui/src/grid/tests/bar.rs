@@ -508,3 +508,68 @@ async fn a_formulas_references_take_their_boxes_colours_in_the_cell_and_the_bar(
     press("enter", window, cx);
     assert_eq!(coloured_runs(&harness, cx), Vec::new());
 }
+
+/// Where the caret is, as the edit tells it.
+fn caret_at(
+    harness: &gpui_kit::Entity<super::edit::Harness>,
+    cx: &mut TestAppContext,
+) -> Option<super::super::EditCaret> {
+    let edit = edit(harness, cx);
+    cx.update(|cx| edit.read(cx).caret(cx))
+}
+
+/// How many times the edit told that the caret moved, since last asked.
+fn moves(harness: &gpui_kit::Entity<super::edit::Harness>, cx: &mut TestAppContext) -> usize {
+    super::edit::all_heard(harness, cx)
+        .into_iter()
+        .filter(|event| *event == super::super::CellEditEvent::CaretMoved)
+        .count()
+}
+
+#[gpui_kit::test]
+async fn the_app_reads_where_the_caret_is_and_hears_when_it_moves(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, true).await;
+    assert_eq!(caret_at(&harness, cx), None, "nothing is edited");
+    type_text("=SUM(A2,", window, cx);
+    let typed = caret_at(&harness, cx).expect("editing");
+    assert_eq!((typed.offset, typed.chars), (8, 8));
+    assert_eq!(typed.surface, EditSurface::Cell);
+    assert!(moves(&harness, cx) >= 1);
+    let field = with_window(window, cx, |window, _| window.find("grid-editor").bounds());
+    let at = typed.bounds.expect("drawn");
+    assert!(
+        field.contains(&at.origin) && at.size.height > px(0.),
+        "{at:?} in {field:?}"
+    );
+    // F2, then two to the left: the caret moves, the text stays.
+    press("f2 left left", window, cx);
+    let back = caret_at(&harness, cx).expect("editing");
+    assert_eq!(back.offset, 6);
+    assert!(back.bounds.expect("drawn").left() < at.left());
+    assert!(moves(&harness, cx) >= 1);
+    // Nothing moves, nothing is told.
+    settle(window, cx);
+    assert_eq!(moves(&harness, cx), 0);
+    // Characters, not bytes, before it.
+    press("end", window, cx);
+    type_text("苹果", window, cx);
+    let wide = caret_at(&harness, cx).expect("editing");
+    assert_eq!((wide.offset, wide.chars), (14, 10));
+    // In the bar, it is the bar's caret.
+    with_window(window, cx, |window, cx| {
+        window.click(part("formula-mirror"), cx)
+    });
+    settle(window, cx);
+    let in_bar = caret_at(&harness, cx).expect("editing");
+    assert_eq!(in_bar.surface, EditSurface::Bar);
+    assert_eq!(in_bar.offset, 14);
+    let bar = with_window(window, cx, |window, _| {
+        window.find(part("formula")).bounds()
+    });
+    let shown = in_bar.bounds.expect("drawn in the bar");
+    assert!(bar.contains(&shown.origin), "{shown:?} in {bar:?}");
+    assert!(moves(&harness, cx) >= 1);
+    // Kept, there is no caret.
+    press("enter", window, cx);
+    assert_eq!(caret_at(&harness, cx), None);
+}

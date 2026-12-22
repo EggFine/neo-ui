@@ -3533,8 +3533,8 @@ pub struct ThemeReveal
 - `finish_if_done(&mut self, settle_after: bool, window: &mut Window) -> bool` — Ends a reveal that has run its course, then starts the backdrop settle if `settle_after`. Returns whether it ended in this call.
 - `holds_backdrop_sync(&mut self) -> bool` — True on the reveal's first frame only: the view should not sync its native backdrop on that frame, so the opaque old window is presented before Windows tints the glass behind it.
 - `settle_progress(&self) -> Option<f32>` — How far the backdrop settle has come (`0..1`), or `None` when it is not settling. Read-only: [`Self::settle`] moves it along.
-- `settle(&mut self, native_backdrop: bool, window: &mut Window) -> Option<f32>` — Moves the settle along: requests the next frame while it runs, and ends it when it is done or when the window no longer has a native backdrop (`native_backdrop`). Returns its progress, as [`Self::settle_progress`].
-- `render(&self, body: impl IntoElement, window: &mut Window) -> Div` — The window's content for this frame: `body` as it is, or while the reveal runs, the old still underneath and `body` clipped to the growing circle (requesting the next frame). Fills its parent, which should be `relative` and filled with [`Self::old_background`] during the reveal.
+- `settle(&mut self, native_backdrop: bool, window: &mut Window) -> Option<f32>` — Moves the settle along: requests the next frame while it runs, and ends it when it is done or when the window no longer has a native backdrop (`native_backdrop`). Returns its progress, as [`Self::settle_progress`]. Call it from the view's `render`: a frame is asked for by the view being drawn, and a click or a key handler has none, so asking from one panics.
+- `render(&self, body: impl IntoElement, window: &mut Window) -> Div` — The window's content for this frame: `body` as it is, or while the reveal runs, the old still underneath and `body` clipped to the growing circle (requesting the next frame, so call it from the view's `render`, as [`Self::settle`]). Fills its parent, which should be `relative` and filled with [`Self::old_background`] during the reveal.
 
 #### Implements
 

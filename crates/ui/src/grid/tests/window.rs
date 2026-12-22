@@ -159,9 +159,13 @@ impl Render for Harness {
 }
 
 async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+    open_with(Motion::Off, cx).await
+}
+
+async fn open_with(motion: Motion, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        neo_look::choose(Look::default().with_motion(motion), cx);
     });
     let made = Rc::new(RefCell::new(None));
     let keep = made.clone();
@@ -357,6 +361,18 @@ fn wheel(
     delta: ScrollDelta,
     modifiers: Modifiers,
 ) {
+    send_wheel(window, cx, at, delta, modifiers);
+    settle(window, cx);
+}
+
+/// A turn of the wheel, with no frame drawn after it.
+fn send_wheel(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: Point<Pixels>,
+    delta: ScrollDelta,
+    modifiers: Modifiers,
+) {
     with_window(window, cx, |window, cx| {
         window.dispatch_event(
             ScrollEvent {
@@ -370,7 +386,34 @@ fn wheel(
             cx,
         );
     });
-    settle(window, cx);
+    cx.run_until_parked();
+}
+
+/// One frame as the platform gives it: what was asked for on the frame
+/// before runs, then the window draws what changed. Returns how many asks
+/// for this frame there were.
+fn next_frame(window: AnyWindowHandle, cx: &mut TestAppContext) -> usize {
+    let asked = with_window(window, cx, |window, cx| {
+        let asked = window.simulate_next_frame(cx);
+        window.draw(cx).clear(cx);
+        asked
+    });
+    cx.run_until_parked();
+    asked
+}
+
+/// Draws frames a sixtieth of a second apart until none is asked for, at
+/// most a second's worth: how many each asked for.
+fn drain_frames(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<usize> {
+    let mut asks = Vec::new();
+    for _ in 0..60 {
+        std::thread::sleep(Duration::from_millis(16));
+        asks.push(next_frame(window, cx));
+        if asks.last() == Some(&0) {
+            return asks;
+        }
+    }
+    panic!("frames are still asked for: {asks:?}");
 }
 
 fn scroll(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (f64, f64) {
@@ -847,6 +890,79 @@ async fn the_wheel_scrolls_both_ways_and_ctrl_wheel_asks_to_zoom(cx: &mut TestAp
     // The scroll bars reach past what is in use and a screen on.
     let reach = read(&harness, cx, |grid| grid.scroll.borrow().reach_y);
     assert!(reach > 60., "{reach}");
+}
+
+#[gpui_kit::test]
+async fn with_motion_on_a_wheel_notch_eases_down_over_frames_and_then_stops(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open_with(Motion::Full, cx).await;
+    assert_eq!(cx.update(|cx| neo_look::motion(cx)), Motion::Full);
+    let b2 = centre(&harness, cx, cell(1, 1));
+    // A mouse's wheel: two notches down, given as lines.
+    send_wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., -2.)),
+        Modifiers::default(),
+    );
+    // The frame drawn for the turn: the first step of the way.
+    let (_, first) = scroll(&harness, cx);
+    assert!(first > 0. && first < 60., "eased, not a jump: {first}");
+    let mut tops = vec![first];
+    let mut asks = Vec::new();
+    for _ in 0..120 {
+        std::thread::sleep(Duration::from_millis(16));
+        asks.push(next_frame(window, cx));
+        let (x, y) = scroll(&harness, cx);
+        assert_eq!(x, 0.);
+        tops.push(y);
+        if y >= 120. {
+            break;
+        }
+    }
+    assert_eq!(
+        tops.last(),
+        Some(&120.),
+        "two notches, three rows each: {tops:?}"
+    );
+    assert!(
+        tops.len() >= 3,
+        "over several frames, not in one jump: {tops:?}"
+    );
+    assert!(
+        tops.windows(2).all(|pair| pair[0] < pair[1]),
+        "down and down: {tops:?}"
+    );
+    // Each frame while it eased asked for the one after it, and the frame
+    // that got there asked for none: what still asks is the scroll bar
+    // coming into sight, and that ends too.
+    assert!(asks.iter().all(|asked| *asked > 0), "{asks:?}");
+    assert!(!read(&harness, cx, |grid| grid.scroll.borrow().easing));
+    let settled = drain_frames(window, cx);
+    assert!(
+        settled[0] < asks[asks.len() - 1],
+        "{asks:?} then {settled:?}"
+    );
+    assert_eq!(scroll(&harness, cx), (0., 120.));
+}
+
+#[gpui_kit::test]
+async fn with_motion_on_a_touchpad_still_scrolls_as_the_fingers_move(cx: &mut TestAppContext) {
+    let (window, harness) = open_with(Motion::Full, cx).await;
+    let b2 = centre(&harness, cx, cell(1, 1));
+    send_wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Pixels(point(px(0.), px(-25.))),
+        Modifiers::default(),
+    );
+    assert_eq!(scroll(&harness, cx), (0., 25.), "at once, not eased");
+    assert!(!read(&harness, cx, |grid| grid.scroll.borrow().easing));
+    drain_frames(window, cx);
+    assert_eq!(scroll(&harness, cx), (0., 25.));
 }
 
 #[gpui_kit::test]

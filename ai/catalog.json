@@ -12977,13 +12977,13 @@
         {
           "name": "settle",
           "signature": "pub fn settle(&mut self, native_backdrop: bool, window: &mut Window) -> Option<f32>",
-          "summary": "Moves the settle along: requests the next frame while it runs, and ends it when it is done or when the window no longer has a native backdrop (`native_backdrop`). Returns its progress, as [`Self::settle_progress`].",
+          "summary": "Moves the settle along: requests the next frame while it runs, and ends it when it is done or when the window no longer has a native backdrop (`native_backdrop`). Returns its progress, as [`Self::settle_progress`]. Call it from the view's `render`: a frame is asked for by the view being drawn, and a click or a key handler has none, so asking from one panics.",
           "receiver": "&mut self"
         },
         {
           "name": "render",
           "signature": "pub fn render(&self, body: impl IntoElement, window: &mut Window) -> Div",
-          "summary": "The window's content for this frame: `body` as it is, or while the reveal runs, the old still underneath and `body` clipped to the growing circle (requesting the next frame). Fills its parent, which should be `relative` and filled with [`Self::old_background`] during the reveal.",
+          "summary": "The window's content for this frame: `body` as it is, or while the reveal runs, the old still underneath and `body` clipped to the growing circle (requesting the next frame, so call it from the view's `render`, as [`Self::settle`]). Fills its parent, which should be `relative` and filled with [`Self::old_background`] during the reveal.",
           "receiver": "&self"
         }
       ],

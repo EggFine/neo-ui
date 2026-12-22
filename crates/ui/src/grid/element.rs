@@ -150,7 +150,7 @@ impl<D: GridDelegate> Element for GridElement<D> {
         let hitbox = state.hitbox.clone();
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
-                grid.update(cx, |grid, cx| grid.wheel(event, window, cx));
+                grid.update(cx, |grid, cx| grid.wheel(event, cx));
             }
         });
     }

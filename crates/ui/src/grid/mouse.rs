@@ -470,12 +470,7 @@ impl<D: GridDelegate> DataGrid<D> {
         }
     }
 
-    pub(crate) fn wheel(
-        &mut self,
-        event: &ScrollEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let modifiers = event.modifiers;
         if modifiers.secondary(cx) {
             let notches = match event.delta {
@@ -517,13 +512,14 @@ impl<D: GridDelegate> DataGrid<D> {
             };
             dy = 0.;
         }
+        // An eased move goes on in the frames drawn from here: the grid
+        // asks for each next one as it paints (see `GridElement::paint`),
+        // where a frame can be asked for. A handler has no view being drawn
+        // to ask for one.
         let moved = self.scroll.borrow_mut().wheel(dx, dy, eased);
         if moved {
             cx.stop_propagation();
             cx.notify();
-            if eased {
-                window.request_animation_frame();
-            }
         }
         // A drag that wheels on keeps selecting where the pointer is.
         if self.drag.is_some()

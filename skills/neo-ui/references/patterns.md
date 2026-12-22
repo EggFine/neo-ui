@@ -2,7 +2,8 @@
 
 How neo-ui code is written: views that keep state, element builders made
 afresh every frame, ids, state kept under an id, callbacks, the look's
-tokens, menus and dialogs, and panes the user resizes.
+tokens, menus and dialogs, which control picks one of several, and panes
+the user resizes.
 
 ## Views and element builders
 
@@ -291,6 +292,26 @@ pub fn settings_button() -> Button {
         .accessibility_label("Settings")
 }
 ```
+
+## Picking one of several
+
+Three looks pick one of several, and each has one use, so that the same
+kind of choice looks the same on every page:
+
+- `Segmented::new(id).joined()`: one short value out of two to five short
+  options that fit on one row, such as light or dark, or a size. A
+  setting's value is this.
+- `Segmented::new(id).trough()`: only for switching what is shown under it,
+  such as views or panes, as tabs do; never for a setting.
+- Separate buttons that wrap, `Segmented::new(id)` (its default look) or a
+  `Choice` each: many options, or options that may not fit one row, such
+  as colors or a long list of names. A choice with a handler or a popover
+  of its own (a "Custom" after preset colors) is a `Choice` given to the
+  `Segmented` with `.after(..)`.
+
+A long list that is not seen at once (fonts, files) is a `Select`, not any
+of these. `.description(text)` on a choice gives it a note in a tooltip,
+read after its name by a screen reader.
 
 ## Feedback
 

@@ -26,7 +26,7 @@ use neo_look::{
 use crate::arrows::{Along, move_focus};
 use crate::focus::{Ring, focus_ring};
 use crate::motion::transition_color;
-use crate::{keyboard_focus, mixed};
+use crate::{keyboard_focus, mixed, tooltip};
 
 type ChooseHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -83,11 +83,31 @@ struct ChoiceInteraction {
     pressed: bool,
 }
 
+/// One out of several choices side by side, in one of three looks, each
+/// for one kind of choice.
+///
+/// Which look picks what:
+///
+/// - **Joined** ([`Segmented::joined`]): one short value picked from two to
+///   five short options that fit on one row, such as light or dark, or a
+///   size. This is the look of a setting's value.
+/// - **Trough** ([`Segmented::trough`]): only for switching what is shown
+///   under it, such as views or panes, as tabs switch; never for a setting.
+/// - **Apart**, the default: separate buttons that wrap, as [`Choice`]s
+///   are. For many options, or options that may not fit one row, such as
+///   colors or a long list of names. A choice that needs a handler or a
+///   popover of its own, such as "Custom" after preset colors, is a
+///   [`Choice`] put [`after`](Segmented::after) them.
+///
+/// Neighboring settings follow the same rule, so that the same kind of
+/// choice looks the same on every page. Tab stops at each choice, and the
+/// arrow keys move between them; Enter or Space chooses.
 #[derive(IntoElement)]
 pub struct Segmented {
     id: ElementId,
     choices: Vec<SharedString>,
     marks: Vec<Option<AnyElement>>,
+    descriptions: Vec<Option<SharedString>>,
     chosen: Option<usize>,
     after: Vec<AnyElement>,
     shape: Shape,
@@ -104,6 +124,7 @@ impl Segmented {
             id: id.into(),
             choices: Vec::new(),
             marks: Vec::new(),
+            descriptions: Vec::new(),
             chosen: Some(0),
             after: Vec::new(),
             shape: Shape::Apart,
@@ -118,12 +139,36 @@ impl Segmented {
     pub fn child(mut self, choice: impl Into<SharedString>) -> Self {
         self.choices.push(choice.into());
         self.marks.push(None);
+        self.descriptions.push(None);
         self
     }
 
     pub fn child_with(mut self, mark: impl IntoElement, choice: impl Into<SharedString>) -> Self {
         self.choices.push(choice.into());
         self.marks.push(Some(mark.into_any_element()));
+        self.descriptions.push(None);
+        self
+    }
+
+    /// A note on the choice added last, shown in a tooltip while the
+    /// pointer rests on it and read by a screen reader after its name: what
+    /// it stands for, such as the path of an interpreter version. Before any
+    /// choice is added it does nothing.
+    ///
+    /// ```
+    /// use neo_ui::Segmented;
+    ///
+    /// let interpreter = Segmented::new("interpreter")
+    ///     .child("Python 3.11")
+    ///     .description("/usr/bin/python3.11")
+    ///     .child("Python 3.12")
+    ///     .description("/usr/bin/python3.12");
+    /// # let _ = interpreter;
+    /// ```
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        if let Some(last) = self.descriptions.last_mut() {
+            *last = Some(description.into());
+        }
         self
     }
 
@@ -157,11 +202,15 @@ impl Segmented {
         self
     }
 
+    /// Its choices joined in one outlined row: for one short value out of
+    /// two to five short options, as a setting is.
     pub fn joined(mut self) -> Self {
         self.shape = Shape::Joined;
         self
     }
 
+    /// Its choices in a trough, the chosen one lifted out of it, as tabs
+    /// are: only for switching what is shown under it.
     pub fn trough(mut self) -> Self {
         self.shape = Shape::Trough;
         self
@@ -266,7 +315,12 @@ impl Segmented {
         let mut choices = Vec::with_capacity(count);
         let mut focuses = Vec::with_capacity(count);
 
-        for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
+        let described = self
+            .choices
+            .into_iter()
+            .zip(self.marks)
+            .zip(self.descriptions);
+        for (place, ((choice, mark), description)) in described.enumerate() {
             let is_chosen = Some(place) == chosen;
             let on_click = on_click.clone();
             let id = segment_id(&self.id, place);
@@ -337,6 +391,7 @@ impl Segmented {
                     }
                 })
                 .when(has_label, |t| t.accessibility_label(choice.clone()))
+                .map(|t| described_by(t, description))
                 .children(mark)
                 .when(has_label, |t| t.child(choice))
                 // On the segment's own edge, where the sliding thumb's border
@@ -401,7 +456,12 @@ impl RenderOnce for Segmented {
         let last = self.choices.len().saturating_sub(1);
         let mut choices = Vec::with_capacity(self.choices.len());
         let mut focuses = Vec::with_capacity(self.choices.len());
-        for (place, (choice, mark)) in self.choices.into_iter().zip(self.marks).enumerate() {
+        let described = self
+            .choices
+            .into_iter()
+            .zip(self.marks)
+            .zip(self.descriptions);
+        for (place, ((choice, mark), description)) in described.enumerate() {
             let on_click = on_click.clone();
             let id = segment_id(&self.id, place);
             let (focus, ringed) = keyboard_focus(&id, window, cx);
@@ -441,6 +501,7 @@ impl RenderOnce for Segmented {
                     }
                 })
                 .when(has_label, |this| this.accessibility_label(choice.clone()))
+                .map(|this| described_by(this, description))
                 .children(mark)
                 .when(has_label, |this| this.child(choice))
                 .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx)),
@@ -461,6 +522,17 @@ impl RenderOnce for Segmented {
             .children(self.after);
         group.style().refine(&self.style);
         group
+    }
+}
+
+/// `choice` with `description` in a tooltip and read after its name, when
+/// it has one.
+fn described_by(choice: Toggle, description: Option<SharedString>) -> Toggle {
+    match description {
+        Some(description) => choice
+            .aria_description(description.clone())
+            .tooltip(tooltip(description)),
+        None => choice,
     }
 }
 
@@ -628,12 +700,21 @@ fn toggle(spec: ToggleSpec<'_>, window: &mut Window, cx: &mut App) -> Toggle {
         })
 }
 
-/// One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).
+/// One choice on its own, drawn as an apart [`Segmented`]'s are: separate
+/// buttons that wrap, for many options or options that may not fit one row
+/// (colors, a long list of names), or one choice with a handler or a
+/// popover of its own, such as "Custom" after preset colors. It can open a
+/// popover.
+///
+/// One short value out of two to five options is a joined [`Segmented`],
+/// and switching what is shown under the choices is a trough one: see
+/// [`Segmented`] for the rule.
 #[derive(IntoElement)]
 pub struct Choice {
     id: ElementId,
     label: SharedString,
     mark: Option<AnyElement>,
+    description: Option<SharedString>,
     chosen: bool,
     small: bool,
     dotted: bool,
@@ -647,6 +728,7 @@ impl Choice {
             id: id.into(),
             label: label.into(),
             mark: None,
+            description: None,
             chosen: false,
             small: false,
             dotted: false,
@@ -675,6 +757,14 @@ impl Choice {
 
     pub fn chosen(mut self, chosen: bool) -> Self {
         self.chosen = chosen;
+        self
+    }
+
+    /// A note shown in a tooltip while the pointer rests on it and read by
+    /// a screen reader after its name: what it stands for, such as the path
+    /// of an interpreter version.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
         self
     }
 
@@ -733,6 +823,7 @@ impl RenderOnce for Choice {
             this.on_change(move |_, event, window, cx| on_click(event, window, cx))
         })
         .when(has_label, |this| this.accessibility_label(self.label.clone()))
+        .map(|this| described_by(this, self.description))
         .children(self.mark)
         .when(has_label, |this| this.child(self.label))
         .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx))
@@ -1001,5 +1092,191 @@ mod keys {
         );
         press("enter", window, cx);
         assert_eq!(*chose.borrow(), [("orientation", 2), ("view", 1)]);
+    }
+}
+
+// Kept apart from `tests`, which glob-imports GPUI's `test` attribute.
+#[cfg(test)]
+mod described {
+    use std::time::Duration;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Bounds, Context, ElementId, IntoElement, ParentElement,
+        Render, Role, Styled, TestAppContext, VisualTestContext, Window, WindowBounds,
+        WindowOptions, div, px, size,
+    };
+    use neo_look::{Look, Motion};
+
+    use super::{Choice, Segmented, segment_id};
+
+    const PYTHON_311: &str = "/usr/bin/python3.11";
+    const PYTHON_312: &str = "/usr/bin/python3.12";
+
+    /// A joined choice with a note on each but the last, a trough with a
+    /// note on its second, and a choice of its own with one and without.
+    struct Described;
+
+    impl Render for Described {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .p_4()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Segmented::new("interpreter")
+                        .joined()
+                        .description("before any choice, nothing")
+                        .child("Python 3.11")
+                        .description(PYTHON_311)
+                        .child("Python 3.12")
+                        .description(PYTHON_312)
+                        .child("自动"),
+                )
+                .child(
+                    Segmented::new("pane")
+                        .trough()
+                        .child("文件")
+                        .child("日志")
+                        .description("最近 100 行"),
+                )
+                .child(Choice::new("system-python", "系统").description("/usr/bin/python3"))
+                .child(Choice::new("plain", "默认"))
+        }
+    }
+
+    async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(320.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| Described),
+                )
+            })
+            .await
+            .expect("open test window");
+        window
+    }
+
+    fn segment(group: &'static str, place: usize) -> ElementId {
+        segment_id(&ElementId::from(group), place)
+    }
+
+    #[gpui_kit::test]
+    async fn a_choice_is_described_by_its_note_and_one_without_is_not(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let said = |id: ElementId| {
+                let found = window.find(id);
+                (
+                    found.label().map(str::to_owned),
+                    found.description().map(str::to_owned),
+                )
+            };
+            let note = |text: &str| Some(text.to_owned());
+            assert_eq!(
+                said(segment("interpreter", 0)),
+                (note("Python 3.11"), note(PYTHON_311))
+            );
+            assert_eq!(
+                said(segment("interpreter", 1)),
+                (note("Python 3.12"), note(PYTHON_312))
+            );
+            assert_eq!(said(segment("interpreter", 2)), (note("自动"), None));
+            assert_eq!(said(segment("pane", 0)), (note("文件"), None));
+            assert_eq!(
+                said(segment("pane", 1)),
+                (note("日志"), note("最近 100 行"))
+            );
+            assert_eq!(
+                said("system-python".into()),
+                (note("系统"), note("/usr/bin/python3"))
+            );
+            assert_eq!(said("plain".into()), (note("默认"), None));
+        })
+        .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn a_screen_reader_hears_the_note_after_the_name(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        let mut reader = VisualTestContext::from_window(window, cx);
+        reader.simulate_accessibility_activation();
+        for _ in 0..3 {
+            reader.update(|window, cx| window.draw(cx).clear(cx));
+            reader.run_until_parked();
+        }
+        let tree = reader
+            .update(|window, _| window.debug_a11y_tree_json())
+            .expect("accessibility tree");
+        let button = |said: &str| {
+            tree.split("\"aria\"")
+                .find(|node| {
+                    node.contains("\"role\": \"Button\"")
+                        && node.contains(&format!("\"label\": \"{said}\""))
+                })
+                .unwrap_or_else(|| panic!("{said} is in the tree: {tree}"))
+                .to_owned()
+        };
+        assert!(
+            button("Python 3.11").contains(&format!("\"description\": \"{PYTHON_311}\"")),
+            "{tree}"
+        );
+        assert!(
+            button("日志").contains("\"description\": \"最近 100 行\""),
+            "{tree}"
+        );
+        assert!(
+            !button("自动").contains("\"description\""),
+            "a choice without a note has no description: {tree}"
+        );
+        assert!(!button("默认").contains("\"description\""), "{tree}");
+    }
+
+    #[gpui_kit::test]
+    async fn the_note_shows_in_neo_uis_tooltip_on_hover(cx: &mut TestAppContext) {
+        let window = open(cx).await;
+        for (target, said) in [
+            (segment("interpreter", 1), Some(PYTHON_312)),
+            ("system-python".into(), Some("/usr/bin/python3")),
+            ("plain".into(), None),
+        ] {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.hover(target.clone(), cx);
+            })
+            .expect("window is open");
+            cx.executor().advance_clock(Duration::from_millis(600));
+            for _ in 0..3 {
+                cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                    .expect("window is open");
+                cx.run_until_parked();
+            }
+            cx.update_window(window, |_, window, _| match said {
+                Some(said) => {
+                    let note = window.find("neo-tooltip");
+                    assert_eq!(note.role(), Some(Role::Tooltip));
+                    assert_eq!(note.label(), Some(said));
+                }
+                None => assert!(
+                    window.try_find("neo-tooltip").is_none(),
+                    "no tooltip on {target:?}"
+                ),
+            })
+            .expect("window is open");
+        }
     }
 }

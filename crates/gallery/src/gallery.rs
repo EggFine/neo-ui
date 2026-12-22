@@ -23,9 +23,9 @@ use neo_ui::markdown::MarkdownState;
 use neo_ui::settings::nav_row;
 use neo_ui::split::{SplitAxis, SplitEvent, SplitPane, SplitState};
 use neo_ui::{
-    AlphaPicked, ColourPicked, ColourPicker, MotionDirection, MotionStage, PointMenu, RevealOrigin,
-    SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, Tooltip,
-    primary_shortcut, reveal_should_run,
+    AlphaPicked, ColourPicked, ColourPicker, ColourSource, MotionDirection, MotionStage, PointMenu,
+    RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
+    Tooltip, primary_shortcut, reveal_should_run,
 };
 use neo_ui::{ThumbnailAxis, ThumbnailEvent, ThumbnailList};
 
@@ -90,6 +90,10 @@ pub struct Gallery {
     pub(crate) view: usize,
     pub(crate) align: usize,
     pub(crate) density: usize,
+    pub(crate) interpreter: usize,
+    pub(crate) pick_mode: usize,
+    pub(crate) pick_pane: usize,
+    pub(crate) pick_color: usize,
     pub(crate) recent: usize,
     pub(crate) volume: f32,
     pub(crate) brightness: f32,
@@ -151,6 +155,7 @@ pub struct Gallery {
     pub(crate) see_through_alpha: f32,
     pub(crate) swatch: Option<Hex>,
     pub(crate) fill: Option<Hex>,
+    pub(crate) fill_from: Option<ColourSource>,
     pub(crate) fill_recent: Vec<Hex>,
     pub(crate) fill_open: bool,
     pub(crate) sheets: Vec<(u64, SharedString, Option<Hex>)>,
@@ -326,6 +331,10 @@ impl Gallery {
             view: 0,
             align: 1,
             density: 1,
+            interpreter: 1,
+            pick_mode: 0,
+            pick_pane: 0,
+            pick_color: 2,
             recent: 0,
             volume: 40.,
             brightness: 50.,
@@ -434,6 +443,7 @@ impl Gallery {
             see_through_alpha: 0.6,
             swatch: Some(standard_colours()[5]),
             fill: None,
+            fill_from: None,
             fill_recent: Vec::new(),
             fill_open: false,
             sheets: vec![

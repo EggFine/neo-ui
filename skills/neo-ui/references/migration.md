@@ -2,32 +2,31 @@
 
 ## Migrating to 0.3
 
-What 0.2 code names (a deprecated item, or a helper that is deprecated with no replacement until now), and what takes its place. Code still on a 0.1 name follows "Migrating to 0.2", under 0.2.0, first.
+Everything 0.2 code changes for 0.3: what stops it from building, and then, marked "(builds)", what builds as before but now looks or behaves otherwise, with what an app that worked round the old way drops. Code still on a 0.1 name follows "Migrating to 0.2", under 0.2.0, first.
 
 | before | now |
 |---|---|
-| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
-| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
-| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (removed) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (removed) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (removed) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `ColourMenu::new(id).selected(colour).on_pick(\|colour, alpha, window, cx\| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed) | `.on_pick(\|pick: &ColourPick, window, cx\| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
 | `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
 | `LoadErrorState::new(title)`, `Dialog::width(w)`, `Titlebar::is_dark(dark)` (removed) | `ErrorState::new(title)`, `Dialog::w(w)`; drop `.is_dark(..)`, as the bar reads the theme |
 | `reveal_centre(..)`, `reveal_clip_bounds(..)` (removed) | nothing: the theme reveal works out its circle itself |
 | any other 0.1 name under `neo_chrome` or `neo_settings` (`render_neo_titlebar`, `NeoAboutProduct`, `render_neo_appearance` and the rest; removed) | what "Migrating to 0.2", under 0.2.0, gives for it, which builds on 0.3 as well |
-
-## Deprecated in the source
-
-They still build, with a warning; use what each note names instead.
-
-- `neo_ui::neo_chrome`: deprecated since 0.2.0: use `neo_ui::chrome`, whose items lost the `Neo` prefix
-- `neo_ui::neo_chrome::hover_progress`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover
-- `neo_ui::neo_chrome::track_hover`: deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too
-- `neo_ui::neo_settings`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::appearance`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::chrome`: deprecated since 0.2.0: use `neo_ui::settings`, whose items lost the `Neo` prefix
-- `neo_ui::neo_settings::neo_chrome_row_state`: deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`
-- `neo_ui::neo_settings::neo_theme_grid_columns`: deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns
+| `CellView { text, kind, look }` written out (a new field) | add `decoration: None`, or end the literal with `..CellView::default()`; `CellView::text(..)`, `number(..)` and the builders are unchanged |
+| a `match` on `GridHit` that names every variant (now `#[non_exhaustive]`, with `CellButton`) | add a `_ => ..` arm; `GridHit::CellButton(cell)` is a press on a cell's own button, such as a filter's |
+| `use neo_ui::neo_chrome::..` or `use neo_ui::neo_settings::..` for anything (the modules are gone) | the names in the rows above, at the crate's root (`neo_ui::HoverRow`, `neo_ui::settings::Appearance`) |
+| a `Dialog`'s content putting room over itself to clear the title, such as a `pt_3()` on a form's first row (builds) | nothing: what a dialog holds starts a rem under its title, or under the line under it, and that line stands 4 pixels under the title |
+| a test that finds a control by its English label, such as "Accent colour" or "More colours…" (builds) | the American word: "Accent color", "Behavior", "No color", "More colors…"; the translation keys are unchanged |
+| `CellEdit::name()`, the name box's text, read as the range picked ("D1:D1048576" for column D) (builds) | it is the active cell now ("D1"); take the range from the selection: `a1_range(grid.selection().bounds())` |
+| rows of an app's own on the appearance page that pick one short value with separate buttons (builds) | `Segmented::new(id).joined()`, as the page's light or dark, size, language, motion and backdrop are now; the rule is in `Segmented`'s docs |
+| a `Select`, `ComboBox` or dropdown trigger moved up to keep its list off the window's foot (builds) | put it back: the list opens over what it drops from when there is no room under it, and never covers it |
+| padding that lines a large `RibbonButton` up with a large `RibbonSplitButton` (builds) | nothing: their icons stand on one line and their names on another |
+| a `RibbonGalleryItem::preview` that only draws a centered icon, with a tooltip hung on it (builds) | `RibbonGalleryItem::icon(icon)`, centered both ways, and `.tooltip(text)` for a tip longer than the name; every tile has one over its whole face, and the row shows the run that holds the current choice |
+| `ColourMenu::selected(colour)` for a colour that is both a theme colour and a standard one (builds) | keep the pick's `ColourSource` with the colour and give it back with `.selected_from(..)`, which rings that swatch alone; save a `Theme { column, row }` pick as the theme's colour and any other as the colour it is |
 
 ## Migrating to 0.2
 

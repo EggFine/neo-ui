@@ -1092,3 +1092,179 @@ async fn what_a_popover_holds_can_close_it(cx: &mut TestAppContext) {
         assert_eq!(view.open_changes, [true, false]);
     });
 }
+
+/// A button dropping a menu of `items` commands from its `anchor` corner,
+/// at the top of a window or at its foot.
+struct Dropping {
+    low: bool,
+    items: usize,
+    anchor: Anchor,
+}
+
+impl Render for Dropping {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use gpui_kit::prelude::FluentBuilder as _;
+        let items = self.items;
+        div()
+            .size_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .when(self.low, |this| this.justify_end())
+            .child(Button::new("drop").label("文件").dropdown_menu_with_anchor(
+                self.anchor,
+                move |menu, _, _| {
+                    menu.items((0..items).map(|n| MenuItem::new(format!("第 {n} 项"))))
+                },
+            ))
+    }
+}
+
+/// A window `height` tall with a [`Dropping`] in it.
+async fn open_dropping(view: Dropping, height: f32, cx: &mut TestAppContext) -> AnyWindowHandle {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(height)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, cx| cx.new(|_| view),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    window
+}
+
+/// Presses the button, draws `frames` frames, and says where the button and
+/// its menu were drawn in the last of them.
+fn drop_menu(
+    window: AnyWindowHandle,
+    frames: usize,
+    cx: &mut TestAppContext,
+) -> (Bounds<Pixels>, Bounds<Pixels>) {
+    cx.update_window(window, |_, window, cx| window.click("drop", cx))
+        .expect("window is open");
+    for _ in 0..frames {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+    }
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, _| {
+        assert!(menu_is_open(window));
+        (
+            window.find("drop").bounds(),
+            window.find("popup-menu").bounds(),
+        )
+    })
+    .expect("window is open")
+}
+
+/// The gap between a trigger and its menu, whichever side the menu is on.
+fn gap_ok(gap: Pixels) -> bool {
+    gap >= px(3.) && gap <= px(6.)
+}
+
+/// Near the foot of a short window, a menu with no room under its button
+/// opens over it, as far above it as it stands below one with room, and
+/// already there on the first frame it is drawn.
+#[gpui_kit::test]
+async fn a_menu_with_no_room_below_opens_over_its_button(cx: &mut TestAppContext) {
+    let view = Dropping {
+        low: true,
+        items: 4,
+        anchor: Anchor::TopLeft,
+    };
+    let window = open_dropping(view, 320., cx).await;
+    let (button, menu) = drop_menu(window, 1, cx);
+    assert!(
+        gap_ok(button.top() - menu.bottom()),
+        "on its first frame the menu {menu:?} is over {button:?}"
+    );
+    settle(window, cx);
+    let (button, menu) = cx
+        .update_window(window, |_, window, _| {
+            (
+                window.find("drop").bounds(),
+                window.find("popup-menu").bounds(),
+            )
+        })
+        .expect("window is open");
+    assert!(
+        gap_ok(button.top() - menu.bottom()),
+        "and stays there: {menu:?} over {button:?}"
+    );
+}
+
+/// With room under its button, a menu still opens there; one asked to open
+/// over its button with no room there opens under it.
+#[gpui_kit::test]
+async fn a_menu_with_room_below_opens_under_its_button(cx: &mut TestAppContext) {
+    let view = Dropping {
+        low: false,
+        items: 4,
+        anchor: Anchor::TopLeft,
+    };
+    let window = open_dropping(view, 320., cx).await;
+    let (button, menu) = drop_menu(window, 2, cx);
+    assert!(
+        gap_ok(menu.top() - button.bottom()),
+        "the menu {menu:?} is under {button:?}"
+    );
+    let view = Dropping {
+        low: false,
+        items: 4,
+        anchor: Anchor::BottomLeft,
+    };
+    let window = open_dropping(view, 320., cx).await;
+    let (button, menu) = drop_menu(window, 2, cx);
+    assert!(
+        gap_ok(menu.top() - button.bottom()),
+        "with no room over it, the menu {menu:?} is under {button:?}"
+    );
+}
+
+/// A menu too tall for either side of its button opens where there is more
+/// room and scrolls there, covering no part of the button.
+#[gpui_kit::test]
+async fn a_menu_too_tall_for_either_side_scrolls_clear_of_its_button(cx: &mut TestAppContext) {
+    let view = Dropping {
+        low: true,
+        items: 16,
+        anchor: Anchor::TopLeft,
+    };
+    let window = open_dropping(view, 320., cx).await;
+    drop_menu(window, 2, cx);
+    settle(window, cx);
+    let (button, menu) = cx
+        .update_window(window, |_, window, _| {
+            (
+                window.find("drop").bounds(),
+                window.find("popup-menu").bounds(),
+            )
+        })
+        .expect("window is open");
+    assert!(
+        gap_ok(button.top() - menu.bottom()),
+        "the menu {menu:?} is over {button:?}"
+    );
+    assert!(menu.top() >= px(7.5), "inside the window: {menu:?}");
+    cx.update_window(window, |_, window, _| {
+        assert_eq!(
+            window.find_all_by_role(Role::MenuItem).len(),
+            16,
+            "every item is still in the menu"
+        );
+    })
+    .expect("window is open");
+}

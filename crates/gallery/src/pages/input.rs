@@ -11,10 +11,10 @@ use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_ui::{
-    Button, Checkbox, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch,
+    Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch,
     ZoomControl,
 };
-use neo_ui::{ColourMenu, ColourSwatches, Popover, theme_shades};
+use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
@@ -96,6 +96,16 @@ impl Gallery {
                 "segmented_kinds",
                 include_str!("samples/segmented_kinds.rs"),
                 include!("samples/segmented_kinds.rs"),
+            ),
+            Sample::new(
+                "segmented_rule",
+                include_str!("samples/segmented_rule.rs"),
+                include!("samples/segmented_rule.rs"),
+            ),
+            Sample::new(
+                "segmented_described",
+                include_str!("samples/segmented_described.rs"),
+                include!("samples/segmented_described.rs"),
             ),
         ]
     }

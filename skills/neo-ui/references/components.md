@@ -19,12 +19,14 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::ChatRole` (enum) — Who a message is from, which decides how it is drawn.
 - `neo_ui::Checkbox` (element)
 - `neo_ui::CheckboxState` (reexport)
-- `neo_ui::Choice` (element) — One standalone choice drawn like an `Apart` [`Segmented`] item (can act as a Popover trigger).
+- `neo_ui::Choice` (element) — One choice on its own, drawn as an apart [`Segmented`]'s are: separate buttons that wrap, for many options or options that may not fit one row (colors, a long…
 - `neo_ui::ClearFiltersButton` (element) — Standard outline small button for clearing filters or search text (`ClearFiltersButton` in `states.tsx`).
 - `neo_ui::CollapsibleSection` (element)
 - `neo_ui::ColourMenu` (element) — The panel of an Office colour button: parts given by its owner, in this order, each left out until given.
+- `neo_ui::ColourPick` (struct) — What a [`ColourMenu`] tells its owner of a pick.
 - `neo_ui::ColourPicked` (struct) — The colour was changed, to this.
 - `neo_ui::ColourPicker` (entity)
+- `neo_ui::ColourSource` (enum) — Where in a [`ColourMenu`] a colour was picked, or which of its swatches and rows is the colour there is ([`ColourMenu::selected_from`]).
 - `neo_ui::ColourSwatches` (element) — A grid of colours, `columns` to a row, one of which may be chosen.
 - `neo_ui::ComboBox` (element) — A field that takes a value of its own or one of its suggestions.
 - `neo_ui::ComboFilter` (enum) — Which suggestions the list shows as the user types.
@@ -76,7 +78,7 @@ neo-ui's controls, window chrome and shell motion.
 - `neo_ui::SaveBar` (element) — Floating bottom bar for pages with unsaved drafts (`settings`, `instance-settings`, `instance` notes, `accounts` wardrobe). Place inside a `.relative()` contai…
 - `neo_ui::ScrollWheelObserver` (element)
 - `neo_ui::SearchField` (element) — Shared search box for toolbars, lists, and filter panels (`SearchField` in `src/components/search-field.tsx`).
-- `neo_ui::Segmented` (element)
+- `neo_ui::Segmented` (element) — One out of several choices side by side, in one of three looks, each for one kind of choice.
 - `neo_ui::Select` (element) — One out of a list that drops down: the select of a form, a toolbar or a ribbon.
 - `neo_ui::SelectOption` (struct) — One choice of a [`Select`]: the value it stands for and the name it is shown and read by.
 - `neo_ui::SelectSize` (enum) — How tall a select or a combo box stands.
@@ -277,20 +279,6 @@ Shared motion primitives (`src/lib/motion.tsx`): - Premultiplied-alpha [`SmoothC
 
 - `neo_ui::motion::Interpolate` (reexport)
 - `neo_ui::motion::TransitionId` (reexport)
-
-### `neo_ui::neo_chrome`
-
-The two 0.1 hover helpers still kept under this path, until the apps that use them have moved to [`crate::HoverRow`]. The rest of the 0.1 chrome left in 0.3: see [`crate::chrome`].
-
-- `neo_ui::neo_chrome::hover_progress` (fn) — Samples a hover progress factor (`0.0..=1.0`) keyed to `id`. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx)`: `row.hover_state()` has `hovered` and `progress`, and the row keeps its own hover]**
-- `neo_ui::neo_chrome::track_hover` (fn) — Connects hover state updates on `element` to the entity returned by [`hover_progress`]. **[deprecated since 0.2.0: use `neo_ui::HoverRow`, which keeps its own hover; `HoverRow::on_hover` hears it too]**
-
-### `neo_ui::neo_settings`
-
-The two 0.1 settings helpers still kept under this path (and under its `chrome` and `appearance` paths), until the apps that use them have moved to [`crate::HoverRow`] and [`crate::settings::Appearance`]'s own layout of their theme cards. The rest of the 0.1 settings left in 0.3: see [`crate::settings`].
-
-- `neo_ui::neo_settings::neo_chrome_row_state` (fn) — [`crate::settings::nav_row`], also saying whether the pointer is over it and how far its hover has eased in. **[deprecated since 0.2.0: use `neo_ui::HoverRow::new(id, window, cx).selected(active)`, and `row.hover_state()` for `hovered` and `progress`]**
-- `neo_ui::neo_settings::neo_theme_grid_columns` (fn) — Responsive theme card grid column count for a measured content width. **[deprecated since 0.2.0: give the cards to `Appearance::extra_theme_cards`, or to `Appearance::extra_theme_group(title, cards)` for a group of their own: either lays them out in the built-in cards' columns]**
 
 ### `neo_ui::prelude`
 

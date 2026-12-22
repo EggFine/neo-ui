@@ -15,6 +15,7 @@
 //! Anything that must be answered before going on (a confirmation, a form
 //! of its own) is a dialog, not one of these.
 
+pub(crate) mod flip;
 mod menu;
 mod popover;
 #[cfg(test)]

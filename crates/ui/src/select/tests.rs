@@ -8,6 +8,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt, TestWindowExt};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, Bounds, Context, ElementId, Entity, InteractiveElement,
@@ -1013,4 +1014,175 @@ async fn a_combo_boxs_search_alias_finds_its_suggestion_and_commits_its_text(
     press("enter", window, cx);
     assert_eq!(committed(&harness, cx), ["黑体"]);
     assert_eq!(face_field(window, cx).value(), Some("黑体"));
+}
+
+/// A select of `count` options and a box of as many suggestions, at the
+/// top of a window or at its foot.
+struct Placed {
+    low: bool,
+    options: Rc<[SelectOption<usize>]>,
+    suggestions: Rc<[SharedString]>,
+}
+
+impl Render for Placed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .p_4()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .when(self.low, |this| this.justify_end())
+            .child(Select::new("placed", self.options.clone()).w(rems(12.)))
+            .child(
+                ComboBox::new("placed-box", "1")
+                    .suggestions(self.suggestions.clone())
+                    .w(rems(8.)),
+            )
+    }
+}
+
+/// A window `height` tall with a [`Placed`] in it, its list or box `low` in
+/// it or not.
+async fn open_placed(
+    low: bool,
+    count: usize,
+    height: f32,
+    cx: &mut TestAppContext,
+) -> AnyWindowHandle {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let options: Rc<[SelectOption<usize>]> = (0..count)
+        .map(|n| SelectOption::new(n, format!("Option {n}")))
+        .collect();
+    let suggestions: Rc<[SharedString]> = (0..count)
+        .map(|n| SharedString::from(n.to_string()))
+        .collect();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(480.), px(height)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, cx| {
+                    cx.new(|_| Placed {
+                        low,
+                        options,
+                        suggestions,
+                    })
+                },
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    window
+}
+
+/// Where the select and its open list were drawn.
+fn select_and_list(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (Bounds<gpui_kit::Pixels>, Bounds<gpui_kit::Pixels>) {
+    let face: ElementId = (ElementId::from("placed"), "select-face").into();
+    cx.update_window(window, |_, window, cx| window.click(face, cx))
+        .expect("window is open");
+    settle(window, cx);
+    (
+        bounds_of("placed".into(), window, cx),
+        bounds_of(
+            (ElementId::from("placed"), "select-list").into(),
+            window,
+            cx,
+        ),
+    )
+}
+
+/// Where the box and its open list were drawn.
+fn box_and_list(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (Bounds<gpui_kit::Pixels>, Bounds<gpui_kit::Pixels>) {
+    let toggle: ElementId = (ElementId::from("placed-box"), "combobox-toggle").into();
+    cx.update_window(window, |_, window, cx| window.click(toggle, cx))
+        .expect("window is open");
+    settle(window, cx);
+    (
+        bounds_of(
+            (ElementId::from("placed-box"), "combobox-root").into(),
+            window,
+            cx,
+        ),
+        bounds_of(
+            (ElementId::from("placed-box"), "combobox-list").into(),
+            window,
+            cx,
+        ),
+    )
+}
+
+/// Whether `list` stands wholly over `owner`, `gap` short of it, as far as
+/// it stands under it when it drops below.
+fn over(list: Bounds<gpui_kit::Pixels>, owner: Bounds<gpui_kit::Pixels>) -> bool {
+    let gap = owner.top() - list.bottom();
+    list.top() >= px(0.) && gap >= px(3.5) && gap <= px(4.5)
+}
+
+fn under(list: Bounds<gpui_kit::Pixels>, owner: Bounds<gpui_kit::Pixels>) -> bool {
+    let gap = list.top() - owner.bottom();
+    gap >= px(3.5) && gap <= px(4.5)
+}
+
+/// Near the foot of a short window, a list with no room under its select
+/// opens over it, its foot the same gap above the select as its top stands
+/// under it with room below.
+#[gpui_kit::test]
+async fn a_list_with_no_room_below_opens_over_its_select(cx: &mut TestAppContext) {
+    let window = open_placed(true, 6, 320., cx).await;
+    let (select, list) = select_and_list(window, cx);
+    assert!(over(list, select), "the list {list:?} is over {select:?}");
+    assert!(!scroll_bar_shown(window, cx), "six options all fit");
+    press("escape", window, cx);
+    let (field, list) = box_and_list(window, cx);
+    assert!(
+        over(list, field),
+        "the box's list {list:?} is over {field:?}"
+    );
+}
+
+/// With room under it, a list still opens there.
+#[gpui_kit::test]
+async fn a_list_with_room_below_opens_under_its_select(cx: &mut TestAppContext) {
+    let window = open_placed(false, 6, 320., cx).await;
+    let (select, list) = select_and_list(window, cx);
+    assert!(under(list, select), "the list {list:?} is under {select:?}");
+}
+
+/// A list too tall for either side opens where there is more room, cut
+/// short to fit there and scrolling, and covers neither the select nor the
+/// box it drops from.
+#[gpui_kit::test]
+async fn a_list_too_tall_for_either_side_is_cut_short_and_covers_nothing(cx: &mut TestAppContext) {
+    let window = open_placed(true, 40, 300., cx).await;
+    let (select, list) = select_and_list(window, cx);
+    assert!(over(list, select), "the list {list:?} is over {select:?}");
+    assert!(
+        list.top() >= px(7.5),
+        "and kept off the window's top edge: {list:?}"
+    );
+    assert!(scroll_bar_shown(window, cx), "cut short, it scrolls");
+    press("escape", window, cx);
+    let (field, list) = box_and_list(window, cx);
+    assert!(
+        over(list, field),
+        "the box's list {list:?} is over {field:?}"
+    );
+    assert!(list.top() >= px(7.5), "{list:?}");
 }

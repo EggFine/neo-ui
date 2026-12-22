@@ -330,18 +330,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   wears the one focus ring on its edge, and Enter and Space press it. A
   screen reader hears one with `on_click` as a button unless `role` says
   otherwise, and hears it selected or disabled; `on_hover` hears the
-  pointer too. It takes the place of the deprecated `hover_progress`,
-  `track_hover` and `neo_chrome_row_state` (see Migrating to 0.3). The
-  gallery's Sections and surfaces page has a list of recent files.
+  pointer too. It takes the place of `hover_progress`, `track_hover` and
+  `neo_chrome_row_state`, which are gone (see Removed and Migrating to
+  0.3). The gallery's Sections and surfaces page has a list of recent
+  files.
 - `Appearance::extra_theme_group(title, cards)`: a group of the app's own
   theme cards under the built-in ones (its imported themes, say), under
   its name in a quiet caption, laid out in the built-in cards' columns and
   as wide as they are at any width of the page; a screen reader hears a
   group of that name. Each call adds one, and one with no cards is left
   out. The cards given to `extra_theme_cards` stand among the built-in
-  ones, in the same grid, as before. Either takes the place of the
-  deprecated `neo_theme_grid_columns`, which an app's own grid of cards
-  needed to match the page (see Migrating to 0.3).
+  ones, in the same grid, as before. Either takes the place of
+  `neo_theme_grid_columns`, which an app's own grid of cards needed to
+  match the page, and which is gone (see Removed and Migrating to 0.3).
 - `localize_backend_error_kind(raw) -> LocalizedError`: the same text
   `localize_backend_error` gives, with the kind of failure it recognized
   (`BackendErrorKind`: `Timeout`, `ConnectionRefused`, `ConnectionReset`,
@@ -381,6 +382,28 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   where a longer text than the choice's name helps, such as which fonts a
   theme uses. Without it the tooltip says the name. A screen reader still
   says the name.
+- `Segmented::description(text)`, for the choice added just before it, and
+  `Choice::description(text)`: a note on one choice, shown in neo-ui's
+  tooltip while the pointer rests on it and read by a screen reader after
+  its name, such as the path an interpreter version stands for. A choice
+  without one has no tooltip and no description, as before; `description`
+  before any choice is added does nothing. The gallery's Segmented page
+  shows one.
+- `ColourSource` and `ColourPick`, what `ColourMenu::on_pick` is told now
+  (see Changed), and `ColourMenu::selected_from(Option<ColourSource>)`:
+  which swatch or row is the colour there is, so that only that one is
+  ringed or checked, where `selected(colour)` alone rings the colour
+  wherever it is shown, among the theme's colours, the standard ones and
+  those used lately at once. `ColourSource::Theme { column, row }` is
+  `rows[row][column]` of the rows given to `theme` (row 0 the theme's own
+  colours, rows 1 on their shades, as `theme_shades` makes them),
+  `Standard(place)` and `Recent(place)` the places in those rows, from 0;
+  `Automatic` and `NoColour` check their row; `More` is a colour that is
+  none of the swatches and marks none. Without it the menu goes by the
+  colour, as before; "More colors…" opens on the colour given, or else on
+  the one of the swatch said. `ColourPick::new(colour, from)` and
+  `with_alpha` make a pick for an app's own tests. The gallery's color menu
+  keeps where its fill was picked, and marks only that swatch.
 
 ### Changed
 
@@ -398,10 +421,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   cut short, or the text given with `RibbonGalleryItem::tooltip`. Before,
   a tile had none of its own, and one an app hung on its preview showed
   only over the preview.
-- The deprecation notes of `neo_chrome::hover_progress` and `track_hover`
-  and of `neo_settings::neo_chrome_row_state` and `neo_theme_grid_columns`
-  say what takes their place (`HoverRow`, `Appearance::extra_theme_group`),
-  where they said only that each would leave the API.
 - The chat fits a column as narrow as an AI sidebar's (340 pixels): a
   Markdown code block narrower than four times the room its language and
   copy button take beside its first line puts them in a band over the code,
@@ -519,6 +538,30 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   deprecated items, and the paragraphs under each table, so that code two
   versions behind finds its way; `ai/catalog.json` has them as
   `earlier_migrations` and each table's `notes`.
+- One rule says which look picks one of several, in the docs of `Segmented`
+  and `Choice` and in the AI guide's patterns: a joined `Segmented` for one
+  short value out of two to five short options that fit on one row (light
+  or dark, a size); a trough `Segmented` only for switching what is shown
+  under it (views, panes); separate buttons that wrap, an apart `Segmented`
+  or `Choice`s, for many options or options that may not fit one row
+  (colors, a long list of names). The `Appearance` page follows it: light
+  or dark, the window background, the interface size, the language and
+  motion are now joined rows of choices, where they were separate buttons;
+  the accent and the tone stay separate buttons that wrap. The page's
+  layout is as before. The gallery's Segmented page shows the three side
+  by side with which to use when.
+- **Breaking:** `ColourMenu::on_pick` is told a `&ColourPick` (`colour`,
+  `alpha` and `from`), where it was told the colour and how opaque it is:
+  `from`, a `ColourSource`, says where it was picked, so that an app that
+  saves documents keeps a theme colour as the theme's, to change with the
+  theme, and any other as the colour it is, though they may look the same
+  (in Office's default theme, Accent 4 and the standard orange are both
+  FFC000, and a standard orange picked was saved as the theme's); and
+  "Automatic" (`ColourSource::Automatic`) and "No color"
+  (`ColourSource::NoColour`), both a colour of `None`, are told apart. A
+  click, Enter and Space tell the same; OK in the picker behind "More
+  colors…" tells `More`, and a colour used lately `Recent(place)`. See
+  Migrating to 0.3.
 
 ### Removed
 
@@ -565,12 +608,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
     `on_select`, `EmptyState::with_variant`, `ErrorState::with_variant`,
     `LoadErrorState`, and `reveal_centre` and `reveal_clip_bounds` (also at
     `neo_ui::reveal`).
-
-  Four deprecated helpers stay until NeoCraft and NeoServer have moved off
-  them: `neo_chrome::hover_progress` and `track_hover`,
-  `neo_settings::neo_chrome_row_state` (also at `neo_settings::chrome`) and
-  `neo_settings::neo_theme_grid_columns` (also at
-  `neo_settings::appearance`). The modules hold nothing else.
+- **Breaking:** the last four deprecated helpers, which no app uses any
+  more, and with them the 0.1 paths `neo_ui::neo_chrome` and
+  `neo_ui::neo_settings` (and its `chrome` and `appearance` paths), which
+  held nothing else: `neo_chrome::hover_progress` and `track_hover` and
+  `neo_settings::neo_chrome_row_state`, for which a `HoverRow` keeps its
+  own hover and eases its own fill (`hover_state()` gives `hovered` and
+  `progress`), and `neo_settings::neo_theme_grid_columns`, for which
+  `Appearance::extra_theme_group(title, cards)` and
+  `Appearance::extra_theme_cards(cards)` lay an app's own theme cards out
+  in the built-in cards' columns. Migrating to 0.3 has the calls side by
+  side. neo-ui has no deprecated item left.
 
 ### Fixed
 
@@ -756,24 +804,48 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and as wide as before and nothing beside it moves when a choice is
   picked. With no choice current, or one in the first run, the row is as
   before, and "more" still shows all the choices.
+- A `Select`, a `ComboBox` or a dropdown `Menu` opened near the bottom of
+  the window could cover what it drops from, so the value it shows could
+  not be seen: a menu with no room under its button was pushed up over it,
+  and a list too tall for either side of its select or box was pushed back
+  into the window over it. Each now opens under what it drops from while it
+  fits there; over it, the same small gap away, when it fits there instead;
+  and otherwise on the side with more room, cut short to fit there and
+  scrolling. It never covers what it drops from. A menu that a `Bottom`
+  anchor opens over its button turns under it the same way when there is
+  no room above, and a menu is on its side from the first frame it is
+  drawn. A list that opens over its select slides in towards it from above.
 
 ### Migrating to 0.3
 
-What 0.2 code names (a deprecated item, or a helper that is deprecated with
-no replacement until now), and what takes its place. Code still on a 0.1
-name follows "Migrating to 0.2", under 0.2.0, first.
+Everything 0.2 code changes for 0.3: what stops it from building, and
+then, marked "(builds)", what builds as before but now looks or behaves
+otherwise, with what an app that worked round the old way drops. Code
+still on a 0.1 name follows "Migrating to 0.2", under 0.2.0, first.
 
 | 0.2 | 0.3 |
 |---|---|
-| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (deprecated) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
-| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (deprecated) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
-| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (deprecated) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `let (progress, hovered) = neo_chrome::hover_progress(&id, window, cx);`, then `neo_chrome::track_hover(row, hovered)` (removed) | `let row = HoverRow::new(id, window, cx);` and `row.hover_state().progress`; the row keeps its own hover (`.on_hover(f)` to hear it too), and eases its own fill (`.surface(RowSurface::Page)` or `.hover_fill(colour)` for another one) |
+| `let (row, hovered, progress) = neo_settings::neo_chrome_row_state(id, active, window, cx);` (removed) | `let row = HoverRow::new(id, window, cx).selected(active);` and `let RowHover { hovered, progress } = row.hover_state();`; `.on_click(f)` makes it a button with the pointer's hand, `.focusable()` a Tab stop |
+| `div().grid().grid_cols(neo_settings::neo_theme_grid_columns(content_width, rem))` round the app's own theme cards (removed) | `Appearance::extra_theme_group(title, cards)` for a group of their own under the built-in cards, or `Appearance::extra_theme_cards(cards)` among them: both in the built-in cards' columns; give the cards no width |
+| `ColourMenu::new(id).selected(colour).on_pick(\|colour, alpha, window, cx\| ..)`, told an `Option<Hex>` and an `Option<f32>` (changed) | `.on_pick(\|pick: &ColourPick, window, cx\| ..)` with `pick.colour`, `pick.alpha` and `pick.from`: keep a pick from `ColourSource::Theme { column, row }` as the theme's colour at `rows[row][column]` of the rows given to `theme`, and any other as `pick.colour`; `ColourSource::Automatic` and `ColourSource::NoColour` tell the two rows apart. To mark only the swatch there is, add `.selected_from(Some(source))` beside `.selected(colour)`; a `match` on `ColourSource` needs a `_` arm |
 | `select(&state)`, `select_small(&state, cx)`, `select_compact(&state, cx)` over `SelectState`, heard through `SelectEvent::Confirm` (removed) | `Select::new(id, options).selected(value).on_change(\|value: &V, ..\|)`, with `.size(SelectSize::Small)` or `.size(SelectSize::Compact)` |
 | `slider(&state)` over `SliderState`, heard through `SliderEvent` (removed) | `Slider::new(id, value).range(least, most).step(step).on_change(\|value: &f32, ..\|)` |
 | `.with_variant(..)` of `PageTabs`, `EmptyState` and `ErrorState`; `PageTabs::on_select(\|ix: usize, ..\|)` (removed) | `.variant(..)`; `PageTabs::on_click(\|ix: &usize, window, cx\| ..)` |
 | `LoadErrorState::new(title)`, `Dialog::width(w)`, `Titlebar::is_dark(dark)` (removed) | `ErrorState::new(title)`, `Dialog::w(w)`; drop `.is_dark(..)`, as the bar reads the theme |
 | `reveal_centre(..)`, `reveal_clip_bounds(..)` (removed) | nothing: the theme reveal works out its circle itself |
 | any other 0.1 name under `neo_chrome` or `neo_settings` (`render_neo_titlebar`, `NeoAboutProduct`, `render_neo_appearance` and the rest; removed) | what "Migrating to 0.2", under 0.2.0, gives for it, which builds on 0.3 as well |
+| `CellView { text, kind, look }` written out (a new field) | add `decoration: None`, or end the literal with `..CellView::default()`; `CellView::text(..)`, `number(..)` and the builders are unchanged |
+| a `match` on `GridHit` that names every variant (now `#[non_exhaustive]`, with `CellButton`) | add a `_ => ..` arm; `GridHit::CellButton(cell)` is a press on a cell's own button, such as a filter's |
+| `use neo_ui::neo_chrome::..` or `use neo_ui::neo_settings::..` for anything (the modules are gone) | the names in the rows above, at the crate's root (`neo_ui::HoverRow`, `neo_ui::settings::Appearance`) |
+| a `Dialog`'s content putting room over itself to clear the title, such as a `pt_3()` on a form's first row (builds) | nothing: what a dialog holds starts a rem under its title, or under the line under it, and that line stands 4 pixels under the title |
+| a test that finds a control by its English label, such as "Accent colour" or "More colours…" (builds) | the American word: "Accent color", "Behavior", "No color", "More colors…"; the translation keys are unchanged |
+| `CellEdit::name()`, the name box's text, read as the range picked ("D1:D1048576" for column D) (builds) | it is the active cell now ("D1"); take the range from the selection: `a1_range(grid.selection().bounds())` |
+| rows of an app's own on the appearance page that pick one short value with separate buttons (builds) | `Segmented::new(id).joined()`, as the page's light or dark, size, language, motion and backdrop are now; the rule is in `Segmented`'s docs |
+| a `Select`, `ComboBox` or dropdown trigger moved up to keep its list off the window's foot (builds) | put it back: the list opens over what it drops from when there is no room under it, and never covers it |
+| padding that lines a large `RibbonButton` up with a large `RibbonSplitButton` (builds) | nothing: their icons stand on one line and their names on another |
+| a `RibbonGalleryItem::preview` that only draws a centered icon, with a tooltip hung on it (builds) | `RibbonGalleryItem::icon(icon)`, centered both ways, and `.tooltip(text)` for a tip longer than the name; every tile has one over its whole face, and the row shows the run that holds the current choice |
+| `ColourMenu::selected(colour)` for a colour that is both a theme colour and a standard one (builds) | keep the pick's `ColourSource` with the colour and give it back with `.selected_from(..)`, which rings that swatch alone; save a `Theme { column, row }` pick as the theme's colour and any other as the colour it is |
 
 ## [0.2.0] - 2026-12-22
 

@@ -6,9 +6,10 @@
 //! [`ComboBox`](super::ComboBox), and how the keys move along it.
 //!
 //! It is drawn on the surface menus and popovers float on, under its owner
-//! (or over it, when there is no room below), as wide as its owner, both
-//! edges with its edges, and wider only when its rows need more room, unless
-//! told otherwise. Each row fills the list's width. Only the rows in sight
+//! while it fits there, over it when it fits there instead, else on the side
+//! with more room, its rows cut short to fit: it never covers its owner. It
+//! is as wide as its owner, both edges with its edges, and wider only when
+//! its rows need more room, unless told otherwise. Each row fills the list's width. Only the rows in sight
 //! are drawn, with a scroll bar only when they do not all fit. A screen
 //! reader hears a list box of options, each with whether it is the one the
 //! keys are on, and where it stands among them.
@@ -23,8 +24,9 @@ use gpui_kit::base::{
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use neo_look::{BODY, CAPTION, CONTROL_XS, FAST, LIST_MENU_MAX, radius_md};
+use neo_look::{BODY, CAPTION, CONTROL_SM, CONTROL_XS, FAST, LIST_MENU_MAX, radius_md};
 
+use crate::overlays::flip::{EDGE, limits, opens_above, room};
 use crate::overlays::{entrance, surface};
 use crate::{SmoothUniformListExt as _, SmoothUniformScroll};
 
@@ -172,8 +174,22 @@ impl DropList {
                 .max(rows_width(&self.rows, &self.empty, window).min(WIDEST.to_pixels(rem))),
         };
         let count = self.rows.len();
-        let all_fit = count as f32 * CONTROL_XS.0 <= LIST_MENU_MAX.0;
-        let rows_tall = rems((count.max(1) as f32 * CONTROL_XS.0).min(LIST_MENU_MAX.0));
+        let row = CONTROL_XS.to_pixels(rem);
+        let natural = (row * count.max(1) as f32).min(LIST_MENU_MAX.to_pixels(rem));
+        // The list's padding, and the search field over its rows with its
+        // own padding and the line under it.
+        let around = rem * 0.5
+            + match self.header {
+                Some(_) => CONTROL_SM.to_pixels(rem) + rem * 0.5 + px(1.),
+                None => px(0.),
+            };
+        // Under its owner while it fits, else over it if it fits there, else
+        // where there is more room, cut short to fit there.
+        let (above, below) = room(self.anchor, OFFSET, limits(window));
+        let up = opens_above(natural + around, above, below, false);
+        let fits = if up { above } else { below } - around;
+        let rows_tall = natural.min(fits.max(row));
+        let all_fit = row * count as f32 <= rows_tall + px(0.5);
         let theme = cx.theme();
         let (accent, accent_text, quiet) = (
             theme.accent,
@@ -290,7 +306,8 @@ impl DropList {
         let panel = surface(came.shadow(), cx)
             .id((self.id.clone(), "list-panel"))
             .relative()
-            .top(OFFSET * (2. * came.to_go))
+            // It slides the last stretch towards its owner, from either side.
+            .top(OFFSET * (if up { -2. } else { 2. } * came.to_go))
             .opacity(came.shown)
             .w(width)
             .flex()
@@ -311,10 +328,14 @@ impl DropList {
 
         deferred(
             Positioner::side(self.anchor)
-                .placement(Placement::Bottom)
+                .placement(if up {
+                    Placement::Top
+                } else {
+                    Placement::Bottom
+                })
                 .align(Align::Start)
                 .offset(OFFSET)
-                .margin(px(8.))
+                .margin(EDGE)
                 .occlude()
                 .child(keys(panel)),
         )

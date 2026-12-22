@@ -599,6 +599,74 @@ mod rows {
         edges.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.5)
     }
 
+    /// Every choice of each setting of one short value, in order.
+    const SHORT_VALUES: [&[&str]; 5] = [
+        &[
+            "common.appearance.mode.light",
+            "common.appearance.mode.dark",
+            "common.appearance.mode.black",
+        ],
+        &[
+            "common.appearance.backdrop.none",
+            "common.appearance.backdrop.image",
+        ],
+        &[
+            "common.appearance.scale.compact",
+            "common.appearance.scale.small",
+            "common.appearance.scale.standard",
+            "common.appearance.scale.large",
+        ],
+        &[
+            "common.appearance.language.zh_cn",
+            "common.appearance.language.en",
+        ],
+        &[
+            "common.appearance.motion.full",
+            "common.appearance.motion.reduced",
+            "common.appearance.motion.off",
+        ],
+    ];
+
+    /// The pick-one rule: a setting's one short value is a joined row of
+    /// choices, each touching the next; the colors are separate choices
+    /// with room between them, at any width.
+    #[gpui_kit::test]
+    async fn short_values_are_joined_and_colors_stand_apart(cx: &mut TestAppContext) {
+        let _locale = crate::test_locale("en");
+        for width in [900., 480.] {
+            let window = open_at(true, width, cx).await;
+            for choices in SHORT_VALUES {
+                for pair in choices.windows(2) {
+                    let (before, after) = (drawn(pair[0], window, cx), drawn(pair[1], window, cx));
+                    assert!(
+                        (after.0 - before.1).abs() < 0.5,
+                        "{} touches {} at {width}: {before:?} {after:?}",
+                        pair[0],
+                        pair[1]
+                    );
+                }
+            }
+            for pair in [
+                [
+                    "common.appearance.accent.neo",
+                    "common.appearance.accent.mono",
+                ],
+                [
+                    "common.appearance.tone.auto",
+                    "common.appearance.tone.neutral",
+                ],
+            ] {
+                let (before, after) = (drawn(pair[0], window, cx), drawn(pair[1], window, cx));
+                assert!(
+                    after.0 - before.1 >= 4.,
+                    "{} stands apart from {} at {width}: {before:?} {after:?}",
+                    pair[0],
+                    pair[1]
+                );
+            }
+        }
+    }
+
     #[gpui_kit::test]
     async fn short_choices_stand_at_the_right_of_their_names_on_a_wide_page(
         cx: &mut TestAppContext,

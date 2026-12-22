@@ -29,13 +29,15 @@ name so that they win over the glob.
 ## Deprecated APIs
 
 Items marked deprecated still build, with a warning, until a later minor
-release takes them away: `neo_chrome::hover_progress`, `track_hover` and
+release takes them away. 0.3 has none left: the 0.1 names deprecated in 0.2
+(the `neo_chrome` and `neo_settings` paths, the kit's `select(..)` and
+`slider(..)`) are gone, and so are the last four helpers those paths held:
+`neo_chrome::hover_progress`, `track_hover` and
 `neo_settings::neo_chrome_row_state` became `HoverRow::new(id, window, cx)`,
 and `neo_settings::neo_theme_grid_columns` became `Appearance`'s own
-`extra_theme_group`. The 0.1 names deprecated in 0.2 (the `neo_chrome` and
-`neo_settings` paths, the kit's `select(..)` and `slider(..)`) are gone in
-0.3. `get_migration` lists every deprecated item with what replaces it, and
-CHANGELOG's migration table shows the old and the new call side by side.
+`extra_theme_group`. `get_migration` gives CHANGELOG's migration table,
+with the old and the new call side by side, and lists any deprecated item
+with what replaces it.
 
 ## Ids that change or repeat
 

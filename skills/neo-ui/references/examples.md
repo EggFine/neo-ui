@@ -2694,7 +2694,7 @@ div()
 
 ### `ribbon_buttons`: Large and split buttons (page `ribbon`)
 
-A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 
 ```rust
 h_flex()

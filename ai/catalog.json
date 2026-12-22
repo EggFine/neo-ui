@@ -23772,8 +23772,8 @@
         "zh-CN": "大按钮和拆分按钮"
       },
       "note": {
-        "en": "A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.",
-        "zh-CN": "大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。"
+        "en": "A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.",
+        "zh-CN": "大按钮和分组一样高，可以带下拉菜单。拆分按钮的主体执行命令，箭头打开选项。两种挨在一起时，图标在一条线上，名字在另一条线上。"
       },
       "page": "ribbon",
       "page_title": {

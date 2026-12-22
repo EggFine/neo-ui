@@ -2971,7 +2971,7 @@ pub trait DropdownMenu: Styled + Selectable + InteractiveElement + IntoElement +
 - `menu_dropdown`: More — The quiet "…" button at the end of a row. A command runs once the menu has closed; a hint goes after its label, a description under it.
 - `menu_picker`: Picker — Shows what is picked out of a few; the menu checks it on the right.
 - `prompt_context`: What goes with the prompt — A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
-- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 
 ### `neo_ui::DropdownMenuPopover`
 
@@ -9209,7 +9209,7 @@ pub struct RibbonButton
 
 #### Examples
 
-- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
 - `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
@@ -9353,7 +9353,7 @@ pub struct RibbonSplitButton
 
 #### Examples
 
-- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 
 ### `neo_ui::ribbon::RibbonTab`
 
@@ -9413,7 +9413,7 @@ pub fn ribbon_rows() -> Div
 
 #### Examples
 
-- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+- `ribbon_buttons`: Large and split buttons — A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 - `ribbon_narrow`: In a narrow window — Groups that do not fit fold into a button named after them, the last first; the button opens the same commands.
 - `ribbon_tabs`: Tabs, groups and folding — The File tab runs its own command; a contextual tab shows in the accent color while it applies. Double-click a tab to fold the ribbon to its tabs; click one to see its commands for the moment.
 
@@ -16594,7 +16594,7 @@ div()
 
 #### `ribbon_buttons`: Large and split buttons (page `ribbon`)
 
-A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices.
+A large button is as tall as the group and may open a menu. A split button's body runs the command; its arrow opens the choices. Side by side, their icons stand on one line and their names on another.
 
 ```rust
 h_flex()

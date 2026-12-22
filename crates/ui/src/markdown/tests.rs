@@ -459,3 +459,31 @@ async fn code_is_coloured_only_with_syntax_highlight(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui_kit::test]
+async fn a_table_keeps_each_cell_on_one_line(cx: &mut TestAppContext) {
+    let _locale = crate::test_locale("en");
+    // The widest cell of a column is the one the kit's measure of a column
+    // would wrap: by its padding at a rem other than 16 pixels, and by the
+    // widths it wraps text with.
+    const TABLE: &str =
+        "| A | Status |\n| --- | --- |\n| Windows 11 home | Shipped |\n| macOS | Testing |\n";
+    // Inside text of another size, as on a page that writes its own in
+    // smaller type: the table is still measured in the size it is drawn in.
+    let window = open(Motion::Off, cx, |_, _| {
+        div()
+            .text_xs()
+            .child(Markdown::new("table", TABLE))
+            .into_any_element()
+    })
+    .await;
+    settle(window, cx);
+    let one_line = painted_at(window, cx, "macOS").size.height;
+    for widest in ["Windows 11 home", "Testing"] {
+        assert_eq!(
+            painted_at(window, cx, widest).size.height,
+            one_line,
+            "{widest:?} wraps"
+        );
+    }
+}

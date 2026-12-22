@@ -73,7 +73,9 @@ struct Links(Option<LinkHandler>);
 /// button that copies its code exactly ([`Self::code_actions`]). Links do
 /// nothing until [`Self::on_link_click`] says what they do; the pointer
 /// resting on one shows where it goes. Images are not loaded: each shows as
-/// its alternative text. Raw HTML shows as the text it is written as.
+/// its alternative text. Raw HTML shows as the text it is written as. A
+/// table keeps each cell on one line, and scrolls sideways when it is wider
+/// than the text.
 ///
 /// The text takes the theme's colours, not the colour of what it sits on,
 /// and a screen reader reads it as a document.
@@ -180,7 +182,16 @@ impl RenderOnce for Markdown {
             .link_tooltip(|url, window, cx| Tooltip::new(url.clone()).build(window, cx))
             .selectable(self.selectable)
             .text_size(BODY);
-        let mut style = TextViewStyle::default();
+        // A table keeps each cell on one line and scrolls sideways when it
+        // is wider than the text. The kit measures a column by its widest
+        // cell's shaped text but wraps a cell by other widths, so a cell left
+        // to wrap breaks its last word in a column measured for it. Its
+        // padding is said outright: unset, the kit counts it as 24 pixels,
+        // which `px_3` is only at a 16-pixel rem.
+        let mut table = StyleRefinement::default();
+        table.overflow.x = Some(Overflow::Scroll);
+        let cell = StyleRefinement::default().px_3().whitespace_nowrap();
+        let mut style = TextViewStyle::default().table(table).table_cell(cell);
         if self.code_actions {
             // Room above the code for the language and the copy button.
             let header = Rems(CONTROL_2XS.0 + CODE_HEADER_INSET.0 * 2.);

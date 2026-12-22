@@ -563,25 +563,23 @@ impl About {
                             .map(|(_, label, ..)| cell().child(label.clone())),
                     ),
             )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .font_medium()
-                    .text_color(strong)
-                    .children(
-                        places
-                            .iter()
-                            .map(|(_, _, value, _)| cell().child(value.clone())),
-                    ),
-            )
-            .child(v_flex().flex_shrink_0().gap_1().children(places.iter().map(
+            // Each number with its copy button right after it, the pair as
+            // wide as they are: stretched across the row, the two were too
+            // far apart to read as one.
+            .child(v_flex().min_w_0().gap_1().children(places.iter().map(
                 |(id, _, value, tip)| {
                     let (key, value) = (id.clone(), value.clone());
                     let is_copied = active_copied.as_ref() == Some(&key);
                     let flash_state = copied_state.clone();
                     let observer = self.on_copied.clone();
+                    let selector = format!("{key}-value");
+                    let number = div()
+                        .when(cfg!(test), |this| this.debug_selector(move || selector))
+                        .min_w_0()
+                        .truncate()
+                        .font_medium()
+                        .text_color(strong)
+                        .child(value.clone());
                     let btn = Button::new(key.clone())
                         .ghost()
                         .small()
@@ -600,13 +598,14 @@ impl About {
                                 cx,
                             );
                         });
-                    if is_copied {
+                    let btn = if is_copied {
                         btn.icon(Icon::new(Lucide::Check).text_color(primary))
                             .label(neo_i18n::text("common.about.copied"))
                             .text_color(primary)
                     } else {
                         btn.icon(Lucide::Copy)
-                    }
+                    };
+                    cell().min_w_0().gap_1().child(number).child(btn)
                 },
             )));
 
@@ -955,6 +954,52 @@ mod copies {
         })
         .expect("window is open");
         cx.run_until_parked();
+    }
+
+    /// An About page with two contacts, in a wide window.
+    struct Contacts;
+
+    impl Render for Contacts {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                About::new(AboutIcon::from_element(div()), "Demo", "1.0").contacts(vec![
+                    Contact::new("copy-chat", "Chat group", "12345678"),
+                    Contact::new("copy-mail", "Mail", "hello@example.com"),
+                ]),
+            )
+        }
+    }
+
+    /// A contact's copy button stands just after its number, however wide the
+    /// page, so the two read as a pair.
+    #[gpui_kit::test]
+    async fn a_contacts_copy_button_stands_beside_its_number(cx: &mut TestAppContext) {
+        let window = open(cx, |_| Contacts).await;
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+        let rem = cx
+            .update_window(window, |_, window, _| window.rem_size())
+            .expect("window is open");
+        for (button, number) in [
+            ("copy-chat", "copy-chat-value"),
+            ("copy-mail", "copy-mail-value"),
+        ] {
+            let button = cx
+                .update_window(window, |_, window, _| window.find(button).bounds())
+                .expect("window is open");
+            let number = gpui_kit::VisualTestContext::from_window(window, cx)
+                .debug_bounds(number)
+                .unwrap_or_else(|| panic!("{number} is drawn"));
+            let gap = button.left() - number.right();
+            assert!(
+                gap >= px(0.) && gap <= rem,
+                "the button is {gap:?} from its number: {number:?}, {button:?}"
+            );
+            assert!(
+                (button.center().y - number.center().y).abs() < px(1.),
+                "on the number's line: {number:?}, {button:?}"
+            );
+        }
     }
 
     #[gpui_kit::test]

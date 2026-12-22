@@ -714,6 +714,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   quiet tint (`muted`, a little apart from the ground: 1.07:1 to 1.23:1),
   and its line numbers the quiet text (`muted_foreground`, 5.6:1 or more on
   the ground), the current line's number in the text's own color.
+- On an `About` page a contact's number stretched across the row, so its
+  copy button stood at the row's far end, a hundred pixels and more from
+  the number, and the two did not read as a pair. The number is now as wide
+  as its text and its copy button follows it after a small gap, on the same
+  line; the contacts' names stay where they were, lined up in their column.
 
 ### Migrating to 0.3
 

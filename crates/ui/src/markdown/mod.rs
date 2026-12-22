@@ -181,6 +181,10 @@ impl RenderOnce for Markdown {
             })
             .link_tooltip(|url, window, cx| Tooltip::new(url.clone()).build(window, cx))
             .selectable(self.selectable)
+            // Inline code's box spans the line's ascent and descent, not only
+            // the capitals' height, which with some fonts left it under the
+            // lower half of the letters.
+            .inline_code_style(StyleRefinement::default().py_0())
             .text_size(BODY);
         // A table keeps each cell on one line and scrolls sideways when it
         // is wider than the text. The kit measures a column by its widest

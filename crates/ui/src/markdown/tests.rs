@@ -487,3 +487,22 @@ async fn a_table_keeps_each_cell_on_one_line(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// A table's header row takes the page's tint, as a list's header does, not
+/// the kit's neutral grey, and its words stay readable on it.
+#[gpui_kit::test]
+fn a_table_header_takes_the_looks_tint(cx: &mut TestAppContext) {
+    use gpui_kit::component::ActiveTheme as _;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in neo_look::Mode::ALL {
+            neo_look::choose(Look::default().with_mode(mode), cx);
+            let theme = cx.theme();
+            assert_eq!(theme.table_head, theme.muted, "{mode:?}");
+            assert_eq!(
+                theme.table_head_foreground, theme.muted_foreground,
+                "{mode:?}"
+            );
+        }
+    });
+}

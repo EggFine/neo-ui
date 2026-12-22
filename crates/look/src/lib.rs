@@ -646,6 +646,10 @@ pub fn apply(cx: &mut App) {
         theme.colors.list = background;
         theme.list_even = background;
         theme.list_head = look.muted;
+        // A table's header row (a Markdown table's too) takes the same tint
+        // as a list's, not the kit's neutral grey.
+        theme.table_head = look.muted;
+        theme.table_head_foreground = muted_foreground;
         theme.list_hover = look.muted;
         theme.list_active = look.accent;
         theme.list_active_border = primary.opacity(0.35);

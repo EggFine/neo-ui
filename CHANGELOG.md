@@ -101,6 +101,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   the name in the name box and ✗ ✓ fx beside it. Each part of the bar is
   now as tall as the name box at least and centres what it holds, so they
   share a line; an expanded bar still keeps its lines at the top.
+- In `Markdown`, inline code's tinted box covered only the lower half of
+  the letters with some fonts: it was placed by the capitals' height. It
+  now spans the line's ascent and descent. A table's header row (and any
+  table the kit draws) took the kit's neutral grey, darker than the rows
+  in a dark look; it now takes the look's tint, as a list's header does
+  (`table_head` is `muted`, its words `muted_foreground`).
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the

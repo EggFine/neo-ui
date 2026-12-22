@@ -622,8 +622,8 @@ sample:
       en: Color menu
       zh-CN: 颜色菜单
     note:
-      en: What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors.
-      zh-CN: Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。
+      en: What an Office color button drops, in a popover the owner keeps open or closes. The latest colors come first under Recent colors. A pick says where it came from, so the standard orange and the theme's Accent 4, both FFC000, stay apart and only the one picked is marked.
+      zh-CN: Office 颜色按钮弹出的内容，放在由调用方控制开关的弹出框里。最近使用的颜色排在最前面。每次选择都带着来源，所以同为 FFC000 的标准橙色和主题的“个性色 4”不会混淆，只有选中的那一个带标记。
   input_basic:
     title:
       en: Text field

@@ -1,0 +1,297 @@
+# Patterns
+
+How neo-ui code is written: views that keep state, element builders made
+afresh every frame, ids, state kept under an id, callbacks, the look's
+tokens, menus and dialogs.
+
+## Views and element builders
+
+A **view** is an entity: a struct that implements `Render`, made once with
+`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another
+view). It holds the state. An **element builder** (`Button`, `Switch`,
+`Select`, `Field`…) is a plain value made in `render` and handed to
+`.child(..)`; it is built again on every frame from the view's state, so it
+never owns that state. A few controls are entities themselves
+(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the
+`Entity`, draw them with `.child(entity.clone())` and hear them with
+`cx.subscribe`.
+
+```rust
+use std::rc::Rc;
+
+use gpui_kit::*;
+use neo_ui::prelude::*;
+use neo_ui::{Select, SelectOption};
+
+/// A view: an entity that keeps its state and draws it. The controls in it
+/// are element builders, made afresh on every frame from that state.
+pub struct Settings {
+    wifi: bool,
+    sizes: Rc<[SelectOption<u32>]>,
+    size: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            wifi: true,
+            sizes: vec![
+                SelectOption::new(12, "Small"),
+                SelectOption::new(14, "Medium"),
+                SelectOption::new(18, "Large"),
+            ]
+            .into(),
+            size: 14,
+        }
+    }
+}
+
+impl Render for Settings {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .gap_3()
+            .child(
+                // A stable id: what the control keeps between frames (its
+                // focus, its hover) is kept under it.
+                Switch::new("wifi")
+                    .label("Wi-Fi")
+                    .checked(self.wifi)
+                    // cx.listener hands the view to the handler.
+                    .on_click(cx.listener(|this, on: &bool, _, cx| {
+                        this.wifi = *on;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Select::new("text-size", self.sizes.clone())
+                    .selected(Some(self.size))
+                    .accessibility_label("Text size")
+                    .on_change(cx.listener(|this, size: &u32, _, cx| {
+                        this.size = *size;
+                        cx.notify();
+                    }))
+                    .w(rems(12.)),
+            )
+    }
+}
+
+/// Opening it in a window: the window holds the entity.
+pub fn open(cx: &mut App) {
+    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+        cx.new(|_| Settings::default())
+    })
+    .detach();
+}
+```
+
+- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view
+  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and
+  hands it the view (`this`) to change. Call `cx.notify()` after a change
+  so that the view is drawn again.
+- A control is told its value on every frame (`.checked(self.wifi)`,
+  `.selected(Some(self.size))`) and says what the user did through its
+  callback (`on_click`, `on_change`); the view decides what to keep.
+- In a callback that is not built with `cx.listener` (a menu item, a
+  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`
+  inside it.
+
+## Ids and keyed state
+
+Every control that can be pressed, focused or hovered takes an id
+(`Button::new("save")`, `Switch::new("wifi")`). Keep ids stable from frame
+to frame and unique among their siblings: what a control remembers between
+frames (its focus, its hover, an animation) is kept under its id, and a
+screen reader and a test find it by it. In a list, build the id from the
+row's own key (`("row", item.id)`), never from its place.
+
+An element builder of your own keeps what it must remember the same way,
+with `window.use_keyed_state(id, cx, init)`: the first frame makes the
+state, the following ones find it again under the same id, and a change to
+it (`cx.notify()` on the state) draws the view again.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// An element builder of your own: a heading that shows and hides the text
+/// under it. It is made afresh every frame, so whether it is open is kept
+/// under its id, in the window, with `use_keyed_state`.
+#[derive(IntoElement)]
+pub struct Disclosure {
+    id: ElementId,
+    title: SharedString,
+    body: SharedString,
+}
+
+impl Disclosure {
+    pub fn new(
+        id: impl Into<ElementId>,
+        title: impl Into<SharedString>,
+        body: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            body: body.into(),
+        }
+    }
+}
+
+impl RenderOnce for Disclosure {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The same id finds the same state next frame; the view that drew
+        // it is drawn again when it changes.
+        let open = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| false);
+        let is_open = *open.read(cx);
+        let muted = cx.theme().muted_foreground;
+        v_flex()
+            .gap_1()
+            .child(
+                Button::new(self.id.clone())
+                    .ghost()
+                    .label(self.title)
+                    // A screen reader hears that it shows and hides something.
+                    .accessibility_expanded(is_open)
+                    .on_click(move |_, _, cx| {
+                        open.update(cx, |open, cx| {
+                            *open = !*open;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .when(is_open, |column| {
+                column.child(div().px_3().text_color(muted).child(self.body))
+            })
+    }
+}
+```
+
+`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an
+element builder; give it builder methods that take and give back `self`.
+
+## Menus and popovers
+
+`Button` (and anything `Styled + Selectable + InteractiveElement`) gets
+`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is
+`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's
+`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app
+menu types have the same names: import them from `neo_ui::menu`.
+
+```rust
+use gpui_kit::*;
+// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.
+use neo_ui::menu::{Menu, MenuItem};
+// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.
+use neo_ui::prelude::*;
+
+pub fn file_button() -> impl IntoElement {
+    Button::new("file")
+        .label("File")
+        // The arrow that says it opens a menu.
+        .caret()
+        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {
+            menu.item(MenuItem::new("Open").icon(IconName::FolderOpen).hint("Ctrl+O"))
+                .item(MenuItem::new("Export").icon(IconName::Download))
+                .separator()
+                .item(MenuItem::new("Delete").icon(IconName::Trash).danger())
+        })
+}
+
+/// An icon alone says nothing to a screen reader: give it a name.
+pub fn settings_button() -> Button {
+    Button::new("settings")
+        .ghost()
+        .icon(IconName::Settings)
+        .tooltip("Settings")
+        .accessibility_label("Settings")
+}
+```
+
+## Feedback
+
+A `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks
+before something that cannot be undone and runs its closure on yes; a
+`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`
+and closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.
+
+```rust
+use gpui_kit::*;
+use neo_ui::prelude::*;
+
+/// A toast after a save, and a question before what cannot be undone.
+pub fn actions() -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .child(
+            Button::new("save")
+                .primary()
+                .label("Save")
+                .on_click(|_, window, cx| {
+                    Toast::success("Saved").show(window, cx);
+                }),
+        )
+        .child(
+            Button::new("delete")
+                .danger()
+                .label("Delete…")
+                .on_click(|_, window, cx| {
+                    Confirm::new("Delete this file?", "Delete", "Cancel")
+                        .detail("It cannot be brought back.")
+                        .dangerous()
+                        .ask(window, cx, |window, cx| {
+                            Toast::info("Deleted").show(window, cx);
+                        });
+                }),
+        )
+}
+```
+
+## The look and its tokens
+
+Controls take their heights, corners, type sizes and durations from
+`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and
+their colours from the theme (`cx.theme().border`, `.foreground`,
+`.muted_foreground`, `.primary`) or neo-look's colour functions
+(`neo_look::card(cx)`): nothing is written out as a number, so everything
+follows the chosen look. `neo_look::choose` changes the look of the whole
+interface.
+
+```rust
+use gpui_kit::*;
+use neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};
+use neo_ui::prelude::*;
+
+/// A chip as tall as a control, with the look's corner, colours and type:
+/// no length or colour is written out, so it follows the look.
+pub fn chip(label: &'static str, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .h(CONTROL)
+        .px_3()
+        .flex()
+        .items_center()
+        .rounded(radius_lg(cx))
+        .border_1()
+        .border_color(theme.border)
+        .bg(neo_look::card(cx))
+        .text_size(BODY)
+        .text_color(theme.foreground)
+        .child(label)
+}
+
+/// Another look for the whole interface; every control follows.
+pub fn go_dark(cx: &mut App) {
+    let look = neo_look::chosen(cx)
+        .with_mode(Mode::Dark)
+        .with_accent(Accent::Sky);
+    neo_look::choose(look, cx);
+}
+```
+
+## Shortcuts
+
+A shortcut that is Cmd on macOS and Ctrl elsewhere is
+`neo_ui::primary_shortcut("cmd-k", "ctrl-k", action, Some(context), cx)`;
+`KeyBinding::new("secondary-k", ..)` panics. `neo_ui::with_shortcut(label,
+"ctrl-k")` writes a label with its keys, in the platform's own words, for a
+tooltip.

@@ -351,8 +351,8 @@ impl Ledger {
         Ok(())
     }
 
-    /// The sizes, merges and frozen panes the sheet is shown with: column H
-    /// is hidden, as 0 wide.
+    /// The sizes, merges, frozen panes and filtered rows the sheet is shown
+    /// with: column H is hidden, as 0 wide.
     pub(crate) fn shape(grid: &mut DataGrid<Self>, cx: &mut Context<DataGrid<Self>>) {
         grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(0, 36.)]), cx);
         grid.set_columns(
@@ -361,6 +361,9 @@ impl Ledger {
         );
         grid.set_frozen(2, 1, cx);
         let last = ITEMS.len() as u32 + 2;
+        // 超支's filter is on: the items under the header row are its, and
+        // their numbers show in the accent.
+        grid.set_filtered_rows(Some(2..last), cx);
         grid.set_merges(
             vec![
                 GridRange::new(GridCell::new(0, 0), GridCell::new(0, 5)),

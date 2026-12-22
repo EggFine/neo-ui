@@ -142,3 +142,32 @@ fn a_formulas_references_read_on_the_cell_and_on_the_bar_in_every_look(cx: &mut 
         assert_ne!(reference_ink(1, white, black), blue);
     });
 }
+
+#[gpui_kit::test]
+fn the_numbers_of_filtered_rows_read_on_the_headers_in_every_look(cx: &mut TestAppContext) {
+    use super::super::frame::TEXT_CONTRAST;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let inks = Inks::new(GridPaper::Document, cx);
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    let plain = contrast(inks.filtered_text, inks.header);
+                    assert!(plain >= TEXT_CONTRAST, "filtered {plain:.2}:1, {what}");
+                    for (name, under) in
+                        [("picked", inks.header_picked), ("whole", inks.header_whole)]
+                    {
+                        let read = contrast(inks.filtered_picked, under);
+                        assert!(read >= TEXT_CONTRAST, "filtered {name} {read:.2}:1, {what}");
+                    }
+                }
+            }
+        }
+    });
+}

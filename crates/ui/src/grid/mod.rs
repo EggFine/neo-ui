@@ -85,6 +85,7 @@ mod tests;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::base::{Scrollbar, ScrollbarAxis, TestSupportExt as _};
@@ -258,6 +259,8 @@ pub struct DataGrid<D: GridDelegate> {
     fill_grab: Option<Bounds<Pixels>>,
     /// The buttons of cells' decorations, as last drawn.
     buttons: Vec<buttons::CellButton>,
+    /// The rows a filter keeps, sorted and apart.
+    filtered: Vec<Range<u32>>,
     /// The pointer of a drag that left the view, and the task that scrolls
     /// towards it.
     pointer: Option<Point<Pixels>>,
@@ -329,6 +332,7 @@ impl<D: GridDelegate> DataGrid<D> {
             drag: None,
             fill_grab: None,
             buttons: Vec::new(),
+            filtered: Vec::new(),
             pointer: None,
             auto_scroll: None,
             asked: 0,
@@ -429,6 +433,46 @@ impl<D: GridDelegate> DataGrid<D> {
     pub fn set_headers(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.headers = shown;
         cx.notify();
+    }
+
+    /// The rows a filter is on for, whose numbers the row headers show in
+    /// the accent, as Excel shows them in blue: for each filter that is on,
+    /// the rows of its range under the header row (Excel's AutoFilter
+    /// range less its first row). The rows the filter hides stay hidden as
+    /// any are (0 tall in [`DataGrid::set_rows`]): those that show are the
+    /// ones it keeps. Ranges in any order, overlapping or not (one filter:
+    /// `Some(first..end)`); none, as until told otherwise, once no filter is
+    /// on.
+    pub fn set_filtered_rows(
+        &mut self,
+        rows: impl IntoIterator<Item = Range<u32>>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut ranges: Vec<Range<u32>> = rows.into_iter().filter(|it| it.start < it.end).collect();
+        ranges.sort_by_key(|range| range.start);
+        let mut merged: Vec<Range<u32>> = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            match merged.last_mut() {
+                Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+                _ => merged.push(range),
+            }
+        }
+        if merged != self.filtered {
+            self.filtered = merged;
+            cx.notify();
+        }
+    }
+
+    /// The rows a filter is on for, as [`DataGrid::set_filtered_rows`]
+    /// keeps them: sorted, and joined where they meet.
+    pub fn filtered_rows(&self) -> &[Range<u32>] {
+        &self.filtered
+    }
+
+    /// Whether `row` is among the [filtered rows](DataGrid::set_filtered_rows).
+    pub fn is_row_filtered(&self, row: u32) -> bool {
+        let after = self.filtered.partition_point(|range| range.start <= row);
+        after > 0 && self.filtered[after - 1].contains(&row)
     }
 
     /// What the cells are drawn on: white paper until told otherwise.

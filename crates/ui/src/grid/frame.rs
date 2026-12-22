@@ -47,6 +47,10 @@ pub(crate) struct Inks {
     /// which stand in the interface's colours.
     pub(crate) header_mark: Hsla,
     pub(crate) picked_text: Hsla,
+    /// The numbers of the rows a filter keeps, as Excel shows them in blue:
+    /// on the headers, and on a picked one.
+    pub(crate) filtered_text: Hsla,
+    pub(crate) filtered_picked: Hsla,
     /// The selection's tint and outline, on the paper: in the paper's own
     /// accent, so that white paper in a dark interface keeps a visible one.
     pub(crate) tint: Hsla,
@@ -86,6 +90,16 @@ impl Inks {
         let header = crate::mixed(theme.foreground, 0.04, theme.background);
         let mut tint = accent;
         tint.a = 0.14;
+        let header_picked = crate::mixed(theme.primary, 0.16, header);
+        let header_whole = crate::mixed(theme.primary, 0.32, header);
+        // The look's accent, as the headers' marks take it, made to read as
+        // text on the headers, picked or not.
+        let filtered_text = readable(theme.primary, header, theme.foreground, TEXT_CONTRAST);
+        let filtered_picked = [header_whole, header_picked]
+            .into_iter()
+            .fold(filtered_text, |ink, under| {
+                readable(ink, under, theme.foreground, TEXT_CONTRAST)
+            });
         Self {
             desk: theme.background,
             paper: sheet,
@@ -95,10 +109,12 @@ impl Inks {
             header_text: theme.muted_foreground,
             header_line: theme.border,
             hidden_mark: readable_on(theme.border, header, theme.foreground),
-            header_picked: crate::mixed(theme.primary, 0.16, header),
-            header_whole: crate::mixed(theme.primary, 0.32, header),
+            header_picked,
+            header_whole,
             header_mark: readable_on(theme.primary, header, theme.foreground),
             picked_text: theme.foreground,
+            filtered_text,
+            filtered_picked,
             tint,
             outline: accent,
             freeze: crate::mixed(ink, 0.45, sheet),
@@ -215,6 +231,9 @@ pub(crate) struct HeaderLabel {
     pub(crate) text: ShapedLine,
     /// 0: not selected; 1: a cell of it is; 2: all of it is.
     pub(crate) picked: u8,
+    /// The colour its text was shaped in, which the tests read.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) ink: Hsla,
 }
 
 /// The headers' font and size on screen.
@@ -400,7 +419,7 @@ impl<D: GridDelegate> DataGrid<D> {
         inks: &Inks,
         window: &mut Window,
         cx: &App,
-    ) -> (Vec<(u32, ShapedLine)>, Pixels) {
+    ) -> (Vec<(u32, ShapedLine, Hsla)>, Pixels) {
         let (font, text_size) = (&font.font, font.size);
         if !self.headers {
             return (Vec::new(), px(0.));
@@ -416,9 +435,14 @@ impl<D: GridDelegate> DataGrid<D> {
             seen.push(pane.rows.clone());
             for row in shown(&self.rows, pane.rows.clone()) {
                 let label = self.delegate.row_label(row, cx);
-                let text = shape(window, &label, font, text_size, inks.header_text);
+                let ink = if self.is_row_filtered(row) {
+                    inks.filtered_text
+                } else {
+                    inks.header_text
+                };
+                let text = shape(window, &label, font, text_size, ink);
                 width = width.max(text.width());
-                labels.push((row, text));
+                labels.push((row, text, ink));
             }
         }
         (labels, (width + pad * 2.).round())
@@ -518,7 +542,7 @@ impl<D: GridDelegate> DataGrid<D> {
         &self,
         frame: &mut Frame,
         panes: &[Pane],
-        row_labels: Vec<(u32, ShapedLine)>,
+        row_labels: Vec<(u32, ShapedLine, Hsla)>,
         font: &HeaderFont,
         window: &mut Window,
         cx: &App,
@@ -570,6 +594,7 @@ impl<D: GridDelegate> DataGrid<D> {
                         bounds,
                         text,
                         picked,
+                        ink: colour,
                     });
                     let edge = Bounds::new(
                         point(bounds.right() - px(GRIP), bounds.top()),
@@ -602,13 +627,16 @@ impl<D: GridDelegate> DataGrid<D> {
                     } else {
                         0
                     };
-                    let colour = if picked > 0 {
-                        frame.inks.picked_text
-                    } else {
-                        frame.inks.header_text
+                    // The rows a filter keeps have their numbers in the
+                    // accent, as Excel's are blue.
+                    let colour = match (picked > 0, self.is_row_filtered(row)) {
+                        (true, true) => frame.inks.filtered_picked,
+                        (true, false) => frame.inks.picked_text,
+                        (false, true) => frame.inks.filtered_text,
+                        (false, false) => frame.inks.header_text,
                     };
-                    let text = match row_labels.iter().find(|(kept, _)| *kept == row) {
-                        Some((_, text)) if picked == 0 => text.clone(),
+                    let text = match row_labels.iter().find(|(kept, ..)| *kept == row) {
+                        Some((_, text, ink)) if *ink == colour => text.clone(),
                         _ => {
                             let label = self.delegate.row_label(row, cx);
                             shape(window, &label, font, text_size, colour)
@@ -618,6 +646,7 @@ impl<D: GridDelegate> DataGrid<D> {
                         bounds,
                         text,
                         picked,
+                        ink: colour,
                     });
                     let edge = Bounds::new(
                         point(bounds.left(), bounds.bottom() - px(GRIP)),

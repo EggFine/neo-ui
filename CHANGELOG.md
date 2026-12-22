@@ -107,6 +107,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   screen (once a frame, after the field is laid out, so `bounds` are that
   frame's): an app shows a function's argument hint under the argument
   being typed.
+- `DataGrid::set_filtered_rows(ranges, cx)`: the rows a filter is on for
+  (for each, its range under the header row), whose numbers the row
+  headers show in the accent, as Excel shows them in blue; the rows the
+  filter hides stay hidden as any are, so a range per filter is all it
+  takes, a million rows or not. The ranges are kept sorted and joined
+  (`filtered_rows`, `is_row_filtered`). The numbers read at 4.5:1 on the
+  headers in light and dark, and on a picked header. The gallery's budget
+  marks its items.
 
 ### Changed
 

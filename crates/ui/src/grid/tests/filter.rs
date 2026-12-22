@@ -4,7 +4,8 @@
 
 //! A filtered table, as Excel shows one: the filter buttons on its header
 //! row, pressed with the pointer or Alt+Down, heard by a screen reader, and
-//! drawn where each pane puts its cell.
+//! drawn where each pane puts its cell; the numbers of the rows a filter
+//! keeps in the accent.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -22,6 +23,7 @@ use neo_look::{Look, Motion};
 use super::super::frame::Frame;
 use super::super::{
     CellDecoration, CellView, DataGrid, GridCell, GridDelegate, GridEvent, GridHit, GridRange,
+    GridSelection,
 };
 
 pub(super) fn cell(row: u32, col: u32) -> GridCell {
@@ -422,4 +424,66 @@ async fn a_merge_across_the_freeze_keeps_its_button_at_its_right_edge(cx: &mut T
         .filter(|button| button.cell == cell(5, 1))
         .collect();
     assert_eq!(parts.len(), 1, "drawn by the pane its right edge is in");
+}
+
+#[gpui_kit::test]
+async fn the_rows_a_filter_keeps_have_their_numbers_in_the_accent(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    // Rows 3 to 30 are the filter's (row 2 is its header); 5 and 6 it hid.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_rows(
+            super::super::AxisSizes::uniform(1 << 20, 20.).with([(4, 0.), (5, 0.)]),
+            cx,
+        );
+        grid.set_filtered_rows([20..30, 2..12, 10..21], cx);
+    });
+    let grid = grid(&harness, cx);
+    cx.update(|cx| {
+        let grid = grid.read(cx);
+        assert_eq!(grid.filtered_rows().len(), 1, "kept sorted and joined");
+        assert_eq!(grid.filtered_rows()[0], 2..30);
+        assert!(!grid.is_row_filtered(1));
+        assert!(grid.is_row_filtered(2) && grid.is_row_filtered(29));
+        assert!(!grid.is_row_filtered(30));
+    });
+    let drawn = frame(&harness, window, cx);
+    let ink_of = |row: u32| {
+        drawn
+            .row_headers
+            .iter()
+            .find(|label| label.text.text == format!("{}", row + 1))
+            .map(|label| label.ink)
+    };
+    let inks = drawn.inks;
+    assert_eq!(ink_of(1), Some(inks.header_text), "the header row is not");
+    assert_eq!(ink_of(2), Some(inks.filtered_text));
+    assert_eq!(ink_of(3), Some(inks.filtered_text));
+    assert_eq!(ink_of(4), None, "hidden by the filter");
+    assert_eq!(ink_of(6), Some(inks.filtered_text));
+    assert_eq!(ink_of(0), Some(inks.picked_text), "A1's row is picked");
+    assert_ne!(inks.filtered_text, inks.header_text);
+    // A picked row keeps the accent, readable on the pick.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::cell(cell(3, 0)), cx)
+    });
+    let drawn = frame(&harness, window, cx);
+    let picked = drawn
+        .row_headers
+        .iter()
+        .find(|label| label.text.text == "4")
+        .expect("row 4's header");
+    assert_eq!(picked.picked, 1);
+    assert_eq!(picked.ink, drawn.inks.filtered_picked);
+    // No filter on: the numbers are as ever.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_filtered_rows(std::iter::empty(), cx)
+    });
+    let drawn = frame(&harness, window, cx);
+    assert!(
+        drawn
+            .row_headers
+            .iter()
+            .all(|label| label.ink != drawn.inks.filtered_text
+                && label.ink != drawn.inks.filtered_picked)
+    );
 }

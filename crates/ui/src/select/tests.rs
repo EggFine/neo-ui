@@ -473,6 +473,148 @@ async fn a_click_opens_the_list_and_a_click_picks(cx: &mut TestAppContext) {
     assert!(!list_open(window, cx));
 }
 
+/// The whole row is the option, not only its words: the highlight, the hover
+/// and the click reach from edge to edge of the list.
+#[gpui_kit::test]
+async fn a_row_fills_the_list(cx: &mut TestAppContext) {
+    let (window, _) = open(cx).await;
+    cx.update_window(window, |_, window, cx| {
+        window.click((ElementId::from("fruit"), "select-face"), cx)
+    })
+    .expect("window is open");
+    settle(window, cx);
+    let list: ElementId = (ElementId::from("fruit"), "select-list").into();
+    let cherry: ElementId = (list.clone(), SharedString::from("option-4")).into();
+    cx.update_window(window, |_, window, _| {
+        let (list, row) = (window.find(list).bounds(), window.find(cherry).bounds());
+        let short = list.size.width - row.size.width;
+        assert!(
+            short <= px(9.),
+            "the row is {short:?} narrower than the list"
+        );
+    })
+    .expect("window is open");
+}
+
+/// Where `id` was drawn in the last frame.
+fn bounds_of(
+    id: ElementId,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> Bounds<gpui_kit::Pixels> {
+    cx.update_window(window, |_, window, _| window.find(id).bounds())
+        .expect("window is open")
+}
+
+/// Whether a scroll bar was drawn in the last frame.
+fn scroll_bar_shown(window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
+    gpui_kit::VisualTestContext::from_window(window, cx)
+        .debug_bounds("neo-scrollbar")
+        .is_some()
+}
+
+/// The list is as wide as what it drops from, its left and right edges with
+/// that one's, a narrow box's too, and shows no scroll bar while every
+/// option fits.
+#[gpui_kit::test]
+async fn the_list_is_as_wide_as_its_owner_and_scrolls_only_when_it_must(cx: &mut TestAppContext) {
+    let (window, _) = open(cx).await;
+    let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() < px(0.5);
+    let face: ElementId = (ElementId::from("fruit"), "select-face").into();
+    cx.update_window(window, |_, window, cx| window.click(face, cx))
+        .expect("window is open");
+    settle(window, cx);
+    let (select, list) = (
+        bounds_of("fruit".into(), window, cx),
+        bounds_of((ElementId::from("fruit"), "select-list").into(), window, cx),
+    );
+    assert!(
+        near(list.left(), select.left()) && near(list.right(), select.right()),
+        "the list {list:?} lines up with the select {select:?}"
+    );
+    assert!(!scroll_bar_shown(window, cx), "six options all fit");
+    press("escape", window, cx);
+    // The font size box is narrower than the 8 rem a list once took at least.
+    let toggle: ElementId = (ElementId::from("size"), "combobox-toggle").into();
+    cx.update_window(window, |_, window, cx| window.click(toggle, cx))
+        .expect("window is open");
+    settle(window, cx);
+    let (field, list) = (
+        bounds_of(
+            (ElementId::from("size"), "combobox-root").into(),
+            window,
+            cx,
+        ),
+        bounds_of(
+            (ElementId::from("size"), "combobox-list").into(),
+            window,
+            cx,
+        ),
+    );
+    assert!(
+        near(list.left(), field.left()) && near(list.right(), field.right()),
+        "the list {list:?} lines up with the box {field:?}"
+    );
+}
+
+/// A select of many options shows a scroll bar; one narrower than its
+/// longest option opens a list wide enough for it, from its left edge.
+#[gpui_kit::test]
+async fn a_long_list_scrolls_and_a_wide_one_grows_past_its_select(cx: &mut TestAppContext) {
+    struct Long {
+        many: Rc<[SelectOption<usize>]>,
+    }
+    impl Render for Long {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .p_4()
+                .child(Select::new("long", self.many.clone()).w(rems(5.)))
+        }
+    }
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let many: Rc<[SelectOption<usize>]> = (0..40)
+        .map(|n| SelectOption::new(n, format!("Option number {n}, longer than its select")))
+        .collect();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(640.), px(560.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |_, cx| cx.new(|_| Long { many }),
+            )
+        })
+        .await
+        .expect("open test window");
+    settle(window, cx);
+    let face: ElementId = (ElementId::from("long"), "select-face").into();
+    cx.update_window(window, |_, window, cx| window.click(face, cx))
+        .expect("window is open");
+    settle(window, cx);
+    let (select, list) = (
+        bounds_of("long".into(), window, cx),
+        bounds_of((ElementId::from("long"), "select-list").into(), window, cx),
+    );
+    assert!(
+        (list.left() - select.left()).abs() < px(0.5),
+        "from its left edge"
+    );
+    // The options' words are some twice as wide as the select.
+    assert!(
+        list.size.width > select.size.width * 2.,
+        "the list {list:?} is wide enough for its rows, past the select {select:?}"
+    );
+    assert!(scroll_bar_shown(window, cx), "forty options do not all fit");
+}
+
 #[gpui_kit::test]
 async fn a_searchable_select_types_into_its_search(cx: &mut TestAppContext) {
     let _locale = crate::test_locale("zh-CN");

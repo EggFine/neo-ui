@@ -131,12 +131,42 @@ pub const SHEET_TAB_MIN: Rems = Rems(3.5);
 pub const THUMB_GAP: Rems = Rems(0.5);
 pub const THUMB_NUMBER: Rems = Rems(1.75);
 
+/// A split view's divider: how wide the band is that the pointer takes it
+/// by (its line is a hairline at the middle), how thick the bar it shows
+/// under the pointer, while dragged or with the keyboard's focus, and how
+/// far an arrow key moves it (with Shift, the larger step); and how narrow
+/// a pane gets unless the app says otherwise.
+pub const SPLIT_GRIP: Rems = Rems(0.5);
+pub const SPLIT_BAR: Rems = Rems(0.1875);
+pub const SPLIT_STEP: Rems = Rems(0.625);
+pub const SPLIT_STEP_LARGE: Rems = Rems(3.125);
+pub const SPLIT_PANE_MIN: Rems = Rems(3.);
+
 /// One square of the chequered ground an opacity is shown over.
 pub const CHECKER: Rems = Rems(0.25);
 
 /// How tall a spreadsheet's column headers are at 100%, as Excel's: the
 /// grid scales them with its zoom.
 pub const GRID_HEADER: Rems = Rems(1.25);
+/// How large the button a spreadsheet's cell may carry is at 100% (Excel's
+/// filter button on a header row): the grid scales it with its zoom.
+pub const GRID_BUTTON: Rems = Rems(0.9375);
+
+/// The fonts that Chinese text falls back on, in order, where the font a
+/// text is set in has no glyph for a character: so that Han characters take
+/// their Simplified Chinese forms whatever the system's language, where the
+/// system on its own may pick a Japanese font. Office's and each system's
+/// own (Windows, macOS, Linux), then the interface's typeface; a family a
+/// system lacks is passed over. A spreadsheet's cells take it.
+pub const CJK_FALLBACKS: &[&str] = &[
+    "DengXian",
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "Noto Sans SC",
+    "WenQuanYi Micro Hei",
+];
 
 /// How wide a formula bar's name box is, and how tall its formula field
 /// grows to when the bar is expanded, in lines.

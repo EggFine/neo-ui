@@ -29,6 +29,8 @@ impl<D: GridDelegate> GridElement<D> {
 pub(crate) struct Prepainted {
     frame: Frame,
     hitbox: Hitbox,
+    /// The cells' buttons, which a pointer presses, in a grid only read too.
+    buttons: Vec<Hitbox>,
     grips: Vec<(Hitbox, CursorStyle)>,
 }
 
@@ -72,6 +74,13 @@ impl<D: GridDelegate> Element for GridElement<D> {
             frame
         });
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        // The cells' buttons, under the grips: the fill handle is over them.
+        let buttons = frame
+            .panes
+            .iter()
+            .flat_map(|pane| pane.buttons.iter())
+            .map(|button| window.insert_hitbox(button.clip, HitboxBehavior::Normal))
+            .collect();
         let grips = frame
             .grips
             .iter()
@@ -88,6 +97,7 @@ impl<D: GridDelegate> Element for GridElement<D> {
         Prepainted {
             frame,
             hitbox,
+            buttons,
             grips,
         }
     }
@@ -109,6 +119,9 @@ impl<D: GridDelegate> Element for GridElement<D> {
                 matches!(grid.drag, Some(Drag::Fill { .. })),
             )
         };
+        for button in &state.buttons {
+            window.set_cursor_style(CursorStyle::PointingHand, button);
+        }
         if !read_only {
             for (grip, cursor) in &state.grips {
                 window.set_cursor_style(*cursor, grip);
@@ -125,10 +138,17 @@ impl<D: GridDelegate> Element for GridElement<D> {
 
         // Text typed, or composed, while the grid has the focus starts
         // editing; while editing, the field takes it.
-        let (focus, editing) = {
+        let (focus, editing, edit) = {
             let grid = self.grid.read(cx);
-            (grid.focus.clone(), grid.edit.read(cx).is_editing())
+            (
+                grid.focus.clone(),
+                grid.edit.read(cx).is_editing(),
+                grid.edit.clone(),
+            )
         };
+        // The field has been laid out, over the cell or in the bar: where
+        // its caret is now is known.
+        edit.update(cx, |edit, cx| edit.tell_caret(cx));
         if !editing {
             window.handle_input(
                 &focus,

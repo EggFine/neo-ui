@@ -2,11 +2,12 @@
 // Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
 // Licensed under GPL-3.0; see LICENSE.
 
-//! The pointer and the wheel on a grid: clicks and drags that select, the
-//! headers and the corner, a header's edge dragged to resize or clicked
-//! twice to fit (just past it where lines are hidden, the last of them,
-//! which opens), the fill handle dragged or clicked twice (see `fill`), a
-//! drag past the edge scrolling on, the wheel.
+//! The pointer and the wheel on a grid: clicks and drags that select, a
+//! cell's button pressed, the headers and the corner, a header's edge
+//! dragged to resize or clicked twice to fit (just past it where lines are
+//! hidden, the last of them, which opens), the fill handle dragged or
+//! clicked twice (see `fill`), a drag past the edge scrolling on, the
+//! wheel.
 
 use std::time::Duration;
 
@@ -61,6 +62,23 @@ impl<D: GridDelegate> DataGrid<D> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A cell's button opens what it is for, the selection as it was;
+        // what was being typed is kept first.
+        if event.button == MouseButton::Left
+            && let Some(cell) = self.button_at(event.position)
+        {
+            cx.stop_propagation();
+            if self.edit.read(cx).is_editing()
+                && self.commit_edit(CommitMove::Stay, window, cx).is_err()
+            {
+                return;
+            }
+            window.focus(&self.focus, cx);
+            if let Some(bounds) = self.cell_button_bounds(cell) {
+                self.press_button(cell, bounds, cx);
+            }
+            return;
+        }
         // While a formula is typed, a press on a cell after an operator
         // points at it, and a drag on from there stretches the range.
         if event.button == MouseButton::Left
@@ -145,7 +163,7 @@ impl<D: GridDelegate> DataGrid<D> {
             return;
         }
         self.drag = Some(match hit {
-            GridHit::Cell(_) => Drag::Cells,
+            GridHit::Cell(_) | GridHit::CellButton(_) => Drag::Cells,
             GridHit::ColumnHeader(_) => Drag::Columns,
             GridHit::RowHeader(_) => Drag::Rows,
             GridHit::Corner => return,
@@ -159,7 +177,7 @@ impl<D: GridDelegate> DataGrid<D> {
         let last_col = self.cols.count().saturating_sub(1);
         let ranges = self.selection.ranges();
         match hit {
-            GridHit::Cell(at) => self.selection.contains(at),
+            GridHit::Cell(at) | GridHit::CellButton(at) => self.selection.contains(at),
             GridHit::ColumnHeader(col) => ranges.iter().any(|range| {
                 range.cols().contains(&col) && range.start.row == 0 && range.end.row == last_row
             }),
@@ -182,7 +200,7 @@ impl<D: GridDelegate> DataGrid<D> {
         let top = self.first_row_in_view();
         let left = self.first_col_in_view();
         let next = match hit {
-            GridHit::Cell(at) => {
+            GridHit::Cell(at) | GridHit::CellButton(at) => {
                 let merge = self.merges.at(at).unwrap_or(GridRange::cell(at));
                 if shift {
                     self.selection.extended(at, &self.merges)
@@ -232,7 +250,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 GridSelection::range(GridCell::default(), last).with_active(self.selection.active())
             }
         };
-        if let GridHit::Cell(at) = hit {
+        if let GridHit::Cell(at) | GridHit::CellButton(at) = hit {
             self.reveal = Some(at);
         }
         self.select(next, cx);

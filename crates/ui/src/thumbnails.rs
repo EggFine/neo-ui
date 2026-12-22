@@ -22,6 +22,14 @@
 //! takes away one, Shift+click a run, a double click opens one. A screen
 //! reader hears a list box whose options are called by
 //! [`ThumbnailDelegate::label`].
+//!
+//! A chosen one is framed in the look's accent a little way out from its
+//! edge, with the pane showing between the frame and the picture, as
+//! PowerPoint frames a chosen slide: the frame stands out from the pane, and
+//! the strip of pane inside it from a white slide, or the frame from a dark
+//! one, in a light look and a dark one alike. The one under the pointer is
+//! framed in grey there, and the current one, while the keyboard has the
+//! list, is ringed whole, number and all.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -36,8 +44,47 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use neo_look::{BODY, CAPTION, THUMB_GAP, THUMB_NUMBER, radius_md, radius_sm};
 
+use crate::contrast::readable_on;
 use crate::focus::{Ring, focus_ring};
 use crate::{SmoothUniformListExt as _, SmoothUniformScroll, ui_text};
+
+/// How thick the frame round a chosen thumbnail is, and how far out from
+/// the picture it stands: the pane shows between them.
+const MARK: Pixels = px(2.);
+const MARK_GAP: Pixels = px(2.);
+
+/// The colours a thumbnail is marked in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Marks {
+    /// The frame round a chosen one: the look's accent, kept at 3:1 or more
+    /// against each surface the list may be drawn on.
+    pub(crate) chosen: Hsla,
+    /// The frame round one under the pointer that is not chosen.
+    pub(crate) hover: Hsla,
+}
+
+impl Marks {
+    pub(crate) fn new(cx: &App) -> Self {
+        let theme = cx.theme();
+        let ink = theme.foreground;
+        let on_panes = |colour: Hsla| {
+            panes(cx)
+                .into_iter()
+                .fold(colour, |colour, pane| readable_on(colour, pane, ink))
+        };
+        Self {
+            chosen: on_panes(theme.primary),
+            hover: crate::mixed(ink, 0.3, theme.background),
+        }
+    }
+}
+
+/// What a list of thumbnails may be drawn on: the window's ground, a
+/// sidebar, a card.
+pub(crate) fn panes(cx: &App) -> [Hsla; 3] {
+    let theme = cx.theme();
+    [theme.background, theme.sidebar, neo_look::card(cx)]
+}
 
 /// What a [`ThumbnailList`] asks of its owner.
 pub trait ThumbnailDelegate: Sized + 'static {
@@ -691,6 +738,8 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
         let picture = self.delegate.render(ix, thumb, window, cx);
         let theme = cx.theme();
         let (primary, border, muted_fg) = (theme.primary, theme.border, theme.muted_foreground);
+        let marks = Marks::new(cx);
+        let (radius, ring_radius) = (radius_sm(cx), radius_md(cx));
         let keyboard = self.focus.is_focused(window) && window.last_input_was_keyboard();
         // The ring shows where the keys act: on the current thumbnail, or
         // the first while there is none, which an arrow key makes current.
@@ -733,7 +782,9 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
             .when(vertical, |this| this.flex_row().items_start())
             .when(!vertical, |this| this.flex_col().items_center())
             .p(gap)
-            .gap(rems(gap.0 * 0.5))
+            .gap(gap)
+            .rounded(ring_radius)
+            .group("thumbnail")
             .cursor_pointer()
             .on_prepaint(move |bounds, _, _| {
                 drawn.borrow_mut().insert(key, bounds);
@@ -748,29 +799,44 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
                     .children(number),
             )
             .child(
-                // The ring goes round the picture's box, not in it: the box
-                // cuts off what it holds.
                 div()
+                    .relative()
                     .flex_shrink_0()
-                    .rounded(radius_sm(cx))
+                    .w(thumb.width)
+                    .h(thumb.height)
                     .child(
                         div()
-                            .relative()
-                            .w(thumb.width)
-                            .h(thumb.height)
-                            .rounded(radius_sm(cx))
+                            .size_full()
+                            .rounded(radius)
                             .overflow_hidden()
-                            .map(|this| {
-                                if chosen {
-                                    this.border_2().border_color(primary)
-                                } else {
-                                    this.border_1().border_color(border)
-                                }
-                            })
+                            .border_1()
+                            .border_color(border)
                             .when(dimmed, |this| this.opacity(0.5))
                             .child(picture),
                     )
-                    .when(ringed, |this| focus_ring(this, Ring::Outside, window, cx)),
+                    // The frame round a chosen one, or one under the pointer,
+                    // out from the picture with the pane between: it takes
+                    // no room, so choosing moves nothing.
+                    .child(
+                        div()
+                            .absolute()
+                            .top(-(MARK + MARK_GAP))
+                            .left(-(MARK + MARK_GAP))
+                            .right(-(MARK + MARK_GAP))
+                            .bottom(-(MARK + MARK_GAP))
+                            .rounded(radius + MARK + MARK_GAP)
+                            .border(MARK)
+                            .map(|this| {
+                                if chosen {
+                                    this.border_color(marks.chosen)
+                                } else {
+                                    this.border_color(gpui_kit::transparent_black())
+                                        .group_hover("thumbnail", move |style| {
+                                            style.border_color(marks.hover)
+                                        })
+                                }
+                            }),
+                    ),
             )
             .on_click(move |event, window, cx| {
                 let modifiers = event.modifiers();
@@ -826,6 +892,10 @@ impl<D: ThumbnailDelegate> ThumbnailList<D> {
                     (false, true) => line.top_0().bottom_0().right_0().w(px(2.)),
                 }
             }))
+            // The current one while the keyboard has the list (or the first,
+            // while none is): the one focus ring, round the whole of it on its
+            // own edge, inside its room and apart from the chosen frame.
+            .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx))
             .into_any_element()
     }
 
@@ -1471,6 +1541,102 @@ mod window_tests {
                 "the last is scrolled into view"
             );
             assert!(window.try_find(thumb(1)).is_none());
+        });
+    }
+}
+
+// The marks' colours in every look, kept apart from `tests` as the window's
+// tests are.
+#[cfg(test)]
+mod mark_tests {
+    use gpui_kit::{Hsla, TestAppContext, rgb};
+    use neo_look::{Accent, Look, Mode, Tone};
+
+    use super::{Marks, panes};
+    use crate::contrast::{MARK_CONTRAST, contrast};
+
+    /// The stronger edge a chosen thumbnail shows against its own picture:
+    /// the frame, or the strip of pane between the frame and the picture.
+    fn against_slide(marks: Marks, pane: Hsla, slide: Hsla) -> f32 {
+        contrast(marks.chosen, slide).max(contrast(pane, slide))
+    }
+
+    #[gpui_kit::test]
+    fn the_chosen_frame_shows_on_the_pane_and_on_white_and_dark_slides_in_every_look(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let (white, black): (Hsla, Hsla) = (rgb(0xffffff).into(), rgb(0x000000).into());
+            let mut least = (f32::MAX, String::new());
+            for &mode in Mode::ALL {
+                for &accent in Accent::ALL {
+                    for &tone in Tone::ALL {
+                        let look = Look::default()
+                            .with_mode(mode)
+                            .with_accent(accent)
+                            .with_tone(tone);
+                        neo_look::choose(look, cx);
+                        let marks = Marks::new(cx);
+                        let theme = gpui_kit::component::ActiveTheme::theme(cx);
+                        let dark_slide = theme.background;
+                        for (place, pane) in
+                            ["ground", "sidebar", "card"].into_iter().zip(panes(cx))
+                        {
+                            let what = format!("{mode:?} {accent:?} {tone:?} on the {place}");
+                            let frame = contrast(marks.chosen, pane);
+                            assert!(frame >= MARK_CONTRAST, "frame {frame:.2}:1, {what}");
+                            // The focus ring is the theme's, drawn by
+                            // `focus_ring`.
+                            let focus = contrast(theme.ring, pane);
+                            assert!(focus >= MARK_CONTRAST, "focus {focus:.2}:1, {what}");
+                            for (paper, slide) in
+                                [("white", white), ("black", black), ("dark", dark_slide)]
+                            {
+                                if paper == "dark" && !mode.is_dark() {
+                                    continue;
+                                }
+                                let edge = against_slide(marks, pane, slide);
+                                assert!(
+                                    edge >= MARK_CONTRAST,
+                                    "against a {paper} slide {edge:.2}:1, {what}"
+                                );
+                                if edge < least.0 {
+                                    least = (edge, format!("{what}, {paper} slide"));
+                                }
+                            }
+                            // The pointer's frame is not the chosen one's.
+                            assert_ne!(marks.hover, marks.chosen, "{what}");
+                        }
+                    }
+                }
+            }
+            eprintln!(
+                "weakest edge of a chosen one {:.2}:1 in {}",
+                least.0, least.1
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_dark_look_with_a_pale_accent_frames_a_white_slide_through_the_pane(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let look = Look::default()
+                .with_mode(Mode::Dark)
+                .with_accent(Accent::Mono);
+            neo_look::choose(look, cx);
+            let marks = Marks::new(cx);
+            let white: Hsla = rgb(0xffffff).into();
+            // The accent alone is white on white: what was drawn before.
+            let theirs = gpui_kit::component::ActiveTheme::theme(cx).primary;
+            assert!(contrast(theirs, white) < MARK_CONTRAST);
+            // The pane between the frame and the slide is what shows there.
+            let ground = panes(cx)[0];
+            assert!(contrast(ground, white) >= MARK_CONTRAST);
+            assert!(contrast(marks.chosen, ground) >= MARK_CONTRAST);
         });
     }
 }

@@ -510,7 +510,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
 ```
 
 ### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
@@ -522,6 +522,7 @@ The first two rows and the first column are frozen, and column H is hidden. Try 
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
@@ -1091,9 +1092,11 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
+use neo_look::{CAPTION, radius_lg};
 use neo_ui::settings::SettingRow;
+use neo_ui::split::Split;
 use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
@@ -1225,6 +1228,71 @@ v_flex()
             )
             .stacked(),
     )
+```
+
+### `split_workspace`: A presentation's window (page `split`)
+
+The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
+State: `workspace: Entity<SplitState>`, `editor_notes: Entity<SplitState>`.
+
+```rust
+{
+    let muted = cx.theme().muted_foreground;
+    let pane = |title: &'static str, note: &'static str| {
+        v_flex()
+            .size_full()
+            .p_3()
+            .gap_1()
+            .child(div().font_weight(FontWeight::MEDIUM).child(title))
+            .child(div().text_size(CAPTION).text_color(muted).child(note))
+    };
+    let (outline, notes) = (
+        self.workspace.read(cx).open_size(0).unwrap_or_default(),
+        self.editor_notes.read(cx).open_size(1).unwrap_or_default(),
+    );
+    v_flex()
+        .w_full()
+        .gap_2()
+        .child(
+            div()
+                .w_full()
+                .h(rems(24.))
+                .rounded(radius_lg(cx))
+                .border_1()
+                .border_color(cx.theme().border)
+                .overflow_hidden()
+                .child(
+                    Split::new("workspace", &self.workspace)
+                        .named_pane(
+                            "大纲",
+                            pane("大纲", "拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。"),
+                        )
+                        .named_pane(
+                            "编辑区",
+                            Split::new("editor-notes", &self.editor_notes)
+                                .named_pane(
+                                    "幻灯片",
+                                    pane("幻灯片", "窗口变宽时变宽的是这里，两边的窗格宽度不变。"),
+                                )
+                                .named_pane(
+                                    "备注",
+                                    pane("备注", "上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。"),
+                                ),
+                        )
+                        .named_pane(
+                            "属性",
+                            pane("属性", "Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。"),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(CAPTION)
+                .text_color(muted)
+                .child(format!("大纲宽 {outline}，备注高 {notes}")),
+        )
+}
 ```
 
 ### `surfaces`: Surfaces (page `containers`)

@@ -34,6 +34,17 @@ use crate::ui_text;
 /// The most rows the field over a cell grows to before it scrolls.
 const MOST_ROWS: usize = 40;
 
+/// The room the kit's text field keeps at its right for the caret: it wraps
+/// its text this far short of its width (the kit's `RIGHT_MARGIN`).
+const CARET_ROOM: f32 = 10.;
+
+/// How much wider than its text the field over a cell must be for the text
+/// to stay on one line: the padding (`pad`) and the border on both sides,
+/// the caret's room, and a pixel for what measuring rounds away.
+fn field_frame(pad: Pixels) -> Pixels {
+    pad * 2. + px(2.) + px(CARET_ROOM) + px(1.)
+}
+
 impl<D: GridDelegate> DataGrid<D> {
     /// What is being typed into a cell, to show in a
     /// [`FormulaBar`](super::FormulaBar) or to watch.
@@ -284,23 +295,16 @@ impl<D: GridDelegate> DataGrid<D> {
         let zoom = self.zoom;
         let look = self.delegate.cell(cell, cx).and_then(|view| view.look);
         let inks = Inks::new(self.paper, cx);
-        let family = look
-            .as_ref()
-            .and_then(|look| look.font.clone())
-            .or_else(|| self.font.clone())
+        let family = self
+            .font
+            .clone()
             .unwrap_or_else(|| window.text_style().font_family.clone());
         let size = look
             .as_ref()
             .and_then(|look| look.size)
             .unwrap_or(self.font_size)
             * zoom;
-        let mut font = gpui_kit::font(family.clone());
-        if look.as_ref().is_some_and(|look| look.bold) {
-            font.weight = FontWeight::BOLD;
-        }
-        if look.as_ref().is_some_and(|look| look.italic) {
-            font.style = FontStyle::Italic;
-        }
+        let font = self.cell_font(look.as_deref(), family);
         let fill = look
             .as_ref()
             .and_then(|look| look.fill)
@@ -311,8 +315,9 @@ impl<D: GridDelegate> DataGrid<D> {
             .unwrap_or(inks.ink);
         let wrap = look.as_ref().is_some_and(|look| look.wrap);
         let pad = px(CELL_PAD * zoom);
-        // As wide as the cell, or the text and room for the caret, as far
-        // as the grid's right edge.
+        // As wide as the cell, or as the text with the field's frame round
+        // it, growing right over the next cells as far as the grid's right
+        // edge, where it wraps; a cell that wraps keeps its width.
         let widest = text
             .split('\n')
             .map(|line| measure(window, line, &font, size))
@@ -321,7 +326,8 @@ impl<D: GridDelegate> DataGrid<D> {
         let width = if wrap {
             bounds.size.width
         } else {
-            (widest + pad * 2. + px(6.))
+            (widest + field_frame(pad))
+                .ceil()
                 .max(bounds.size.width)
                 .min(room)
         };
@@ -333,6 +339,9 @@ impl<D: GridDelegate> DataGrid<D> {
             EditSurface::Cell => {
                 self.edit
                     .update(cx, |edit, cx| edit.set_rows(1, MOST_ROWS, cx));
+                // The references in the colours of their boxes, readable on
+                // the cell.
+                CellEdit::colour_field(&self.edit, fill, ink, cx);
                 let focused = input.read(cx).focus_handle(cx).is_focused(window);
                 let said = a1_cell(cell);
                 input.update(cx, |state, _| {
@@ -364,7 +373,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 .test_support()
                 .cursor_text()
                 .whitespace_normal()
-                .child(text)
+                .child(self.edit.read(cx).mirror(fill, ink, cx))
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     cx.stop_propagation();
                     CellEdit::ask(&edit, EditAsk::Surface(EditSurface::Cell), window, cx);
@@ -378,11 +387,7 @@ impl<D: GridDelegate> DataGrid<D> {
             .bg(fill)
             .text_color(ink)
             .text_size(size)
-            .font_family(family)
-            .when(font.weight == FontWeight::BOLD, |this| {
-                this.font_weight(FontWeight::BOLD)
-            })
-            .when(font.style == FontStyle::Italic, |this| this.italic())
+            .font(font.clone())
             .line_height(relative(LINE_HEIGHT))
             .border_1()
             .border_color(inks.outline)

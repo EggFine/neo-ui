@@ -5,20 +5,23 @@
 //! Point mode, as in Excel: while a formula is typed over a cell, an arrow
 //! or a click after an operator puts a cell's reference into the text, and
 //! the arrows (Shift to stretch) or a drag move it; the references a
-//! formula holds, outlined in their colours on the sheet; and the names of
+//! formula holds, outlined in their colours on the sheet and their text in
+//! the same colours where the formula is typed; and the names of
 //! functions offered as one is typed.
+
+use std::ops::Range;
 
 use gpui_kit::{Context, EntityInputHandler as _, Hsla, Window, rgb};
 
 use super::DataGrid;
 use super::delegate::GridDelegate;
 use super::edit::{Complete, Completion, EditSurface, Pointing};
+use super::frame::Inks;
 use super::keys::{self, Command};
 use super::selection::GridSelection;
-use super::types::{Direction, GridCell, GridRange};
+use super::types::{Direction, FormulaReference, GridCell, GridRange};
+use crate::contrast::{TEXT_CONTRAST, readable};
 
-/// The colours references are outlined in, one after another, as Excel
-/// gives them.
 /// The most function names offered at once.
 const MOST_NAMES: usize = 8;
 
@@ -41,9 +44,45 @@ fn name_before(text: &str, caret: usize) -> Option<(usize, &str)> {
     (first.is_alphabetic() && super::edit::pointable(text, start)).then_some((start, word))
 }
 
+/// The colours references are outlined in, one after another, as Excel
+/// gives them: the boxes on the sheet and the references' text in the
+/// field.
 const REFERENCE_INKS: [u32; 7] = [
     0x1f6fd1, 0xd13438, 0x8a3ffc, 0x107c10, 0x00838f, 0xca5010, 0xc239b3,
 ];
+
+/// The colour of a formula's `ix`th reference on this sheet, taken towards
+/// `ink` (the text's colour there) as far as text needs to read on
+/// `background`: on white paper each is as Excel gives it.
+pub(crate) fn reference_ink(ix: usize, background: Hsla, ink: Hsla) -> Hsla {
+    let base = Hsla::from(rgb(REFERENCE_INKS[ix % REFERENCE_INKS.len()]));
+    readable(base, background, ink, TEXT_CONTRAST)
+}
+
+/// Where each reference on this sheet is in the formula `text`, and its
+/// colour on `background` with `ink` for the rest of the text: what the
+/// field, or what shows its text, colours. Spans that no longer fall on
+/// the text's characters are left out.
+pub(crate) fn reference_runs(
+    text: &str,
+    references: &[FormulaReference],
+    background: Hsla,
+    ink: Hsla,
+) -> Vec<(Range<usize>, Hsla)> {
+    references
+        .iter()
+        .filter(|reference| reference.this_sheet)
+        .enumerate()
+        .filter(|(_, reference)| {
+            let span = &reference.span;
+            span.start < span.end
+                && span.end <= text.len()
+                && text.is_char_boundary(span.start)
+                && text.is_char_boundary(span.end)
+        })
+        .map(|(ix, reference)| (reference.span.clone(), reference_ink(ix, background, ink)))
+        .collect()
+}
 
 /// A range to outline for a reference: its colour, and whether it is
 /// dashed, as the one being pointed at is.
@@ -248,7 +287,8 @@ impl<D: GridDelegate> DataGrid<D> {
         if !edit.is_editing() {
             return Vec::new();
         }
-        let ink = |ix: usize| Hsla::from(rgb(REFERENCE_INKS[ix % REFERENCE_INKS.len()]));
+        let inks = Inks::new(self.paper, cx);
+        let ink = |ix: usize| reference_ink(ix, inks.paper, inks.ink);
         let mut boxes: Vec<ReferenceBox> = edit
             .references()
             .iter()

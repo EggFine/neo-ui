@@ -40,6 +40,7 @@ pub enum Page {
     Saving,
     Form,
     Containers,
+    Split,
     Headers,
     Ribbon,
     SheetTabs,
@@ -106,7 +107,7 @@ pub const GROUPS: &[Group] = &[
     },
     Group {
         id: "layout",
-        pages: &[Page::Form, Page::Containers],
+        pages: &[Page::Form, Page::Containers, Page::Split],
     },
     Group {
         id: "shell",
@@ -159,6 +160,7 @@ impl Page {
             Page::Saving => "saving",
             Page::Form => "form",
             Page::Containers => "containers",
+            Page::Split => "split",
             Page::Headers => "headers",
             Page::Ribbon => "ribbon",
             Page::SheetTabs => "sheet_tabs",
@@ -208,6 +210,7 @@ impl Page {
             Page::Saving => Lucide::Save,
             Page::Form => Lucide::ListChecks,
             Page::Containers => Lucide::Boxes,
+            Page::Split => Lucide::PanelsLeftBottom,
             Page::Headers => Lucide::LayoutGrid,
             Page::Ribbon => Lucide::PanelTop,
             Page::SheetTabs => Lucide::PanelBottom,
@@ -286,6 +289,9 @@ impl Page {
                 "use neo_ui::settings::SettingRow;\nuse neo_ui::{field, field_set, fields};"
             }
             Page::Containers => "use neo_ui::{CollapsibleSection, floating, inset, separator};",
+            Page::Split => {
+                "use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};"
+            }
             Page::Headers => {
                 "use neo_ui::chrome::{\n    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, SectionHeader,\n    StatusIndicator,\n};"
             }

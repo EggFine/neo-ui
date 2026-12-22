@@ -19,6 +19,7 @@ use neo_look::{Hex, Look, Mode, SLOW, standard_colours};
 use neo_ui::chrome::{Titlebar, TitlebarHistory};
 use neo_ui::markdown::MarkdownState;
 use neo_ui::settings::nav_row;
+use neo_ui::split::{SplitAxis, SplitEvent, SplitPane, SplitState};
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, MotionDirection, MotionStage, PointMenu, RevealOrigin,
     SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal, Tooltip,
@@ -149,6 +150,8 @@ pub struct Gallery {
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
     pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
     pub(crate) ledger_bar_expanded: bool,
+    pub(crate) workspace: Entity<SplitState>,
+    pub(crate) editor_notes: Entity<SplitState>,
 
     pub(crate) undone: usize,
     pub(crate) album: SharedString,
@@ -215,6 +218,8 @@ impl Gallery {
         let strip = cx
             .new(|cx| ThumbnailList::new(Deck::new(), window, cx).axis(ThumbnailAxis::Horizontal));
         for list in [&deck, &strip] {
+            // A presentation opens on a slide: the second, here.
+            list.update(cx, |list, cx| list.set_selection([2], Some(2), cx));
             subscriptions.push(cx.subscribe(list, |_, list, event: &ThumbnailEvent, cx| {
                 list.update(cx, |list, cx| Deck::heard(list, event, cx));
                 cx.notify();
@@ -226,10 +231,51 @@ impl Gallery {
             Ledger::shape(&mut grid, cx);
             grid
         });
-        subscriptions.push(cx.subscribe(&ledger, |_, grid, event, cx| {
-            grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
-            cx.notify();
-        }));
+        subscriptions.push(
+            cx.subscribe_in(&ledger, window, |_, grid, event, window, cx| {
+                // A filter button answers with a word, as its menu would open.
+                if let neo_ui::grid::GridEvent::CellButtonPressed { cell, .. } = event {
+                    let column = grid.read(cx).delegate().column_name(*cell);
+                    neo_ui::Toast::info(ui_text!("sample.grid_sheet.filter", column = column))
+                        .show(window, cx);
+                }
+                grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
+                cx.notify();
+            }),
+        );
+        // A presentation's window: the outline, the slide over its notes,
+        // and the properties.
+        let workspace = cx.new(|_| {
+            SplitState::new(SplitAxis::Horizontal)
+                .pane(
+                    SplitPane::new()
+                        .size(px(200.))
+                        .min(px(140.))
+                        .max(px(320.))
+                        .collapsible(true),
+                )
+                .pane(SplitPane::new().min(px(240.)).grows())
+                .pane(
+                    SplitPane::new()
+                        .size(px(220.))
+                        .min(px(160.))
+                        .max(px(360.))
+                        .collapsible(true),
+                )
+        });
+        let editor_notes = cx.new(|_| {
+            SplitState::new(SplitAxis::Vertical)
+                .pane(SplitPane::new().min(px(120.)).grows())
+                .pane(
+                    SplitPane::new()
+                        .size(px(110.))
+                        .min(px(64.))
+                        .collapsible(true),
+                )
+        });
+        for split in [&workspace, &editor_notes] {
+            subscriptions.push(cx.subscribe(split, |_, _, _: &SplitEvent, cx| cx.notify()));
+        }
         let (prompt_demo, prompt_subscriptions) = pages::prompt::PromptDemo::new(window, cx);
         subscriptions.extend(prompt_subscriptions);
 
@@ -376,6 +422,8 @@ impl Gallery {
             strip,
             ledger,
             ledger_bar_expanded: false,
+            workspace,
+            editor_notes,
 
             undone: 0,
             album: "春游".into(),

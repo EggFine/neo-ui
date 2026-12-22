@@ -4,10 +4,11 @@
 
 //! What a screen reader hears of a grid that is painted, not built of
 //! elements: the cells and headers in view as nodes of their own beside the
-//! active cell (a real element the grid's focus points at), and a polite
-//! line that says what is selected.
+//! active cell (a real element the grid's focus points at), a cell's
+//! button said after it with its key, and a polite line that says what is
+//! selected.
 
-use gpui_kit::accesskit::{self, Live, Node, Role};
+use gpui_kit::accesskit::{self, HasPopup, Live, Node, Role};
 use gpui_kit::{A11ySubtreeBuilder, App, Bounds, Pixels, SharedString};
 
 use super::DataGrid;
@@ -27,7 +28,12 @@ pub(crate) struct A11yNode {
     selected: Option<bool>,
     live: bool,
     bounds: Option<Bounds<Pixels>>,
+    /// What a cell's button opens, said after the cell, and its key.
+    button: Option<SharedString>,
 }
+
+/// The key that opens a cell's button, as a screen reader names keys.
+pub(crate) const BUTTON_KEY: &str = "Alt+ArrowDown";
 
 impl<D: GridDelegate> DataGrid<D> {
     /// The nodes for the cells and headers in view (all but the active
@@ -51,6 +57,7 @@ impl<D: GridDelegate> DataGrid<D> {
                         continue;
                     }
                     let range = self.merges.at(at).unwrap_or(GridRange::cell(at));
+                    let button = self.drawn_button(range.start);
                     nodes.push(A11yNode {
                         key: (0, row, col),
                         role: Role::GridCell,
@@ -60,6 +67,7 @@ impl<D: GridDelegate> DataGrid<D> {
                         selected: Some(self.selection.contains(at)),
                         live: false,
                         bounds: Some(geometry.range_bounds(&self.rows, &self.cols, range)),
+                        button,
                     });
                 }
             }
@@ -80,6 +88,7 @@ impl<D: GridDelegate> DataGrid<D> {
                             selected: None,
                             live: false,
                             bounds: None,
+                            button: None,
                         });
                     }
                 }
@@ -95,6 +104,7 @@ impl<D: GridDelegate> DataGrid<D> {
                             selected: None,
                             live: false,
                             bounds: None,
+                            button: None,
                         });
                     }
                 }
@@ -123,6 +133,7 @@ impl<D: GridDelegate> DataGrid<D> {
             selected: None,
             live: true,
             bounds: None,
+            button: None,
         });
         (scale, nodes)
     }
@@ -150,6 +161,11 @@ pub(crate) fn push((scale, nodes): (f32, Vec<A11yNode>), builder: &mut A11ySubtr
         }
         if made.live {
             node.set_live(Live::Polite);
+        }
+        if let Some(button) = made.button {
+            node.set_has_popup(HasPopup::Menu);
+            node.set_description(button.to_string());
+            node.set_keyboard_shortcut(BUTTON_KEY);
         }
         if let Some(bounds) = made.bounds {
             let scale = f64::from(scale);

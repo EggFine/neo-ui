@@ -1472,7 +1472,8 @@ async fn hidden_columns_at_the_freeze_line_open_from_just_past_it(cx: &mut TestA
 #[gpui_kit::test]
 fn the_double_line_for_hidden_lines_shows_on_the_headers_in_every_look(cx: &mut TestAppContext) {
     use super::super::GridPaper;
-    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use super::super::frame::Inks;
+    use crate::contrast::{MARK_CONTRAST, contrast};
     use neo_look::{Accent, Mode, Tone};
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1955,7 +1956,8 @@ async fn a_drag_of_the_fill_handle_passes_over_hidden_rows_and_scrolls_on_at_the
 #[gpui_kit::test]
 fn the_fill_preview_stands_out_from_the_paper_in_every_look(cx: &mut TestAppContext) {
     use super::super::GridPaper;
-    use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+    use super::super::frame::Inks;
+    use crate::contrast::{MARK_CONTRAST, contrast};
     use neo_look::{Accent, Mode, Tone};
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -2344,4 +2346,53 @@ async fn scrolled_on_the_parts_of_a_merge_across_the_freeze_line_draw_apart(
         [moved.right() - px(1.)],
         "the right side, at the scroll"
     );
+}
+
+/// The families `font` falls back on.
+fn fallbacks_of(font: &gpui_kit::Font) -> Vec<String> {
+    font.fallbacks
+        .as_ref()
+        .map(|fallbacks| fallbacks.fallback_list().to_vec())
+        .unwrap_or_default()
+}
+
+#[gpui_kit::test]
+async fn cells_fall_back_on_chinese_fonts_for_what_their_font_lacks(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let chinese: Vec<String> = neo_look::CJK_FALLBACKS
+        .iter()
+        .map(|family| (*family).to_owned())
+        .collect();
+    assert!(chinese.iter().any(|family| family == "Microsoft YaHei"));
+    // The font the cells' text is shaped in, over the cell and in the
+    // field it is edited in: the default, and a look's own, bold.
+    read(&harness, cx, |grid| {
+        let plain = grid.cell_font(None, "Arial".into());
+        assert_eq!(plain.family.as_ref(), "Arial");
+        assert_eq!(fallbacks_of(&plain), chinese);
+        let look = CellLook {
+            font: Some("Calibri".into()),
+            bold: true,
+            ..CellLook::default()
+        };
+        let font = grid.cell_font(Some(&look), "Arial".into());
+        assert_eq!(font.family.as_ref(), "Calibri");
+        assert_eq!(font.weight, gpui_kit::FontWeight::BOLD);
+        assert_eq!(fallbacks_of(&font), chinese);
+        assert_eq!(grid.font_fallbacks().len(), chinese.len());
+    });
+    // An app's own list, or none.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_font_fallbacks(["Noto Sans CJK JP"], cx)
+    });
+    read(&harness, cx, |grid| {
+        let font = grid.cell_font(None, "Arial".into());
+        assert_eq!(fallbacks_of(&font), vec!["Noto Sans CJK JP".to_owned()]);
+    });
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_font_fallbacks(Vec::<gpui_kit::SharedString>::new(), cx)
+    });
+    read(&harness, cx, |grid| {
+        assert!(grid.cell_font(None, "Arial".into()).fallbacks.is_none());
+    });
 }

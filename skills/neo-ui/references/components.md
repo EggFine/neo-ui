@@ -208,16 +208,18 @@ A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 colu
 - `neo_ui::grid::CellAlign` (enum) — How a cell's text lines up across it, as Excel's horizontal alignments.
 - `neo_ui::grid::CellBorders` (struct) — The lines along a cell's four sides. Where two cells share a side, the thicker line is drawn.
 - `neo_ui::grid::CellCommit` (struct) — What the user typed into a cell, to keep.
+- `neo_ui::grid::CellDecoration` (enum) — A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click…
 - `neo_ui::grid::CellEdit` (entity) — What is being typed into a cell, shared by a [`DataGrid`](super::DataGrid) and its [`FormulaBar`](super::FormulaBar): see the [module](self).
 - `neo_ui::grid::CellEditEvent` (enum) — What happened to the editing, for whoever shows it.
 - `neo_ui::grid::CellKind` (enum) — What kind of value a cell holds, which sets how it lines up when its look says [`CellAlign::General`]: text to the left, numbers to the right, logical values a…
 - `neo_ui::grid::CellLook` (struct) — How a cell looks. Sizes are logical pixels at 100% zoom; `None` takes the grid's default font, size and the paper's ink.
 - `neo_ui::grid::CellVAlign` (enum) — How a cell's text lines up down it.
-- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.
+- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.
 - `neo_ui::grid::CommitMove` (enum) — Where the active cell goes after a commit.
 - `neo_ui::grid::DATA_EDGE_WALK` (const) — How far the default [`GridDelegate::data_edge`] walks before it stops.
 - `neo_ui::grid::DataGrid` (entity) — A grid of cells; see the [module](self).
 - `neo_ui::grid::Direction` (enum) — Which way a key moves.
+- `neo_ui::grid::EditCaret` (struct) — Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
 - `neo_ui::grid::EditMode` (enum) — What editing is doing, as Excel's status bar says it (Ready while nothing is being edited: [`CellEdit::mode`] is `None`).
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.
@@ -430,6 +432,17 @@ The settings pages every app built on neo-ui shares, built on top of `neo-i18n` 
 - `neo_ui::settings::search_placeholder` (fn) — Localized placeholder text (`common.settings.search_placeholder`) for the optional sidebar search input.
 - `neo_ui::settings::theme_label` (fn) — What a theme card is called: the installed catalog's own name for it when it brought one, otherwise its `i18n_key` in the shared dictionary.
 
+### `neo_ui::split`
+
+A view split into panes that the user resizes: side by side ([`SplitAxis::Horizontal`]) or one over another ([`SplitAxis::Vertical`]), with a divider between each two.
+
+- `neo_ui::split::PaneResize` (enum) — What a pane does when the split grows or shrinks, as when its window is resized.
+- `neo_ui::split::Split` (element) — A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](supe…
+- `neo_ui::split::SplitAxis` (enum) — Which way a split lays its panes out.
+- `neo_ui::split::SplitEvent` (enum) — What the user did to a split, for the app to keep.
+- `neo_ui::split::SplitPane` (struct) — One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane wi…
+- `neo_ui::split::SplitState` (entity) — What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes…
+
 ## `neo_look` (neo-look)
 
 neo-ui's look, on top of the kit's light and dark themes: the colours, the size of a rem, the radii, the typeface and how much moves.
@@ -450,6 +463,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::BackdropKind` (enum) — What shows behind the window's chrome (title bar and sidebar).
 - `neo_look::CAPTION` (const) — The small type size (the web interface's `--text-xs`): second lines and counts.
 - `neo_look::CHECKER` (const) — One square of the chequered ground an opacity is shown over.
+- `neo_look::CJK_FALLBACKS` (const) — The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified…
 - `neo_look::COLOUR_PICKER_MIN` (const) — How narrow a colour picker gets: its plane, strips, swatches and fields keep their shape at this width however little room the row it sits in gives it.
 - `neo_look::CONTROL` (const) — How tall a control is (a button, a field, one choice of several), in the web interface's four sizes: `h-7`, `h-8`, `h-9` and `h-10`.
 - `neo_look::CONTROL_2XS` (const) — A control a little shorter than `h-7`, for rows stacked three high, as a ribbon group stacks its small buttons.
@@ -464,6 +478,7 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::FOCUS_EDGE` (const) — How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that…
 - `neo_look::FOCUS_GAP` (const) — How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is tol…
 - `neo_look::FORMULA_BAR_LINES` (const) — How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines.
+- `neo_look::GRID_BUTTON` (const) — How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom.
 - `neo_look::GRID_HEADER` (const) — How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom.
 - `neo_look::HEADING` (const) — The type size of a heading over a group of fields or a section (`--text-base`); `neo_ui::chrome::SectionHeader` writes its title in it.
 - `neo_look::Hex` (struct) — A colour as its user picked or wrote it: `#rrggbb`.
@@ -495,6 +510,11 @@ neo-ui's look, on top of the kit's light and dark themes: the colours, the size 
 - `neo_look::SHEET_TAB_MIN` (const) — How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets.
 - `neo_look::SLOW` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
 - `neo_look::SLOWER` (const) — The web interface's four speeds (`--motion-fast`, `--motion-base`, `--motion-slow`, `--motion-slower`): a colour under the pointer; something small that moves;…
+- `neo_look::SPLIT_BAR` (const) — A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer,…
+- `neo_look::SPLIT_GRIP` (const) — A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer,…
+- `neo_look::SPLIT_PANE_MIN` (const) — A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer,…
+- `neo_look::SPLIT_STEP` (const) — A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer,…
+- `neo_look::SPLIT_STEP_LARGE` (const) — A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer,…
 - `neo_look::SWATCH` (const) — One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them.
 - `neo_look::SWATCH_GAP` (const) — One swatch of a palette of colours, as Word's and Excel's colour menus draw theirs, and the space between two of them.
 - `neo_look::Scale` (enum) — How large the whole interface is: everything in it is measured in rems, and this is the size of one. (The stored names are older than what the settings call th…

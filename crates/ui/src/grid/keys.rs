@@ -53,6 +53,8 @@ pub(crate) enum Command {
     Edit,
     /// Backspace: edit the active cell from nothing.
     ClearEdit,
+    /// Alt+Down: open the active cell's button, if it has one.
+    Dropdown,
 }
 
 /// The command `key` with `modifiers` gives, if it is one the grid takes;
@@ -77,6 +79,7 @@ pub(crate) fn command(key: &str, modifiers: Modifiers, secondary: bool) -> Optio
     };
     if let Some(dir) = arrow {
         return match (secondary, shift, alt) {
+            (false, false, true) if dir == Direction::Down => Some(Command::Dropdown),
             (_, _, true) => None,
             (true, true, false) => Some(Command::ExtendJump(dir)),
             (true, false, false) => Some(Command::Jump(dir)),
@@ -319,7 +322,12 @@ pub(crate) fn apply(
             let all = GridRange::new(GridCell::default(), nav.last_cell());
             GridSelection::range(all.start, all.end).with_active(active)
         }
-        Command::Menu | Command::Clear | Command::Escape | Command::Edit | Command::ClearEdit => {
+        Command::Menu
+        | Command::Clear
+        | Command::Escape
+        | Command::Edit
+        | Command::ClearEdit
+        | Command::Dropdown => {
             return None;
         }
     })

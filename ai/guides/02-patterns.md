@@ -2,7 +2,7 @@
 
 How neo-ui code is written: views that keep state, element builders made
 afresh every frame, ids, state kept under an id, callbacks, the look's
-tokens, menus and dialogs.
+tokens, menus and dialogs, and panes the user resizes.
 
 ## Views and element builders
 
@@ -201,6 +201,29 @@ hears how many suggestions there are, the row the keys move to and what was
 taken.
 
 <!-- snippet: prompt.rs -->
+
+## Panes the user resizes
+
+`neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or
+one over another (`SplitAxis::Vertical`), with a divider between each two
+that the pointer drags and the keyboard moves (Tab reaches it; the arrow keys,
+Home, End and Enter). Its sizes live in a `SplitState`, made once with
+`cx.new(..)` and kept, with a `SplitPane` for each pane: its starting
+`size`, its `min` and `max`, whether it is `collapsible` (dragged past half
+its least size it snaps shut; a double click on its divider or Enter opens
+it again) and whether it `grows` when the window is resized. Panes keep
+their size by default: mark the main pane to grow, and the side panes keep
+their widths; mark none, and the split keeps its proportions. Draw it with
+`Split::new(id, &state)` and one `.pane(..)` or `.named_pane(name, ..)` for
+each pane, in a parent that has a size.
+
+The state's sizes are the app's to keep: hear `SplitEvent::Resized` (sent
+once a drag is let go, a key moved the divider or a pane collapsed or
+opened), read `open_size(pane)` and `is_collapsed(pane)`, and give them back
+with `set_size`, `set_sizes` and `set_collapsed`, which tell nobody.
+`SplitEvent::Resizing` comes as the pointer moves.
+
+<!-- snippet: split.rs -->
 
 ## The look and its tokens
 

@@ -14,9 +14,10 @@ use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::grid::{
-    AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook,
-    CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate,
-    GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv,
+    AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration,
+    CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference,
+    GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column,
+    a1_range, tsv,
 };
 
 use crate::gallery::Gallery;
@@ -126,16 +127,39 @@ impl Ledger {
         });
 
         ledger.put(0, 0, CellView::text("2027 年第一季度预算").look(title));
-        ledger.put(1, 0, CellView::text("项目").look(heading.clone()));
+        // The header row carries Excel's filter buttons, the 超支 column's
+        // filter on.
+        let filter = CellDecoration::Filter;
+        ledger.put(
+            1,
+            0,
+            CellView::text("项目")
+                .look(heading.clone())
+                .decoration(filter),
+        );
         for (ix, month) in MONTHS.iter().enumerate() {
             ledger.put(
                 1,
                 ix as u32 + 1,
-                CellView::text(*month).look(heading.clone()),
+                CellView::text(*month)
+                    .look(heading.clone())
+                    .decoration(filter),
             );
         }
-        ledger.put(1, 4, CellView::text("合计").look(heading.clone()));
-        ledger.put(1, 5, CellView::text("超支").look(heading));
+        ledger.put(
+            1,
+            4,
+            CellView::text("合计")
+                .look(heading.clone())
+                .decoration(filter),
+        );
+        ledger.put(
+            1,
+            5,
+            CellView::text("超支")
+                .look(heading)
+                .decoration(CellDecoration::Filtered),
+        );
         let mut sums = [0u64; 3];
         for (row, item) in ITEMS.iter().enumerate() {
             let row = row as u32 + 2;
@@ -197,8 +221,11 @@ impl Ledger {
     /// Keeps `text` as typed into `at`, in the look the cell had: a number
     /// when it reads as one, nothing when it is empty.
     fn keep(&mut self, at: GridCell, text: &str) {
-        let look = self.cells.get(&at).and_then(|view| view.look.clone());
-        if text.is_empty() && look.is_none() {
+        let (look, decoration) = self
+            .cells
+            .get(&at)
+            .map_or((None, None), |view| (view.look.clone(), view.decoration));
+        if text.is_empty() && look.is_none() && decoration.is_none() {
             self.cells.remove(&at);
             self.typed.remove(&at);
             if let Some(rows) = self.by_col.get_mut(&at.col) {
@@ -215,6 +242,7 @@ impl Ledger {
             CellView::text(text.to_owned())
         };
         view.look = look;
+        view.decoration = decoration;
         self.typed.insert(at, text.to_owned());
         self.put(at.row, at.col, view);
     }
@@ -263,6 +291,14 @@ impl Ledger {
         for (at, text) in changed {
             self.keep(at, &text);
         }
+    }
+
+    /// What the header row calls the column of `at`, for a filter's menu.
+    pub(crate) fn column_name(&self, at: GridCell) -> SharedString {
+        self.cells
+            .get(&GridCell::new(1, at.col))
+            .map(|view| view.text.clone())
+            .unwrap_or_else(|| a1_column(at.col))
     }
 
     /// What `at` holds as it would be typed.
@@ -318,8 +354,8 @@ impl Ledger {
         Ok(())
     }
 
-    /// The sizes, merges and frozen panes the sheet is shown with: column H
-    /// is hidden, as 0 wide.
+    /// The sizes, merges, frozen panes and filtered rows the sheet is shown
+    /// with: column H is hidden, as 0 wide.
     pub(crate) fn shape(grid: &mut DataGrid<Self>, cx: &mut Context<DataGrid<Self>>) {
         grid.set_rows(AxisSizes::uniform(1 << 20, 20.).with([(0, 36.)]), cx);
         grid.set_columns(
@@ -328,6 +364,9 @@ impl Ledger {
         );
         grid.set_frozen(2, 1, cx);
         let last = ITEMS.len() as u32 + 2;
+        // 超支's filter is on: the items under the header row are its, and
+        // their numbers show in the accent.
+        grid.set_filtered_rows(Some(2..last), cx);
         grid.set_merges(
             vec![
                 GridRange::new(GridCell::new(0, 0), GridCell::new(0, 5)),
@@ -367,6 +406,10 @@ impl Ledger {
                 grid.delegate_mut().said = format!("菜单：{}", hit_name(hit)).into();
                 cx.notify();
             }
+            GridEvent::CellButtonPressed { cell, .. } => {
+                grid.delegate_mut().said = format!("筛选：{}", a1_cell(*cell)).into();
+                cx.notify();
+            }
             GridEvent::FillRequested { from, to } => {
                 let ledger = grid.delegate_mut();
                 ledger.fill(*from, *to);
@@ -385,6 +428,8 @@ fn hit_name(hit: &GridHit) -> String {
         GridHit::ColumnHeader(col) => format!("{} 列", a1_column(*col)),
         GridHit::RowHeader(row) => format!("第 {} 行", row + 1),
         GridHit::Corner => "全部".to_string(),
+        GridHit::CellButton(cell) => format!("{} 的筛选按钮", a1_cell(*cell)),
+        _ => "表格".to_string(),
     }
 }
 

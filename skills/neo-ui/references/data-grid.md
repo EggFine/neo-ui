@@ -123,6 +123,9 @@ impl Render for Ledger {
   and a size in pixels, with `with` for the few that differ).
 - Each `set_` call draws the grid again. After a change to what the cells
   show and nothing else, call `grid.refresh(cx)`.
+- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font
+  lacks, so Chinese text keeps Chinese glyphs on any system;
+  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
   colours, so that a light and dark switch reaches the grid.
@@ -134,6 +137,20 @@ impl Render for Ledger {
   fills nothing itself, so subscribe to its events
   (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own
   rules, then push the cells or `refresh`.
+- A filtered table's header cells carry Excel's filter button:
+  `CellView::text("Product").decoration(CellDecoration::Filter)`, or
+  `CellDecoration::Filtered` once that column's filter is on. A click on
+  the button, or Alt+Down on its cell, selects nothing and sends
+  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu
+  under `bounds` (the button, in the window), for example with a
+  `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the
+  rows it leaves out (0 tall in `set_rows`) and pass its rows under the
+  header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows
+  that show turn the accent colour, as Excel's turn blue.
+- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
+  subscribe to it for `CellEditEvent::CaretMoved`, and read
+  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
+  to put a hint, such as a function's arguments, under the caret.
 
 ## Its words
 

@@ -10,7 +10,8 @@ use gpui_kit::{Hsla, TestAppContext};
 use neo_look::{Accent, Look, Mode, Tone};
 
 use super::super::GridPaper;
-use super::super::frame::{Inks, MARK_CONTRAST, contrast};
+use super::super::frame::Inks;
+use crate::contrast::{MARK_CONTRAST, contrast};
 
 /// A tint of `alpha` laid on `paper`.
 fn laid(tint: Hsla, paper: Hsla) -> Hsla {
@@ -70,5 +71,104 @@ fn white_paper_in_a_dark_look_takes_the_light_accent(cx: &mut TestAppContext) {
         // On the theme's own paper, the theme's accent stays.
         let on_theme = Inks::new(GridPaper::Theme, cx);
         assert_eq!(on_theme.outline, Hsla { a: 1., ..theirs });
+    });
+}
+
+#[gpui_kit::test]
+fn a_cells_button_shows_on_the_paper_in_every_look(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        let what = format!("{mode:?} {accent:?} {tone:?} {paper:?}");
+                        let edge = contrast(inks.button_edge, inks.paper);
+                        assert!(edge >= MARK_CONTRAST, "button edge {edge:.2}:1, {what}");
+                        let glyph = contrast(inks.button_glyph, inks.button_face);
+                        assert!(glyph >= 4.5, "button glyph {glyph:.2}:1, {what}");
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn a_formulas_references_read_on_the_cell_and_on_the_bar_in_every_look(cx: &mut TestAppContext) {
+    use super::super::point::reference_ink;
+    use crate::contrast::TEXT_CONTRAST;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let theme = gpui_kit::component::ActiveTheme::theme(cx);
+                    let bar = (theme.background, theme.foreground);
+                    for paper in [GridPaper::Document, GridPaper::Theme] {
+                        let inks = Inks::new(paper, cx);
+                        for (on, ink, place) in
+                            [(inks.paper, inks.ink, "cell"), (bar.0, bar.1, "bar")]
+                        {
+                            for ix in 0..7 {
+                                let colour = reference_ink(ix, on, ink);
+                                let read = contrast(colour, on);
+                                assert!(
+                                    read >= TEXT_CONTRAST,
+                                    "reference {ix} in the {place} {read:.2}:1, \
+                                     {mode:?} {accent:?} {tone:?} {paper:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // On white paper they are Excel's own, and differ one from another.
+        let white = Hsla::from(gpui_kit::rgb(0xffffff));
+        let black = Hsla::from(gpui_kit::rgb(0x000000));
+        let blue = reference_ink(0, white, black);
+        assert_eq!(blue, Hsla::from(gpui_kit::rgb(0x1f6fd1)));
+        assert_ne!(reference_ink(1, white, black), blue);
+    });
+}
+
+#[gpui_kit::test]
+fn the_numbers_of_filtered_rows_read_on_the_headers_in_every_look(cx: &mut TestAppContext) {
+    use crate::contrast::TEXT_CONTRAST;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for &mode in Mode::ALL {
+            for &accent in Accent::ALL {
+                for &tone in Tone::ALL {
+                    let look = Look::default()
+                        .with_mode(mode)
+                        .with_accent(accent)
+                        .with_tone(tone);
+                    neo_look::choose(look, cx);
+                    let inks = Inks::new(GridPaper::Document, cx);
+                    let what = format!("{mode:?} {accent:?} {tone:?}");
+                    let plain = contrast(inks.filtered_text, inks.header);
+                    assert!(plain >= TEXT_CONTRAST, "filtered {plain:.2}:1, {what}");
+                    for (name, under) in
+                        [("picked", inks.header_picked), ("whole", inks.header_whole)]
+                    {
+                        let read = contrast(inks.filtered_picked, under);
+                        assert!(read >= TEXT_CONTRAST, "filtered {name} {read:.2}:1, {what}");
+                    }
+                }
+            }
+        }
     });
 }

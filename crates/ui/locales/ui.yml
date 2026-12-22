@@ -372,6 +372,23 @@ grid:
   functions:
     en: Functions
     zh-CN: 函数
+  filter_button:
+    en: "Has a filter: Alt+Down opens it"
+    zh-CN: 有筛选按钮，按 Alt+向下键打开
+  filtered_button:
+    en: "Filtered: Alt+Down opens the filter"
+    zh-CN: 已筛选，按 Alt+向下键打开筛选
+
+split:
+  divider:
+    en: Divider between panes
+    zh-CN: 窗格分隔条
+  resize:
+    en: "Resize %{pane}"
+    zh-CN: "调整“%{pane}”的大小"
+  collapsed:
+    en: Collapsed
+    zh-CN: 已收起
 
 thumbnails:
   list:

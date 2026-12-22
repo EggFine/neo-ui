@@ -128,7 +128,7 @@ the traits their methods come from (`ActiveTheme` for `cx.theme()`,
 
 How neo-ui code is written: views that keep state, element builders made
 afresh every frame, ids, state kept under an id, callbacks, the look's
-tokens, menus and dialogs.
+tokens, menus and dialogs, and panes the user resizes.
 
 ### Views and element builders
 
@@ -800,6 +800,94 @@ impl Render for Composer {
 }
 ```
 
+### Panes the user resizes
+
+`neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or
+one over another (`SplitAxis::Vertical`), with a divider between each two
+that the pointer drags and the keyboard moves (Tab reaches it; the arrow keys,
+Home, End and Enter). Its sizes live in a `SplitState`, made once with
+`cx.new(..)` and kept, with a `SplitPane` for each pane: its starting
+`size`, its `min` and `max`, whether it is `collapsible` (dragged past half
+its least size it snaps shut; a double click on its divider or Enter opens
+it again) and whether it `grows` when the window is resized. Panes keep
+their size by default: mark the main pane to grow, and the side panes keep
+their widths; mark none, and the split keeps its proportions. Draw it with
+`Split::new(id, &state)` and one `.pane(..)` or `.named_pane(name, ..)` for
+each pane, in a parent that has a size.
+
+The state's sizes are the app's to keep: hear `SplitEvent::Resized` (sent
+once a drag is let go, a key moved the divider or a pane collapsed or
+opened), read `open_size(pane)` and `is_collapsed(pane)`, and give them back
+with `set_size`, `set_sizes` and `set_collapsed`, which tell nobody.
+`SplitEvent::Resizing` comes as the pointer moves.
+
+```rust
+use gpui_kit::*;
+use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};
+
+/// A presentation's window: the slides beside the slide, which takes what
+/// the window gains. How wide the slides are, and whether they are shut, is
+/// kept with the document.
+pub struct SlidesWindow {
+    panes: Entity<SplitState>,
+    saved_width: Option<Pixels>,
+    saved_shut: bool,
+    _resized: Subscription,
+}
+
+impl SlidesWindow {
+    pub fn new(saved_width: Option<Pixels>, saved_shut: bool, cx: &mut Context<Self>) -> Self {
+        let panes = cx.new(|_| {
+            SplitState::new(SplitAxis::Horizontal)
+                .pane(
+                    SplitPane::new()
+                        .size(saved_width.unwrap_or(px(200.)))
+                        .min(px(120.))
+                        .max(px(400.))
+                        .collapsed(saved_shut)
+                        .collapsible(true),
+                )
+                // The slide grows with the window; the slides keep their width.
+                .pane(SplitPane::new().min(px(320.)).grows())
+        });
+        // Once the user is done moving the divider, the document keeps it.
+        let resized = cx.subscribe(&panes, |this, panes, event: &SplitEvent, cx| {
+            if let SplitEvent::Resized { .. } = event {
+                let panes = panes.read(cx);
+                this.saved_width = panes.open_size(0);
+                this.saved_shut = panes.is_collapsed(0);
+                cx.notify();
+            }
+        });
+        Self {
+            panes,
+            saved_width,
+            saved_shut,
+            _resized: resized,
+        }
+    }
+
+    /// Another document opened: its layout, set as it was saved.
+    pub fn restore(&mut self, width: Pixels, shut: bool, cx: &mut Context<Self>) {
+        self.panes.update(cx, |panes, cx| {
+            panes.set_size(0, width, cx);
+            panes.set_collapsed(0, shut, cx);
+        });
+    }
+}
+
+impl Render for SlidesWindow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            // A name for each pane: the divider is called after the slides.
+            Split::new("slides-split", &self.panes)
+                .named_pane("Slides", div().size_full())
+                .named_pane("Slide", div().size_full()),
+        )
+    }
+}
+```
+
 ### The look and its tokens
 
 Controls take their heights, corners, type sizes and durations from
@@ -1370,6 +1458,9 @@ impl Render for Ledger {
   and a size in pixels, with `with` for the few that differ).
 - Each `set_` call draws the grid again. After a change to what the cells
   show and nothing else, call `grid.refresh(cx)`.
+- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font
+  lacks, so Chinese text keeps Chinese glyphs on any system;
+  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.
 - The grid's paper is white in a dark look too (`GridPaper::Document`, as a
   workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's
   colours, so that a light and dark switch reaches the grid.
@@ -1381,6 +1472,20 @@ impl Render for Ledger {
   fills nothing itself, so subscribe to its events
   (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own
   rules, then push the cells or `refresh`.
+- A filtered table's header cells carry Excel's filter button:
+  `CellView::text("Product").decoration(CellDecoration::Filter)`, or
+  `CellDecoration::Filtered` once that column's filter is on. A click on
+  the button, or Alt+Down on its cell, selects nothing and sends
+  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu
+  under `bounds` (the button, in the window), for example with a
+  `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the
+  rows it leaves out (0 tall in `set_rows`) and pass its rows under the
+  header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows
+  that show turn the accent colour, as Excel's turn blue.
+- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:
+  subscribe to it for `CellEditEvent::CaretMoved`, and read
+  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
+  to put a hint, such as a function's arguments, under the caret.
 
 ### Its words
 
@@ -6353,16 +6458,18 @@ pub mod neo_ui::grid
 - `neo_ui::grid::CellAlign` (enum) — How a cell's text lines up across it, as Excel's horizontal alignments.
 - `neo_ui::grid::CellBorders` (struct) — The lines along a cell's four sides. Where two cells share a side, the thicker line is drawn.
 - `neo_ui::grid::CellCommit` (struct) — What the user typed into a cell, to keep.
+- `neo_ui::grid::CellDecoration` (enum) — A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click…
 - `neo_ui::grid::CellEdit` (entity) — What is being typed into a cell, shared by a [`DataGrid`](super::DataGrid) and its [`FormulaBar`](super::FormulaBar): see the [module](self).
 - `neo_ui::grid::CellEditEvent` (enum) — What happened to the editing, for whoever shows it.
 - `neo_ui::grid::CellKind` (enum) — What kind of value a cell holds, which sets how it lines up when its look says [`CellAlign::General`]: text to the left, numbers to the right, logical values a…
 - `neo_ui::grid::CellLook` (struct) — How a cell looks. Sizes are logical pixels at 100% zoom; `None` takes the grid's default font, size and the paper's ink.
 - `neo_ui::grid::CellVAlign` (enum) — How a cell's text lines up down it.
-- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.
+- `neo_ui::grid::CellView` (struct) — What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.
 - `neo_ui::grid::CommitMove` (enum) — Where the active cell goes after a commit.
 - `neo_ui::grid::DATA_EDGE_WALK` (const) — How far the default [`GridDelegate::data_edge`] walks before it stops.
 - `neo_ui::grid::DataGrid` (entity) — A grid of cells; see the [module](self).
 - `neo_ui::grid::Direction` (enum) — Which way a key moves.
+- `neo_ui::grid::EditCaret` (struct) — Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
 - `neo_ui::grid::EditMode` (enum) — What editing is doing, as Excel's status bar says it (Ready while nothing is being edited: [`CellEdit::mode`] is `None`).
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.
@@ -6402,6 +6509,10 @@ Ctrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or
 a merge, Shift+click extends, Ctrl+click adds a range, a drag selects
 and scrolls at the edges; the headers select whole columns and rows,
 the corner all; a drag on a header's edge resizes, a double click fits.
+A cell may carry a button ([`CellDecoration`], Excel's filter button on
+a header row): a click on it, or Alt+Down on the active cell, selects
+nothing and asks the owner to open its menu
+([`GridEvent::CellButtonPressed`]).
 Where rows or columns are hidden, the headers show a double line, and a
 drag or a double click just past it opens the last of them.
 The wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.
@@ -6592,6 +6703,34 @@ pub struct CellCommit
 - `ranges: Vec<GridRange>` — With `to_selection`, the ranges selected: each of their cells takes the text (a merge as one cell). Empty otherwise.
 - `then: CommitMove` — Where the active cell goes once it is kept.
 
+### `neo_ui::grid::CellDecoration`
+
+enum · `crates/ui/src/grid/types.rs`
+
+A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click on it, or Alt+Down on the active cell, does not select or edit the cell but sends [`GridEvent::CellButtonPressed`] with where the button is, for the owner to open what it is for under it; a screen reader hears that the cell has one, and the key.
+
+Import: `use neo_ui::grid::CellDecoration;`.
+
+```rust
+pub enum CellDecoration
+```
+
+#### Variants
+
+- `Filter` — Excel's AutoFilter button on the cells of a filtered range's header row: a square with a down arrow, which opens that column's filter.
+- `Filtered` — The same button once that column's filter is on: a funnel beside the arrow.
+
+#### Documentation
+
+A button a cell carries, drawn at its right edge, its bottom on the
+cell's: a small square, as large as the zoom makes it and no larger than
+the cell. A click on it, or Alt+Down on the active cell, does not select
+or edit the cell but sends [`GridEvent::CellButtonPressed`] with where
+the button is, for the owner to open what it is for under it; a screen
+reader hears that the cell has one, and the key.
+
+[`GridEvent::CellButtonPressed`]: super::GridEvent::CellButtonPressed
+
 ### `neo_ui::grid::CellEdit`
 
 entity · `crates/ui/src/grid/edit.rs`
@@ -6608,6 +6747,7 @@ pub struct CellEdit
 
 #### Methods
 
+- `caret(&self, cx: &App) -> Option<EditCaret>` — Where the caret is while a cell is edited: its offset in the text, and where it was drawn, over the cell or in the bar; `None` while nothing is edited. [`CellEditEvent::CaretMoved`] says when it moves.
 - `is_editing(&self) -> bool` — Whether a cell is being edited.
 - `mode(&self) -> Option<EditMode>` — The mode while editing; `None` is Excel's Ready.
 - `surface(&self) -> Option<EditSurface>` — Where the text is being typed, while editing.
@@ -6654,6 +6794,7 @@ pub enum CellEditEvent
 - `Committed` — The text was kept.
 - `Cancelled` — The text was let go of.
 - `ModeChanged` — The mode or the surface changed.
+- `CaretMoved` — The caret moved, in the text or on the screen: read [`CellEdit::caret`]. Told once each frame it was drawn somewhere else, so where it is on screen is the frame's.
 
 ### `neo_ui::grid::CellKind`
 
@@ -6723,7 +6864,7 @@ pub enum CellVAlign
 
 struct · `crates/ui/src/grid/types.rs`
 
-What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.
+What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.
 
 Import: `use neo_ui::grid::CellView;`.
 
@@ -6736,6 +6877,7 @@ pub struct CellView
 - `text: SharedString`
 - `kind: CellKind`
 - `look: Option<Arc<CellLook>>`
+- `decoration: Option<CellDecoration>`
 
 #### Constructors
 
@@ -6746,6 +6888,7 @@ pub struct CellView
 
 - `kind(mut self, kind: CellKind) -> Self`
 - `look(mut self, look: Arc<CellLook>) -> Self`
+- `decoration(mut self, decoration: CellDecoration) -> Self` — A button drawn at the cell's right edge, over its text: Excel's filter button on a header cell.
 
 #### Methods
 
@@ -6824,8 +6967,13 @@ pub struct DataGrid<D: GridDelegate>
 - `set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>)` — How large the grid draws: 1.0 is 100%, from 0.1 to 4. The top left of the view stays where it is.
 - `zoom(&self) -> f32`
 - `set_default_font(&mut self, family: impl Into<SharedString>, size: Pixels, cx: &mut Context<Self>)` — The font and size (logical pixels at 100%) of cells whose look names none: the UI's font at 14 px until told otherwise.
+- `set_font_fallbacks(&mut self, families: impl IntoIterator<Item = impl Into<SharedString>>, cx: &mut Context<Self>)` — The fonts tried, in order, for characters that a cell's font (its look's, or the default) has no glyph for, and in the field a cell is edited in: [`neo_look::CJK_FALLBACKS`] until told otherwise, so that Chinese text takes Chinese glyphs where the system's language is another, whose own choice may be a Japanese font. None leaves it to the system.
+- `font_fallbacks(&self) -> &[SharedString]`
 - `set_gridlines(&mut self, shown: bool, cx: &mut Context<Self>)` — Whether the lines between cells show: they do until told otherwise.
 - `set_headers(&mut self, shown: bool, cx: &mut Context<Self>)` — Whether the row and column headers show: they do until told otherwise.
+- `set_filtered_rows(&mut self, rows: impl IntoIterator<Item = Range<u32>>, cx: &mut Context<Self>)` — The rows a filter is on for, whose numbers the row headers show in the accent, as Excel shows them in blue: for each filter that is on, the rows of its range under the header row (Excel's AutoFilter range less its first row). The rows the filter hides stay hidden as any are (0 tall in [`DataGrid::set_rows`]): those that show are the ones it keeps. Ranges in any order, overlapping or not (one filter: `Some(first..end)`); none, as until told otherwise, once no filter is on.
+- `filtered_rows(&self) -> &[Range<u32>]` — The rows a filter is on for, as [`DataGrid::set_filtered_rows`] keeps them: sorted, and joined where they meet.
+- `is_row_filtered(&self, row: u32) -> bool` — Whether `row` is among the [filtered rows](DataGrid::set_filtered_rows).
 - `set_paper(&mut self, paper: GridPaper, cx: &mut Context<Self>)` — What the cells are drawn on: white paper until told otherwise.
 - `set_copy_marquee(&mut self, copied: Option<GridRange>, cx: &mut Context<Self>)` — The range that was copied, outlined with dashes until it is let go of. Ctrl+C and Ctrl+X outline the range they copy themselves; Escape, editing a cell and pasting what was cut let go of it.
 - `copy_marquee(&self) -> Option<GridRange>`
@@ -6837,7 +6985,8 @@ pub struct DataGrid<D: GridDelegate>
 - `scroll_to(&mut self, cell: GridCell, cx: &mut Context<Self>)` — Scrolls `cell` into view.
 - `view_state(&self) -> GridViewState` — The selection and the scroll, to [restore](Self::restore) later: one per sheet, as Excel keeps them.
 - `restore(&mut self, state: GridViewState, cx: &mut Context<Self>)` — Comes back to a [`GridViewState`]; what was being typed is let go of.
-- `hit_test(&self, at: Point<Pixels>) -> Option<GridHit>` — What the window point `at` is over, as the grid was last drawn.
+- `hit_test(&self, at: Point<Pixels>) -> Option<GridHit>` — What the window point `at` is over, as the grid was last drawn: a cell's button before the cell.
+- `cell_button_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>>` — Where the button of `cell`'s [`CellDecoration`] (or its merge's) was last drawn, in the window; `None` when it has none in view.
 - `cell_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>>` — Where `cell` (or the merge it is in) was last drawn, in the window; `None` when it is out of view.
 - `cells_asked(&self) -> usize` — How many cells the delegate was asked for to draw the last frame.
 - `delegate(&self) -> &D`
@@ -6860,6 +7009,7 @@ Emits `GridEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::Direction`
@@ -6885,6 +7035,25 @@ pub enum Direction
 
 - `is_vertical(self) -> bool` — Whether it moves along a column (up or down).
 - `is_forward(self) -> bool` — Whether it moves towards higher rows or columns.
+
+### `neo_ui::grid::EditCaret`
+
+struct · `crates/ui/src/grid/edit.rs`
+
+Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].
+
+Import: `use neo_ui::grid::EditCaret;`.
+
+```rust
+pub struct EditCaret
+```
+
+#### Fields
+
+- `offset: usize` — Where it is in the text, in bytes, as [`FormulaReference::span`] counts them.
+- `chars: usize` — How many characters of the text come before it.
+- `bounds: Option<Bounds<Pixels>>` — The caret in the window, a line of text tall, as last drawn: under it is where a hint about the argument being typed goes. `None` until the field is drawn.
+- `surface: EditSurface` — Where the field is: over the cell or in the bar.
 
 ### `neo_ui::grid::EditMode`
 
@@ -6963,6 +7132,7 @@ pub struct FormulaBar
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 #### Documentation
@@ -7079,6 +7249,7 @@ pub enum GridEvent
 - `ContextMenu{ hit: GridHit, position: Point<Pixels>, }` — A menu is asked for, at `position` in the window: a right click, or Shift+F10 or the Menu key at the active cell.
 - `ZoomBy(f32)` — Ctrl+wheel: zoom in by this many wheel notches (out when below 0); the owner keeps the zoom and sets it.
 - `FillRequested{ from: GridRange, to: GridRange }` — The fill handle, the small square at the bottom right of a lone selection, was dragged and let go of, or clicked twice: fill `to` from `from`, by the owner's own rules (copies, series, formulas moved). The grid never decides what cells hold.
+- `CellButtonPressed{ cell: GridCell, bounds: Bounds<Pixels>, }` — The button of a cell's [`CellDecoration`] was pressed, or Alt+Down was pressed on the active cell that has one: open what it is for (Excel's filter menu) under `bounds`, the button in the window. The selection stays as it was; `cell` is the cell, or the top left of the merge, that carries the button.
 
 ### `neo_ui::grid::GridHit`
 
@@ -7095,6 +7266,7 @@ pub enum GridHit
 #### Variants
 
 - `Cell(GridCell)`
+- `CellButton(GridCell)` — The button of the cell's [`CellDecoration`], on the cell (or the merge) at the top left given.
 - `ColumnHeader(u32)`
 - `RowHeader(u32)`
 - `Corner` — The corner above the row headers, which selects all.
@@ -7232,6 +7404,7 @@ pub fn a1_cell(at: GridCell) -> SharedString
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::a1_column`
@@ -7267,6 +7440,7 @@ pub fn a1_range(range: GridRange) -> SharedString
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 ### `neo_ui::grid::tsv`
@@ -10978,6 +11152,256 @@ focus ring every control does, and only when the keyboard put it there.
 A screen reader hears where it stands, never what it sets: give each
 slider `.accessibility_label(...)`, usually the label beside it.
 
+### `neo_ui::split`
+
+module · `crates/ui/src/lib.rs`
+
+A view split into panes that the user resizes: side by side ([`SplitAxis::Horizontal`]) or one over another ([`SplitAxis::Vertical`]), with a divider between each two.
+
+Import: `use neo_ui::split::..;`.
+
+```rust
+pub mod neo_ui::split
+```
+
+#### Items
+
+- `neo_ui::split::PaneResize` (enum) — What a pane does when the split grows or shrinks, as when its window is resized.
+- `neo_ui::split::Split` (element) — A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](supe…
+- `neo_ui::split::SplitAxis` (enum) — Which way a split lays its panes out.
+- `neo_ui::split::SplitEvent` (enum) — What the user did to a split, for the app to keep.
+- `neo_ui::split::SplitPane` (struct) — One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane wi…
+- `neo_ui::split::SplitState` (entity) — What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes…
+
+#### Documentation
+
+A view split into panes that the user resizes: side by side
+([`SplitAxis::Horizontal`]) or one over another
+([`SplitAxis::Vertical`]), with a divider between each two.
+
+[`SplitState`] keeps the panes, each a [`SplitPane`]: how large it
+starts, how small and how large it may get, whether it can be collapsed,
+and what it does when the split itself grows or shrinks. [`Split`] draws
+them, given what each pane shows. The app keeps the state, reads its
+sizes to save them with a document and sets them to restore them, and
+hears a [`SplitEvent`] as the user moves a divider: `Resizing` while a
+drag is under way, `Resized` once it is done.
+
+- **The pointer.** A divider is a hairline with a band
+  (`neo_look::SPLIT_GRIP`) laid over it that the pointer takes it by,
+  under a resize cursor; the band shows a bar in the accent under the
+  pointer and while dragged, drawn over the panes, so nothing moves when
+  it shows. A drag moves the divider between the two panes beside it,
+  each kept between its least and most size. Pressing a divider leaves
+  the focus where it was.
+- **Collapsing.** A collapsible pane dragged past half its least size
+  snaps shut, its room going to the pane beside it, and a drag back out
+  past that opens it at its least size (as Visual Studio Code's panels
+  do). A double click on its divider, or Enter there, shuts it, or opens
+  it again at the size it had (as a macOS split view's double click
+  does); it glides there, unless the look asks for less motion. A
+  collapsed pane keeps its divider, and its content is not drawn, so Tab
+  does not reach into it.
+- **The keyboard.** Each divider is a stop for Tab, between the panes it
+  divides. The arrow keys along the split move it by
+  `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End
+  take its pane to its least and its most size; Enter collapses or opens
+  the pane it can. Its pane is the one it collapses, else the one beside
+  it that keeps its size, else the one before it.
+- **A screen reader** meets each divider as a splitter across the split
+  (vertical between panes side by side), whose value is the size of its
+  pane as a percentage of the split ("Collapsed" while shut), and which
+  Increment, Decrement and a value set move. It is called after its pane
+  when the pane has a name ([`Split::named_pane`]): "Resize Slides".
+- **The window resized.** A pane keeps its size ([`PaneResize::Keep`],
+  the default) while a pane that grows ([`SplitPane::grows`]) can take
+  the change: mark the main pane to grow, and the side panes keep their
+  widths. With no pane marked, every pane takes its part, in proportion
+  to its size, so the split keeps its proportions. Panes past their least
+  or most size pass the rest of the change on to the others.
+
+```ignore
+use neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};
+
+// Made once, in the view's constructor.
+let panes = cx.new(|_| {
+    SplitState::new(SplitAxis::Horizontal)
+        .pane(SplitPane::new().size(px(220.)).min(px(140.)).max(px(420.)).collapsible(true))
+        .pane(SplitPane::new().min(px(320.)).grows())
+});
+cx.subscribe(&panes, |this, panes, event, cx| {
+    if let SplitEvent::Resized { .. } = event {
+        this.document.slide_pane = panes.read(cx).open_size(0);
+    }
+})
+.detach();
+
+// In render.
+Split::new("slides-split", &self.panes)
+    .named_pane("Slides", self.thumbnails.clone())
+    .named_pane("Slide", self.canvas.clone())
+```
+
+### `neo_ui::split::PaneResize`
+
+enum · `crates/ui/src/split/state.rs`
+
+What a pane does when the split grows or shrinks, as when its window is resized.
+
+Import: `use neo_ui::split::PaneResize;`.
+
+```rust
+pub enum PaneResize
+```
+
+#### Variants
+
+- `Keep` — It keeps its size while a pane that grows can take the change: a side pane.
+- `Grow` — It takes its part of the change, in proportion to its size: the main pane.
+
+### `neo_ui::split::Split`
+
+element builder · `crates/ui/src/split/element.rs`
+
+A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](super). The panes' sizes are kept by a [`SplitState`].
+
+Import: `use neo_ui::split::Split;`.
+
+An element builder: make it in `render` and hand it to `.child(..)`. It is built afresh every frame, so what it must remember between frames lives in your view or under its id (`window.use_keyed_state`).
+
+```rust
+pub struct Split
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, state: &Entity<SplitState>) -> Self` — A split whose sizes `state` keeps. Add its panes in their order with [`pane`](Self::pane) or [`named_pane`](Self::named_pane), as many as the state has.
+
+#### Builder methods
+
+- `pane(mut self, child: impl IntoElement) -> Self` — The next pane, with what it shows.
+- `named_pane(mut self, name: impl Into<SharedString>, child: impl IntoElement) -> Self` — The next pane, called `name` for a screen reader: the pane is a region of that name, and the divider that resizes it is called after it ("Resize Slides").
+
+#### Methods
+
+- `divider_id(id: impl Into<ElementId>, divider: usize) -> ElementId` — The id of the divider `divider` (0 between the first two panes) of the split `id`, as a test finds it.
+
+#### Implements
+
+`RenderOnce`, `Styled`
+
+#### Examples
+
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
+### `neo_ui::split::SplitAxis`
+
+enum · `crates/ui/src/split/state.rs`
+
+Which way a split lays its panes out.
+
+Import: `use neo_ui::split::SplitAxis;`.
+
+```rust
+pub enum SplitAxis
+```
+
+#### Variants
+
+- `Horizontal` — Side by side, with upright dividers: a sidebar beside a page.
+- `Vertical` — One over another, with dividers lying across: an editor over its notes.
+
+### `neo_ui::split::SplitEvent`
+
+enum · `crates/ui/src/split/state.rs`
+
+What the user did to a split, for the app to keep.
+
+Import: `use neo_ui::split::SplitEvent;`.
+
+```rust
+pub enum SplitEvent
+```
+
+#### Variants
+
+- `Resizing{ divider: usize }` — The divider `divider` (0 between the first two panes) is being dragged, and the panes have the sizes [`SplitState::sizes`] reads: sent as the pointer moves.
+- `Resized{ divider: usize }` — The user is done moving the divider `divider`: a drag was let go, a key moved it, or a pane beside it was collapsed or opened. The sizes to keep are those [`SplitState::sizes`] reads.
+- `Collapsed{ pane: usize, collapsed: bool }` — The user collapsed the pane `pane`, or opened it again.
+
+### `neo_ui::split::SplitPane`
+
+struct · `crates/ui/src/split/state.rs`
+
+One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane with no starting size shares the room the others leave.
+
+Import: `use neo_ui::split::SplitPane;`.
+
+```rust
+pub struct SplitPane
+```
+
+#### Constructors
+
+- `new() -> Self` — A pane that shares the room the others leave, at least `neo_look::SPLIT_PANE_MIN`, keeping its size when the split is resized.
+
+#### Builder methods
+
+- `size(mut self, size: Pixels) -> Self` — How large it starts, along the split.
+- `min(mut self, min: Pixels) -> Self` — How small the user can make it: `neo_look::SPLIT_PANE_MIN` until told otherwise.
+- `max(mut self, max: Pixels) -> Self` — How large the user can make it: as large as the split allows until told otherwise.
+- `collapsible(mut self, collapsible: bool) -> Self` — Whether it can be collapsed: dragged past half its least size, it snaps shut, and a double click on its divider or Enter there shuts it or opens it again.
+- `collapsed(mut self, collapsed: bool) -> Self` — Whether it starts collapsed; a collapsed pane is collapsible.
+- `resize(mut self, resize: PaneResize) -> Self` — What it does when the split grows or shrinks: [`PaneResize::Keep`] until told otherwise.
+- `grows(self) -> Self` — It takes its part when the split grows or shrinks ([`PaneResize::Grow`]): the main pane.
+
+### `neo_ui::split::SplitState`
+
+entity · `crates/ui/src/split/state.rs`
+
+What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes to save them and sets them to restore them, and hears [`SplitEvent`] as the user moves a divider.
+
+Import: `use neo_ui::split::SplitState;`.
+
+An entity: make it once with `cx.new(|cx| ..)`, keep the `Entity<_>` in your view, draw it with `.child(entity.clone())`, and hear it with `cx.subscribe` or `cx.observe`.
+
+```rust
+pub struct SplitState
+```
+
+#### Constructors
+
+- `new(axis: SplitAxis) -> Self` — A split laid out along `axis`, with no panes yet: add them with [`pane`](Self::pane).
+
+#### Builder methods
+
+- `pane(mut self, pane: SplitPane) -> Self` — Adds a pane after the others.
+
+#### Methods
+
+- `axis(&self) -> SplitAxis` — Which way the panes are laid out.
+- `pane_count(&self) -> usize` — How many panes there are.
+- `sizes(&self) -> Vec<Pixels>` — Each pane's size along the split, as drawn: 0 for a collapsed one.
+- `size(&self, pane: usize) -> Option<Pixels>` — The size of the pane `pane` as drawn: 0 while it is collapsed.
+- `open_size(&self, pane: usize) -> Option<Pixels>` — The size of the pane `pane` while open: the size it has, or, while it is collapsed, the size it opens to.
+- `is_collapsed(&self, pane: usize) -> bool` — Whether the pane `pane` is collapsed.
+- `is_resizing(&self) -> bool` — Whether the user is dragging a divider.
+- `set_sizes(&mut self, sizes: impl IntoIterator<Item = Pixels>, cx: &mut Context<Self>)` — Gives the panes these sizes, in their order, as saved with a document: each kept between its least and most size, and the room left over, or wanting, taken up by the panes that grow (by every pane, if none is marked to). A collapsed pane keeps its size for when it opens. Nobody is told.
+- `set_size(&mut self, pane: usize, size: Pixels, cx: &mut Context<Self>)` — Gives the pane `pane` the size `size`: the other panes make room, those that grow first, then the rest. A collapsed pane keeps it for when it opens. Nobody is told.
+- `set_collapsed(&mut self, pane: usize, collapsed: bool, cx: &mut Context<Self>)` — Collapses the pane `pane`, or opens it again at its open size: the pane beside it (one that grows, if either does) gives or takes the room. Nobody is told.
+
+#### Events
+
+Emits `SplitEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
+
+#### Implements
+
+`EventEmitter<SplitEvent>`
+
+#### Examples
+
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
 ### `neo_ui::theme_shades`
 
 function · `crates/ui/src/colour/menu.rs`
@@ -11342,6 +11766,7 @@ Value: `Rems(0.8125)`
 
 #### Examples
 
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `tokens_type`: Type sizes — In rem, so they grow with the interface size.
 - `tooltip_rich`: Richer — A few lines drawn of its own; give it the words a screen reader should read.
 
@@ -11358,6 +11783,20 @@ pub const CHECKER: Rems
 ```
 
 Value: `Rems(0.25)`
+
+### `neo_look::CJK_FALLBACKS`
+
+constant · `crates/look/src/lib.rs`
+
+The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's language, where the system on its own may pick a Japanese font. Office's and each system's own (Windows, macOS, Linux), then the interface's typeface; a family a system lacks is passed over. A spreadsheet's cells take it.
+
+Import: `use neo_look::CJK_FALLBACKS;`.
+
+```rust
+pub const CJK_FALLBACKS: &[&str]
+```
+
+Value: `&["DengXian", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "WenQuanYi Micro Hei"]`
 
 ### `neo_look::COLOUR_PICKER_MIN`
 
@@ -11599,6 +12038,20 @@ pub const FORMULA_BAR_LINES: usize
 ```
 
 Value: `4`
+
+### `neo_look::GRID_BUTTON`
+
+constant · `crates/look/src/lib.rs`
+
+How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom.
+
+Import: `use neo_look::GRID_BUTTON;`.
+
+```rust
+pub const GRID_BUTTON: Rems
+```
+
+Value: `Rems(0.9375)`
 
 ### `neo_look::GRID_HEADER`
 
@@ -12180,6 +12633,76 @@ Value: `Duration::from_millis(400)`
 #### Examples
 
 - `tokens_motion`: Durations — Hover and press take FAST; things that open and move take BASE or SLOW.
+
+### `neo_look::SPLIT_BAR`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_BAR;`.
+
+```rust
+pub const SPLIT_BAR: Rems
+```
+
+Value: `Rems(0.1875)`
+
+### `neo_look::SPLIT_GRIP`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_GRIP;`.
+
+```rust
+pub const SPLIT_GRIP: Rems
+```
+
+Value: `Rems(0.5)`
+
+### `neo_look::SPLIT_PANE_MIN`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_PANE_MIN;`.
+
+```rust
+pub const SPLIT_PANE_MIN: Rems
+```
+
+Value: `Rems(3.)`
+
+### `neo_look::SPLIT_STEP`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_STEP;`.
+
+```rust
+pub const SPLIT_STEP: Rems
+```
+
+Value: `Rems(0.625)`
+
+### `neo_look::SPLIT_STEP_LARGE`
+
+constant · `crates/look/src/lib.rs`
+
+A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.
+
+Import: `use neo_look::SPLIT_STEP_LARGE;`.
+
+```rust
+pub const SPLIT_STEP_LARGE: Rems
+```
+
+Value: `Rems(3.125)`
 
 ### `neo_look::SWATCH`
 
@@ -13326,6 +13849,7 @@ pub fn radius_lg(cx: &App) -> Pixels
 - `sidebar_fold`: Sidebar fold — SidebarFold eases the width and fades the labels; reversed mid-way, it turns back from where it is.
 - `skeleton_card`: Shapes of a card — Size and round each shape like what it stands for. The group says "Loading" once for all of them.
 - `skeleton_rows`: Rows — Make the placeholders as tall as the rows that replace them, so the page does not move when they arrive.
+- `split_workspace`: A presentation's window — The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
 - `tokens_colours`: Colours — Read them from the theme, never write them out; they change with the look.
 - `tokens_radii`: Corners — Four steps, all following the roundness chosen in the look.
 
@@ -14239,8 +14763,14 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `SHEET_TAB_MIN` | `Rems` | `Rems(3.5)` | How tall the row of a workbook's sheet tabs is, at the foot of its window, and how narrow a tab gets. |
 | `THUMB_GAP` | `Rems` | `Rems(0.5)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
 | `THUMB_NUMBER` | `Rems` | `Rems(1.75)` | The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is. |
+| `SPLIT_GRIP` | `Rems` | `Rems(0.5)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_BAR` | `Rems` | `Rems(0.1875)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP` | `Rems` | `Rems(0.625)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_STEP_LARGE` | `Rems` | `Rems(3.125)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
+| `SPLIT_PANE_MIN` | `Rems` | `Rems(3.)` | A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's fo… |
 | `CHECKER` | `Rems` | `Rems(0.25)` | One square of the chequered ground an opacity is shown over. |
 | `GRID_HEADER` | `Rems` | `Rems(1.25)` | How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom. |
+| `GRID_BUTTON` | `Rems` | `Rems(0.9375)` | How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom. |
 | `NAME_BOX` | `Rems` | `Rems(7.)` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `ATTACHMENT_CHIP` | `Rems` | `Rems(15.)` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
 | `PROMPT_SUGGESTIONS_WIDTH` | `Rems` | `Rems(20.)` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
@@ -14351,6 +14881,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 | `BACKDROP_BLUR_DEFAULT` | `u8` | `8` |  |
 | `FOCUS_EDGE` | `Pixels` | `px(2.)` | How thick the edge of a field (a text field, a search field, a select) is while it has the focus: its border turns the accent and grows inward to this, so that nothing inside it moves. A field wears… |
 | `FOCUS_GAP` | `Pixels` | `px(2.)` | How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour,… |
+| `CJK_FALLBACKS` | `&[&str]` | `&["DengXian", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "WenQuanYi Mi…` | The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's lan… |
 | `FORMULA_BAR_LINES` | `usize` | `4` | How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines. |
 | `PROMPT_LINES` | `usize` | `8` | The box a prompt to an AI is written in: how many lines its text grows to before it scrolls inside, and how wide the chip of a file attached to it gets. |
 | `PROMPT_SUGGESTIONS` | `usize` | `6` | The list of suggestions a prompt box opens under `/` or `@`: how many rows it shows before it scrolls, and how wide it is at most. |
@@ -14370,7 +14901,7 @@ Controls take their sizes, corners, durations and colours from `neo_look`, never
 
 The kit's theme colours neo-ui's controls read (`cx.theme().<name>`), most used first:
 
-`foreground` (57), `muted_foreground` (54), `primary` (42), `border` (29), `danger` (28), `background` (26), `muted` (21), `input` (15), `ring` (13), `primary_foreground` (8), `popover` (7), `sidebar` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
+`foreground` (62), `muted_foreground` (54), `primary` (47), `border` (32), `background` (31), `danger` (28), `muted` (21), `ring` (16), `input` (15), `primary_foreground` (8), `sidebar` (8), `popover` (7), `transparent` (6), `accent` (4), `danger_foreground` (4), `popover_foreground` (4), `primary_hover` (4), `secondary` (4), `accent_foreground` (3), `sidebar_foreground` (3), `secondary_foreground` (2), `skeleton` (2), `switch` (2), `warning` (2)
 
 ## Migrating
 
@@ -15071,7 +15602,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
-use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
+use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
 ```
 
 #### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
@@ -15083,6 +15614,7 @@ The first two rows and the first column are frozen, and column H is hidden. Try 
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
 - Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
+- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
@@ -15652,9 +16184,11 @@ h_flex()
 
 ```rust
 use gpui_kit::assets::IconName;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
+use neo_look::{CAPTION, radius_lg};
 use neo_ui::settings::SettingRow;
+use neo_ui::split::Split;
 use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};
 ```
 
@@ -15786,6 +16320,71 @@ v_flex()
             )
             .stacked(),
     )
+```
+
+#### `split_workspace`: A presentation's window (page `split`)
+
+The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.
+
+State: `workspace: Entity<SplitState>`, `editor_notes: Entity<SplitState>`.
+
+```rust
+{
+    let muted = cx.theme().muted_foreground;
+    let pane = |title: &'static str, note: &'static str| {
+        v_flex()
+            .size_full()
+            .p_3()
+            .gap_1()
+            .child(div().font_weight(FontWeight::MEDIUM).child(title))
+            .child(div().text_size(CAPTION).text_color(muted).child(note))
+    };
+    let (outline, notes) = (
+        self.workspace.read(cx).open_size(0).unwrap_or_default(),
+        self.editor_notes.read(cx).open_size(1).unwrap_or_default(),
+    );
+    v_flex()
+        .w_full()
+        .gap_2()
+        .child(
+            div()
+                .w_full()
+                .h(rems(24.))
+                .rounded(radius_lg(cx))
+                .border_1()
+                .border_color(cx.theme().border)
+                .overflow_hidden()
+                .child(
+                    Split::new("workspace", &self.workspace)
+                        .named_pane(
+                            "大纲",
+                            pane("大纲", "拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。"),
+                        )
+                        .named_pane(
+                            "编辑区",
+                            Split::new("editor-notes", &self.editor_notes)
+                                .named_pane(
+                                    "幻灯片",
+                                    pane("幻灯片", "窗口变宽时变宽的是这里，两边的窗格宽度不变。"),
+                                )
+                                .named_pane(
+                                    "备注",
+                                    pane("备注", "上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。"),
+                                ),
+                        )
+                        .named_pane(
+                            "属性",
+                            pane("属性", "Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。"),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(CAPTION)
+                .text_color(muted)
+                .child(format!("大纲宽 {outline}，备注高 {notes}")),
+        )
+}
 ```
 
 #### `surfaces`: Surfaces (page `containers`)

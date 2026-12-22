@@ -18,18 +18,28 @@
 //! move it, with Shift stretch it to a range, until something is typed.
 //! A function's name being typed in a formula offers the names that start
 //! so: Up and Down choose, Tab puts the name in with its `(`, Escape lets
-//! the list go.
+//! the list go. Where the caret is, [`CellEdit::caret`], is told as it
+//! moves, for a hint about the argument being typed.
 
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui_kit::base::input::{InputEvent, TextareaState};
+use gpui_kit::base::input::{InputEvent, TextDecoration, TextareaState};
 use gpui_kit::*;
 
+use super::point::reference_runs;
 use super::types::{CommitMove, Direction, FormulaReference, GridCell};
 
 /// The key context the field is drawn in, over a cell or in the bar.
 pub(crate) const EDITOR_CONTEXT: &str = "CellEditor";
+
+/// Text in `colour`, as a reference of a formula is drawn.
+fn coloured(colour: Hsla) -> HighlightStyle {
+    HighlightStyle {
+        color: Some(colour),
+        ..HighlightStyle::default()
+    }
+}
 
 actions!(
     cell_edit,
@@ -165,6 +175,28 @@ pub enum CellEditEvent {
     Cancelled,
     /// The mode or the surface changed.
     ModeChanged,
+    /// The caret moved, in the text or on the screen: read
+    /// [`CellEdit::caret`]. Told once each frame it was drawn somewhere
+    /// else, so where it is on screen is the frame's.
+    CaretMoved,
+}
+
+/// Where the caret of the field a cell is edited in is, while it is: see
+/// [`CellEdit::caret`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct EditCaret {
+    /// Where it is in the text, in bytes, as
+    /// [`FormulaReference::span`] counts them.
+    pub offset: usize,
+    /// How many characters of the text come before it.
+    pub chars: usize,
+    /// The caret in the window, a line of text tall, as last drawn: under
+    /// it is where a hint about the argument being typed goes. `None` until
+    /// the field is drawn.
+    pub bounds: Option<Bounds<Pixels>>,
+    /// Where the field is: over the cell or in the bar.
+    pub surface: EditSurface,
 }
 
 /// What a field's keys and the bar's buttons ask of the grid.
@@ -229,6 +261,8 @@ pub struct CellEdit {
     hook: Option<AskHook>,
     /// The grid's focus, given back when editing ends.
     home: Option<FocusHandle>,
+    /// The caret as last told with [`CellEditEvent::CaretMoved`].
+    told: Option<EditCaret>,
     _events: Subscription,
 }
 
@@ -256,7 +290,39 @@ impl CellEdit {
             expected: 0,
             hook: None,
             home: None,
+            told: None,
             _events: events,
+        }
+    }
+
+    /// Where the caret is while a cell is edited: its offset in the text,
+    /// and where it was drawn, over the cell or in the bar; `None` while
+    /// nothing is edited. [`CellEditEvent::CaretMoved`] says when it moves.
+    pub fn caret(&self, cx: &App) -> Option<EditCaret> {
+        let editing = self.editing?;
+        let input = self.input.read(cx);
+        let offset = input.cursor();
+        let text = input.value();
+        let chars = text
+            .get(..offset)
+            .map_or(0, |before| before.chars().count());
+        Some(EditCaret {
+            offset,
+            chars,
+            bounds: input.range_to_bounds(&(offset..offset)),
+            surface: editing.surface,
+        })
+    }
+
+    /// Tells whoever watches that the caret moved, if it did since last
+    /// told: once a frame, after the field is laid out.
+    pub(crate) fn tell_caret(&mut self, cx: &mut Context<Self>) {
+        let caret = self.caret(cx);
+        if caret != self.told {
+            self.told = caret;
+            if caret.is_some() {
+                cx.emit(CellEditEvent::CaretMoved);
+            }
         }
     }
 
@@ -463,11 +529,45 @@ impl CellEdit {
         cx.notify();
     }
 
+    /// Colours the references in the field as the grid outlines them, on
+    /// `background` with `ink` for the rest of the text: where the field is
+    /// drawn, over the cell or in the bar. Nothing is coloured while
+    /// nothing is edited.
+    pub(crate) fn colour_field(this: &Entity<Self>, background: Hsla, ink: Hsla, cx: &mut App) {
+        let (input, decorations) = {
+            let edit = this.read(cx);
+            let decorations: Vec<TextDecoration> = if edit.editing.is_some() {
+                let text = edit.input.read(cx).value();
+                reference_runs(&text, &edit.references, background, ink)
+                    .into_iter()
+                    .map(|(span, colour)| TextDecoration::new(span, coloured(colour)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (edit.input.clone(), decorations)
+        };
+        input.update(cx, |input, cx| input.set_decorations(decorations, cx));
+    }
+
+    /// The text being typed, its references coloured as in the field, for
+    /// the surface that only shows it.
+    pub(crate) fn mirror(&self, background: Hsla, ink: Hsla, cx: &App) -> StyledText {
+        let text = self.text(cx);
+        let runs: Vec<_> = reference_runs(&text, &self.references, background, ink)
+            .into_iter()
+            .map(|(span, colour)| (span, coloured(colour)))
+            .collect();
+        StyledText::new(text).with_highlights(runs)
+    }
+
     /// Ends editing: the text was kept or let go of.
     pub(crate) fn finish(&mut self, event: CellEditEvent, cx: &mut Context<Self>) {
         if self.editing.take().is_some() {
             self.error = None;
             self.references.clear();
+            self.input
+                .update(cx, |input, cx| input.set_decorations(Vec::new(), cx));
             self.pointing = None;
             self.completion = None;
             self.expected = 0;

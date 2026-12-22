@@ -455,3 +455,141 @@ async fn the_formula_the_name_and_the_buttons_share_a_line(cx: &mut TestAppConte
         }
     });
 }
+
+/// The field's coloured runs: where each is, and its colour.
+fn coloured_runs(
+    harness: &gpui_kit::Entity<super::edit::Harness>,
+    cx: &mut TestAppContext,
+) -> Vec<(std::ops::Range<usize>, gpui_kit::Hsla)> {
+    let edit = edit(harness, cx);
+    cx.update(|cx| {
+        edit.read(cx)
+            .input()
+            .read(cx)
+            .decorations()
+            .iter()
+            .filter_map(|run| Some((run.range.clone(), run.style.color?)))
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+async fn a_formulas_references_take_their_boxes_colours_in_the_cell_and_the_bar(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx, true).await;
+    type_text("=A2+B3*2", window, cx);
+    let runs = coloured_runs(&harness, cx);
+    let spans: Vec<_> = runs.iter().map(|(span, _)| span.clone()).collect();
+    assert_eq!(
+        spans,
+        vec![1..3, 4..6],
+        "A2 and B3; the operators and 2 plain"
+    );
+    // Each in its box's colour on the sheet.
+    let grid = grid(&harness, cx);
+    let boxes = with_window(window, cx, |window, cx| {
+        let bounds = grid.read(cx).geometry.bounds;
+        let frame = grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx));
+        frame
+            .panes
+            .iter()
+            .flat_map(|pane| pane.references.iter().map(|(_, ink)| *ink))
+            .collect::<Vec<_>>()
+    });
+    for (_, colour) in &runs {
+        assert!(boxes.contains(colour), "{colour:?} is a box's: {boxes:?}");
+    }
+    assert_ne!(runs[0].1, runs[1].1);
+    // What shows the text in the bar is coloured too; moved there, the field
+    // keeps its colours, readable on the bar.
+    with_window(window, cx, |window, cx| {
+        window.click(part("formula-mirror"), cx)
+    });
+    settle(window, cx);
+    assert_eq!(state(&harness, cx).1, Some(EditSurface::Bar));
+    let in_bar = coloured_runs(&harness, cx);
+    assert_eq!(
+        in_bar
+            .iter()
+            .map(|(span, _)| span.clone())
+            .collect::<Vec<_>>(),
+        vec![1..3, 4..6]
+    );
+    // Typing on moves them with the text.
+    press("home right", window, cx);
+    type_text("(", window, cx);
+    let moved: Vec<_> = coloured_runs(&harness, cx)
+        .into_iter()
+        .map(|(span, _)| span)
+        .collect();
+    assert_eq!(moved, vec![2..4, 5..7]);
+    // Kept, nothing is coloured.
+    press("enter", window, cx);
+    assert_eq!(coloured_runs(&harness, cx), Vec::new());
+}
+
+/// Where the caret is, as the edit tells it.
+fn caret_at(
+    harness: &gpui_kit::Entity<super::edit::Harness>,
+    cx: &mut TestAppContext,
+) -> Option<super::super::EditCaret> {
+    let edit = edit(harness, cx);
+    cx.update(|cx| edit.read(cx).caret(cx))
+}
+
+/// How many times the edit told that the caret moved, since last asked.
+fn moves(harness: &gpui_kit::Entity<super::edit::Harness>, cx: &mut TestAppContext) -> usize {
+    super::edit::all_heard(harness, cx)
+        .into_iter()
+        .filter(|event| *event == super::super::CellEditEvent::CaretMoved)
+        .count()
+}
+
+#[gpui_kit::test]
+async fn the_app_reads_where_the_caret_is_and_hears_when_it_moves(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, true).await;
+    assert_eq!(caret_at(&harness, cx), None, "nothing is edited");
+    type_text("=SUM(A2,", window, cx);
+    let typed = caret_at(&harness, cx).expect("editing");
+    assert_eq!((typed.offset, typed.chars), (8, 8));
+    assert_eq!(typed.surface, EditSurface::Cell);
+    assert!(moves(&harness, cx) >= 1);
+    let field = with_window(window, cx, |window, _| window.find("grid-editor").bounds());
+    let at = typed.bounds.expect("drawn");
+    assert!(
+        field.contains(&at.origin) && at.size.height > px(0.),
+        "{at:?} in {field:?}"
+    );
+    // F2, then two to the left: the caret moves, the text stays.
+    press("f2 left left", window, cx);
+    let back = caret_at(&harness, cx).expect("editing");
+    assert_eq!(back.offset, 6);
+    assert!(back.bounds.expect("drawn").left() < at.left());
+    assert!(moves(&harness, cx) >= 1);
+    // Nothing moves, nothing is told.
+    settle(window, cx);
+    assert_eq!(moves(&harness, cx), 0);
+    // Characters, not bytes, before it.
+    press("end", window, cx);
+    type_text("苹果", window, cx);
+    let wide = caret_at(&harness, cx).expect("editing");
+    assert_eq!((wide.offset, wide.chars), (14, 10));
+    // In the bar, it is the bar's caret.
+    with_window(window, cx, |window, cx| {
+        window.click(part("formula-mirror"), cx)
+    });
+    settle(window, cx);
+    let in_bar = caret_at(&harness, cx).expect("editing");
+    assert_eq!(in_bar.surface, EditSurface::Bar);
+    assert_eq!(in_bar.offset, 14);
+    let bar = with_window(window, cx, |window, _| {
+        window.find(part("formula")).bounds()
+    });
+    let shown = in_bar.bounds.expect("drawn in the bar");
+    assert!(bar.contains(&shown.origin), "{shown:?} in {bar:?}");
+    assert!(moves(&harness, cx) >= 1);
+    // Kept, there is no caret.
+    press("enter", window, cx);
+    assert_eq!(caret_at(&harness, cx), None);
+}

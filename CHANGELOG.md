@@ -12,6 +12,40 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- A split view (`neo_ui::split`): `Split::new(id, &state)` lays panes side
+  by side or one over another (`SplitAxis`), each given with `.pane(..)` or
+  `.named_pane(name, ..)`, with a divider between each two. A
+  `SplitState`, made with `cx.new(..)` and kept by the view, holds a
+  `SplitPane` for each pane: its starting `size`, its `min` and `max`
+  (`neo_look::SPLIT_PANE_MIN` until told otherwise), whether it is
+  `collapsible` or starts `collapsed`, and what it does when the split is
+  resized (`PaneResize::Keep`, the default, or `Grow`, `.grows()`): with
+  the main pane marked to grow, side panes keep their widths as the window
+  is resized; with none marked, the split keeps its proportions. A divider
+  is a hairline with a wider band over it (`SPLIT_GRIP`) under a resize
+  cursor, showing an accent bar under the pointer and while dragged, laid
+  over the panes so nothing moves. A drag keeps both panes between their
+  least and most sizes; a collapsible pane dragged past half its least size
+  snaps shut, and back out past that opens at its least size; a double
+  click on its divider shuts it or opens it at the size it had, gliding
+  there unless the look asks for less motion. Pressing a divider leaves the
+  focus where it was. Each divider is a stop for Tab between its panes: the
+  arrow keys along the split move it by `SPLIT_STEP` (Shift by
+  `SPLIT_STEP_LARGE`), Home and End take its pane to its least and most
+  size, Enter collapses or opens it, and the keyboard's focus rings it. A
+  screen reader hears a splitter across the split, called after its pane
+  ("Resize Slides"), whose value is that pane's share of the split
+  ("Collapsed" while shut), and moves it with Increment, Decrement and a
+  value; a named pane is a region of its name. The app reads `sizes()`,
+  `open_size(pane)` and `is_collapsed(pane)` to save them, sets them back
+  with `set_sizes`, `set_size` and `set_collapsed`, and hears
+  `SplitEvent::Resizing` while a drag is under way, `Resized` once the user
+  is done (a drag let go, a key, a double click) and `Collapsed`. The
+  gallery has a Split view page (a presentation's window: an outline, the
+  slide over its notes, the properties), and the patterns guide a section.
+- `neo_look::SPLIT_GRIP`, `SPLIT_BAR`, `SPLIT_STEP`, `SPLIT_STEP_LARGE` and
+  `SPLIT_PANE_MIN`: a split view's divider band and bar, how far a key
+  moves it, and how narrow a pane gets unless told otherwise.
 - `DataGrid` shows where rows or columns are hidden, as Excel does: a
   double line in the headers between the shown neighbours, one for each
   run of hidden lines. Just past that line (right of it for columns, below
@@ -156,9 +190,68 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   gallery's prompt box offers commands under `/` (one clears the
   conversation) and colleagues and files under `@`, found a moment later and
   by pinyin initials, and the patterns guide says how.
+- `DataGrid` draws Excel's filter buttons: a `CellView` may carry a
+  `CellDecoration` (`CellView::decoration`), `Filter`, a small square with
+  a down arrow at the cell's right edge, its bottom on the cell's, 15 px at
+  100% (`neo_look::GRID_BUTTON`) and scaled with the zoom, or `Filtered`,
+  the same with a funnel beside the arrow, for a column whose filter is
+  on; in light and dark, on either paper. Each pane draws the button where
+  it puts the cell, a merge's at the merge's right edge, as the freeze
+  splits it. A click on it (the pointer is a hand over it, in a grid only
+  read too) or Alt+Down on the active cell selects and edits nothing and
+  sends the new `GridEvent::CellButtonPressed { cell, bounds }`, `bounds`
+  being the button in the window, to open the filter's menu under;
+  Alt+Down on a cell without one does nothing in the grid, as before.
+  `DataGrid::hit_test` gives the new `GridHit::CellButton(cell)` over it,
+  and `DataGrid::cell_button_bounds(cell)` where it was drawn. A screen
+  reader hears after the cell that it has a filter (or that it is
+  filtered) and Alt+Down: the active cell's description and key shortcut,
+  and the other cells' nodes, which also say they open a menu. The
+  gallery's budget has them on its header row, 超支's filter on.
+- A formula being typed into a `DataGrid` cell, or into its `FormulaBar`,
+  shows each reference on the sheet that
+  `GridDelegate::formula_references` finds in the colour of its box, as
+  Excel does: in the field, wherever it is, and in what shows its text on
+  the other surface. The rest of the text (operators, numbers, names)
+  keeps its colour. Each colour is taken towards the text's own as far as
+  it must be to read at 4.5:1 on what is behind it (the cell's fill or the
+  paper, the bar's background), in light and dark; the boxes take the same
+  colours on the paper, so on a theme's dark paper they are lighter than
+  before, and on white paper Excel's as before. Nothing is coloured once
+  the text is kept or let go of.
+- `CellEdit::caret(cx)`: where the caret of the field a `DataGrid` cell
+  is edited in is, while it is, as the new `EditCaret`: its `offset` in the
+  text (bytes, as `FormulaReference::span` counts) and how many `chars`
+  come before it, its `bounds` in the window as last drawn (a line tall),
+  and the `surface`, over the cell or in the `FormulaBar`. The new
+  `CellEditEvent::CaretMoved` says when it moves, in the text or on the
+  screen (once a frame, after the field is laid out, so `bounds` are that
+  frame's): an app shows a function's argument hint under the argument
+  being typed.
+- `DataGrid::set_filtered_rows(ranges, cx)`: the rows a filter is on for
+  (for each, its range under the header row), whose numbers the row
+  headers show in the accent, as Excel shows them in blue; the rows the
+  filter hides stay hidden as any are, so a range per filter is all it
+  takes, a million rows or not. The ranges are kept sorted and joined
+  (`filtered_rows`, `is_row_filtered`). The numbers read at 4.5:1 on the
+  headers in light and dark, and on a picked header. The gallery's budget
+  marks its items.
+- `DataGrid::set_font_fallbacks(families, cx)` (and `font_fallbacks`): the
+  fonts tried, in order, for characters a cell's font lacks, the default's
+  or a look's own, over the cell and in the field it is edited in. Until
+  told otherwise they are the new `neo_look::CJK_FALLBACKS` (DengXian,
+  Microsoft YaHei, PingFang SC, Noto Sans CJK SC and others), so that Han
+  characters take their Chinese forms where the system's language is
+  another and its own choice may be a Japanese font; an empty list leaves
+  it to the system. neo-look had no such list for the interface before.
 
 ### Changed
 
+- `CellView` has a fourth field, `decoration`: code that writes a
+  `CellView { .. }` literal adds `decoration: None` (or
+  `..CellView::default()`); `CellView::text`, `number` and the builders are
+  unchanged. `GridHit` is `#[non_exhaustive]`, and has `CellButton`: a
+  `match` on it needs a `_` arm.
 - The name box of a `DataGrid` (`CellEdit::name`, which `FormulaBar` shows)
   shows the active cell once a range is picked, as Excel's does: column D
   picked whole shows "D1" (its active cell, the top row in view), row 5
@@ -267,6 +360,21 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A search box's magnifier had three sizes: a `SearchField`'s, the
   settings sidebar's (smaller) and the title bar's. The settings sidebar
   now draws the `SearchField`'s (`neo_look::FIELD_ICON`, new).
+- A `ThumbnailList` framed a chosen thumbnail in the interface's accent, on
+  the picture's own edge: in a dark look, whose accent is pale (white with
+  the mono accent), that frame hardly showed on a white slide, or not at
+  all. A chosen one is now framed as PowerPoint frames a chosen
+  slide, a little way out from its edge, with the pane showing between the
+  frame and the picture: the frame is the accent kept at 3:1 or more
+  against the window's ground, a sidebar and a card, and the strip of pane
+  inside it stands out from a white slide in a dark look, as the frame does
+  from a dark slide and, in a light look, from a white one (3:1 or more in
+  every look). The frame takes no room, so choosing no longer shifts the
+  picture by a pixel. The one under the pointer is framed in grey, and the
+  current one, while the keyboard has the list, is ringed whole, its number
+  too, by the one focus line on its edge, instead of with a ring round the
+  picture that ran into the frame.
+  The gallery's decks open on their second slide.
 - A `DataGrid` on white paper (`GridPaper::Document`) in a dark look drew
   its selection in the dark interface's accent, nearly white, so that the
   outline and the tint did not show. On white paper they now take the
@@ -327,6 +435,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The chosen theme card of the appearance panel had a thin accent edge
   with a pale band of the accent inside it. It now has one edge of the
   accent, 2 px thick; the focus goes round the card, off its edge.
+- The field a `DataGrid` cell is edited in wrapped a formula to a second
+  line a little before its end: it was made as wide as the text and 6 px,
+  but the kit's text field keeps 10 px at its right for the caret and wraps
+  short of it, and its border took 2 px more. The field now takes the
+  caret's room and its frame on top of the text, so a text that fits on one
+  line stays on one at every zoom; as before, it grows right over the next
+  cells and wraps only at the grid's right edge (or keeps the cell's width
+  in a cell that wraps).
 
 ## [0.2.0] - 2026-12-22
 

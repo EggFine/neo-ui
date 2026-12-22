@@ -8,7 +8,7 @@
       "package": "neo-ui",
       "description": "Components built on the kit's behaviour (gpui-base), with their own styling from neo-look",
       "summary": "neo-ui's controls, window chrome and shell motion.",
-      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],\n[`focus`], [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the\nwindow chrome, with the options a window drawing its own title bar opens\nwith) and [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.",
+      "docs": "neo-ui's controls, window chrome and shell motion.\n\nEach control is one of the kit's unstyled controls (`gpui_kit::base`),\nwhich owns how it behaves, dressed here in neo-ui's own styling: heights,\npaddings, radii, states and motion all come from `neo_look`, so they follow\nthe chosen `Look`. The shell pieces ([`chrome`], [`settings`]) and the\nshell motion (`MotionStage`, `SidebarFold`, `OverlayMotion`, `ThemeReveal`)\nare built from the same parts.\n\n`use neo_ui::prelude::*;` brings in the traits and the common controls.\nThe rest is grouped by what it is for: [`menu`], [`icon`], [`input`],\n[`markdown`], [`chat`], [`motion`], [`reveal`], [`scroll`], [`shortcut`],\n[`focus`], [`select`](mod@select), [`slider`](mod@slider), [`split`], [`chrome`] (the\nwindow chrome, with the options a window drawing its own title bar opens\nwith) and [`settings`] (the settings pages and their parts).\nEverything that was at the root before these modules came stays there\ntoo; the 0.1 paths `neo_chrome` and `neo_settings` stay for one release.",
       "detailed": true
     },
     {
@@ -3305,6 +3305,7 @@
       "signature": "pub const CAPTION: Rems",
       "value": "Rems(0.8125)",
       "samples": [
+        "split_workspace",
         "tokens_type",
         "tooltip_rich"
       ]
@@ -3319,6 +3320,17 @@
       "summary": "One square of the chequered ground an opacity is shown over.",
       "signature": "pub const CHECKER: Rems",
       "value": "Rems(0.25)"
+    },
+    {
+      "name": "CJK_FALLBACKS",
+      "path": "neo_look::CJK_FALLBACKS",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's language, where the system on its own may pick a Japanese font. Office's and each system's own (Windows, macOS, Linux), then the interface's typeface; a family a system lacks is passed over. A spreadsheet's cells take it.",
+      "signature": "pub const CJK_FALLBACKS: &[&str]",
+      "value": "&[\"DengXian\", \"Microsoft YaHei\", \"PingFang SC\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", \"Noto Sans SC\", \"WenQuanYi Micro Hei\"]"
     },
     {
       "name": "COLOUR_PICKER_MIN",
@@ -3556,6 +3568,17 @@
       "summary": "How wide a formula bar's name box is, and how tall its formula field grows to when the bar is expanded, in lines.",
       "signature": "pub const FORMULA_BAR_LINES: usize",
       "value": "4"
+    },
+    {
+      "name": "GRID_BUTTON",
+      "path": "neo_look::GRID_BUTTON",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom.",
+      "signature": "pub const GRID_BUTTON: Rems",
+      "value": "Rems(0.9375)"
     },
     {
       "name": "GRID_HEADER",
@@ -4339,6 +4362,61 @@
       "samples": [
         "tokens_motion"
       ]
+    },
+    {
+      "name": "SPLIT_BAR",
+      "path": "neo_look::SPLIT_BAR",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.",
+      "signature": "pub const SPLIT_BAR: Rems",
+      "value": "Rems(0.1875)"
+    },
+    {
+      "name": "SPLIT_GRIP",
+      "path": "neo_look::SPLIT_GRIP",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.",
+      "signature": "pub const SPLIT_GRIP: Rems",
+      "value": "Rems(0.5)"
+    },
+    {
+      "name": "SPLIT_PANE_MIN",
+      "path": "neo_look::SPLIT_PANE_MIN",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.",
+      "signature": "pub const SPLIT_PANE_MIN: Rems",
+      "value": "Rems(3.)"
+    },
+    {
+      "name": "SPLIT_STEP",
+      "path": "neo_look::SPLIT_STEP",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.",
+      "signature": "pub const SPLIT_STEP: Rems",
+      "value": "Rems(0.625)"
+    },
+    {
+      "name": "SPLIT_STEP_LARGE",
+      "path": "neo_look::SPLIT_STEP_LARGE",
+      "crate": "neo_look",
+      "module": "neo_look",
+      "kind": "const",
+      "source": "crates/look/src/lib.rs",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise.",
+      "signature": "pub const SPLIT_STEP_LARGE: Rems",
+      "value": "Rems(3.125)"
     },
     {
       "name": "SWATCH",
@@ -5518,6 +5596,7 @@
         "sidebar_fold",
         "skeleton_card",
         "skeleton_rows",
+        "split_workspace",
         "tokens_colours",
         "tokens_radii"
       ]
@@ -16436,7 +16515,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 columns if need be, painted by one element that asks only for the cells in view.",
-      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.",
+      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nA cell may carry a button ([`CellDecoration`], Excel's filter button on\na header row): a click on it, or Alt+Down on the active cell, selects\nnothing and asks the owner to open its menu\n([`GridEvent::CellButtonPressed`]).\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.",
       "signature": "pub mod neo_ui::grid",
       "target": "neo_ui::grid"
     },
@@ -16742,6 +16821,27 @@
       ]
     },
     {
+      "name": "CellDecoration",
+      "path": "neo_ui::grid::CellDecoration",
+      "crate": "neo_ui",
+      "module": "neo_ui::grid",
+      "kind": "enum",
+      "source": "crates/ui/src/grid/types.rs",
+      "summary": "A button a cell carries, drawn at its right edge, its bottom on the cell's: a small square, as large as the zoom makes it and no larger than the cell. A click on it, or Alt+Down on the active cell, does not select or edit the cell but sends [`GridEvent::CellButtonPressed`] with where the button is, for the owner to open what it is for under it; a screen reader hears that the cell has one, and the key.",
+      "docs": "A button a cell carries, drawn at its right edge, its bottom on the\ncell's: a small square, as large as the zoom makes it and no larger than\nthe cell. A click on it, or Alt+Down on the active cell, does not select\nor edit the cell but sends [`GridEvent::CellButtonPressed`] with where\nthe button is, for the owner to open what it is for under it; a screen\nreader hears that the cell has one, and the key.\n\n[`GridEvent::CellButtonPressed`]: super::GridEvent::CellButtonPressed",
+      "signature": "pub enum CellDecoration",
+      "fields": [
+        {
+          "name": "Filter",
+          "summary": "Excel's AutoFilter button on the cells of a filtered range's header row: a square with a down arrow, which opens that column's filter."
+        },
+        {
+          "name": "Filtered",
+          "summary": "The same button once that column's filter is on: a funnel beside the arrow."
+        }
+      ]
+    },
+    {
       "name": "CellEdit",
       "path": "neo_ui::grid::CellEdit",
       "crate": "neo_ui",
@@ -16752,6 +16852,12 @@
       "docs": "What is being typed into a cell, shared by a [`DataGrid`](super::DataGrid)\nand its [`FormulaBar`](super::FormulaBar): see the [module](self).\n\nWhile nothing is edited it holds what the bar shows: the active cell\n([`CellEdit::target`]), what editing it starts from\n([`CellEdit::text`]) and the name box's text ([`CellEdit::name`]).",
       "signature": "pub struct CellEdit",
       "methods": [
+        {
+          "name": "caret",
+          "signature": "pub fn caret(&self, cx: &App) -> Option<EditCaret>",
+          "summary": "Where the caret is while a cell is edited: its offset in the text, and where it was drawn, over the cell or in the bar; `None` while nothing is edited. [`CellEditEvent::CaretMoved`] says when it moves.",
+          "receiver": "&self"
+        },
         {
           "name": "is_editing",
           "signature": "pub fn is_editing(&self) -> bool",
@@ -16843,6 +16949,10 @@
         {
           "name": "ModeChanged",
           "summary": "The mode or the surface changed."
+        },
+        {
+          "name": "CaretMoved",
+          "summary": "The caret moved, in the text or on the screen: read [`CellEdit::caret`]. Told once each frame it was drawn somewhere else, so where it is on screen is the frame's."
         }
       ]
     },
@@ -16977,7 +17087,7 @@
       "module": "neo_ui::grid",
       "kind": "struct",
       "source": "crates/ui/src/grid/types.rs",
-      "summary": "What a cell shows: its text as displayed (the value in its number format), what kind of value it is, and how it looks.",
+      "summary": "What a cell shows: its text as displayed (the value in its number format), what kind of value it is, how it looks, and a button drawn on it, if any.",
       "signature": "pub struct CellView",
       "constructors": [
         {
@@ -17007,6 +17117,13 @@
           "builder": true
         },
         {
+          "name": "decoration",
+          "signature": "pub fn decoration(mut self, decoration: CellDecoration) -> Self",
+          "summary": "A button drawn at the cell's right edge, over its text: Excel's filter button on a header cell.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "is_blank",
           "signature": "pub fn is_blank(&self) -> bool",
           "summary": "Whether there is nothing to show: text that runs on from a cell to the left or the right may then show over it.",
@@ -17027,6 +17144,11 @@
         {
           "name": "look",
           "ty": "Option<Arc<CellLook>>",
+          "summary": ""
+        },
+        {
+          "name": "decoration",
+          "ty": "Option<CellDecoration>",
           "summary": ""
         }
       ]
@@ -17189,6 +17311,18 @@
           "receiver": "&mut self"
         },
         {
+          "name": "set_font_fallbacks",
+          "signature": "pub fn set_font_fallbacks(&mut self, families: impl IntoIterator<Item = impl Into<SharedString>>, cx: &mut Context<Self>)",
+          "summary": "The fonts tried, in order, for characters that a cell's font (its look's, or the default) has no glyph for, and in the field a cell is edited in: [`neo_look::CJK_FALLBACKS`] until told otherwise, so that Chinese text takes Chinese glyphs where the system's language is another, whose own choice may be a Japanese font. None leaves it to the system.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "font_fallbacks",
+          "signature": "pub fn font_fallbacks(&self) -> &[SharedString]",
+          "summary": "",
+          "receiver": "&self"
+        },
+        {
           "name": "set_gridlines",
           "signature": "pub fn set_gridlines(&mut self, shown: bool, cx: &mut Context<Self>)",
           "summary": "Whether the lines between cells show: they do until told otherwise.",
@@ -17199,6 +17333,24 @@
           "signature": "pub fn set_headers(&mut self, shown: bool, cx: &mut Context<Self>)",
           "summary": "Whether the row and column headers show: they do until told otherwise.",
           "receiver": "&mut self"
+        },
+        {
+          "name": "set_filtered_rows",
+          "signature": "pub fn set_filtered_rows(&mut self, rows: impl IntoIterator<Item = Range<u32>>, cx: &mut Context<Self>)",
+          "summary": "The rows a filter is on for, whose numbers the row headers show in the accent, as Excel shows them in blue: for each filter that is on, the rows of its range under the header row (Excel's AutoFilter range less its first row). The rows the filter hides stay hidden as any are (0 tall in [`DataGrid::set_rows`]): those that show are the ones it keeps. Ranges in any order, overlapping or not (one filter: `Some(first..end)`); none, as until told otherwise, once no filter is on.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "filtered_rows",
+          "signature": "pub fn filtered_rows(&self) -> &[Range<u32>]",
+          "summary": "The rows a filter is on for, as [`DataGrid::set_filtered_rows`] keeps them: sorted, and joined where they meet.",
+          "receiver": "&self"
+        },
+        {
+          "name": "is_row_filtered",
+          "signature": "pub fn is_row_filtered(&self, row: u32) -> bool",
+          "summary": "Whether `row` is among the [filtered rows](DataGrid::set_filtered_rows).",
+          "receiver": "&self"
         },
         {
           "name": "set_paper",
@@ -17269,7 +17421,13 @@
         {
           "name": "hit_test",
           "signature": "pub fn hit_test(&self, at: Point<Pixels>) -> Option<GridHit>",
-          "summary": "What the window point `at` is over, as the grid was last drawn.",
+          "summary": "What the window point `at` is over, as the grid was last drawn: a cell's button before the cell.",
+          "receiver": "&self"
+        },
+        {
+          "name": "cell_button_bounds",
+          "signature": "pub fn cell_button_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>>",
+          "summary": "Where the button of `cell`'s [`CellDecoration`] (or its merge's) was last drawn, in the window; `None` when it has none in view.",
           "receiver": "&self"
         },
         {
@@ -17349,6 +17507,38 @@
         {
           "name": "Right",
           "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "EditCaret",
+      "path": "neo_ui::grid::EditCaret",
+      "crate": "neo_ui",
+      "module": "neo_ui::grid",
+      "kind": "struct",
+      "source": "crates/ui/src/grid/edit.rs",
+      "summary": "Where the caret of the field a cell is edited in is, while it is: see [`CellEdit::caret`].",
+      "signature": "pub struct EditCaret",
+      "fields": [
+        {
+          "name": "offset",
+          "ty": "usize",
+          "summary": "Where it is in the text, in bytes, as [`FormulaReference::span`] counts them."
+        },
+        {
+          "name": "chars",
+          "ty": "usize",
+          "summary": "How many characters of the text come before it."
+        },
+        {
+          "name": "bounds",
+          "ty": "Option<Bounds<Pixels>>",
+          "summary": "The caret in the window, a line of text tall, as last drawn: under it is where a hint about the argument being typed goes. `None` until the field is drawn."
+        },
+        {
+          "name": "surface",
+          "ty": "EditSurface",
+          "summary": "Where the field is: over the cell or in the bar."
         }
       ]
     },
@@ -17685,6 +17875,11 @@
           "name": "FillRequested",
           "ty": "{ from: GridRange, to: GridRange }",
           "summary": "The fill handle, the small square at the bottom right of a lone selection, was dragged and let go of, or clicked twice: fill `to` from `from`, by the owner's own rules (copies, series, formulas moved). The grid never decides what cells hold."
+        },
+        {
+          "name": "CellButtonPressed",
+          "ty": "{ cell: GridCell, bounds: Bounds<Pixels>, }",
+          "summary": "The button of a cell's [`CellDecoration`] was pressed, or Alt+Down was pressed on the active cell that has one: open what it is for (Excel's filter menu) under `bounds`, the button in the window. The selection stays as it was; `cell` is the cell, or the top left of the merge, that carries the button."
         }
       ]
     },
@@ -17702,6 +17897,11 @@
           "name": "Cell",
           "ty": "(GridCell)",
           "summary": ""
+        },
+        {
+          "name": "CellButton",
+          "ty": "(GridCell)",
+          "summary": "The button of the cell's [`CellDecoration`], on the cell (or the merge) at the top left given."
         },
         {
           "name": "ColumnHeader",
@@ -23483,6 +23683,293 @@
       "target": "neo_ui::slider"
     },
     {
+      "name": "split",
+      "path": "neo_ui::split",
+      "crate": "neo_ui",
+      "module": "neo_ui",
+      "kind": "module",
+      "source": "crates/ui/src/lib.rs",
+      "summary": "A view split into panes that the user resizes: side by side ([`SplitAxis::Horizontal`]) or one over another ([`SplitAxis::Vertical`]), with a divider between each two.",
+      "docs": "A view split into panes that the user resizes: side by side\n([`SplitAxis::Horizontal`]) or one over another\n([`SplitAxis::Vertical`]), with a divider between each two.\n\n[`SplitState`] keeps the panes, each a [`SplitPane`]: how large it\nstarts, how small and how large it may get, whether it can be collapsed,\nand what it does when the split itself grows or shrinks. [`Split`] draws\nthem, given what each pane shows. The app keeps the state, reads its\nsizes to save them with a document and sets them to restore them, and\nhears a [`SplitEvent`] as the user moves a divider: `Resizing` while a\ndrag is under way, `Resized` once it is done.\n\n- **The pointer.** A divider is a hairline with a band\n  (`neo_look::SPLIT_GRIP`) laid over it that the pointer takes it by,\n  under a resize cursor; the band shows a bar in the accent under the\n  pointer and while dragged, drawn over the panes, so nothing moves when\n  it shows. A drag moves the divider between the two panes beside it,\n  each kept between its least and most size. Pressing a divider leaves\n  the focus where it was.\n- **Collapsing.** A collapsible pane dragged past half its least size\n  snaps shut, its room going to the pane beside it, and a drag back out\n  past that opens it at its least size (as Visual Studio Code's panels\n  do). A double click on its divider, or Enter there, shuts it, or opens\n  it again at the size it had (as a macOS split view's double click\n  does); it glides there, unless the look asks for less motion. A\n  collapsed pane keeps its divider, and its content is not drawn, so Tab\n  does not reach into it.\n- **The keyboard.** Each divider is a stop for Tab, between the panes it\n  divides. The arrow keys along the split move it by\n  `neo_look::SPLIT_STEP`, with Shift by `SPLIT_STEP_LARGE`; Home and End\n  take its pane to its least and its most size; Enter collapses or opens\n  the pane it can. Its pane is the one it collapses, else the one beside\n  it that keeps its size, else the one before it.\n- **A screen reader** meets each divider as a splitter across the split\n  (vertical between panes side by side), whose value is the size of its\n  pane as a percentage of the split (\"Collapsed\" while shut), and which\n  Increment, Decrement and a value set move. It is called after its pane\n  when the pane has a name ([`Split::named_pane`]): \"Resize Slides\".\n- **The window resized.** A pane keeps its size ([`PaneResize::Keep`],\n  the default) while a pane that grows ([`SplitPane::grows`]) can take\n  the change: mark the main pane to grow, and the side panes keep their\n  widths. With no pane marked, every pane takes its part, in proportion\n  to its size, so the split keeps its proportions. Panes past their least\n  or most size pass the rest of the change on to the others.\n\n```ignore\nuse neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};\n\n// Made once, in the view's constructor.\nlet panes = cx.new(|_| {\n    SplitState::new(SplitAxis::Horizontal)\n        .pane(SplitPane::new().size(px(220.)).min(px(140.)).max(px(420.)).collapsible(true))\n        .pane(SplitPane::new().min(px(320.)).grows())\n});\ncx.subscribe(&panes, |this, panes, event, cx| {\n    if let SplitEvent::Resized { .. } = event {\n        this.document.slide_pane = panes.read(cx).open_size(0);\n    }\n})\n.detach();\n\n// In render.\nSplit::new(\"slides-split\", &self.panes)\n    .named_pane(\"Slides\", self.thumbnails.clone())\n    .named_pane(\"Slide\", self.canvas.clone())\n```",
+      "signature": "pub mod neo_ui::split",
+      "target": "neo_ui::split"
+    },
+    {
+      "name": "PaneResize",
+      "path": "neo_ui::split::PaneResize",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "enum",
+      "source": "crates/ui/src/split/state.rs",
+      "summary": "What a pane does when the split grows or shrinks, as when its window is resized.",
+      "signature": "pub enum PaneResize",
+      "fields": [
+        {
+          "name": "Keep",
+          "summary": "It keeps its size while a pane that grows can take the change: a side pane."
+        },
+        {
+          "name": "Grow",
+          "summary": "It takes its part of the change, in proportion to its size: the main pane."
+        }
+      ]
+    },
+    {
+      "name": "Split",
+      "path": "neo_ui::split::Split",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "element",
+      "source": "crates/ui/src/split/element.rs",
+      "summary": "A view split into panes, side by side or one over another, with a divider between each two that the pointer drags and the keyboard moves; see the [module](super). The panes' sizes are kept by a [`SplitState`].",
+      "signature": "pub struct Split",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(id: impl Into<ElementId>, state: &Entity<SplitState>) -> Self",
+          "summary": "A split whose sizes `state` keeps. Add its panes in their order with [`pane`](Self::pane) or [`named_pane`](Self::named_pane), as many as the state has."
+        }
+      ],
+      "methods": [
+        {
+          "name": "pane",
+          "signature": "pub fn pane(mut self, child: impl IntoElement) -> Self",
+          "summary": "The next pane, with what it shows.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "named_pane",
+          "signature": "pub fn named_pane(mut self, name: impl Into<SharedString>, child: impl IntoElement) -> Self",
+          "summary": "The next pane, called `name` for a screen reader: the pane is a region of that name, and the divider that resizes it is called after it (\"Resize Slides\").",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "divider_id",
+          "signature": "pub fn divider_id(id: impl Into<ElementId>, divider: usize) -> ElementId",
+          "summary": "The id of the divider `divider` (0 between the first two panes) of the split `id`, as a test finds it."
+        }
+      ],
+      "traits": [
+        "RenderOnce",
+        "Styled"
+      ],
+      "samples": [
+        "split_workspace"
+      ]
+    },
+    {
+      "name": "SplitAxis",
+      "path": "neo_ui::split::SplitAxis",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "enum",
+      "source": "crates/ui/src/split/state.rs",
+      "summary": "Which way a split lays its panes out.",
+      "signature": "pub enum SplitAxis",
+      "fields": [
+        {
+          "name": "Horizontal",
+          "summary": "Side by side, with upright dividers: a sidebar beside a page."
+        },
+        {
+          "name": "Vertical",
+          "summary": "One over another, with dividers lying across: an editor over its notes."
+        }
+      ]
+    },
+    {
+      "name": "SplitEvent",
+      "path": "neo_ui::split::SplitEvent",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "enum",
+      "source": "crates/ui/src/split/state.rs",
+      "summary": "What the user did to a split, for the app to keep.",
+      "signature": "pub enum SplitEvent",
+      "fields": [
+        {
+          "name": "Resizing",
+          "ty": "{ divider: usize }",
+          "summary": "The divider `divider` (0 between the first two panes) is being dragged, and the panes have the sizes [`SplitState::sizes`] reads: sent as the pointer moves."
+        },
+        {
+          "name": "Resized",
+          "ty": "{ divider: usize }",
+          "summary": "The user is done moving the divider `divider`: a drag was let go, a key moved it, or a pane beside it was collapsed or opened. The sizes to keep are those [`SplitState::sizes`] reads."
+        },
+        {
+          "name": "Collapsed",
+          "ty": "{ pane: usize, collapsed: bool }",
+          "summary": "The user collapsed the pane `pane`, or opened it again."
+        }
+      ]
+    },
+    {
+      "name": "SplitPane",
+      "path": "neo_ui::split::SplitPane",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "struct",
+      "source": "crates/ui/src/split/state.rs",
+      "summary": "One pane of a split: how large it starts, how small and how large it may be, whether it can be collapsed, and what it does when the split is resized. A pane with no starting size shares the room the others leave.",
+      "signature": "pub struct SplitPane",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new() -> Self",
+          "summary": "A pane that shares the room the others leave, at least `neo_look::SPLIT_PANE_MIN`, keeping its size when the split is resized."
+        }
+      ],
+      "methods": [
+        {
+          "name": "size",
+          "signature": "pub fn size(mut self, size: Pixels) -> Self",
+          "summary": "How large it starts, along the split.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "min",
+          "signature": "pub fn min(mut self, min: Pixels) -> Self",
+          "summary": "How small the user can make it: `neo_look::SPLIT_PANE_MIN` until told otherwise.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "max",
+          "signature": "pub fn max(mut self, max: Pixels) -> Self",
+          "summary": "How large the user can make it: as large as the split allows until told otherwise.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "collapsible",
+          "signature": "pub fn collapsible(mut self, collapsible: bool) -> Self",
+          "summary": "Whether it can be collapsed: dragged past half its least size, it snaps shut, and a double click on its divider or Enter there shuts it or opens it again.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "collapsed",
+          "signature": "pub fn collapsed(mut self, collapsed: bool) -> Self",
+          "summary": "Whether it starts collapsed; a collapsed pane is collapsible.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "resize",
+          "signature": "pub fn resize(mut self, resize: PaneResize) -> Self",
+          "summary": "What it does when the split grows or shrinks: [`PaneResize::Keep`] until told otherwise.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "grows",
+          "signature": "pub fn grows(self) -> Self",
+          "summary": "It takes its part when the split grows or shrinks ([`PaneResize::Grow`]): the main pane.",
+          "receiver": "self",
+          "builder": true
+        }
+      ]
+    },
+    {
+      "name": "SplitState",
+      "path": "neo_ui::split::SplitState",
+      "crate": "neo_ui",
+      "module": "neo_ui::split",
+      "kind": "entity",
+      "source": "crates/ui/src/split/state.rs",
+      "summary": "What a [`Split`](super::Split) keeps from frame to frame: its panes and their sizes. Made once with `cx.new(..)` and kept by the view; the app reads the sizes to save them and sets them to restore them, and hears [`SplitEvent`] as the user moves a divider.",
+      "signature": "pub struct SplitState",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(axis: SplitAxis) -> Self",
+          "summary": "A split laid out along `axis`, with no panes yet: add them with [`pane`](Self::pane)."
+        }
+      ],
+      "methods": [
+        {
+          "name": "pane",
+          "signature": "pub fn pane(mut self, pane: SplitPane) -> Self",
+          "summary": "Adds a pane after the others.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
+          "name": "axis",
+          "signature": "pub fn axis(&self) -> SplitAxis",
+          "summary": "Which way the panes are laid out.",
+          "receiver": "&self"
+        },
+        {
+          "name": "pane_count",
+          "signature": "pub fn pane_count(&self) -> usize",
+          "summary": "How many panes there are.",
+          "receiver": "&self"
+        },
+        {
+          "name": "sizes",
+          "signature": "pub fn sizes(&self) -> Vec<Pixels>",
+          "summary": "Each pane's size along the split, as drawn: 0 for a collapsed one.",
+          "receiver": "&self"
+        },
+        {
+          "name": "size",
+          "signature": "pub fn size(&self, pane: usize) -> Option<Pixels>",
+          "summary": "The size of the pane `pane` as drawn: 0 while it is collapsed.",
+          "receiver": "&self"
+        },
+        {
+          "name": "open_size",
+          "signature": "pub fn open_size(&self, pane: usize) -> Option<Pixels>",
+          "summary": "The size of the pane `pane` while open: the size it has, or, while it is collapsed, the size it opens to.",
+          "receiver": "&self"
+        },
+        {
+          "name": "is_collapsed",
+          "signature": "pub fn is_collapsed(&self, pane: usize) -> bool",
+          "summary": "Whether the pane `pane` is collapsed.",
+          "receiver": "&self"
+        },
+        {
+          "name": "is_resizing",
+          "signature": "pub fn is_resizing(&self) -> bool",
+          "summary": "Whether the user is dragging a divider.",
+          "receiver": "&self"
+        },
+        {
+          "name": "set_sizes",
+          "signature": "pub fn set_sizes(&mut self, sizes: impl IntoIterator<Item = Pixels>, cx: &mut Context<Self>)",
+          "summary": "Gives the panes these sizes, in their order, as saved with a document: each kept between its least and most size, and the room left over, or wanting, taken up by the panes that grow (by every pane, if none is marked to). A collapsed pane keeps its size for when it opens. Nobody is told.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "set_size",
+          "signature": "pub fn set_size(&mut self, pane: usize, size: Pixels, cx: &mut Context<Self>)",
+          "summary": "Gives the pane `pane` the size `size`: the other panes make room, those that grow first, then the rest. A collapsed pane keeps it for when it opens. Nobody is told.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "set_collapsed",
+          "signature": "pub fn set_collapsed(&mut self, pane: usize, collapsed: bool, cx: &mut Context<Self>)",
+          "summary": "Collapses the pane `pane`, or opens it again at its open size: the pane beside it (one that grows, if either does) gives or takes the room. Nobody is told.",
+          "receiver": "&mut self"
+        }
+      ],
+      "events": [
+        "SplitEvent"
+      ],
+      "traits": [
+        "EventEmitter<SplitEvent>"
+      ],
+      "samples": [
+        "split_workspace"
+      ]
+    },
+    {
       "name": "theme_shades",
       "path": "neo_ui::theme_shades",
       "crate": "neo_ui",
@@ -24316,9 +24803,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "state": [
@@ -24900,9 +25389,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "state": [
@@ -24936,9 +25427,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "state": [
@@ -24972,9 +25465,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "state": [
@@ -25004,8 +25499,8 @@
         "zh-CN": "Excel 大小的工作表上的一份预算"
       },
       "note": {
-        "en": "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.",
-        "zh-CN": "前两行和第一列已冻结，H 列已隐藏。可以试试 Excel 的快捷键：\n- 移动：方向键，以及配合 Shift、Ctrl（Ctrl+下会先到第 500,001 行，再到最后一行），Tab 和 Enter 在选区内循环，Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A。\n- 大小：拖动标题的边缘调整，双击则自动适应；在 G 和 I 之间的双线右侧拖动或双击即可显示 H 列。\n- 编辑：直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。\n- 公式：运算符后面按方向键或点单元格即可引用它；输入函数名时会列出可选的函数，按 Tab 选用。\n- 编辑栏和名称框：点编辑栏就在那里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。\n- 复制和填充：Ctrl+C、Ctrl+X、Ctrl+V，用的是 Excel 的文本格式；拖动选区角上的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。\n- 另外：Ctrl+滚轮缩放，Shift+F10 打开菜单。"
+        "en": "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.",
+        "zh-CN": "前两行和第一列已冻结，H 列已隐藏。可以试试 Excel 的快捷键：\n- 移动：方向键，以及配合 Shift、Ctrl（Ctrl+下会先到第 500,001 行，再到最后一行），Tab 和 Enter 在选区内循环，Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A。\n- 大小：拖动标题的边缘调整，双击则自动适应；在 G 和 I 之间的双线右侧拖动或双击即可显示 H 列。\n- 编辑：直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。\n- 公式：运算符后面按方向键或点单元格即可引用它；输入函数名时会列出可选的函数，按 Tab 选用。\n- 编辑栏和名称框：点编辑栏就在那里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。\n- 复制和填充：Ctrl+C、Ctrl+X、Ctrl+V，用的是 Excel 的文本格式；拖动选区角上的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。\n- 筛选：标题行有筛选按钮（“超支”一列已筛选，筛出的各行行号用强调色显示）：点一下，或在它的单元格上按 Alt+向下键。\n- 另外：Ctrl+滚轮缩放，Shift+F10 打开菜单。"
       },
       "page": "grid",
       "page_title": {
@@ -25019,7 +25514,7 @@
         "use std::sync::Arc;",
         "use gpui_kit::component::{h_flex, v_flex};",
         "use gpui_kit::*;",
-        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};"
+        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};"
       ],
       "state": [
         {
@@ -26467,9 +26962,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "state": [
@@ -26853,6 +27350,51 @@
       ]
     },
     {
+      "id": "split_workspace",
+      "title": {
+        "en": "A presentation's window",
+        "zh-CN": "演示文稿的窗口"
+      },
+      "note": {
+        "en": "The outline, the slide over its notes, and the properties. Drag a divider; past half a pane's least size the outline, the notes and the properties snap shut, and a double click on the divider opens them again. Tab reaches each divider: the arrow keys move it (with Shift, further), Home and End take its pane to its least and most size, Enter collapses or opens it. A wider window widens the slide alone.",
+        "zh-CN": "大纲、幻灯片和它下面的备注、属性。拖动分隔条；大纲、备注和属性拖得比最窄还窄一半就会收起，双击分隔条再打开。按 Tab 可以到每个分隔条上：方向键移动它（加 Shift 移得更多），Home 和 End 让它旁边的窗格最窄或最宽，Enter 收起或打开。窗口变宽时只有幻灯片变宽。"
+      },
+      "page": "split",
+      "page_title": {
+        "en": "Split view",
+        "zh-CN": "拆分视图"
+      },
+      "page_file": "crates/gallery/src/pages/layout.rs",
+      "imports": [
+        "use gpui_kit::assets::IconName;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
+        "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
+        "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
+        "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
+      ],
+      "state": [
+        {
+          "name": "workspace",
+          "ty": "Entity<SplitState>",
+          "summary": ""
+        },
+        {
+          "name": "editor_notes",
+          "ty": "Entity<SplitState>",
+          "summary": ""
+        }
+      ],
+      "code": "{\n    let muted = cx.theme().muted_foreground;\n    let pane = |title: &'static str, note: &'static str| {\n        v_flex()\n            .size_full()\n            .p_3()\n            .gap_1()\n            .child(div().font_weight(FontWeight::MEDIUM).child(title))\n            .child(div().text_size(CAPTION).text_color(muted).child(note))\n    };\n    let (outline, notes) = (\n        self.workspace.read(cx).open_size(0).unwrap_or_default(),\n        self.editor_notes.read(cx).open_size(1).unwrap_or_default(),\n    );\n    v_flex()\n        .w_full()\n        .gap_2()\n        .child(\n            div()\n                .w_full()\n                .h(rems(24.))\n                .rounded(radius_lg(cx))\n                .border_1()\n                .border_color(cx.theme().border)\n                .overflow_hidden()\n                .child(\n                    Split::new(\"workspace\", &self.workspace)\n                        .named_pane(\n                            \"大纲\",\n                            pane(\"大纲\", \"拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。\"),\n                        )\n                        .named_pane(\n                            \"编辑区\",\n                            Split::new(\"editor-notes\", &self.editor_notes)\n                                .named_pane(\n                                    \"幻灯片\",\n                                    pane(\"幻灯片\", \"窗口变宽时变宽的是这里，两边的窗格宽度不变。\"),\n                                )\n                                .named_pane(\n                                    \"备注\",\n                                    pane(\"备注\", \"上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。\"),\n                                ),\n                        )\n                        .named_pane(\n                            \"属性\",\n                            pane(\"属性\", \"Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。\"),\n                        ),\n                ),\n        )\n        .child(\n            div()\n                .text_size(CAPTION)\n                .text_color(muted)\n                .child(format!(\"大纲宽 {outline}，备注高 {notes}\")),\n        )\n}",
+      "uses": [
+        "neo_look::CAPTION",
+        "neo_look::radius_lg",
+        "neo_ui::split::Split",
+        "neo_ui::split::SplitState"
+      ]
+    },
+    {
       "id": "surfaces",
       "title": {
         "en": "Surfaces",
@@ -26870,9 +27412,11 @@
       "page_file": "crates/gallery/src/pages/layout.rs",
       "imports": [
         "use gpui_kit::assets::IconName;",
-        "use gpui_kit::component::v_flex;",
+        "use gpui_kit::component::{ActiveTheme as _, v_flex};",
         "use gpui_kit::*;",
+        "use neo_look::{CAPTION, radius_lg};",
         "use neo_ui::settings::SettingRow;",
+        "use neo_ui::split::Split;",
         "use neo_ui::{Button, Checkbox, CollapsibleSection, Input, Segmented, Switch, field, field_set, fields, floating, inset, separator};"
       ],
       "code": "v_flex()\n    .w_full()\n    .gap_4()\n    .child(inset(cx).p_4().child(\"inset：嵌在页面里，放次要内容。\"))\n    .child(separator(cx))\n    .child(floating(cx).p_4().child(\"floating：浮在内容上面，比如弹出层。\"))",
@@ -27832,6 +28376,46 @@
       "summary": "The space round each thumbnail of a list of slides or pages, and how wide the column of their numbers is."
     },
     {
+      "name": "SPLIT_GRIP",
+      "path": "neo_look::SPLIT_GRIP",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.5)",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise."
+    },
+    {
+      "name": "SPLIT_BAR",
+      "path": "neo_look::SPLIT_BAR",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.1875)",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise."
+    },
+    {
+      "name": "SPLIT_STEP",
+      "path": "neo_look::SPLIT_STEP",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.625)",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise."
+    },
+    {
+      "name": "SPLIT_STEP_LARGE",
+      "path": "neo_look::SPLIT_STEP_LARGE",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(3.125)",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise."
+    },
+    {
+      "name": "SPLIT_PANE_MIN",
+      "path": "neo_look::SPLIT_PANE_MIN",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(3.)",
+      "summary": "A split view's divider: how wide the band is that the pointer takes it by (its line is a hairline at the middle), how thick the bar it shows under the pointer, while dragged or with the keyboard's focus, and how far an arrow key moves it (with Shift, the larger step); and how narrow a pane gets unless the app says otherwise."
+    },
+    {
       "name": "CHECKER",
       "path": "neo_look::CHECKER",
       "group": "sizes",
@@ -27846,6 +28430,14 @@
       "ty": "Rems",
       "value": "Rems(1.25)",
       "summary": "How tall a spreadsheet's column headers are at 100%, as Excel's: the grid scales them with its zoom."
+    },
+    {
+      "name": "GRID_BUTTON",
+      "path": "neo_look::GRID_BUTTON",
+      "group": "sizes",
+      "ty": "Rems",
+      "value": "Rems(0.9375)",
+      "summary": "How large the button a spreadsheet's cell may carry is at 100% (Excel's filter button on a header row): the grid scales it with its zoom."
     },
     {
       "name": "NAME_BOX",
@@ -28488,6 +29080,14 @@
       "summary": "How far the focus line round a control without a border of its own stands off its edge: what the control sits on shows between the two, so that the line is told apart from a fill of the same colour, a primary button's."
     },
     {
+      "name": "CJK_FALLBACKS",
+      "path": "neo_look::CJK_FALLBACKS",
+      "group": "limits",
+      "ty": "&[&str]",
+      "value": "&[\"DengXian\", \"Microsoft YaHei\", \"PingFang SC\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", \"Noto Sans SC\", \"WenQuanYi Micro Hei\"]",
+      "summary": "The fonts that Chinese text falls back on, in order, where the font a text is set in has no glyph for a character: so that Han characters take their Simplified Chinese forms whatever the system's language, where the system on its own may pick a Japanese font. Office's and each system's own (Windows, macOS, Linux), then the interface's typeface; a family a system lacks is passed over. A spreadsheet's cells take it."
+    },
+    {
       "name": "FORMULA_BAR_LINES",
       "path": "neo_look::FORMULA_BAR_LINES",
       "group": "limits",
@@ -28603,7 +29203,7 @@
   "theme_colours": [
     {
       "name": "foreground",
-      "uses": 57
+      "uses": 62
     },
     {
       "name": "muted_foreground",
@@ -28611,42 +29211,42 @@
     },
     {
       "name": "primary",
-      "uses": 42
+      "uses": 47
     },
     {
       "name": "border",
-      "uses": 29
+      "uses": 32
+    },
+    {
+      "name": "background",
+      "uses": 31
     },
     {
       "name": "danger",
       "uses": 28
     },
     {
-      "name": "background",
-      "uses": 26
-    },
-    {
       "name": "muted",
       "uses": 21
+    },
+    {
+      "name": "ring",
+      "uses": 16
     },
     {
       "name": "input",
       "uses": 15
     },
     {
-      "name": "ring",
-      "uses": 13
-    },
-    {
       "name": "primary_foreground",
       "uses": 8
     },
     {
-      "name": "popover",
-      "uses": 7
+      "name": "sidebar",
+      "uses": 8
     },
     {
-      "name": "sidebar",
+      "name": "popover",
       "uses": 7
     },
     {
@@ -28708,8 +29308,8 @@
     {
       "topic": "patterns",
       "title": "Patterns",
-      "summary": "How neo-ui code is written: views that keep state, element builders made afresh every frame, ids, state kept under an id, callbacks, the look's tokens, menus and dialogs.",
-      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## Showing an AI's reply\n\n`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,\ninline code, code blocks (each with its language and a copy button) and\nlinks. `Markdown::new(id, text)` takes a text that is complete; a reply that\ncomes in a few words at a time is a `MarkdownState`, made with\n`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into\nas it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.\nWhat is pushed between two frames goes to the page in one piece, so push\nevery piece as it comes rather than gathering them; an unfinished code\nblock or list already shows as one.\n\nA model's text is not to be trusted, so by itself it does nothing: a link\ndoes only what `.on_link_click(|url, window, cx| ..)` says (ask first, as\nbelow), an image is never loaded and shows as its alternative text, and raw\nHTML shows as the text it is written as. `.max_lines(n)` shows a reply short,\nin a list of earlier ones. Code is coloured by its language when neo-ui's\n`syntax-highlight` feature is on (`neo-ui = { .., features =\n[\"syntax-highlight\"] }`); it is off by default, as it makes a binary a few\nMB larger.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::markdown::{Markdown, MarkdownState};\nuse neo_ui::prelude::*;\n\n/// An AI's reply, drawn as it comes in.\npub struct Reply {\n    text: Entity<MarkdownState>,\n}\n\nimpl Reply {\n    pub fn new(cx: &mut Context<Self>) -> Self {\n        Self {\n            text: cx.new(MarkdownState::new),\n        }\n    }\n\n    /// Each piece the model sends, as it comes: it is drawn once a frame,\n    /// however many come in between.\n    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.push(piece, cx));\n    }\n\n    /// The model is done.\n    pub fn done(&mut self, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.finish(cx));\n    }\n}\n\nimpl Render for Reply {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        Markdown::stream(&self.text).on_link_click(|url, window, cx| {\n            // The link is the model's: ask before going where it points.\n            let url = url.clone();\n            Confirm::new(format!(\"Open {url}?\"), \"Open\", \"Cancel\")\n                .ask(window, cx, move |_, cx| cx.open_url(&url));\n        })\n    }\n}\n```\n\n## A conversation\n\n`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,\nby its `ChatRole`: the person's words (`User`) in a bubble on the right,\ntinted with the accent; the AI's reply (`Assistant`) across the column, with\nno bubble; a note about the conversation (`System`) small and centred; a\nreply that did not come (`Error`) in a red panel with Retry. It shows\n`.text(..)` for plain words, `.markdown(..)` for a finished reply,\n`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply\nbeing written says so under it and holds back its actions until it is done.\n`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when\n(`.full_time(..)` for the pointer and a screen reader), and\n`.continued(true)` leaves them out of a message that follows one from the\nsame sender.\n\nIts actions come only when given: `.copy_text(..)`, the text Copy puts on\nthe clipboard; `.on_retry(..)`; and, on the person's own words only,\n`.on_edit(..)`, where the app swaps in its own editor. They sit under the\nmessage: under the newest reply all the time (`.latest(true)`), under the\nothers while the pointer is over it or the focus is inside it, so Tab\nreaches them. They keep their room either way, so in a run of continued\nmessages give them to the last one. A screen reader meets each message as\none group named by who said it and when (\"Assistant, 9:41\"), is told once\nthat a reply is done and at once that one failed, and never hears a reply\npiece by piece.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;\nuse neo_ui::prelude::*;\n\n/// A question and the AI's answer to it, as the answer comes in.\npub struct Conversation {\n    question: SharedString,\n    answer: Entity<MarkdownState>,\n    /// What went wrong, when the answer did not come.\n    failed: Option<SharedString>,\n}\n\nimpl Conversation {\n    pub fn new(question: SharedString, cx: &mut Context<Self>) -> Self {\n        Self {\n            question,\n            answer: cx.new(MarkdownState::new),\n            failed: None,\n        }\n    }\n\n    /// Asks again: the old answer goes, and the new one comes in its place.\n    fn ask_again(&mut self, cx: &mut Context<Self>) {\n        self.failed = None;\n        self.answer.update(cx, |answer, cx| answer.clear(cx));\n        // Send `self.question` to the model here, and `push` each piece of\n        // its answer into `self.answer` as it comes, then `finish` it.\n        cx.notify();\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let answer = match &self.failed {\n            // The answer did not come: what went wrong, with Retry.\n            Some(error) => ChatMessage::new(\"answer\", ChatRole::Error)\n                .text(error.clone())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx))),\n            // The answer, as Markdown, being written while it comes in.\n            None => ChatMessage::new(\"answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"Assistant\")\n                .reply(&self.answer)\n                .copy_text(self.answer.read(cx).text().to_string())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n                .latest(true),\n        };\n        v_flex()\n            .w_full()\n            .child(\n                ChatMessage::new(\"question\", ChatRole::User)\n                    .text(self.question.clone())\n                    .copy_text(self.question.clone()),\n            )\n            .child(answer)\n    }\n}\n```\n\n## A whole conversation\n\n`neo_ui::chat::ChatList` scrolls a whole conversation, however long: it\nbuilds only the messages in view (and a few just out of it, to measure\nthem), so thousands cost what a screenful does. The app keeps its messages\nand a `ChatListState` beside them, made with\n`cx.new(|cx| ChatListState::new(count, cx))`, and tells the state what\nchanged: `push(n)` for messages added at the end, `prepend(n)` for older\nones put above (the message being read stays where it is on the screen),\n`splice(range, n)` for anything else, `reset(n)` for another conversation.\n`ChatList::new(id, &state, |ix, window, cx| ..)` draws message `ix`, from 0\n(the oldest) to `state.len() - 1`, usually a `ChatMessage` whose id comes\nfrom the message's own key, never its place. A reply growing as it streams\nneeds no call: the list measures every message it draws, each time.\n`remeasure(ix)` is only for a message that changed height out of view.\n\nIt starts at the newest message and follows the conversation: a new message\nor a growing reply keeps the end in sight. Scrolled up (wheel, scrollbar,\nkeys), it stays where the person is, and a round button at the bottom, with\na count of what came, takes them back (`scroll_to_end()` does it from code,\n`scroll_to(ix)` goes to a message). `.empty(..)` shows while there are no\nmessages; `.on_reach_top(|window, cx| ..)` runs once each time the top comes\nnear, to load older ones. It fills the height it is given. From the\nkeyboard it is one stop: Page Up and Down, the arrows, Home and End (End\nfollows again); Tab goes on into the messages' buttons. A screen reader\nmeets a list named \"Conversation\", each message an item with its place in\nit; the list says nothing of itself, and a message that was there before,\nor scrolls back into view, does not announce itself again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatList, ChatListState, ChatMessage, ChatRole};\nuse neo_ui::prelude::*;\n\n/// One message: a key of its own, who said it and what.\n#[derive(Clone)]\npub struct Message {\n    pub key: u64,\n    pub role: ChatRole,\n    pub text: SharedString,\n}\n\n/// The messages, in an entity of their own, which each row reads.\npub struct Messages(pub Vec<Message>);\n\n/// A whole conversation, scrolled, however long it gets.\npub struct Conversation {\n    messages: Entity<Messages>,\n    list: Entity<ChatListState>,\n}\n\nimpl Conversation {\n    pub fn new(history: Vec<Message>, cx: &mut Context<Self>) -> Self {\n        let count = history.len();\n        Self {\n            messages: cx.new(|_| Messages(history)),\n            list: cx.new(|cx| ChatListState::new(count, cx)),\n        }\n    }\n\n    /// A message comes at the end, the person's words or a reply: the list\n    /// is told how many.\n    pub fn add(&mut self, message: Message, cx: &mut Context<Self>) {\n        self.messages.update(cx, |messages, cx| {\n            messages.0.push(message);\n            cx.notify();\n        });\n        self.list.update(cx, |list, cx| list.push(1, cx));\n    }\n\n    /// Older messages, from the app's own store, go above the oldest: the\n    /// message being read stays where it is.\n    fn load_older(&mut self, cx: &mut Context<Self>) {\n        let older: Vec<Message> = Vec::new();\n        let count = older.len();\n        self.messages.update(cx, |messages, cx| {\n            messages.0.splice(0..0, older);\n            cx.notify();\n        });\n        self.list.update(cx, |list, cx| list.prepend(count, cx));\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let messages = self.messages.clone();\n        let this = cx.weak_entity();\n        div().size_full().child(\n            ChatList::new(\"conversation\", &self.list, move |ix, _, cx| {\n                let message = &messages.read(cx).0[ix];\n                // The message's id comes from its key, never its place.\n                ChatMessage::new((\"message\", message.key), message.role).text(message.text.clone())\n            })\n            .empty(EmptyState::new(\"Ask anything\"))\n            .on_reach_top(move |_, cx| {\n                let _ = this.update(cx, |this, cx| this.load_older(cx));\n            }),\n        )\n    }\n}\n```\n\n## The prompt box\n\n`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn\nfrom a `PromptInputState` the view makes once (`cx.new(|cx|\nPromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends\nand Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,\nand an Enter that ends an input method's composition only ends it. A send is\n`PromptInputEvent::Send` with the words and the attachments, and the box is\nemptied: put a prompt the model would not take back with `restore`, or make\nthe box keep its words with `.clear_on_send(false)` and `clear` it once the\nprompt went through. The text grows to `neo_look::PROMPT_LINES` lines\n(`.max_lines(n)`) and then scrolls inside.\n\nWhile a reply comes, say so (`.running(true)` on the element, or\n`set_running` on the state): the send button is then a stop button, Escape\nstops too, and each is `PromptInputEvent::Stop`; nothing is sent until the\nview says the reply is done.\n\nFiles pasted or dropped on the box, or chosen with `.attach_button(true)`'s\npaperclip (the platform's file dialog, `pick_files`), are attached as\n`PromptAttachment`s, drawn as chips above the words, each a\n`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long\npasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,\n`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in\none `PromptInputEvent::Refused`, for the view to say why. The view says how an\nupload is going with `set_attachment_status(id, AttachmentStatus::..)`;\nnothing is sent while one is uploading or has failed, and a failed one's chip\nasks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls\n(a model picker) in the row under the words.\n\nCommands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`\nopens a list as `/` is typed at the very start of the box (and as a Chinese\ninput method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is\ntyped after a space or Chinese text, not after a letter as in an e-mail\naddress. What follows up to the caret is the query. Give a trigger its\n`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,\n`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the\nbox filters them by label and alias; or make it `.asynchronous(true)` and\nanswer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,\nfound, cx)`: a row says it is loading until then, and an answer for a query no\nlonger typed is dropped (`PromptSuggestion::matches` filters as the box does).\nThe words keep the focus: Up and Down go round the list, Enter or Tab takes\none and Enter never sends while it is open, Escape closes it without stopping\na reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,\nwith `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for\nthe view to run. A mention becomes a chip the caret passes and Backspace takes\nwhole, and goes with the prompt as `PromptSubmission::mentions` (value, label\nand byte range in `text`); `restore` puts them back as chips. A screen reader\nhears how many suggestions there are, the row the keys move to and what was\ntaken.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::Toast;\nuse neo_ui::chat::{\n    PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, PromptSuggestion,\n    PromptTrigger, SuggestionQuery,\n};\nuse neo_ui::prelude::*;\n\n/// The box at the foot of a conversation, and whether a reply is coming.\npub struct Composer {\n    prompt: Entity<PromptInputState>,\n    replying: bool,\n    _events: Subscription,\n}\n\nimpl Composer {\n    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let prompt = cx.new(|cx| {\n            PromptInputState::new(window, cx)\n                .placeholder(\"Ask anything\")\n                .accept_extensions([\"png\", \"jpg\", \"pdf\", \"txt\", \"md\"])\n                .max_attachments(10)\n                // `/` at the start: the app's commands, filtered as typed.\n                .trigger(PromptTrigger::commands('/').suggestions([\n                    PromptSuggestion::new(\"summarise\", \"summarise\")\n                        .description(\"Sum up the conversation\"),\n                    PromptSuggestion::new(\"clear\", \"clear\")\n                        .description(\"Start again\")\n                        .runs(true),\n                ]))\n                // `@`: people, which the app looks up as the query changes.\n                .trigger(PromptTrigger::mentions('@').asynchronous(true))\n        });\n        let heard = cx.subscribe_in(&prompt, window, Self::heard);\n        Self {\n            prompt,\n            replying: false,\n            _events: heard,\n        }\n    }\n\n    /// What the box said.\n    fn heard(\n        &mut self,\n        prompt: &Entity<PromptInputState>,\n        event: &PromptInputEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        match event {\n            PromptInputEvent::Send(sent) => self.ask(sent.clone(), cx),\n            PromptInputEvent::Stop => self.stop(cx),\n            PromptInputEvent::Command(command) if command.value == \"clear\" => self.clear(cx),\n            PromptInputEvent::Suggest(asked) => Self::find_people(prompt, asked, cx),\n            PromptInputEvent::Refused(refused) => {\n                let names: Vec<String> = refused\n                    .iter()\n                    .map(|refused| refused.attachment.name().to_string())\n                    .collect();\n                Toast::warning(format!(\"Not attached: {}\", names.join(\", \"))).show(window, cx);\n            }\n            _ => {}\n        }\n    }\n\n    /// The people whose name or alias holds what was typed after `@`: from\n    /// the app's directory, which may answer later; an answer for a query no\n    /// longer typed is not shown.\n    fn find_people(prompt: &Entity<PromptInputState>, asked: &SuggestionQuery, cx: &mut App) {\n        let people = [\n            PromptSuggestion::new(\"u-1\", \"张伟\").search_aliases([\"zhangwei\", \"zw\"]),\n            PromptSuggestion::new(\"u-2\", \"Ada Lovelace\").description(\"Engineer\"),\n        ];\n        let found: Vec<PromptSuggestion> = people\n            .into_iter()\n            .filter(|person| person.matches(&asked.query))\n            .collect();\n        prompt.update(cx, |prompt, cx| {\n            prompt.set_suggestions(asked.trigger, &asked.query, found, cx);\n        });\n    }\n\n    /// `/clear`: the conversation starts again.\n    fn clear(&mut self, cx: &mut Context<Self>) {\n        self.replying = false;\n        cx.notify();\n    }\n\n    /// What was sent: the box is empty again by now.\n    fn ask(&mut self, sent: PromptSubmission, cx: &mut Context<Self>) {\n        // Send `sent.text`, `sent.attachments` and who `sent.mentions` names\n        // to the model here, and set `replying` back to false when its reply\n        // is done.\n        let _ = sent;\n        self.replying = true;\n        cx.notify();\n    }\n\n    /// The model would not take it: the words and files go back in the box.\n    pub fn failed(&mut self, sent: PromptSubmission, window: &mut Window, cx: &mut Context<Self>) {\n        self.replying = false;\n        self.prompt\n            .update(cx, |prompt, cx| prompt.restore(sent, window, cx));\n        cx.notify();\n    }\n\n    /// The stop button or Escape: stop the model's reply here.\n    fn stop(&mut self, cx: &mut Context<Self>) {\n        self.replying = false;\n        cx.notify();\n    }\n}\n\nimpl Render for Composer {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        PromptInput::new(&self.prompt)\n            .accessibility_label(\"Message the assistant\")\n            // The send button is a stop button while a reply comes.\n            .running(self.replying)\n            .attach_button(true)\n            .tool(Button::new(\"model\").ghost().small().label(\"Fast model\").caret())\n    }\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
+      "summary": "How neo-ui code is written: views that keep state, element builders made afresh every frame, ids, state kept under an id, callbacks, the look's tokens, menus and dialogs, and panes the user resizes.",
+      "body": "# Patterns\n\nHow neo-ui code is written: views that keep state, element builders made\nafresh every frame, ids, state kept under an id, callbacks, the look's\ntokens, menus and dialogs, and panes the user resizes.\n\n## Views and element builders\n\nA **view** is an entity: a struct that implements `Render`, made once with\n`cx.new(..)` and kept (by a window, or as an `Entity<_>` field of another\nview). It holds the state. An **element builder** (`Button`, `Switch`,\n`Select`, `Field`…) is a plain value made in `render` and handed to\n`.child(..)`; it is built again on every frame from the view's state, so it\nnever owns that state. A few controls are entities themselves\n(`ColourPicker`, `ThumbnailList`): make them with `cx.new`, keep the\n`Entity`, draw them with `.child(entity.clone())` and hear them with\n`cx.subscribe`.\n\n```rust\nuse std::rc::Rc;\n\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\nuse neo_ui::{Select, SelectOption};\n\n/// A view: an entity that keeps its state and draws it. The controls in it\n/// are element builders, made afresh on every frame from that state.\npub struct Settings {\n    wifi: bool,\n    sizes: Rc<[SelectOption<u32>]>,\n    size: u32,\n}\n\nimpl Default for Settings {\n    fn default() -> Self {\n        Self {\n            wifi: true,\n            sizes: vec![\n                SelectOption::new(12, \"Small\"),\n                SelectOption::new(14, \"Medium\"),\n                SelectOption::new(18, \"Large\"),\n            ]\n            .into(),\n            size: 14,\n        }\n    }\n}\n\nimpl Render for Settings {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .gap_3()\n            .child(\n                // A stable id: what the control keeps between frames (its\n                // focus, its hover) is kept under it.\n                Switch::new(\"wifi\")\n                    .label(\"Wi-Fi\")\n                    .checked(self.wifi)\n                    // cx.listener hands the view to the handler.\n                    .on_click(cx.listener(|this, on: &bool, _, cx| {\n                        this.wifi = *on;\n                        cx.notify();\n                    })),\n            )\n            .child(\n                Select::new(\"text-size\", self.sizes.clone())\n                    .selected(Some(self.size))\n                    .accessibility_label(\"Text size\")\n                    .on_change(cx.listener(|this, size: &u32, _, cx| {\n                        this.size = *size;\n                        cx.notify();\n                    }))\n                    .w(rems(12.)),\n            )\n    }\n}\n\n/// Opening it in a window: the window holds the entity.\npub fn open(cx: &mut App) {\n    gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {\n        cx.new(|_| Settings::default())\n    })\n    .detach();\n}\n```\n\n- `cx.listener(|this, event, window, cx| ..)` turns a closure over the view\n  into the `Fn(&E, &mut Window, &mut App)` a control's callback takes, and\n  hands it the view (`this`) to change. Call `cx.notify()` after a change\n  so that the view is drawn again.\n- A control is told its value on every frame (`.checked(self.wifi)`,\n  `.selected(Some(self.size))`) and says what the user did through its\n  callback (`on_click`, `on_change`); the view decides what to keep.\n- In a callback that is not built with `cx.listener` (a menu item, a\n  dialog), take `cx.weak_entity()` first and `view.update(cx, |this, cx| ..)`\n  inside it.\n\n## Ids and keyed state\n\nEvery control that can be pressed, focused or hovered takes an id\n(`Button::new(\"save\")`, `Switch::new(\"wifi\")`). Keep ids stable from frame\nto frame and unique among their siblings: what a control remembers between\nframes (its focus, its hover, an animation) is kept under its id, and a\nscreen reader and a test find it by it. In a list, build the id from the\nrow's own key (`(\"row\", item.id)`), never from its place.\n\nAn element builder of your own keeps what it must remember the same way,\nwith `window.use_keyed_state(id, cx, init)`: the first frame makes the\nstate, the following ones find it again under the same id, and a change to\nit (`cx.notify()` on the state) draws the view again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// An element builder of your own: a heading that shows and hides the text\n/// under it. It is made afresh every frame, so whether it is open is kept\n/// under its id, in the window, with `use_keyed_state`.\n#[derive(IntoElement)]\npub struct Disclosure {\n    id: ElementId,\n    title: SharedString,\n    body: SharedString,\n}\n\nimpl Disclosure {\n    pub fn new(\n        id: impl Into<ElementId>,\n        title: impl Into<SharedString>,\n        body: impl Into<SharedString>,\n    ) -> Self {\n        Self {\n            id: id.into(),\n            title: title.into(),\n            body: body.into(),\n        }\n    }\n}\n\nimpl RenderOnce for Disclosure {\n    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {\n        // The same id finds the same state next frame; the view that drew\n        // it is drawn again when it changes.\n        let open = window.use_keyed_state((self.id.clone(), \"open\"), cx, |_, _| false);\n        let is_open = *open.read(cx);\n        let muted = cx.theme().muted_foreground;\n        v_flex()\n            .gap_1()\n            .child(\n                Button::new(self.id.clone())\n                    .ghost()\n                    .label(self.title)\n                    // A screen reader hears that it shows and hides something.\n                    .accessibility_expanded(is_open)\n                    .on_click(move |_, _, cx| {\n                        open.update(cx, |open, cx| {\n                            *open = !*open;\n                            cx.notify();\n                        });\n                    }),\n            )\n            .when(is_open, |column| {\n                column.child(div().px_3().text_color(muted).child(self.body))\n            })\n    }\n}\n```\n\n`#[derive(IntoElement)]` and `impl RenderOnce` are what make a struct an\nelement builder; give it builder methods that take and give back `self`.\n\n## Menus and popovers\n\n`Button` (and anything `Styled + Selectable + InteractiveElement`) gets\n`.dropdown_menu(..)` from the `DropdownMenu` trait; a right-click menu is\n`.context_menu(..)` from `ContextMenuExt`. Both are filled with neo-ui's\n`Menu` and `MenuItem`, which the prelude leaves out because GPUI's own app\nmenu types have the same names: import them from `neo_ui::menu`.\n\n```rust\nuse gpui_kit::*;\n// `Menu` and `MenuItem` are named here: `gpui_kit::*` has an app menu of the same names.\nuse neo_ui::menu::{Menu, MenuItem};\n// The prelude brings the `DropdownMenu` trait, whose `.dropdown_menu` this calls.\nuse neo_ui::prelude::*;\n\npub fn file_button() -> impl IntoElement {\n    Button::new(\"file\")\n        .label(\"File\")\n        // The arrow that says it opens a menu.\n        .caret()\n        .dropdown_menu(|menu: Menu, _: &mut Window, _: &mut App| {\n            menu.item(MenuItem::new(\"Open\").icon(IconName::FolderOpen).hint(\"Ctrl+O\"))\n                .item(MenuItem::new(\"Export\").icon(IconName::Download))\n                .separator()\n                .item(MenuItem::new(\"Delete\").icon(IconName::Trash).danger())\n        })\n}\n\n/// An icon alone says nothing to a screen reader: give it a name.\npub fn settings_button() -> Button {\n    Button::new(\"settings\")\n        .ghost()\n        .icon(IconName::Settings)\n        .tooltip(\"Settings\")\n        .accessibility_label(\"Settings\")\n}\n```\n\n## Feedback\n\nA `Toast` is shown on the window (`.show(window, cx)`); a `Confirm` asks\nbefore something that cannot be undone and runs its closure on yes; a\n`Dialog` is opened with `Dialog::open(window, cx, |dialog, window, cx| ..)`\nand closed with `Dialog::close(window, cx)` or the `DialogHandle` it returns.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::prelude::*;\n\n/// A toast after a save, and a question before what cannot be undone.\npub fn actions() -> impl IntoElement {\n    h_flex()\n        .gap_2()\n        .child(\n            Button::new(\"save\")\n                .primary()\n                .label(\"Save\")\n                .on_click(|_, window, cx| {\n                    Toast::success(\"Saved\").show(window, cx);\n                }),\n        )\n        .child(\n            Button::new(\"delete\")\n                .danger()\n                .label(\"Delete…\")\n                .on_click(|_, window, cx| {\n                    Confirm::new(\"Delete this file?\", \"Delete\", \"Cancel\")\n                        .detail(\"It cannot be brought back.\")\n                        .dangerous()\n                        .ask(window, cx, |window, cx| {\n                            Toast::info(\"Deleted\").show(window, cx);\n                        });\n                }),\n        )\n}\n```\n\n## Showing an AI's reply\n\n`neo_ui::markdown::Markdown` draws Markdown: headings, lists, tables, quotes,\ninline code, code blocks (each with its language and a copy button) and\nlinks. `Markdown::new(id, text)` takes a text that is complete; a reply that\ncomes in a few words at a time is a `MarkdownState`, made with\n`cx.new(MarkdownState::new)` and kept, that the view `push`es each piece into\nas it comes and `finish`es at the end, drawn with `Markdown::stream(&state)`.\nWhat is pushed between two frames goes to the page in one piece, so push\nevery piece as it comes rather than gathering them; an unfinished code\nblock or list already shows as one.\n\nA model's text is not to be trusted, so by itself it does nothing: a link\ndoes only what `.on_link_click(|url, window, cx| ..)` says (ask first, as\nbelow), an image is never loaded and shows as its alternative text, and raw\nHTML shows as the text it is written as. `.max_lines(n)` shows a reply short,\nin a list of earlier ones. Code is coloured by its language when neo-ui's\n`syntax-highlight` feature is on (`neo-ui = { .., features =\n[\"syntax-highlight\"] }`); it is off by default, as it makes a binary a few\nMB larger.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::markdown::{Markdown, MarkdownState};\nuse neo_ui::prelude::*;\n\n/// An AI's reply, drawn as it comes in.\npub struct Reply {\n    text: Entity<MarkdownState>,\n}\n\nimpl Reply {\n    pub fn new(cx: &mut Context<Self>) -> Self {\n        Self {\n            text: cx.new(MarkdownState::new),\n        }\n    }\n\n    /// Each piece the model sends, as it comes: it is drawn once a frame,\n    /// however many come in between.\n    pub fn heard(&mut self, piece: &str, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.push(piece, cx));\n    }\n\n    /// The model is done.\n    pub fn done(&mut self, cx: &mut Context<Self>) {\n        self.text.update(cx, |text, cx| text.finish(cx));\n    }\n}\n\nimpl Render for Reply {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        Markdown::stream(&self.text).on_link_click(|url, window, cx| {\n            // The link is the model's: ask before going where it points.\n            let url = url.clone();\n            Confirm::new(format!(\"Open {url}?\"), \"Open\", \"Cancel\")\n                .ask(window, cx, move |_, cx| cx.open_url(&url));\n        })\n    }\n}\n```\n\n## A conversation\n\n`neo_ui::chat::ChatMessage` draws one message of a conversation with an AI,\nby its `ChatRole`: the person's words (`User`) in a bubble on the right,\ntinted with the accent; the AI's reply (`Assistant`) across the column, with\nno bubble; a note about the conversation (`System`) small and centred; a\nreply that did not come (`Error`) in a red panel with Retry. It shows\n`.text(..)` for plain words, `.markdown(..)` for a finished reply,\n`.reply(&state)` for a `MarkdownState` still coming in, or any child. A reply\nbeing written says so under it and holds back its actions until it is done.\n`.avatar(ChatAvatar::icon(..))`, `.name(..)` and `.time(..)` say who and when\n(`.full_time(..)` for the pointer and a screen reader), and\n`.continued(true)` leaves them out of a message that follows one from the\nsame sender.\n\nIts actions come only when given: `.copy_text(..)`, the text Copy puts on\nthe clipboard; `.on_retry(..)`; and, on the person's own words only,\n`.on_edit(..)`, where the app swaps in its own editor. They sit under the\nmessage: under the newest reply all the time (`.latest(true)`), under the\nothers while the pointer is over it or the focus is inside it, so Tab\nreaches them. They keep their room either way, so in a run of continued\nmessages give them to the last one. A screen reader meets each message as\none group named by who said it and when (\"Assistant, 9:41\"), is told once\nthat a reply is done and at once that one failed, and never hears a reply\npiece by piece.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatAvatar, ChatMessage, ChatRole};\nuse neo_ui::markdown::MarkdownState;\nuse neo_ui::prelude::*;\n\n/// A question and the AI's answer to it, as the answer comes in.\npub struct Conversation {\n    question: SharedString,\n    answer: Entity<MarkdownState>,\n    /// What went wrong, when the answer did not come.\n    failed: Option<SharedString>,\n}\n\nimpl Conversation {\n    pub fn new(question: SharedString, cx: &mut Context<Self>) -> Self {\n        Self {\n            question,\n            answer: cx.new(MarkdownState::new),\n            failed: None,\n        }\n    }\n\n    /// Asks again: the old answer goes, and the new one comes in its place.\n    fn ask_again(&mut self, cx: &mut Context<Self>) {\n        self.failed = None;\n        self.answer.update(cx, |answer, cx| answer.clear(cx));\n        // Send `self.question` to the model here, and `push` each piece of\n        // its answer into `self.answer` as it comes, then `finish` it.\n        cx.notify();\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let answer = match &self.failed {\n            // The answer did not come: what went wrong, with Retry.\n            Some(error) => ChatMessage::new(\"answer\", ChatRole::Error)\n                .text(error.clone())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx))),\n            // The answer, as Markdown, being written while it comes in.\n            None => ChatMessage::new(\"answer\", ChatRole::Assistant)\n                .avatar(ChatAvatar::icon(IconName::Bot))\n                .name(\"Assistant\")\n                .reply(&self.answer)\n                .copy_text(self.answer.read(cx).text().to_string())\n                .on_retry(cx.listener(|this, _, _, cx| this.ask_again(cx)))\n                .latest(true),\n        };\n        v_flex()\n            .w_full()\n            .child(\n                ChatMessage::new(\"question\", ChatRole::User)\n                    .text(self.question.clone())\n                    .copy_text(self.question.clone()),\n            )\n            .child(answer)\n    }\n}\n```\n\n## A whole conversation\n\n`neo_ui::chat::ChatList` scrolls a whole conversation, however long: it\nbuilds only the messages in view (and a few just out of it, to measure\nthem), so thousands cost what a screenful does. The app keeps its messages\nand a `ChatListState` beside them, made with\n`cx.new(|cx| ChatListState::new(count, cx))`, and tells the state what\nchanged: `push(n)` for messages added at the end, `prepend(n)` for older\nones put above (the message being read stays where it is on the screen),\n`splice(range, n)` for anything else, `reset(n)` for another conversation.\n`ChatList::new(id, &state, |ix, window, cx| ..)` draws message `ix`, from 0\n(the oldest) to `state.len() - 1`, usually a `ChatMessage` whose id comes\nfrom the message's own key, never its place. A reply growing as it streams\nneeds no call: the list measures every message it draws, each time.\n`remeasure(ix)` is only for a message that changed height out of view.\n\nIt starts at the newest message and follows the conversation: a new message\nor a growing reply keeps the end in sight. Scrolled up (wheel, scrollbar,\nkeys), it stays where the person is, and a round button at the bottom, with\na count of what came, takes them back (`scroll_to_end()` does it from code,\n`scroll_to(ix)` goes to a message). `.empty(..)` shows while there are no\nmessages; `.on_reach_top(|window, cx| ..)` runs once each time the top comes\nnear, to load older ones. It fills the height it is given. From the\nkeyboard it is one stop: Page Up and Down, the arrows, Home and End (End\nfollows again); Tab goes on into the messages' buttons. A screen reader\nmeets a list named \"Conversation\", each message an item with its place in\nit; the list says nothing of itself, and a message that was there before,\nor scrolls back into view, does not announce itself again.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::chat::{ChatList, ChatListState, ChatMessage, ChatRole};\nuse neo_ui::prelude::*;\n\n/// One message: a key of its own, who said it and what.\n#[derive(Clone)]\npub struct Message {\n    pub key: u64,\n    pub role: ChatRole,\n    pub text: SharedString,\n}\n\n/// The messages, in an entity of their own, which each row reads.\npub struct Messages(pub Vec<Message>);\n\n/// A whole conversation, scrolled, however long it gets.\npub struct Conversation {\n    messages: Entity<Messages>,\n    list: Entity<ChatListState>,\n}\n\nimpl Conversation {\n    pub fn new(history: Vec<Message>, cx: &mut Context<Self>) -> Self {\n        let count = history.len();\n        Self {\n            messages: cx.new(|_| Messages(history)),\n            list: cx.new(|cx| ChatListState::new(count, cx)),\n        }\n    }\n\n    /// A message comes at the end, the person's words or a reply: the list\n    /// is told how many.\n    pub fn add(&mut self, message: Message, cx: &mut Context<Self>) {\n        self.messages.update(cx, |messages, cx| {\n            messages.0.push(message);\n            cx.notify();\n        });\n        self.list.update(cx, |list, cx| list.push(1, cx));\n    }\n\n    /// Older messages, from the app's own store, go above the oldest: the\n    /// message being read stays where it is.\n    fn load_older(&mut self, cx: &mut Context<Self>) {\n        let older: Vec<Message> = Vec::new();\n        let count = older.len();\n        self.messages.update(cx, |messages, cx| {\n            messages.0.splice(0..0, older);\n            cx.notify();\n        });\n        self.list.update(cx, |list, cx| list.prepend(count, cx));\n    }\n}\n\nimpl Render for Conversation {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        let messages = self.messages.clone();\n        let this = cx.weak_entity();\n        div().size_full().child(\n            ChatList::new(\"conversation\", &self.list, move |ix, _, cx| {\n                let message = &messages.read(cx).0[ix];\n                // The message's id comes from its key, never its place.\n                ChatMessage::new((\"message\", message.key), message.role).text(message.text.clone())\n            })\n            .empty(EmptyState::new(\"Ask anything\"))\n            .on_reach_top(move |_, cx| {\n                let _ = this.update(cx, |this, cx| this.load_older(cx));\n            }),\n        )\n    }\n}\n```\n\n## The prompt box\n\n`neo_ui::chat::PromptInput` is the box the person writes to the AI in, drawn\nfrom a `PromptInputState` the view makes once (`cx.new(|cx|\nPromptInputState::new(window, cx))`), keeps and subscribes to. Enter sends\nand Shift+Enter starts a new line; Ctrl+Enter (Cmd+Enter on macOS) sends too,\nand an Enter that ends an input method's composition only ends it. A send is\n`PromptInputEvent::Send` with the words and the attachments, and the box is\nemptied: put a prompt the model would not take back with `restore`, or make\nthe box keep its words with `.clear_on_send(false)` and `clear` it once the\nprompt went through. The text grows to `neo_look::PROMPT_LINES` lines\n(`.max_lines(n)`) and then scrolls inside.\n\nWhile a reply comes, say so (`.running(true)` on the element, or\n`set_running` on the state): the send button is then a stop button, Escape\nstops too, and each is `PromptInputEvent::Stop`; nothing is sent until the\nview says the reply is done.\n\nFiles pasted or dropped on the box, or chosen with `.attach_button(true)`'s\npaperclip (the platform's file dialog, `pick_files`), are attached as\n`PromptAttachment`s, drawn as chips above the words, each a\n`PromptInputEvent::Added`; a picture pasted alone is attached too, and a long\npasted text with `.long_paste_as_attachment(true)`. `.accept_extensions(..)`,\n`.max_attachments(n)` and `.max_attachment_size(bytes)` turn the rest away in\none `PromptInputEvent::Refused`, for the view to say why. The view says how an\nupload is going with `set_attachment_status(id, AttachmentStatus::..)`;\nnothing is sent while one is uploading or has failed, and a failed one's chip\nasks for `PromptInputEvent::Retry`. `.tool(..)` puts the view's own controls\n(a model picker) in the row under the words.\n\nCommands and mentions are triggers on the state: `.trigger(PromptTrigger::commands('/'))`\nopens a list as `/` is typed at the very start of the box (and as a Chinese\ninput method's `／` or `、`), `.trigger(PromptTrigger::mentions('@'))` as `@` is\ntyped after a space or Chinese text, not after a letter as in an e-mail\naddress. What follows up to the caret is the query. Give a trigger its\n`PromptSuggestion`s (`new(value, label)`, `.description`, `.icon`,\n`.search_aliases` for pinyin and other names) with `.suggestions(..)`, and the\nbox filters them by label and alias; or make it `.asynchronous(true)` and\nanswer each `PromptInputEvent::Suggest` with `set_suggestions(trigger, &query,\nfound, cx)`: a row says it is loading until then, and an answer for a query no\nlonger typed is dropped (`PromptSuggestion::matches` filters as the box does).\nThe words keep the focus: Up and Down go round the list, Enter or Tab takes\none and Enter never sends while it is open, Escape closes it without stopping\na reply. A command taken writes its text (`/summarise `, or `.insert_text`), or,\nwith `.runs(true)`, clears what was typed and is `PromptInputEvent::Command` for\nthe view to run. A mention becomes a chip the caret passes and Backspace takes\nwhole, and goes with the prompt as `PromptSubmission::mentions` (value, label\nand byte range in `text`); `restore` puts them back as chips. A screen reader\nhears how many suggestions there are, the row the keys move to and what was\ntaken.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::Toast;\nuse neo_ui::chat::{\n    PromptInput, PromptInputEvent, PromptInputState, PromptSubmission, PromptSuggestion,\n    PromptTrigger, SuggestionQuery,\n};\nuse neo_ui::prelude::*;\n\n/// The box at the foot of a conversation, and whether a reply is coming.\npub struct Composer {\n    prompt: Entity<PromptInputState>,\n    replying: bool,\n    _events: Subscription,\n}\n\nimpl Composer {\n    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let prompt = cx.new(|cx| {\n            PromptInputState::new(window, cx)\n                .placeholder(\"Ask anything\")\n                .accept_extensions([\"png\", \"jpg\", \"pdf\", \"txt\", \"md\"])\n                .max_attachments(10)\n                // `/` at the start: the app's commands, filtered as typed.\n                .trigger(PromptTrigger::commands('/').suggestions([\n                    PromptSuggestion::new(\"summarise\", \"summarise\")\n                        .description(\"Sum up the conversation\"),\n                    PromptSuggestion::new(\"clear\", \"clear\")\n                        .description(\"Start again\")\n                        .runs(true),\n                ]))\n                // `@`: people, which the app looks up as the query changes.\n                .trigger(PromptTrigger::mentions('@').asynchronous(true))\n        });\n        let heard = cx.subscribe_in(&prompt, window, Self::heard);\n        Self {\n            prompt,\n            replying: false,\n            _events: heard,\n        }\n    }\n\n    /// What the box said.\n    fn heard(\n        &mut self,\n        prompt: &Entity<PromptInputState>,\n        event: &PromptInputEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        match event {\n            PromptInputEvent::Send(sent) => self.ask(sent.clone(), cx),\n            PromptInputEvent::Stop => self.stop(cx),\n            PromptInputEvent::Command(command) if command.value == \"clear\" => self.clear(cx),\n            PromptInputEvent::Suggest(asked) => Self::find_people(prompt, asked, cx),\n            PromptInputEvent::Refused(refused) => {\n                let names: Vec<String> = refused\n                    .iter()\n                    .map(|refused| refused.attachment.name().to_string())\n                    .collect();\n                Toast::warning(format!(\"Not attached: {}\", names.join(\", \"))).show(window, cx);\n            }\n            _ => {}\n        }\n    }\n\n    /// The people whose name or alias holds what was typed after `@`: from\n    /// the app's directory, which may answer later; an answer for a query no\n    /// longer typed is not shown.\n    fn find_people(prompt: &Entity<PromptInputState>, asked: &SuggestionQuery, cx: &mut App) {\n        let people = [\n            PromptSuggestion::new(\"u-1\", \"张伟\").search_aliases([\"zhangwei\", \"zw\"]),\n            PromptSuggestion::new(\"u-2\", \"Ada Lovelace\").description(\"Engineer\"),\n        ];\n        let found: Vec<PromptSuggestion> = people\n            .into_iter()\n            .filter(|person| person.matches(&asked.query))\n            .collect();\n        prompt.update(cx, |prompt, cx| {\n            prompt.set_suggestions(asked.trigger, &asked.query, found, cx);\n        });\n    }\n\n    /// `/clear`: the conversation starts again.\n    fn clear(&mut self, cx: &mut Context<Self>) {\n        self.replying = false;\n        cx.notify();\n    }\n\n    /// What was sent: the box is empty again by now.\n    fn ask(&mut self, sent: PromptSubmission, cx: &mut Context<Self>) {\n        // Send `sent.text`, `sent.attachments` and who `sent.mentions` names\n        // to the model here, and set `replying` back to false when its reply\n        // is done.\n        let _ = sent;\n        self.replying = true;\n        cx.notify();\n    }\n\n    /// The model would not take it: the words and files go back in the box.\n    pub fn failed(&mut self, sent: PromptSubmission, window: &mut Window, cx: &mut Context<Self>) {\n        self.replying = false;\n        self.prompt\n            .update(cx, |prompt, cx| prompt.restore(sent, window, cx));\n        cx.notify();\n    }\n\n    /// The stop button or Escape: stop the model's reply here.\n    fn stop(&mut self, cx: &mut Context<Self>) {\n        self.replying = false;\n        cx.notify();\n    }\n}\n\nimpl Render for Composer {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        PromptInput::new(&self.prompt)\n            .accessibility_label(\"Message the assistant\")\n            // The send button is a stop button while a reply comes.\n            .running(self.replying)\n            .attach_button(true)\n            .tool(Button::new(\"model\").ghost().small().label(\"Fast model\").caret())\n    }\n}\n```\n\n## Panes the user resizes\n\n`neo_ui::split::Split` lays panes side by side (`SplitAxis::Horizontal`) or\none over another (`SplitAxis::Vertical`), with a divider between each two\nthat the pointer drags and the keyboard moves (Tab reaches it; the arrow keys,\nHome, End and Enter). Its sizes live in a `SplitState`, made once with\n`cx.new(..)` and kept, with a `SplitPane` for each pane: its starting\n`size`, its `min` and `max`, whether it is `collapsible` (dragged past half\nits least size it snaps shut; a double click on its divider or Enter opens\nit again) and whether it `grows` when the window is resized. Panes keep\ntheir size by default: mark the main pane to grow, and the side panes keep\ntheir widths; mark none, and the split keeps its proportions. Draw it with\n`Split::new(id, &state)` and one `.pane(..)` or `.named_pane(name, ..)` for\neach pane, in a parent that has a size.\n\nThe state's sizes are the app's to keep: hear `SplitEvent::Resized` (sent\nonce a drag is let go, a key moved the divider or a pane collapsed or\nopened), read `open_size(pane)` and `is_collapsed(pane)`, and give them back\nwith `set_size`, `set_sizes` and `set_collapsed`, which tell nobody.\n`SplitEvent::Resizing` comes as the pointer moves.\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::split::{Split, SplitAxis, SplitEvent, SplitPane, SplitState};\n\n/// A presentation's window: the slides beside the slide, which takes what\n/// the window gains. How wide the slides are, and whether they are shut, is\n/// kept with the document.\npub struct SlidesWindow {\n    panes: Entity<SplitState>,\n    saved_width: Option<Pixels>,\n    saved_shut: bool,\n    _resized: Subscription,\n}\n\nimpl SlidesWindow {\n    pub fn new(saved_width: Option<Pixels>, saved_shut: bool, cx: &mut Context<Self>) -> Self {\n        let panes = cx.new(|_| {\n            SplitState::new(SplitAxis::Horizontal)\n                .pane(\n                    SplitPane::new()\n                        .size(saved_width.unwrap_or(px(200.)))\n                        .min(px(120.))\n                        .max(px(400.))\n                        .collapsed(saved_shut)\n                        .collapsible(true),\n                )\n                // The slide grows with the window; the slides keep their width.\n                .pane(SplitPane::new().min(px(320.)).grows())\n        });\n        // Once the user is done moving the divider, the document keeps it.\n        let resized = cx.subscribe(&panes, |this, panes, event: &SplitEvent, cx| {\n            if let SplitEvent::Resized { .. } = event {\n                let panes = panes.read(cx);\n                this.saved_width = panes.open_size(0);\n                this.saved_shut = panes.is_collapsed(0);\n                cx.notify();\n            }\n        });\n        Self {\n            panes,\n            saved_width,\n            saved_shut,\n            _resized: resized,\n        }\n    }\n\n    /// Another document opened: its layout, set as it was saved.\n    pub fn restore(&mut self, width: Pixels, shut: bool, cx: &mut Context<Self>) {\n        self.panes.update(cx, |panes, cx| {\n            panes.set_size(0, width, cx);\n            panes.set_collapsed(0, shut, cx);\n        });\n    }\n}\n\nimpl Render for SlidesWindow {\n    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {\n        div().size_full().child(\n            // A name for each pane: the divider is called after the slides.\n            Split::new(\"slides-split\", &self.panes)\n                .named_pane(\"Slides\", div().size_full())\n                .named_pane(\"Slide\", div().size_full()),\n        )\n    }\n}\n```\n\n## The look and its tokens\n\nControls take their heights, corners, type sizes and durations from\n`neo_look` (`CONTROL`, `CONTROL_SM`, `radius_lg(cx)`, `BODY`, `FAST`…) and\ntheir colours from the theme (`cx.theme().border`, `.foreground`,\n`.muted_foreground`, `.primary`) or neo-look's colour functions\n(`neo_look::card(cx)`): nothing is written out as a number, so everything\nfollows the chosen look. `neo_look::choose` changes the look of the whole\ninterface; a window draws it the next time it draws, so call `cx.notify()`\nin the callback that chose it (or `cx.refresh_windows()` for every open\nwindow), as after `neo_i18n::set_locale`. A light and dark switch is\n`neo_look::choose(neo_look::chosen(cx).with_mode(mode), cx)`.\n\nThe type sizes are `CAPTION` (second lines, counts), `BODY` (what controls\nand labels are written in) and `HEADING` (a heading over a group). A page's\nor a section's heading, with a quiet line under it and actions on the\nright, is `neo_ui::chrome::SectionHeader::new(title).subtitle(..).action(..)`.\n\n```rust\nuse gpui_kit::*;\nuse neo_look::{Accent, BODY, CONTROL, Mode, radius_lg};\nuse neo_ui::prelude::*;\n\n/// A chip as tall as a control, with the look's corner, colours and type:\n/// no length or colour is written out, so it follows the look.\npub fn chip(label: &'static str, cx: &App) -> Div {\n    let theme = cx.theme();\n    div()\n        .h(CONTROL)\n        .px_3()\n        .flex()\n        .items_center()\n        .rounded(radius_lg(cx))\n        .border_1()\n        .border_color(theme.border)\n        .bg(neo_look::card(cx))\n        .text_size(BODY)\n        .text_color(theme.foreground)\n        .child(label)\n}\n\n/// Another look for the whole interface; every control follows.\npub fn go_dark(cx: &mut App) {\n    let look = neo_look::chosen(cx)\n        .with_mode(Mode::Dark)\n        .with_accent(Accent::Sky);\n    neo_look::choose(look, cx);\n}\n```\n\n## Shortcuts\n\nA shortcut that is Cmd on macOS and Ctrl elsewhere is\n`neo_ui::primary_shortcut(\"cmd-k\", \"ctrl-k\", action, Some(context), cx)`;\n`KeyBinding::new(\"secondary-k\", ..)` panics. `neo_ui::with_shortcut(label,\n\"ctrl-k\")` writes a label with its keys, in the platform's own words, for a\ntooltip.\n"
     },
     {
       "topic": "i18n",
@@ -28739,7 +29339,7 @@
       "topic": "data-grid",
       "title": "The data grid",
       "summary": "`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel draws one. The app keeps the data; the grid asks it, through a `GridDelegate`, for the cells in view on every frame. This guide is the smallest table: three columns, a row added by a button, only read.",
-      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colours, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed.\n"
+      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font\n  lacks, so Chinese text keeps Chinese glyphs on any system;\n  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colours, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n- A filtered table's header cells carry Excel's filter button:\n  `CellView::text(\"Product\").decoration(CellDecoration::Filter)`, or\n  `CellDecoration::Filtered` once that column's filter is on. A click on\n  the button, or Alt+Down on its cell, selects nothing and sends\n  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu\n  under `bounds` (the button, in the window), for example with a\n  `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the\n  rows it leaves out (0 tall in `set_rows`) and pass its rows under the\n  header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows\n  that show turn the accent colour, as Excel's turn blue.\n- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:\n  subscribe to it for `CellEditEvent::CaretMoved`, and read\n  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)\n  to put a hint, such as a function's arguments, under the caret.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed.\n"
     }
   ],
   "migration": {

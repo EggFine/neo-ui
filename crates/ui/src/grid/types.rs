@@ -113,12 +113,14 @@ impl Direction {
 }
 
 /// What a cell shows: its text as displayed (the value in its number
-/// format), what kind of value it is, and how it looks.
+/// format), what kind of value it is, how it looks, and a button drawn on
+/// it, if any.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CellView {
     pub text: SharedString,
     pub kind: CellKind,
     pub look: Option<Arc<CellLook>>,
+    pub decoration: Option<CellDecoration>,
 }
 
 impl CellView {
@@ -128,6 +130,7 @@ impl CellView {
             text: text.into(),
             kind: CellKind::Text,
             look: None,
+            decoration: None,
         }
     }
 
@@ -137,6 +140,7 @@ impl CellView {
             text: text.into(),
             kind: CellKind::Number,
             look: None,
+            decoration: None,
         }
     }
 
@@ -150,11 +154,37 @@ impl CellView {
         self
     }
 
+    /// A button drawn at the cell's right edge, over its text: Excel's
+    /// filter button on a header cell.
+    pub fn decoration(mut self, decoration: CellDecoration) -> Self {
+        self.decoration = Some(decoration);
+        self
+    }
+
     /// Whether there is nothing to show: text that runs on from a cell to
     /// the left or the right may then show over it.
     pub fn is_blank(&self) -> bool {
         self.text.is_empty()
     }
+}
+
+/// A button a cell carries, drawn at its right edge, its bottom on the
+/// cell's: a small square, as large as the zoom makes it and no larger than
+/// the cell. A click on it, or Alt+Down on the active cell, does not select
+/// or edit the cell but sends [`GridEvent::CellButtonPressed`] with where
+/// the button is, for the owner to open what it is for under it; a screen
+/// reader hears that the cell has one, and the key.
+///
+/// [`GridEvent::CellButtonPressed`]: super::GridEvent::CellButtonPressed
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CellDecoration {
+    /// Excel's AutoFilter button on the cells of a filtered range's header
+    /// row: a square with a down arrow, which opens that column's filter.
+    Filter,
+    /// The same button once that column's filter is on: a funnel beside
+    /// the arrow.
+    Filtered,
 }
 
 /// What kind of value a cell holds, which sets how it lines up when its look
@@ -316,8 +346,12 @@ pub enum CommitMove {
 
 /// What a point of the grid is over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GridHit {
     Cell(GridCell),
+    /// The button of the cell's [`CellDecoration`], on the cell (or the
+    /// merge) at the top left given.
+    CellButton(GridCell),
     ColumnHeader(u32),
     RowHeader(u32),
     /// The corner above the row headers, which selects all.

@@ -76,6 +76,11 @@ mod locale_lock {
     include!("../../../ai/guides/snippets/locale_lock.rs");
 }
 
+#[allow(dead_code)]
+mod split {
+    include!("../../../ai/guides/snippets/split.rs");
+}
+
 mod testing {
     include!("../../../ai/guides/snippets/testing.rs");
 }

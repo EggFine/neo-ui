@@ -21,6 +21,10 @@
 //! a merge, Shift+click extends, Ctrl+click adds a range, a drag selects
 //! and scrolls at the edges; the headers select whole columns and rows,
 //! the corner all; a drag on a header's edge resizes, a double click fits.
+//! A cell may carry a button ([`CellDecoration`], Excel's filter button on
+//! a header row): a click on it, or Alt+Down on the active cell, selects
+//! nothing and asks the owner to open its menu
+//! ([`GridEvent::CellButtonPressed`]).
 //! Where rows or columns are hidden, the headers show a double line, and a
 //! drag or a double click just past it opens the last of them.
 //! The wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.
@@ -55,6 +59,7 @@
 
 mod a11y;
 mod axis;
+mod buttons;
 mod cells;
 mod delegate;
 mod edit;
@@ -80,6 +85,7 @@ mod tests;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::base::{Scrollbar, ScrollbarAxis, TestSupportExt as _};
@@ -88,13 +94,13 @@ use gpui_kit::*;
 
 pub use axis::AxisSizes;
 pub use delegate::{DATA_EDGE_WALK, GridDelegate, walk_data_edge};
-pub use edit::{CellEdit, CellEditEvent, EditMode, EditSurface};
+pub use edit::{CellEdit, CellEditEvent, EditCaret, EditMode, EditSurface};
 pub use formula_bar::FormulaBar;
 pub use selection::GridSelection;
 pub use types::{
-    BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellKind, CellLook, CellVAlign,
-    CellView, CommitMove, Direction, FormulaReference, GridCell, GridHit, GridPaper, GridRange,
-    a1_cell, a1_column, a1_range,
+    BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind,
+    CellLook, CellVAlign, CellView, CommitMove, Direction, FormulaReference, GridCell, GridHit,
+    GridPaper, GridRange, a1_cell, a1_column, a1_range,
 };
 
 use element::GridElement;
@@ -196,6 +202,15 @@ pub enum GridEvent {
     /// Nothing is asked of a grid that is only read, for a drag let go of
     /// where it changes nothing, or for one ended with Escape.
     FillRequested { from: GridRange, to: GridRange },
+    /// The button of a cell's [`CellDecoration`] was pressed, or Alt+Down
+    /// was pressed on the active cell that has one: open what it is for
+    /// (Excel's filter menu) under `bounds`, the button in the window. The
+    /// selection stays as it was; `cell` is the cell, or the top left of
+    /// the merge, that carries the button.
+    CellButtonPressed {
+        cell: GridCell,
+        bounds: Bounds<Pixels>,
+    },
 }
 
 /// What a sheet's grid looked like, to come back to: the selection and the
@@ -222,6 +237,10 @@ pub struct DataGrid<D: GridDelegate> {
     zoom: f32,
     font: Option<SharedString>,
     font_size: Pixels,
+    /// The fonts tried for what a cell's font lacks, as given and as the
+    /// text system takes them.
+    fallbacks: Vec<SharedString>,
+    font_fallbacks: Option<FontFallbacks>,
     gridlines: bool,
     headers: bool,
     paper: GridPaper,
@@ -242,6 +261,10 @@ pub struct DataGrid<D: GridDelegate> {
     drag: Option<Drag>,
     /// Where the pointer takes the fill handle, as last drawn.
     fill_grab: Option<Bounds<Pixels>>,
+    /// The buttons of cells' decorations, as last drawn.
+    buttons: Vec<buttons::CellButton>,
+    /// The rows a filter keeps, sorted and apart.
+    filtered: Vec<Range<u32>>,
     /// The pointer of a drag that left the view, and the task that scrolls
     /// towards it.
     pointer: Option<Point<Pixels>>,
@@ -288,7 +311,7 @@ impl<D: GridDelegate> DataGrid<D> {
                 grid.offer_names(cx);
             }
         });
-        let grid = Self {
+        let mut grid = Self {
             delegate,
             rows: AxisSizes::uniform(1 << 20, 20.),
             cols: AxisSizes::uniform(1 << 14, 64.),
@@ -297,6 +320,8 @@ impl<D: GridDelegate> DataGrid<D> {
             zoom: 1.,
             font: None,
             font_size: px(14.),
+            fallbacks: Vec::new(),
+            font_fallbacks: None,
             gridlines: true,
             headers: true,
             paper: GridPaper::Document,
@@ -312,6 +337,8 @@ impl<D: GridDelegate> DataGrid<D> {
             reveal: None,
             drag: None,
             fill_grab: None,
+            buttons: Vec::new(),
+            filtered: Vec::new(),
             pointer: None,
             auto_scroll: None,
             asked: 0,
@@ -320,6 +347,11 @@ impl<D: GridDelegate> DataGrid<D> {
             _edit_events: edit_events,
         };
         grid.sync_edit(cx);
+        grid.fall_back_on(
+            neo_look::CJK_FALLBACKS
+                .iter()
+                .map(|family| (*family).into()),
+        );
         grid
     }
 
@@ -401,6 +433,33 @@ impl<D: GridDelegate> DataGrid<D> {
         cx.notify();
     }
 
+    /// The fonts tried, in order, for characters that a cell's font (its
+    /// look's, or the default) has no glyph for, and in the field a cell is
+    /// edited in: [`neo_look::CJK_FALLBACKS`] until told otherwise, so that
+    /// Chinese text takes Chinese glyphs where the system's language is
+    /// another, whose own choice may be a Japanese font. None leaves it to
+    /// the system.
+    pub fn set_font_fallbacks(
+        &mut self,
+        families: impl IntoIterator<Item = impl Into<SharedString>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.fall_back_on(families.into_iter().map(Into::into));
+        self.spill_found.borrow_mut().clear();
+        cx.notify();
+    }
+
+    pub fn font_fallbacks(&self) -> &[SharedString] {
+        &self.fallbacks
+    }
+
+    fn fall_back_on(&mut self, families: impl Iterator<Item = SharedString>) {
+        self.fallbacks = families.collect();
+        self.font_fallbacks = (!self.fallbacks.is_empty()).then(|| {
+            FontFallbacks::from_fonts(self.fallbacks.iter().map(|it| it.to_string()).collect())
+        });
+    }
+
     /// Whether the lines between cells show: they do until told otherwise.
     pub fn set_gridlines(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.gridlines = shown;
@@ -412,6 +471,46 @@ impl<D: GridDelegate> DataGrid<D> {
     pub fn set_headers(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.headers = shown;
         cx.notify();
+    }
+
+    /// The rows a filter is on for, whose numbers the row headers show in
+    /// the accent, as Excel shows them in blue: for each filter that is on,
+    /// the rows of its range under the header row (Excel's AutoFilter
+    /// range less its first row). The rows the filter hides stay hidden as
+    /// any are (0 tall in [`DataGrid::set_rows`]): those that show are the
+    /// ones it keeps. Ranges in any order, overlapping or not (one filter:
+    /// `Some(first..end)`); none, as until told otherwise, once no filter is
+    /// on.
+    pub fn set_filtered_rows(
+        &mut self,
+        rows: impl IntoIterator<Item = Range<u32>>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut ranges: Vec<Range<u32>> = rows.into_iter().filter(|it| it.start < it.end).collect();
+        ranges.sort_by_key(|range| range.start);
+        let mut merged: Vec<Range<u32>> = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            match merged.last_mut() {
+                Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+                _ => merged.push(range),
+            }
+        }
+        if merged != self.filtered {
+            self.filtered = merged;
+            cx.notify();
+        }
+    }
+
+    /// The rows a filter is on for, as [`DataGrid::set_filtered_rows`]
+    /// keeps them: sorted, and joined where they meet.
+    pub fn filtered_rows(&self) -> &[Range<u32>] {
+        &self.filtered
+    }
+
+    /// Whether `row` is among the [filtered rows](DataGrid::set_filtered_rows).
+    pub fn is_row_filtered(&self, row: u32) -> bool {
+        let after = self.filtered.partition_point(|range| range.start <= row);
+        after > 0 && self.filtered[after - 1].contains(&row)
     }
 
     /// What the cells are drawn on: white paper until told otherwise.
@@ -514,9 +613,23 @@ impl<D: GridDelegate> DataGrid<D> {
         cx.notify();
     }
 
-    /// What the window point `at` is over, as the grid was last drawn.
+    /// What the window point `at` is over, as the grid was last drawn: a
+    /// cell's button before the cell.
     pub fn hit_test(&self, at: Point<Pixels>) -> Option<GridHit> {
-        self.geometry.hit(&self.rows, &self.cols, at)
+        match self.button_at(at) {
+            Some(cell) => Some(GridHit::CellButton(cell)),
+            None => self.geometry.hit(&self.rows, &self.cols, at),
+        }
+    }
+
+    /// Where the button of `cell`'s [`CellDecoration`] (or its merge's)
+    /// was last drawn, in the window; `None` when it has none in view.
+    pub fn cell_button_bounds(&self, cell: GridCell) -> Option<Bounds<Pixels>> {
+        let start = self.merges.at(cell).map_or(cell, |merge| merge.start);
+        self.buttons
+            .iter()
+            .find(|button| button.cell == start)
+            .map(|button| button.bounds)
     }
 
     /// Where `cell` (or the merge it is in) was last drawn, in the window;
@@ -606,6 +719,14 @@ impl<D: GridDelegate> DataGrid<D> {
         else {
             return;
         };
+        // Alt+Down is the grid's only on a cell with a button.
+        if command == Command::Dropdown {
+            if let Some((cell, bounds)) = self.active_button(window, cx) {
+                cx.stop_propagation();
+                self.press_button(cell, bounds, cx);
+            }
+            return;
+        }
         cx.stop_propagation();
         self.run(command, window, cx);
     }
@@ -642,6 +763,11 @@ impl<D: GridDelegate> DataGrid<D> {
             }
             Command::Edit => {
                 self.begin_edit(None, window, cx);
+            }
+            Command::Dropdown => {
+                if let Some((cell, bounds)) = self.active_button(window, cx) {
+                    self.press_button(cell, bounds, cx);
+                }
             }
             Command::ClearEdit => {
                 self.begin_edit(Some(SharedString::default()), window, cx);
@@ -750,6 +876,7 @@ impl<D: GridDelegate> Render for DataGrid<D> {
         let active = self.selection.active();
         let active_range = self.merges.at(active).unwrap_or(GridRange::cell(active));
         let active_bounds = geometry.range_bounds(&self.rows, &self.cols, active_range);
+        let active_button = self.drawn_button(active_range.start);
         let origin = geometry.bounds.origin;
         let free = geometry.free_origin();
         let synthetic = window
@@ -801,6 +928,10 @@ impl<D: GridDelegate> Render for DataGrid<D> {
                     .aria_row_index(active.row as usize + header_line)
                     .aria_column_index(active.col as usize + header_line)
                     .aria_active_descendant()
+                    .when_some(active_button, |this, said| {
+                        this.aria_description(said)
+                            .aria_keyshortcuts(a11y::BUTTON_KEY)
+                    })
                     .absolute()
                     .left(active_bounds.left() - origin.x)
                     .top(active_bounds.top() - origin.y)

@@ -354,7 +354,15 @@ pub(super) fn focus(
     })
 }
 
+/// What the edit told, but where the caret moved.
 fn heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<CellEditEvent> {
+    let mut heard = all_heard(harness, cx);
+    heard.retain(|event| *event != CellEditEvent::CaretMoved);
+    heard
+}
+
+/// Everything the edit told since last asked.
+pub(super) fn all_heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<CellEditEvent> {
     cx.update(|cx| harness.update(cx, |this, _| std::mem::take(&mut this.heard)))
 }
 
@@ -842,4 +850,82 @@ async fn a_screen_reader_hears_the_field_named_by_its_cell(cx: &mut TestAppConte
         assert_eq!(fields[0].label(), Some("B1"));
         assert_eq!(fields[0].value(), Some("k"));
     });
+}
+
+/// The field's height, and how tall one line of the grid's text is, at the
+/// grid's zoom.
+fn field_and_line(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> (Bounds<gpui_kit::Pixels>, gpui_kit::Pixels) {
+    let grid = grid(harness, cx);
+    let zoom = cx.update(|cx| grid.read(cx).zoom());
+    let field = with_window(window, cx, |window, _| window.find("grid-editor").bounds());
+    (field, px(14. * 1.25) * zoom)
+}
+
+#[gpui_kit::test]
+async fn the_field_over_a_cell_fits_its_text_on_one_line_at_every_zoom(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, false).await;
+    let grid = grid(&harness, cx);
+    for zoom in [0.75, 1., 1.25, 1.5, 2.] {
+        cx.update(|cx| grid.update(cx, |grid, cx| grid.set_zoom(zoom, cx)));
+        settle(window, cx);
+        for text in [
+            "=sum(b2:b5)/round(e6,",
+            "=A1",
+            "苹果和香蕉的价钱",
+            "=IF(A1>0,\"是\",\"否\")",
+            "Wwwwwwwwwwwwww",
+        ] {
+            with_window(window, cx, |window, cx| {
+                grid.update(cx, |grid, cx| {
+                    grid.begin_edit(Some(text.into()), window, cx)
+                });
+            });
+            settle(window, cx);
+            let (field, line) = field_and_line(&harness, window, cx);
+            let cell = cx
+                .update(|cx| grid.read(cx).cell_bounds(cell(0, 0)))
+                .expect("A1 is in view");
+            assert!(
+                field.size.height < line * 1.5,
+                "{text:?} at {zoom}: the field is {:?} tall, a line {line:?}",
+                field.size.height
+            );
+            // Wider than its cell, the field grows over the next ones.
+            assert!(field.left() >= cell.left() - px(1.));
+            if text != "=A1" {
+                assert!(field.size.width > cell.size.width, "{text:?} at {zoom}");
+            }
+            press("escape", window, cx);
+        }
+    }
+}
+
+#[gpui_kit::test]
+async fn the_field_wraps_only_at_the_grids_right_edge(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx, false).await;
+    let grid = grid(&harness, cx);
+    // A cell near the right edge of the view: the formula reaches it.
+    cx.update(|cx| {
+        grid.update(cx, |grid, cx| {
+            grid.set_selection(GridSelection::cell(cell(3, 10)), cx)
+        })
+    });
+    settle(window, cx);
+    let view = with_window(window, cx, |window, _| window.find("data-grid").bounds());
+    with_window(window, cx, |window, cx| {
+        grid.update(cx, |grid, cx| {
+            grid.begin_edit(Some("=sum(b2:b5)/round(e6,2)*100".into()), window, cx)
+        });
+    });
+    settle(window, cx);
+    let (field, line) = field_and_line(&harness, window, cx);
+    assert!(field.size.height > line * 1.5, "it wraps: {field:?}");
+    assert!(
+        field.right() <= view.right() + px(1.) && field.right() > view.right() - px(16.),
+        "as wide as the room to the grid's edge: {field:?} in {view:?}"
+    );
 }

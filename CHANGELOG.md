@@ -108,6 +108,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   newest reply (`ChatMessage::latest`) keeps its row under it, always in
   sight. Messages are now spaced alike: 1.25 rem over each one from another
   sender, and over each note, 0.25 rem over one that continues a run.
+- `Appearance` lays out every setting of choices alike: its choices under
+  its name, from the page's edge, at any width. Light or dark, the size,
+  the language, motion and the backdrop put theirs to the right of the name
+  on a wide page, the accent and the tone under it, so that the choices
+  started at two edges. A backdrop with nothing else to choose (plain
+  colour, on a system without Windows materials and an app without
+  pictures) is no longer shown as a row with one choice. `WIDE_REMS` and
+  `content_width` now decide only how many theme cards share a row and
+  whether the backdrop's sliders do.
 
 ### Fixed
 

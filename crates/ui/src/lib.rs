@@ -13,7 +13,7 @@
 //!
 //! `use neo_ui::prelude::*;` brings in the traits and the common controls.
 //! The rest is grouped by what it is for: [`menu`], [`icon`], [`input`],
-//! [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
+//! [`markdown`], [`motion`], [`reveal`], [`scroll`], [`shortcut`], [`focus`],
 //! [`select`](mod@select), [`slider`](mod@slider), [`chrome`] (the window
 //! chrome, with the options a window drawing its own title bar opens with)
 //! and [`settings`] (the settings pages and their parts).
@@ -36,6 +36,7 @@ pub mod format;
 pub mod grid;
 pub mod input;
 mod kbd;
+pub mod markdown;
 pub mod motion;
 #[deprecated(
     since = "0.2.0",
@@ -98,6 +99,7 @@ pub use input::{Input, Textarea};
 pub use kbd::{
     format_shortcut_chord, format_shortcut_chord_for, kbd, with_shortcut, with_shortcut_for,
 };
+pub use markdown::{Markdown, MarkdownState};
 #[doc(hidden)]
 pub use motion::MotionStageElement;
 pub use motion::{

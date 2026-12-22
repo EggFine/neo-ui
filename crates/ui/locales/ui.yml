@@ -402,3 +402,8 @@ combobox:
   show:
     en: Show suggestions
     zh-CN: 显示建议
+
+markdown:
+  copy_code:
+    en: Copy code
+    zh-CN: 复制代码

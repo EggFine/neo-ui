@@ -186,6 +186,8 @@ KIT_API_TYPES = (
     "OtpState", "OtpEvent", "ResizableState", "ResizablePanelEvent", "DockState", "DockEvent",
     "PopoverState", "NavStackState", "NavStackEvent", "CarouselState", "CarouselEvent",
     "PopupMenu", "PopupMenuItem", "ContextMenu", "DialogId", "Notification",
+    "TextView", "TextViewState", "TextViewStyle", "TextViewMotion", "CodeBlock",
+    "MarkdownExtensions",
 )
 KIT_API_TYPES_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(KIT_API_TYPES) + r")(?![A-Za-z0-9_])")
 # A public item (`pub fn`, `pub struct`, `pub enum`, `pub trait`, not `pub(crate)`) and its name.

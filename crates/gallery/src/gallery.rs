@@ -22,7 +22,7 @@ use neo_ui::settings::nav_row;
 use neo_ui::{
     AlphaPicked, ColourPicked, ColourPicker, Input, MotionDirection, MotionStage, PointMenu,
     RevealOrigin, SelectOption, SidebarFold, SmoothScroll, SmoothScrollExt as _, ThemeReveal,
-    Tooltip, kbd, primary_shortcut, reveal_should_run,
+    Tooltip, format_shortcut_chord, kbd, primary_shortcut, reveal_should_run, with_shortcut,
 };
 use neo_ui::{ThumbnailAxis, ThumbnailEvent, ThumbnailList};
 
@@ -34,6 +34,8 @@ use crate::{app_icon, pages, ui_text};
 actions!(neo_gallery, [FocusSearch]);
 
 const KEY_CONTEXT: &str = "NeoGallery";
+/// The keys that find a page, as the search box and its tooltip name them.
+const SEARCH_KEYS: &str = "Ctrl+K";
 
 pub fn bind_keys(cx: &mut App) {
     let binding = primary_shortcut("cmd-k", "ctrl-k", FocusSearch, Some(KEY_CONTEXT), cx);
@@ -476,14 +478,6 @@ impl Gallery {
 
     /// The keys that put the focus in the search, as the platform writes
     /// them.
-    fn search_keys(cx: &App) -> &'static str {
-        if cx.platform_info().is_mac() {
-            "⌘K"
-        } else {
-            "Ctrl K"
-        }
-    }
-
     fn render_title_bar(&self, cx: &mut Context<Self>) -> Titlebar {
         let fold = cx.weak_entity();
         let back = cx.weak_entity();
@@ -583,11 +577,7 @@ impl Gallery {
     /// The sidebar folded to a rail: one icon a page, the groups apart.
     fn render_rail(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let tip = SharedString::from(format!(
-            "{} ({})",
-            ui_text!("nav.search"),
-            Self::search_keys(cx)
-        ));
+        let tip = with_shortcut(ui_text!("nav.search"), SEARCH_KEYS);
         let search = nav_row("gallery-rail-search", false, window, cx)
             .h(rems(2.125))
             .mb_1()
@@ -674,7 +664,7 @@ impl Gallery {
                     .prefix(Icon::new(Lucide::Search).size(FIELD_ICON).text_color(muted))
                     // The keys that come here, while there is nothing to clear.
                     .when(query.is_empty(), |field| {
-                        field.suffix(kbd(Self::search_keys(cx), cx))
+                        field.suffix(kbd(format_shortcut_chord(SEARCH_KEYS), cx))
                     }),
             )
             .child(

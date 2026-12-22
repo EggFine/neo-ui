@@ -736,6 +736,13 @@ pub fn apply(cx: &mut App) {
         .clone();
         highlight.name = "neo".into();
         highlight.style.syntax = code_colours(dark, primary, muted_foreground, &look);
+        // The editor's own surfaces too: left alone, its line numbers stand on
+        // the kit's neutral black or white, a strip beside the page's colour.
+        highlight.style.editor_background = Some(background);
+        highlight.style.editor_foreground = Some(foreground);
+        highlight.style.editor_active_line = Some(look.muted);
+        highlight.style.editor_line_number = Some(muted_foreground);
+        highlight.style.editor_active_line_number = Some(foreground);
         theme.highlight_theme = std::sync::Arc::new(highlight);
     });
 }

@@ -705,6 +705,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   it is out of date, and so does the release before it packages. The macOS
   package also lacked `LICENSE` (it was left beside the app, outside the
   zip); both files are now inside the app, in `Contents/Resources`.
+- The kit's code editor kept its own neutral surfaces in every look: a
+  pure white ground in a light look and a neutral black one in a dark look,
+  its line numbers' column on the same, and a neutral gray current line, so
+  beside the page's tinted colors it showed as a strip. neo-look now sets
+  the editor's colors in the highlight theme as well: its ground and text
+  are the page's (`background`, `foreground`), its current line the page's
+  quiet tint (`muted`, a little apart from the ground: 1.07:1 to 1.23:1),
+  and its line numbers the quiet text (`muted_foreground`, 5.6:1 or more on
+  the ground), the current line's number in the text's own color.
 
 ### Migrating to 0.3
 

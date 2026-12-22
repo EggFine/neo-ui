@@ -47,12 +47,20 @@ const SIDEBAR_WIDTH: Rems = Rems(15.5);
 const RAIL_WIDTH: Rems = Rems(3.5);
 /// How wide a page's column grows at most.
 const PAGE_WIDTH: Rems = Rems(56.);
+/// A window narrower than this folds the sidebar to its rail, so that the
+/// page keeps most of the width.
+const NARROW: Rems = Rems(60.);
 
 pub struct Gallery {
     page: Page,
     back: Vec<Page>,
     forward: Vec<Page>,
     sidebar_folded: bool,
+    /// Whether the window was narrow at the last frame, and whether the
+    /// sidebar was folded before it got narrow: a wide window again leaves it
+    /// as it was.
+    narrow: bool,
+    folded_wide: bool,
     fold: SidebarFold,
     reveal: ThemeReveal,
     search: Entity<InputState>,
@@ -225,6 +233,8 @@ impl Gallery {
             back: Vec::new(),
             forward: Vec::new(),
             sidebar_folded: false,
+            narrow: false,
+            folded_wide: false,
             fold: SidebarFold::new(SIDEBAR_WIDTH, RAIL_WIDTH),
             reveal: ThemeReveal::new(),
             search,
@@ -465,6 +475,23 @@ impl Gallery {
         cx.refresh_windows();
     }
 
+    /// Folds the sidebar to its rail once the window is narrower than
+    /// [`NARROW`], and opens it again, if it was open, once the window is
+    /// wide again. In between, its fold button works as ever.
+    fn fold_when_narrow(&mut self, window: &Window) {
+        let narrow = window.viewport_size().width < NARROW.to_pixels(window.rem_size());
+        if narrow == self.narrow {
+            return;
+        }
+        self.narrow = narrow;
+        if narrow {
+            self.folded_wide = self.sidebar_folded;
+            self.sidebar_folded = true;
+        } else {
+            self.sidebar_folded = self.folded_wide;
+        }
+    }
+
     /// Puts the focus in the sidebar's search, opening the sidebar first
     /// when it is folded to a rail: what the platform's Ctrl+K (⌘K on a
     /// Mac) and the rail's magnifier do.
@@ -476,8 +503,6 @@ impl Gallery {
         self.search.update(cx, |state, cx| state.focus(window, cx));
     }
 
-    /// The keys that put the focus in the search, as the platform writes
-    /// them.
     fn render_title_bar(&self, cx: &mut Context<Self>) -> Titlebar {
         let fold = cx.weak_entity();
         let back = cx.weak_entity();
@@ -754,6 +779,7 @@ impl Focusable for Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.reveal.finish_if_done(false, window);
+        self.fold_when_narrow(window);
         let fold = self
             .fold
             .sync(self.sidebar_folded, Instant::now(), neo_look::motion(cx));
@@ -904,5 +930,58 @@ mod tests {
         draw(cx);
         assert!(!gallery.read_with(cx, |gallery, _| gallery.sidebar_folded));
         assert!(searching(cx), "the search is open and has the focus");
+    }
+
+    /// A window narrower than [`super::NARROW`] folds the sidebar to its
+    /// rail; a wide one again leaves it as the person left it.
+    #[gpui_kit::test]
+    async fn a_narrow_window_folds_the_sidebar_until_it_is_wide_again(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+            bind_keys(cx);
+        });
+        let (window, gallery) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(gpui_kit::Bounds::new(
+                            Default::default(),
+                            size(px(1280.), px(840.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| cx.new(|cx| Gallery::new(Page::Home, window, cx)),
+                )
+            })
+            .await
+            .expect("open the gallery");
+        let resize = |width: f32, cx: &mut TestAppContext| {
+            cx.simulate_window_resize(window.into(), size(px(width), px(560.)));
+            for _ in 0..3 {
+                cx.update_window(window, |_, window, cx| {
+                    gpui_kit::base::test_support::begin_frame(window);
+                    window.render_frame(cx);
+                })
+                .expect("window is open");
+                cx.run_until_parked();
+            }
+            gallery.read_with(cx, |gallery, _| gallery.sidebar_folded)
+        };
+        assert!(!resize(1280., cx), "a wide window shows the sidebar");
+        assert!(resize(860., cx), "a narrow one folds it to a rail");
+        assert!(!resize(1280., cx), "wide again, it opens again");
+
+        // Folded by hand, it stays folded through a narrow window.
+        gallery.update(cx, |gallery, cx| {
+            gallery.sidebar_folded = true;
+            cx.notify();
+        });
+        assert!(resize(860., cx));
+        assert!(
+            resize(1280., cx),
+            "it was folded before the window got narrow"
+        );
     }
 }

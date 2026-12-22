@@ -9274,6 +9274,13 @@
           "builder": true
         },
         {
+          "name": "search_aliases",
+          "signature": "pub fn search_aliases(mut self, aliases: Rc<[Rc<[SharedString]>]>) -> Self",
+          "summary": "Other names each suggestion is also found by as the user types, in the suggestions' order: `aliases[i]` for the `i`th suggestion, none for those past the end. A font's English and Chinese names, so that \"SimSun\" finds 宋体. They filter and mark the list as its text does, but are never shown or read out, and what is committed is the suggestion's own text.",
+          "receiver": "self",
+          "builder": true
+        },
+        {
           "name": "filter",
           "signature": "pub fn filter(mut self, filter: ComboFilter) -> Self",
           "summary": "Which suggestions the list shows as the user types.",
@@ -11803,6 +11810,13 @@
         }
       ],
       "methods": [
+        {
+          "name": "search_aliases",
+          "signature": "pub fn search_aliases(mut self, aliases: impl IntoIterator<Item = impl Into<SharedString>>) -> Self",
+          "summary": "Other names a [searchable](Select::searchable) select's search also finds it by, such as a font's English and Chinese names (宋体 by \"SimSun\"). They are never shown or read out: the row and a screen reader still give its label. Typing a name into a select that is not searchable goes by the labels alone, as their first letters are what the user sees.",
+          "receiver": "self",
+          "builder": true
+        },
         {
           "name": "hint",
           "signature": "pub fn hint(mut self, hint: impl Into<SharedString>) -> Self",
@@ -24481,8 +24495,8 @@
         "zh-CN": "可搜索，带预览"
       },
       "note": {
-        "en": "As Word's font list, compact for a ribbon. Typing goes into the search; each font is shown in itself.",
-        "zh-CN": "和 Word 的字体列表一样，紧凑尺寸适合功能区。打字会输入到搜索框里；每种字体都用它自己显示。"
+        "en": "As Word's font list, compact for a ribbon. Typing goes into the search, which finds 宋体 by \"SimSun\" too; each font is shown in itself.",
+        "zh-CN": "和 Word 的字体列表一样，紧凑尺寸适合功能区。打字会输入到搜索框里，输入“SimSun”也能找到宋体；每种字体都用它自己显示。"
       },
       "page": "select",
       "page_title": {

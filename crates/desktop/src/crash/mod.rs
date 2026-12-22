@@ -38,7 +38,11 @@ static DIALOG_SUPPRESSED: AtomicBool = AtomicBool::new(false);
 static DIALOG_SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// Branded configuration driving startup panic/error logging and native dialogs.
+///
+/// Built with [`CrashConfig::for_identity`] and its `with_*` setters; a field
+/// can also be set on the value it returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CrashConfig {
     pub short_name: String,
     pub full_name: String,

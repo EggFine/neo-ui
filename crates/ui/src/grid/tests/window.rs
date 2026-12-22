@@ -1,0 +1,1098 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! A grid in a window, driven as a person drives it: keys, clicks, drags,
+//! the wheel; what it asks of its delegate; what a screen reader hears.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui_kit::test::{TestEventExt, TestWindowExt};
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, InputEvent as _, IntoElement,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Point, Render, Role, ScrollDelta, ScrollEvent, ScrollSource, Styled, Subscription,
+    TestAppContext, TouchPhase, VisualTestContext, Window, WindowBounds, WindowOptions, div, point,
+    px, size,
+};
+use neo_look::{Look, Motion};
+
+use super::super::{
+    AxisSizes, CellKind, CellLook, CellView, DataGrid, Direction, GridCell, GridDelegate,
+    GridEvent, GridHit, GridRange, GridSelection,
+};
+
+fn cell(row: u32, col: u32) -> GridCell {
+    GridCell::new(row, col)
+}
+
+/// A sparse sheet as a workbook keeps one, with indexes by row and column
+/// for Ctrl+arrows, and a count of how often a cell is asked for.
+struct Sheet {
+    cells: HashMap<GridCell, CellView>,
+    by_col: BTreeMap<u32, BTreeSet<u32>>,
+    by_row: BTreeMap<u32, BTreeSet<u32>>,
+    asked: Rc<Cell<usize>>,
+    cleared: Vec<GridSelection>,
+    fitted: Vec<u32>,
+}
+
+impl Sheet {
+    fn new() -> Self {
+        let mut sheet = Self {
+            cells: HashMap::new(),
+            by_col: BTreeMap::new(),
+            by_row: BTreeMap::new(),
+            asked: Rc::new(Cell::new(0)),
+            cleared: Vec::new(),
+            fitted: Vec::new(),
+        };
+        sheet.put(cell(0, 0), CellView::text("名称"));
+        sheet.put(cell(0, 1), CellView::text("数量"));
+        for row in 1..=30 {
+            sheet.put(cell(row, 0), CellView::text(format!("项目 {row}")));
+            sheet.put(cell(row, 1), CellView::number(format!("{}", row * 7)));
+        }
+        // Down at the far corner, so the used range is the whole sheet.
+        sheet.put(cell(1_048_575, 16_383), CellView::text("末尾"));
+        sheet.put(
+            cell(1_048_570, 16_380),
+            CellView::text("一段很长很长的文字，跑到右边"),
+        );
+        sheet
+    }
+
+    fn put(&mut self, at: GridCell, view: CellView) {
+        self.cells.insert(at, view);
+        self.by_col.entry(at.col).or_default().insert(at.row);
+        self.by_row.entry(at.row).or_default().insert(at.col);
+    }
+}
+
+impl GridDelegate for Sheet {
+    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {
+        self.asked.set(self.asked.get() + 1);
+        self.cells.get(&at).cloned()
+    }
+
+    fn used_range(&self, _: &App) -> Option<GridRange> {
+        Some(GridRange::new(cell(0, 0), cell(1_048_575, 16_383)))
+    }
+
+    fn data_edge(&self, from: GridCell, dir: Direction, _: &App) -> GridCell {
+        let (line, along) = if dir.is_vertical() {
+            (self.by_col.get(&from.col), from.row)
+        } else {
+            (self.by_row.get(&from.row), from.col)
+        };
+        let filled = |ix: u32| line.is_some_and(|line| line.contains(&ix));
+        let make = |ix: u32| {
+            if dir.is_vertical() {
+                cell(ix, from.col)
+            } else {
+                cell(from.row, ix)
+            }
+        };
+        let forward = dir.is_forward();
+        let step = |ix: u32| {
+            if forward {
+                ix.checked_add(1)
+            } else {
+                ix.checked_sub(1)
+            }
+        };
+        let Some(next) = step(along) else {
+            return from;
+        };
+        if filled(along) && filled(next) {
+            let mut last = next;
+            while let Some(further) = step(last).filter(|ix| filled(*ix)) {
+                last = further;
+            }
+            return make(last);
+        }
+        let found = line.and_then(|line| {
+            if forward {
+                line.range(next..).next().copied()
+            } else {
+                line.range(..=next).next_back().copied()
+            }
+        });
+        make(found.unwrap_or(if forward { u32::MAX } else { 0 }))
+    }
+
+    fn clear(
+        &mut self,
+        selection: &GridSelection,
+        _: &mut Window,
+        _: &mut Context<DataGrid<Self>>,
+    ) {
+        self.cleared.push(selection.clone());
+    }
+
+    fn fit_column(
+        &mut self,
+        col: u32,
+        _: &mut Window,
+        _: &mut Context<DataGrid<Self>>,
+    ) -> Option<Pixels> {
+        self.fitted.push(col);
+        Some(px(120.))
+    }
+}
+
+/// The grid in a pane, and what it told.
+struct Harness {
+    grid: Entity<DataGrid<Sheet>>,
+    heard: Vec<GridEvent>,
+    _subscription: Subscription,
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(800.)).h(px(500.)).child(self.grid.clone())
+    }
+}
+
+async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+    });
+    let made = Rc::new(RefCell::new(None));
+    let keep = made.clone();
+    let (window, _) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(820.), px(520.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                move |window, cx| {
+                    let grid = cx.new(|cx| {
+                        DataGrid::new(Sheet::new(), window, cx).accessibility_label("一月")
+                    });
+                    let harness = cx.new(|cx| Harness {
+                        grid: grid.clone(),
+                        heard: Vec::new(),
+                        _subscription: cx.subscribe(
+                            &grid,
+                            |this: &mut Harness, _, event: &GridEvent, cx| {
+                                this.heard.push(event.clone());
+                                cx.notify();
+                            },
+                        ),
+                    });
+                    *keep.borrow_mut() = Some(harness.clone());
+                    harness
+                },
+            )
+        })
+        .await
+        .expect("open test window");
+    let harness = made.borrow_mut().take().expect("the harness is made");
+    cx.update_window(window, |_, window, _| window.activate_window())
+        .expect("window is open");
+    settle(window, cx);
+    (window, harness)
+}
+
+fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for _ in 0..3 {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .expect("window is open");
+        cx.run_until_parked();
+    }
+}
+
+fn with_window<R>(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    f: impl FnOnce(&mut Window, &mut App) -> R,
+) -> R {
+    cx.update_window(window, |_, window, cx| f(window, cx))
+        .expect("window is open")
+}
+
+fn grid(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Entity<DataGrid<Sheet>> {
+    cx.update(|cx| harness.read(cx).grid.clone())
+}
+
+fn read<R>(
+    harness: &Entity<Harness>,
+    cx: &mut TestAppContext,
+    f: impl FnOnce(&DataGrid<Sheet>) -> R,
+) -> R {
+    let grid = grid(harness, cx);
+    cx.update(|cx| f(grid.read(cx)))
+}
+
+fn update(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    f: impl FnOnce(&mut DataGrid<Sheet>, &mut Context<DataGrid<Sheet>>),
+) {
+    let grid = grid(harness, cx);
+    cx.update(|cx| grid.update(cx, f));
+    settle(window, cx);
+}
+
+fn selection(harness: &Entity<Harness>, cx: &mut TestAppContext) -> GridSelection {
+    read(harness, cx, |grid| grid.selection().clone())
+}
+
+fn active(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (u32, u32) {
+    let active = selection(harness, cx).active();
+    (active.row, active.col)
+}
+
+fn heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<GridEvent> {
+    cx.update(|cx| {
+        harness.update(cx, |this, _| {
+            std::mem::take(&mut this.heard)
+                .into_iter()
+                .filter(|event| *event != GridEvent::SelectionChanged)
+                .collect()
+        })
+    })
+}
+
+fn press(keys: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    for key in keys.split_whitespace() {
+        with_window(window, cx, |window, cx| window.press(key, cx));
+        settle(window, cx);
+    }
+}
+
+/// Where `at` was drawn, in the window.
+fn centre(harness: &Entity<Harness>, cx: &mut TestAppContext, at: GridCell) -> Point<Pixels> {
+    read(harness, cx, |grid| grid.cell_bounds(at))
+        .unwrap_or_else(|| panic!("{at:?} is in view"))
+        .center()
+}
+
+fn secondary() -> Modifiers {
+    Modifiers {
+        control: !cfg!(target_os = "macos"),
+        platform: cfg!(target_os = "macos"),
+        ..Default::default()
+    }
+}
+
+fn shift() -> Modifiers {
+    Modifiers {
+        shift: true,
+        ..Default::default()
+    }
+}
+
+/// A press and release of `button` at `at`, `count` clicks in.
+fn click_at(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: Point<Pixels>,
+    modifiers: Modifiers,
+    button: MouseButton,
+    count: usize,
+) {
+    with_window(window, cx, |window, cx| {
+        window.dispatch_event(
+            MouseMoveEvent {
+                position: at,
+                pressed_button: None,
+                modifiers,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseDownEvent {
+                button,
+                position: at,
+                modifiers,
+                click_count: count,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.dispatch_event(
+            MouseUpEvent {
+                button,
+                position: at,
+                modifiers,
+                click_count: count,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        // The keys held for the click are let go of.
+        window.change_modifiers(Modifiers::default(), cx);
+    });
+    settle(window, cx);
+}
+
+fn click(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: Point<Pixels>,
+    modifiers: Modifiers,
+) {
+    click_at(window, cx, at, modifiers, MouseButton::Left, 1);
+}
+
+fn wheel(
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+    at: Point<Pixels>,
+    delta: ScrollDelta,
+    modifiers: Modifiers,
+) {
+    with_window(window, cx, |window, cx| {
+        window.dispatch_event(
+            ScrollEvent {
+                position: at,
+                delta,
+                modifiers,
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            }
+            .to_platform_input(),
+            cx,
+        );
+    });
+    settle(window, cx);
+}
+
+fn scroll(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (f64, f64) {
+    read(harness, cx, |grid| {
+        let scroll = grid.scroll.borrow();
+        (scroll.x, scroll.y)
+    })
+}
+
+/// Clicks A1, which gives the grid the focus.
+fn focus(harness: &Entity<Harness>, window: AnyWindowHandle, cx: &mut TestAppContext) {
+    let a1 = centre(harness, cx, cell(0, 0));
+    click(window, cx, a1, Modifiers::default());
+    heard(harness, cx);
+}
+
+#[gpui_kit::test]
+async fn a_screen_reader_hears_a_grid_its_counts_the_active_cell_and_the_cells_in_view(
+    cx: &mut TestAppContext,
+) {
+    let _locale = crate::test_locale("zh-CN");
+    let (window, harness) = open(cx).await;
+    let mut visual = VisualTestContext::from_window(window, cx);
+    visual.simulate_accessibility_activation();
+    for _ in 0..3 {
+        visual.update(|window, cx| window.draw(cx).clear(cx));
+        visual.run_until_parked();
+    }
+    with_window(window, cx, |window, _| {
+        let grid = window.find("data-grid");
+        assert_eq!(grid.role(), Some(Role::Grid));
+        assert_eq!(grid.label(), Some("一月"));
+        let active = window.find("grid-active-cell");
+        assert_eq!(active.role(), Some(Role::GridCell));
+        assert_eq!(active.label(), Some("A1, 名称"));
+        assert_eq!(active.selected(), Some(true));
+    });
+    let tree = visual
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree");
+    let nodes: Vec<&str> = tree.split("\"aria\"").collect();
+    let count = |role: &str| {
+        nodes
+            .iter()
+            .filter(|node| node.contains(&format!("\"role\": \"{role}\"")))
+            .count()
+    };
+    assert!(
+        tree.contains("\"row_count\": 1048577"),
+        "rows and the header row"
+    );
+    assert!(tree.contains("\"column_count\": 16385"));
+    assert!(
+        count("GridCell") > 100,
+        "the cells in view: {}",
+        count("GridCell")
+    );
+    assert!(count("ColumnHeader") >= 10 && count("RowHeader") >= 20);
+    let has = |role: &str, said: &str| {
+        nodes
+            .iter()
+            .any(|node| node.contains(&format!("\"role\": \"{role}\"")) && node.contains(said))
+    };
+    assert!(has("GridCell", "\"B2, 7\""), "{tree}");
+    assert!(has("ColumnHeader", "\"label\": \"B\""));
+    assert!(has("RowHeader", "\"label\": \"3\""));
+    // A range selected is said once, politely.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::range(cell(1, 1), cell(4, 3)), cx)
+    });
+    for _ in 0..2 {
+        visual.update(|window, cx| window.draw(cx).clear(cx));
+        visual.run_until_parked();
+    }
+    let tree = visual
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree");
+    assert!(tree.contains("已选择 B2:D5"), "{tree}");
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find("grid-active-cell").label(), Some("B2, 7"));
+    });
+}
+
+#[gpui_kit::test]
+async fn the_keys_move_extend_jump_and_ask_for_the_menu(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    focus(&harness, window, cx);
+    press("down right", window, cx);
+    assert_eq!(active(&harness, cx), (1, 1));
+    press("shift-down shift-down shift-right", window, cx);
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(1, 1), cell(3, 2))]
+    );
+    press("tab tab", window, cx);
+    assert_eq!(active(&harness, cx), (2, 1), "round the selection");
+    press("left secondary-down", window, cx);
+    assert_eq!(active(&harness, cx), (30, 0), "to the end of the data");
+    press("secondary-down", window, cx);
+    assert_eq!(active(&harness, cx), (1_048_575, 0));
+    press("secondary-home", window, cx);
+    assert_eq!(active(&harness, cx), (0, 0));
+    press("secondary-a", window, cx);
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(0, 0), cell(1_048_575, 16_383))]
+    );
+    press("down", window, cx);
+    heard(&harness, cx);
+    press("shift-f10", window, cx);
+    let asked = heard(&harness, cx);
+    let bounds = read(&harness, cx, |grid| grid.cell_bounds(cell(1, 0))).expect("in view");
+    assert_eq!(
+        asked,
+        [GridEvent::ContextMenu {
+            hit: GridHit::Cell(cell(1, 0)),
+            position: bounds.bottom_left()
+        }]
+    );
+    // Ctrl+Page Down is the owner's: it goes on up.
+    press("secondary-pagedown", window, cx);
+    assert_eq!(active(&harness, cx), (1, 0));
+    press("pagedown", window, cx);
+    let (row, _) = active(&harness, cx);
+    assert!(row > 15, "a screen down: {row}");
+    assert!(scroll(&harness, cx).1 > 0., "and the view with it");
+}
+
+#[gpui_kit::test]
+async fn at_the_bottom_right_of_a_million_by_sixteen_thousand_only_cells_in_view_are_asked_for(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    focus(&harness, window, cx);
+    press("secondary-end", window, cx);
+    assert_eq!(active(&harness, cx), (1_048_575, 16_383));
+    let asked = read(&harness, cx, |grid| grid.delegate().asked.clone());
+    let grid = grid(&harness, cx);
+    // A frame drawn: what the delegate counted is what the grid counted,
+    // and the active cell's label for a screen reader.
+    asked.set(0);
+    with_window(window, cx, |window, cx| window.render_frame(cx));
+    let drawn = asked.get();
+    let counted = read(&harness, cx, |grid| grid.cells_asked());
+    assert!(
+        drawn == counted || drawn == counted + 1,
+        "{drawn} asked, {counted} counted"
+    );
+    let (visible, rows) = read(&harness, cx, |grid| {
+        let panes = grid.geometry.panes(&grid.rows, &grid.cols);
+        let visible: usize = panes
+            .iter()
+            .map(|pane| {
+                (pane.rows.end - pane.rows.start) as usize
+                    * (pane.cols.end - pane.cols.start) as usize
+            })
+            .sum();
+        let rows: usize = panes
+            .iter()
+            .map(|pane| (pane.rows.end - pane.rows.start) as usize)
+            .sum();
+        (visible, rows)
+    });
+    // A frame with nothing kept from earlier ones: each row in view may look
+    // left past the view for text that runs in, as far as 2048 px (32
+    // columns of 64 px, and the one that passes it); nothing runs in from
+    // the right of the last column.
+    let frame_asks = |clear: bool, window: AnyWindowHandle, cx: &mut TestAppContext| {
+        with_window(window, cx, |window, cx| {
+            let bounds = grid.read(cx).geometry.bounds;
+            grid.update(cx, |grid, cx| {
+                if clear {
+                    grid.spill_found.borrow_mut().clear();
+                }
+                grid.prepare(bounds, window, cx).asked
+            })
+        })
+    };
+    let one_frame = frame_asks(true, window, cx);
+    assert!(
+        one_frame <= visible + rows * 33,
+        "{one_frame} asked for {visible} cells in view and {rows} rows"
+    );
+    assert!(one_frame >= visible, "{one_frame} < {visible}");
+    // What the looking found is kept: the next frame asks for the cells in
+    // view alone.
+    let next_frame = frame_asks(false, window, cx);
+    assert_eq!(next_frame, visible, "the next frame");
+    let last = read(&harness, cx, |grid| {
+        grid.cell_bounds(cell(1_048_575, 16_383))
+    })
+    .expect("the last cell is in view");
+    let grid_bounds = read(&harness, cx, |grid| grid.geometry.bounds);
+    assert!(last.right() <= grid_bounds.right() + px(0.5));
+    assert!(last.bottom() <= grid_bounds.bottom() + px(0.5));
+    assert_eq!(last.size.height, px(20.), "exact, 21 million pixels down");
+    // The row header is wide enough for seven digits.
+    let header = read(&harness, cx, |grid| grid.geometry.header);
+    assert!(header.width > px(30.), "{header:?}");
+    eprintln!(
+        "bottom right: {one_frame} cells asked for {visible} in view, {rows} rows; then {next_frame}; a drawn frame {drawn}"
+    );
+}
+
+#[gpui_kit::test]
+async fn clicks_shift_and_ctrl_clicks_and_drags_select(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let b2 = centre(&harness, cx, cell(1, 1));
+    click(window, cx, b2, Modifiers::default());
+    assert_eq!(selection(&harness, cx), GridSelection::cell(cell(1, 1)));
+    let d5 = centre(&harness, cx, cell(4, 3));
+    click(window, cx, d5, shift());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(1, 1), cell(4, 3))]
+    );
+    assert_eq!(active(&harness, cx), (1, 1), "the active cell stays");
+    let f1 = centre(&harness, cx, cell(0, 5));
+    click(window, cx, f1, secondary());
+    let picked = selection(&harness, cx);
+    assert_eq!(picked.ranges().len(), 2, "Ctrl adds a range");
+    assert_eq!(picked.active(), cell(0, 5));
+    // A drag from A10 to C12.
+    let from = centre(&harness, cx, cell(9, 0));
+    let to = centre(&harness, cx, cell(11, 2));
+    with_window(window, cx, |window, cx| window.drag(from, to, cx));
+    settle(window, cx);
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(9, 0), cell(11, 2))]
+    );
+    // A merge is selected whole by a click on any of it.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_merges(vec![GridRange::new(cell(2, 4), cell(3, 6))], cx)
+    });
+    let inside = centre(&harness, cx, cell(3, 5));
+    click(window, cx, inside, Modifiers::default());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(2, 4), cell(3, 6))]
+    );
+    assert_eq!(active(&harness, cx), (2, 4));
+    // A right click outside the selection selects first; inside, keeps it.
+    heard(&harness, cx);
+    let h1 = centre(&harness, cx, cell(0, 7));
+    click_at(window, cx, h1, Modifiers::default(), MouseButton::Right, 1);
+    assert_eq!(active(&harness, cx), (0, 7));
+    assert!(matches!(
+        heard(&harness, cx).as_slice(),
+        [GridEvent::ContextMenu {
+            hit: GridHit::Cell(GridCell { row: 0, col: 7 }),
+            ..
+        }]
+    ));
+}
+
+#[gpui_kit::test]
+async fn the_headers_and_the_corner_select_whole_lines(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let (b2, geometry) = (
+        centre(&harness, cx, cell(1, 1)),
+        read(&harness, cx, |grid| grid.geometry.clone()),
+    );
+    let header = geometry.header;
+    let column_c = point(
+        centre(&harness, cx, cell(0, 2)).x,
+        geometry.bounds.top() + header.height / 2.,
+    );
+    click(window, cx, column_c, Modifiers::default());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(0, 2), cell(1_048_575, 2))]
+    );
+    let column_e = point(centre(&harness, cx, cell(0, 4)).x, column_c.y);
+    click(window, cx, column_e, shift());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(0, 2), cell(1_048_575, 4))]
+    );
+    let row_4 = point(
+        geometry.bounds.left() + header.width / 2.,
+        centre(&harness, cx, cell(3, 0)).y,
+    );
+    click(window, cx, row_4, Modifiers::default());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(3, 0), cell(3, 16_383))]
+    );
+    let row_7 = point(row_4.x, centre(&harness, cx, cell(6, 0)).y);
+    click(window, cx, row_7, secondary());
+    assert_eq!(selection(&harness, cx).ranges().len(), 2);
+    // A drag down the row headers takes whole rows.
+    let row_2 = point(row_4.x, b2.y);
+    let row_5 = point(row_4.x, centre(&harness, cx, cell(4, 0)).y);
+    with_window(window, cx, |window, cx| window.drag(row_2, row_5, cx));
+    settle(window, cx);
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(1, 0), cell(4, 16_383))]
+    );
+    let corner = geometry.bounds.origin + point(header.width / 2., header.height / 2.);
+    click(window, cx, corner, Modifiers::default());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(0, 0), cell(1_048_575, 16_383))]
+    );
+}
+
+#[gpui_kit::test]
+async fn a_header_edge_dragged_resizes_and_a_double_click_fits(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let geometry = read(&harness, cx, |grid| grid.geometry.clone());
+    let b = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 1))).expect("B1 in view");
+    let edge = point(
+        b.right() - px(1.),
+        geometry.bounds.top() + geometry.header.height / 2.,
+    );
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(edge, None, cx);
+        window.pointer_down(edge, MouseButton::Left, cx);
+        window.pointer_move(edge + point(px(30.), px(0.)), Some(MouseButton::Left), cx);
+        window.pointer_up(edge + point(px(30.), px(0.)), MouseButton::Left, cx);
+    });
+    settle(window, cx);
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![1],
+            size: px(94.)
+        }]
+    );
+    assert_eq!(
+        selection(&harness, cx),
+        GridSelection::cell(cell(0, 0)),
+        "no selection change"
+    );
+    // Whole columns selected resize together.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::range(cell(0, 1), cell(1_048_575, 3)), cx)
+    });
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(edge, None, cx);
+        window.pointer_down(edge, MouseButton::Left, cx);
+        window.pointer_move(edge - point(px(100.), px(0.)), Some(MouseButton::Left), cx);
+        window.pointer_up(edge - point(px(100.), px(0.)), MouseButton::Left, cx);
+    });
+    settle(window, cx);
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![1, 2, 3],
+            size: px(0.)
+        }],
+        "dragged past its start: hidden"
+    );
+    // A double click asks the delegate for the width, and tells it.
+    click_at(window, cx, edge, Modifiers::default(), MouseButton::Left, 2);
+    assert_eq!(
+        read(&harness, cx, |grid| grid.delegate().fitted.clone()),
+        [1]
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ColumnsResized {
+            cols: vec![1, 2, 3],
+            size: px(120.)
+        }]
+    );
+    // A row's bottom edge, in its header.
+    let row_2 = read(&harness, cx, |grid| grid.cell_bounds(cell(1, 0))).expect("row 2 in view");
+    let bottom = point(
+        geometry.bounds.left() + geometry.header.width / 2.,
+        row_2.bottom() - px(1.),
+    );
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(bottom, None, cx);
+        window.pointer_down(bottom, MouseButton::Left, cx);
+        window.pointer_move(bottom + point(px(0.), px(10.)), Some(MouseButton::Left), cx);
+        window.pointer_up(bottom + point(px(0.), px(10.)), MouseButton::Left, cx);
+    });
+    settle(window, cx);
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::RowsResized {
+            rows: vec![1],
+            size: px(30.)
+        }]
+    );
+    // Read only: the edges do nothing.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_read_only(true, cx)
+    });
+    with_window(window, cx, |window, cx| {
+        window.pointer_down(edge, MouseButton::Left, cx);
+        window.pointer_move(edge + point(px(30.), px(0.)), Some(MouseButton::Left), cx);
+        window.pointer_up(edge + point(px(30.), px(0.)), MouseButton::Left, cx);
+    });
+    settle(window, cx);
+    assert!(heard(&harness, cx).is_empty());
+}
+
+#[gpui_kit::test]
+async fn the_wheel_scrolls_both_ways_and_ctrl_wheel_asks_to_zoom(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let b2 = centre(&harness, cx, cell(1, 1));
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., -2.)),
+        Modifiers::default(),
+    );
+    assert_eq!(
+        scroll(&harness, cx),
+        (0., 120.),
+        "two notches, three rows each"
+    );
+    wheel(window, cx, b2, ScrollDelta::Lines(point(0., -1.)), shift());
+    assert_eq!(scroll(&harness, cx), (64., 120.), "Shift: sideways");
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Pixels(point(px(0.), px(-25.))),
+        Modifiers::default(),
+    );
+    assert_eq!(
+        scroll(&harness, cx),
+        (64., 145.),
+        "a touchpad's pixels as they come"
+    );
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., 100.)),
+        Modifiers::default(),
+    );
+    assert_eq!(scroll(&harness, cx), (64., 0.), "not above the top");
+    heard(&harness, cx);
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., 1.)),
+        secondary(),
+    );
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., -2.)),
+        secondary(),
+    );
+    assert_eq!(
+        heard(&harness, cx),
+        [GridEvent::ZoomBy(1.), GridEvent::ZoomBy(-2.)]
+    );
+    assert_eq!(
+        scroll(&harness, cx),
+        (64., 0.),
+        "Ctrl+wheel does not scroll"
+    );
+    // At half the zoom, the same notch moves the same rows.
+    update(&harness, window, cx, |grid, cx| grid.set_zoom(0.5, cx));
+    wheel(
+        window,
+        cx,
+        b2,
+        ScrollDelta::Lines(point(0., -1.)),
+        Modifiers::default(),
+    );
+    assert_eq!(scroll(&harness, cx), (64., 60.));
+    // The scroll bars reach past what is in use and a screen on.
+    let reach = read(&harness, cx, |grid| grid.scroll.borrow().reach_y);
+    assert!(reach > 60., "{reach}");
+}
+
+#[gpui_kit::test]
+async fn a_drag_past_the_edge_scrolls_on_both_ways(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let b2 = centre(&harness, cx, cell(1, 1));
+    let bounds = read(&harness, cx, |grid| grid.geometry.bounds);
+    let past = point(bounds.right() + px(40.), bounds.bottom() + px(40.));
+    with_window(window, cx, |window, cx| {
+        window.pointer_move(b2, None, cx);
+        window.pointer_down(b2, MouseButton::Left, cx);
+        window.pointer_move(past, Some(MouseButton::Left), cx);
+    });
+    for _ in 0..10 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    settle(window, cx);
+    let (x, y) = scroll(&harness, cx);
+    assert!(x > 0. && y > 0., "scrolled on both ways: {x}, {y}");
+    let picked = selection(&harness, cx);
+    let range = picked.ranges()[0];
+    assert_eq!(range.start, cell(1, 1));
+    assert!(range.end.row > 25 && range.end.col > 12, "{range:?}");
+    with_window(window, cx, |window, cx| {
+        window.pointer_up(past, MouseButton::Left, cx)
+    });
+    settle(window, cx);
+    let stopped = scroll(&harness, cx);
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    assert_eq!(scroll(&harness, cx), stopped, "the release stops it");
+}
+
+#[gpui_kit::test]
+async fn frozen_panes_stay_put_and_ctrl_home_goes_past_them(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| grid.set_frozen(1, 1, cx));
+    focus(&harness, window, cx);
+    let a1 = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 0))).expect("A1");
+    press("secondary-down", window, cx);
+    press("pagedown pagedown", window, cx);
+    let (row, _) = active(&harness, cx);
+    assert!(row > 40);
+    assert_eq!(
+        read(&harness, cx, |grid| grid.cell_bounds(cell(0, 0))),
+        Some(a1),
+        "the frozen corner stays"
+    );
+    assert!(
+        read(&harness, cx, |grid| grid.cell_bounds(cell(2, 1))).is_none(),
+        "row 3 scrolled away"
+    );
+    press("secondary-home", window, cx);
+    assert_eq!(active(&harness, cx), (1, 1), "B2, past the freeze");
+    assert_eq!(scroll(&harness, cx), (0., 0.));
+    // Clicks in the frozen panes find their cells.
+    let a1_centre = centre(&harness, cx, cell(0, 0));
+    click(window, cx, a1_centre, Modifiers::default());
+    assert_eq!(active(&harness, cx), (0, 0));
+}
+
+#[gpui_kit::test]
+async fn delete_asks_the_delegate_to_clear_unless_only_read(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    focus(&harness, window, cx);
+    press("shift-down delete", window, cx);
+    assert_eq!(read(&harness, cx, |grid| grid.delegate().cleared.len()), 1);
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_read_only(true, cx)
+    });
+    press("delete", window, cx);
+    assert_eq!(read(&harness, cx, |grid| grid.delegate().cleared.len()), 1);
+    // Escape lets go of the copied range.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_copy_marquee(Some(GridRange::new(cell(0, 0), cell(2, 2))), cx)
+    });
+    press("escape", window, cx);
+    assert_eq!(read(&harness, cx, |grid| grid.copy_marquee()), None);
+}
+
+#[gpui_kit::test]
+async fn a_view_state_brings_back_the_selection_and_the_scroll(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    focus(&harness, window, cx);
+    press("secondary-down secondary-right secondary-right", window, cx);
+    let state = read(&harness, cx, |grid| grid.view_state());
+    let at = scroll(&harness, cx);
+    assert!(at.0 > 0. && at.1 > 0.);
+    press("secondary-home", window, cx);
+    assert_eq!(scroll(&harness, cx), (0., 0.));
+    update(&harness, window, cx, |grid, cx| {
+        grid.restore(state.clone(), cx)
+    });
+    assert_eq!(scroll(&harness, cx), at);
+    assert_eq!(selection(&harness, cx), *state.selection());
+}
+
+#[gpui_kit::test]
+async fn text_runs_on_over_empty_neighbours_and_wide_numbers_show_hashes(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        let sheet = grid.delegate_mut();
+        sheet.put(cell(40, 2), CellView::text("一段会跑到右边去的很长的文字"));
+        sheet.put(cell(40, 3), CellView::text("挡住"));
+        sheet.put(cell(41, 2), CellView::number("123456789012345"));
+        let wrap = Arc::new(CellLook {
+            wrap: true,
+            ..CellLook::default()
+        });
+        sheet.put(
+            cell(42, 2),
+            CellView::text("一段换行的很长的文字").look(wrap),
+        );
+        sheet.put(cell(43, 2), CellView::text("TRUE").kind(CellKind::Logical));
+        grid.set_selection(GridSelection::cell(cell(43, 2)), cx);
+    });
+    let grid = grid(&harness, cx);
+    let frame = with_window(window, cx, |window, cx| {
+        let bounds = grid.read(cx).geometry.bounds;
+        grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx))
+    });
+    let c41 = read(&harness, cx, |grid| grid.cell_bounds(cell(40, 2))).expect("C41");
+    let d41 = read(&harness, cx, |grid| grid.cell_bounds(cell(40, 3))).expect("D41");
+    let texts: Vec<_> = frame
+        .panes
+        .iter()
+        .flat_map(|pane| pane.texts.iter())
+        .collect();
+    let line = |text: &str| {
+        texts
+            .iter()
+            .find(|item| match &item.shaped {
+                super::super::frame::Shaped::Line(line) => line.text.as_ref() == text,
+                _ => false,
+            })
+            .unwrap_or_else(|| panic!("{text} is laid out"))
+    };
+    let long = line("一段会跑到右边去的很长的文字");
+    assert_eq!(long.clip.left(), c41.left());
+    assert_eq!(long.clip.right(), d41.left(), "up to the next filled cell");
+    let hashes = texts
+        .iter()
+        .find_map(|item| match &item.shaped {
+            super::super::frame::Shaped::Line(line) if line.text.starts_with('#') => {
+                Some(line.text.clone())
+            }
+            _ => None,
+        })
+        .expect("the number shows as #s");
+    assert!(hashes.chars().all(|ch| ch == '#'));
+    let truth = line("TRUE");
+    let d44 = read(&harness, cx, |grid| grid.cell_bounds(cell(43, 2))).expect("C44");
+    assert!(
+        truth.origin.x > d44.left() + px(2.),
+        "a logical value is centred"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|item| matches!(item.shaped, super::super::frame::Shaped::Wrapped(..))),
+        "wrapped text wraps"
+    );
+    // Below 3 px, nothing is drawn.
+    update(&harness, window, cx, |grid, cx| grid.set_zoom(0.1, cx));
+    let frame = with_window(window, cx, |window, cx| {
+        let bounds = grid.read(cx).geometry.bounds;
+        grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx))
+    });
+    assert!(frame.panes.iter().all(|pane| pane.texts.is_empty()));
+}
+
+#[gpui_kit::test]
+async fn rows_and_columns_pushed_again_keep_the_selection_on_the_sheet(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::cell(cell(500, 300)), cx);
+        grid.set_rows(AxisSizes::uniform(100, 20.), cx);
+        grid.set_columns(AxisSizes::uniform(50, 64.).with([(3, 0.)]), cx);
+    });
+    assert_eq!(active(&harness, cx), (99, 49));
+    // A hidden column is passed over by the keys and drawn by nobody.
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::cell(cell(0, 0)), cx)
+    });
+    focus(&harness, window, cx);
+    press("right right right", window, cx);
+    assert_eq!(active(&harness, cx), (0, 4));
+    assert!(
+        read(&harness, cx, |grid| grid.cell_bounds(cell(0, 3)))
+            .is_none_or(|bounds| bounds.size.width == px(0.))
+    );
+}
+
+#[gpui_kit::test]
+async fn how_long_a_full_view_takes_to_draw(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let look = Arc::new(CellLook {
+        bold: true,
+        fill: Some(gpui_kit::rgb(0xfff2cc).into()),
+        borders: super::super::CellBorders {
+            bottom: Some(super::super::BorderStroke::new(
+                super::super::BorderStyle::Thin,
+            )),
+            ..Default::default()
+        },
+        ..CellLook::default()
+    });
+    update(&harness, window, cx, |grid, _| {
+        let sheet = grid.delegate_mut();
+        for row in 0..400 {
+            for col in 0..120 {
+                let view = if (row + col) % 3 == 0 {
+                    CellView::number(format!("{}", row * col))
+                } else {
+                    CellView::text(format!("R{row}C{col}"))
+                };
+                let view = if (row * col) % 7 == 0 {
+                    view.look(look.clone())
+                } else {
+                    view
+                };
+                sheet.put(cell(row, col), view);
+            }
+        }
+    });
+    let grid = grid(&harness, cx);
+    for zoom in [1., 0.25] {
+        update(&harness, window, cx, |grid, cx| grid.set_zoom(zoom, cx));
+        let frames = 10;
+        let started = std::time::Instant::now();
+        let mut asked = 0;
+        for _ in 0..frames {
+            asked = with_window(window, cx, |window, cx| {
+                let bounds = grid.read(cx).geometry.bounds;
+                grid.update(cx, |grid, cx| grid.prepare(bounds, window, cx).asked)
+            });
+        }
+        let prepared = started.elapsed() / frames;
+        let started = std::time::Instant::now();
+        for _ in 0..frames {
+            with_window(window, cx, |window, cx| window.render_frame(cx));
+        }
+        let drawn = started.elapsed() / frames;
+        eprintln!(
+            "zoom {zoom}: {asked} cells; frame worked out in {prepared:?}, the window drawn in {drawn:?} (test platform)"
+        );
+    }
+}

@@ -22,6 +22,7 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Layout variant matching `StateVariant` in `src/components/states.tsx`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StateVariant {
     /// Whole list, tab, or column; centered with `min-h-72` (`18rem`).
     #[default]
@@ -77,9 +78,16 @@ impl EmptyState {
         self
     }
 
-    pub fn with_variant(mut self, variant: StateVariant) -> Self {
+    /// A page's state or a panel's ([`StateVariant`]).
+    pub fn variant(mut self, variant: StateVariant) -> Self {
         self.variant = variant;
         self
+    }
+
+    /// The same as [`Self::variant`].
+    #[deprecated(since = "0.2.0", note = "use `variant`")]
+    pub fn with_variant(self, variant: StateVariant) -> Self {
+        self.variant(variant)
     }
 
     pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
@@ -199,8 +207,8 @@ impl ClearFiltersButton {
         }
     }
 
-    /// `true`: `"清除搜索" / "Clear Search"` (`SearchX` icon);
-    /// `false` (default): `"清除筛选" / "Clear Filters"` (`FunnelX` icon).
+    /// `true`: `"清除搜索" / "Clear search"` (`SearchX` icon);
+    /// `false` (default): `"清除筛选" / "Clear filters"` (`FunnelX` icon).
     pub fn search_only(mut self, search_only: bool) -> Self {
         self.search_only = search_only;
         self
@@ -243,8 +251,11 @@ impl RenderOnce for ClearFiltersButton {
 }
 
 /// Shared first-load failure state (`LoadErrorState` in `src/components/states.tsx`).
+///
+/// A screen reader hears it as an alert: its title, then its detail.
 #[derive(IntoElement)]
 pub struct ErrorState {
+    id: Option<ElementId>,
     variant: StateVariant,
     title: SharedString,
     detail: Option<SharedString>,
@@ -255,11 +266,13 @@ pub struct ErrorState {
 }
 
 /// Type alias matching the exact Web component name in `src/components/states.tsx`.
+#[deprecated(since = "0.2.0", note = "use `ErrorState`")]
 pub type LoadErrorState = ErrorState;
 
 impl ErrorState {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
+            id: None,
             variant: StateVariant::Page,
             title: title.into(),
             detail: None,
@@ -275,9 +288,23 @@ impl ErrorState {
         self
     }
 
-    pub fn with_variant(mut self, variant: StateVariant) -> Self {
+    /// Its element id, the alert's; without one it is made from the title.
+    /// Two error states with the same title side by side need one each.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// A page's state or a panel's ([`StateVariant`]).
+    pub fn variant(mut self, variant: StateVariant) -> Self {
         self.variant = variant;
         self
+    }
+
+    /// The same as [`Self::variant`].
+    #[deprecated(since = "0.2.0", note = "use `variant`")]
+    pub fn with_variant(self, variant: StateVariant) -> Self {
+        self.variant(variant)
     }
 
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
@@ -326,6 +353,10 @@ impl RenderOnce for ErrorState {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let variant = self.variant;
+        let id = self
+            .id
+            .unwrap_or_else(|| ElementId::from(format!("error-state:{}", self.title)));
+        let (said, detail_said) = (self.title.clone(), self.detail.clone());
 
         let header = v_flex()
             .items_center()
@@ -381,6 +412,12 @@ impl RenderOnce for ErrorState {
         let has_buttons = retry_btn.is_some() || !self.actions.is_empty();
 
         let mut root = v_flex()
+            .id(id)
+            // What went wrong, said as an alert: its title, then its detail.
+            .role(Role::Alert)
+            .aria_label(said)
+            .when_some(detail_said, |root, detail| root.aria_description(detail))
+            .test_support()
             .items_center()
             .justify_center()
             .map(|d| match variant {
@@ -598,16 +635,27 @@ impl RenderOnce for InlineErrorAlert {
 
 #[cfg(test)]
 mod names {
-    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::test::{TestQueryExt, TestWindowExt};
     use gpui_kit::{
         AppContext, Bounds, Context, IntoElement, ParentElement, Render, Role, Styled,
         TestAppContext, Window, WindowBounds, WindowOptions, div, px, size,
     };
     use neo_look::{Look, Motion};
 
-    use super::InlineErrorAlert;
+    use super::{ErrorState, InlineErrorAlert};
 
     struct Alerts;
+
+    struct LoadErrors;
+
+    impl Render for LoadErrors {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(480.))
+                .child(ErrorState::new("加载失败").detail("连接被目标服务器拒绝"))
+                .child(ErrorState::new("加载失败").id("side").inline())
+        }
+    }
 
     impl Render for Alerts {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -650,5 +698,73 @@ mod names {
             assert!(alert.description().is_some_and(|said| !said.is_empty()));
         })
         .expect("window is open");
+    }
+
+    #[gpui_kit::test]
+    async fn a_load_error_is_an_alert_with_its_title_and_detail(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+        });
+        let (window, _) = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(640.), px(800.)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| LoadErrors),
+                )
+            })
+            .await
+            .expect("open test window");
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let alerts = window.find_all_by_role(Role::Alert);
+            assert_eq!(alerts.len(), 2, "each error state is an alert");
+            let first = window.find("error-state:加载失败");
+            assert_eq!(first.label(), Some("加载失败"));
+            assert!(first.description().is_some_and(|said| !said.is_empty()));
+            let side = window.find("side");
+            assert_eq!(side.role(), Some(Role::Alert));
+            assert_eq!(side.label(), Some("加载失败"));
+            assert_eq!(side.description(), None);
+        })
+        .expect("window is open");
+    }
+}
+
+#[cfg(test)]
+mod variants {
+    use super::{EmptyState, ErrorState, StateVariant};
+
+    #[::core::prelude::v1::test]
+    #[allow(deprecated)]
+    fn variant_and_the_0_1_with_variant_set_the_same() {
+        assert_eq!(
+            EmptyState::new("没有内容")
+                .variant(StateVariant::Inline)
+                .variant,
+            StateVariant::Inline
+        );
+        assert_eq!(
+            EmptyState::new("没有内容")
+                .with_variant(StateVariant::Inline)
+                .variant,
+            StateVariant::Inline
+        );
+        assert_eq!(
+            ErrorState::new("加载失败")
+                .variant(StateVariant::Inline)
+                .variant,
+            StateVariant::Inline
+        );
+        let old: super::LoadErrorState =
+            super::LoadErrorState::new("加载失败").with_variant(StateVariant::Inline);
+        assert_eq!(old.variant, StateVariant::Inline);
     }
 }

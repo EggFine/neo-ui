@@ -81,6 +81,13 @@ impl Switch {
     }
 }
 
+impl crate::FieldControl for Switch {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
+        self
+    }
+}
+
 impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (focus, ringed) = keyboard_focus(&self.id, window, cx);

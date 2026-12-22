@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! The element that paints a [`DataGrid`] and takes the pointer and the
+//! wheel for it: one element for the whole grid, no element per cell.
+
+use gpui_kit::{
+    App, Bounds, CursorStyle, DispatchPhase, Element, ElementId, ElementInputHandler, Entity,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, ScrollEvent, Style, Window, relative,
+};
+
+use super::delegate::GridDelegate;
+use super::frame::Frame;
+use super::{DataGrid, paint};
+
+/// Paints a [`DataGrid`]: see [`paint`] for what goes on in which order.
+pub(crate) struct GridElement<D: GridDelegate> {
+    grid: Entity<DataGrid<D>>,
+}
+
+impl<D: GridDelegate> GridElement<D> {
+    pub(crate) fn new(grid: Entity<DataGrid<D>>) -> Self {
+        Self { grid }
+    }
+}
+
+pub(crate) struct Prepainted {
+    frame: Frame,
+    hitbox: Hitbox,
+    grips: Vec<(Hitbox, CursorStyle)>,
+}
+
+impl<D: GridDelegate> Element for GridElement<D> {
+    type RequestLayoutState = ();
+    type PrepaintState = Prepainted;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        style.size.height = relative(1.).into();
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let frame = self.grid.update(cx, |grid, cx| {
+            let frame = grid.prepare(bounds, window, cx);
+            grid.asked = frame.asked;
+            frame
+        });
+        let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        let grips = frame
+            .grips
+            .iter()
+            .map(|(bounds, cursor)| {
+                (
+                    window.insert_hitbox(
+                        bounds.intersect(&frame.geometry.bounds),
+                        HitboxBehavior::Normal,
+                    ),
+                    *cursor,
+                )
+            })
+            .collect();
+        Prepainted {
+            frame,
+            hitbox,
+            grips,
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        state: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let read_only = self.grid.read(cx).is_read_only();
+        if !read_only {
+            for (grip, cursor) in &state.grips {
+                window.set_cursor_style(*cursor, grip);
+            }
+        }
+        if state.frame.animating {
+            window.request_animation_frame();
+        }
+        paint::paint(&state.frame, bounds, window, cx);
+
+        // Text typed, or composed, while the grid has the focus starts
+        // editing; while editing, the field takes it.
+        let (focus, editing) = {
+            let grid = self.grid.read(cx);
+            (grid.focus.clone(), grid.edit.read(cx).is_editing())
+        };
+        if !editing {
+            window.handle_input(
+                &focus,
+                ElementInputHandler::new(bounds, self.grid.clone()),
+                cx,
+            );
+        }
+
+        let grid = self.grid.clone();
+        let hitbox = state.hitbox.clone();
+        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
+                grid.update(cx, |grid, cx| grid.mouse_down(event, window, cx));
+            }
+        });
+        let grid = self.grid.clone();
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble {
+                grid.update(cx, |grid, cx| grid.mouse_move(event, window, cx));
+            }
+        });
+        let grid = self.grid.clone();
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble {
+                grid.update(cx, |grid, cx| grid.mouse_up(event, window, cx));
+            }
+        });
+        let grid = self.grid.clone();
+        let hitbox = state.hitbox.clone();
+        window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
+                grid.update(cx, |grid, cx| grid.wheel(event, window, cx));
+            }
+        });
+    }
+}

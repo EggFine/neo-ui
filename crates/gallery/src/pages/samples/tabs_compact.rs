@@ -1,5 +1,5 @@
 PageTabs::new("inner-tabs")
-    .with_variant(PageTabsVariant::Compact)
+    .variant(PageTabsVariant::Compact)
     .tab(PageTab::new("summary", "摘要"))
     .tab(PageTab::new("changes", "改动").count(3))
     .tab(PageTab::new("history", "历史"))

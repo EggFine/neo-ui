@@ -116,6 +116,13 @@ impl Checkbox {
     }
 }
 
+impl crate::FieldControl for Checkbox {
+    fn label_from_field(mut self, label: SharedString) -> Self {
+        self.said.get_or_insert(label);
+        self
+    }
+}
+
 impl Styled for Checkbox {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style

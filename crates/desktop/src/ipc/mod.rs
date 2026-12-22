@@ -35,14 +35,19 @@ const MAX_PENDING_IPC_EVENTS: usize = 32;
 
 /// Validated outbound single-instance IPC payload forwarded from a secondary
 /// process to the already-running primary process.
+///
+/// Made only by [`IpcPayload::activate`], [`IpcPayload::new`] and
+/// [`IpcPayload::with_unix_line`], which check what it carries; read it back
+/// with [`Self::copydata_tag`], [`Self::copydata_bytes`] and
+/// [`Self::unix_line`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IpcPayload {
     /// Win32 `COPYDATASTRUCT::dwData` magic tag (`0` means plain activation).
-    pub copydata_tag: usize,
+    copydata_tag: usize,
     /// Raw UTF-8 payload bytes delivered via Win32 `WM_COPYDATA`.
-    pub copydata_bytes: Vec<u8>,
+    copydata_bytes: Vec<u8>,
     /// Newline-terminated UTF-8 command frame delivered via POSIX Unix socket.
-    pub unix_line: Vec<u8>,
+    unix_line: Vec<u8>,
 }
 
 impl IpcPayload {
@@ -104,6 +109,21 @@ impl IpcPayload {
             unix_line,
         })
     }
+
+    /// The Win32 `COPYDATASTRUCT::dwData` tag (`0` for plain activation).
+    pub fn copydata_tag(&self) -> usize {
+        self.copydata_tag
+    }
+
+    /// The UTF-8 bytes delivered with Win32 `WM_COPYDATA`.
+    pub fn copydata_bytes(&self) -> &[u8] {
+        &self.copydata_bytes
+    }
+
+    /// The line sent over the Unix socket, ending in `\n`.
+    pub fn unix_line(&self) -> &[u8] {
+        &self.unix_line
+    }
 }
 
 /// Validates a raw IPC byte slice: non-empty, within [`MAX_IPC_PAYLOAD_BYTES`],
@@ -118,6 +138,7 @@ pub fn validate_ipc_frame_bytes(bytes: &[u8]) -> Option<&str> {
 /// Inbound IPC event delivered from a secondary instance (or OS deep-link URL
 /// handler) to the primary desktop shell.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum IpcEvent {
     /// Bring the primary window to the foreground.
     Activate,
@@ -249,12 +270,12 @@ mod tests {
     #[test]
     fn ipc_payload_validates_utf8_nul_and_size_bounds() {
         let act = IpcPayload::activate();
-        assert_eq!(act.copydata_tag, 0);
-        assert_eq!(act.unix_line, b"ACTIVATE\n");
+        assert_eq!(act.copydata_tag(), 0);
+        assert_eq!(act.unix_line(), b"ACTIVATE\n");
 
         let ok = IpcPayload::new(0x4E43_4A4E, b"notes://join/abc".to_vec()).expect("valid");
-        assert_eq!(ok.copydata_bytes, b"notes://join/abc");
-        assert_eq!(ok.unix_line, b"notes://join/abc\n");
+        assert_eq!(ok.copydata_bytes(), b"notes://join/abc");
+        assert_eq!(ok.unix_line(), b"notes://join/abc\n");
 
         assert!(IpcPayload::new(1, Vec::new()).is_none());
         assert!(IpcPayload::new(1, b"bad\0nul".to_vec()).is_none());
@@ -271,13 +292,13 @@ mod tests {
                 "{line:?}"
             );
             if let Some(payload) = IpcPayload::new(1, line) {
-                assert!(unix::parse_raw_unix_line(&payload.unix_line).is_some());
+                assert!(unix::parse_raw_unix_line(payload.unix_line()).is_some());
             }
         }
         // Windows bytes may still hold a line break when the Unix line is given apart.
         let apart =
             IpcPayload::with_unix_line(1, b"a\nb".to_vec(), b"JOIN ab".to_vec()).expect("valid");
-        assert_eq!(apart.unix_line, b"JOIN ab\n");
+        assert_eq!(apart.unix_line(), b"JOIN ab\n");
     }
 
     #[test]

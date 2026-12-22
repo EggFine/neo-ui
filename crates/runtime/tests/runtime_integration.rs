@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use neo_runtime::{
-    AtomicSeqGuard, CREATE_NO_WINDOW, EventPump, EventPumpConfig, HideConsoleWindowExt,
+    AtomicSeqGuard, CREATE_NO_WINDOW, EventBatch, EventPump, EventPumpConfig, HideConsoleWindowExt,
     KeyedSeqGuard, MAX_SANITIZED_FILENAME_BYTES, PushError, SeqGuard, Settled, TaskCancellation,
     TaskCancelled, TaskControlHandle, TaskState, TokioBridge, WINDOWS_RESERVED_NAMES,
     hide_console_window, hide_console_window_tokio, is_windows_reserved_name, lock_unpoisoned,
@@ -396,4 +396,14 @@ fn sys_locks_write_atomic_console_flag_and_filename_sanitization() {
     let long_cjk = "超长文档标题名称测试".repeat(30);
     let bounded = sanitize_filename(&long_cjk, "fb");
     assert!(bounded.len() <= MAX_SANITIZED_FILENAME_BYTES && !bounded.is_empty());
+}
+
+#[test]
+fn an_app_makes_a_batch_to_test_its_handler() {
+    let batch = EventBatch::new(vec![("a", 1), ("b", 2), ("a", 3)]).with_dropped_since_last(2);
+    assert!(batch.has_dropped());
+    let batch = batch.coalesce_latest_by(|(key, _)| Some(*key));
+    assert_eq!(batch.dropped_since_last, 2);
+    assert_eq!(batch.into_events(), vec![("b", 2), ("a", 3)]);
+    assert!(!EventBatch::new(vec![1]).has_dropped());
 }

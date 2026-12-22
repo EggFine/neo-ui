@@ -35,21 +35,32 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      neo-ui was taken from (NeoCraft, NeoMC); an app's own names come from the app.
      `PRODUCT_NAME_COMPAT` lists the old wire names kept so that older files and builds
      keep working.
- 13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no `pub fn`, `pub struct`,
-     `pub enum` or `pub trait` signature in `crates/ui` names one of the kit's component state,
-     event or component types (`KIT_API_TYPES`, such as `SelectState`, `SliderValue`, `PopupMenu`,
-     `DialogId`); apps reach neo-ui's controls through its own types. A kit type that neo-ui
-     re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`, such as
-     `neo_ui::input::InputState`) is part of neo-ui's API and may be named. `KIT_API_ALLOWED`
-     lists the deprecated shims that still name one until they go in 0.3; each must be
-     `#[deprecated]`.
- 14. Agent Skills (`--strict-skills`): every `skills/<name>/SKILL.md` follows the Agent Skills
+ 13. Kit types out of neo-ui's API (`--strict-no-kit-in-api`): no public item in `crates/ui`
+     names one of the kit's component state, event or component types (`KIT_API_TYPES`, such as
+     `SelectState`, `SliderValue`, `PopupMenu`, `DialogId`), nor a type the file imports from the
+     kit's component layers (`gpui_kit::base`, `gpui_kit::component`; a kit `Button` brought in
+     as `BaseButton`, the kit's `Slider` as `KitSlider`) or names by such a path. It reads the
+     signatures of `pub fn`, `pub struct`, `pub enum` and `pub trait`, the `pub` fields of a
+     public struct, the variants of a public enum, the items of a public trait, and `pub type`,
+     `pub const` and `pub static`; apps reach neo-ui's controls through its own types. A kit
+     type that neo-ui re-exports under its own path (`pub use gpui_kit::...` in `crates/ui`,
+     such as `neo_ui::input::InputState`) is part of neo-ui's API and may be named, except the
+     components and handles neo-ui wraps (`KIT_NEVER_REEXPORTED`), which may not be re-exported
+     either. `KIT_API_ALLOWED` lists the deprecated shims that still name one until they go in
+     0.3; each must be `#[deprecated]`.
+ 14. English UI text (`--strict-en-style`): the `en` strings of `crates/*/locales/*.yml` use
+     British spelling, as neo-ui's API does (`ColourPicker`, `colour`): no `color`, `behavior`,
+     `gray`, `center`, `favorite` or `-ize` forms (`EN_AMERICAN_SPELLINGS`); and a label (a
+     short string that is not a sentence) is in sentence case: no word after the first is
+     capitalised unless it is a name, a key or a product (`EN_LABEL_CAPITALS`), or the whole
+     string is a name (`EN_NAMES`, such as a theme's).
+ 15. Agent Skills (`--strict-skills`): every `skills/<name>/SKILL.md` follows the Agent Skills
      format (agentskills.io): YAML frontmatter whose `name` (1-64 characters of `a-z`, `0-9` and
      single hyphens, not at either end) is the folder's name, a `description` of 1-1,024
      characters, an optional `compatibility` of at most 500 and `metadata` of string values; a
      body under 500 lines (a warning past about 5,000 tokens); and every file it links to inside
      the Skill exists, one level down at most (`references/x.md`).
- 15. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
+ 16. Convenience meta-flag `--all-strict` enabling all permanent Phase 3 strict gates.
 """
 
 from __future__ import annotations
@@ -181,17 +192,61 @@ KIT_API_TYPES_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(KIT_API_TYPES) + 
 PUB_API_ITEM_RE = re.compile(
     r"(?<![A-Za-z0-9_])pub\s+(?:(?:const|async|unsafe)\s+)*(fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)"
 )
+# `pub type`, `pub const` and `pub static` items (not `pub const fn`) and their names.
+PUB_API_VALUE_RE = re.compile(
+    r"(?<![A-Za-z0-9_])pub\s+(type|const|static)\s+(?:mut\s+)?(?!(?:fn|unsafe|async|extern)\b)"
+    r"([A-Za-z_][A-Za-z0-9_]*)"
+)
 # Kit types neo-ui re-exports under paths of its own (`pub use gpui_kit::...` in `crates/ui`), with
 # what they are re-exported as: the kit's foundation that neo-ui's API is built on, which a
 # signature may name.
 PUB_USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])pub\s+use\s+gpui_kit::([^;]*);")
-# Deprecated shims that still name a kit type, by file and item: they go in 0.3, with the kit types
-# their signatures name. Each one must be `#[deprecated]`; add none that is not.
+# Every `use gpui_kit::...;`, public or not: what a file calls the kit's types by.
+USE_KIT_RE = re.compile(r"(?<![A-Za-z0-9_])use\s+gpui_kit::([^;]*);")
+# The kit's component layers: a type from one of them is the kit's, not GPUI's (tier A).
+KIT_LAYERS = ("base", "component")
+# A kit type named by its path through a component layer (`gpui_kit::component::select::Select`).
+KIT_LAYER_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_])gpui_kit\s*::\s*(?:base|component)\s*::(?:\s*[a-z_][a-z0-9_]*\s*::)*"
+    r"\s*([A-Z][A-Za-z0-9_]*)"
+)
+# The kit's components and handles neo-ui wraps: not in its API even re-exported (tier C).
+KIT_NEVER_REEXPORTED = (
+    "PopupMenu", "PopupMenuItem", "ContextMenu", "DialogId", "PopoverState", "Notification",
+)
+RUST_IDENT_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*")
+# Deprecated shims that still name a kit type, by file and item (a struct or trait for what its
+# fields or items name): they go in 0.3, with the kit types they name. Each one must be
+# `#[deprecated]`; add none that is not.
 KIT_API_ALLOWED = {
     "crates/ui/src/select/kit.rs": ("select", "select_small", "select_compact"),
     "crates/ui/src/slider.rs": ("slider",),
-    "crates/ui/src/neo_settings/appearance.rs": ("backdrop_strength_slider", "backdrop_blur_slider"),
+    "crates/ui/src/settings/appearance/compat.rs": (
+        "backdrop_strength_slider", "backdrop_blur_slider", "NeoAppearanceState",
+    ),
 }
+
+# American spellings the English UI text does not use (`--strict-en-style`): neo-ui writes British
+# English, as its API does (`ColourPicker`, `colour`).
+EN_AMERICAN_SPELLINGS = re.compile(
+    r"\b(?:color\w*|behavior\w*|gray(?:s|ed|ish)?|center(?:s|ed|ing)?|favorite\w*|cancel(?:ed|ing)"
+    r"|(?:minimiz|maximiz|customiz|organiz|initializ|recogniz|optimiz|normaliz|synchroniz|prioritiz"
+    r"|summariz|visualiz|analyz|realiz|apologiz)\w*)\b",
+    re.IGNORECASE,
+)
+# Words a label may capitalise after its first: names of keys, systems and products.
+EN_LABEL_CAPITALS = {
+    "Alt", "Ctrl", "Shift", "Cmd", "Esc", "Escape", "Enter", "Tab", "Space", "Home", "End", "Page",
+    "Up", "Down", "Left", "Right", "Delete", "F2", "F10", "S", "R", "C",
+    "Windows", "Explorer", "Finder", "Mac", "macOS", "Linux", "Excel", "PowerPoint", "Word", "Office",
+    "Mica", "Acrylic", "DirectX", "Metal", "Vulkan", "Wayland", "X11", "UTF-8", "SHA-256", "Black",
+}
+# Strings that are names, and so keep their capitals: built-in themes, the gallery's own name, the
+# Windows material, the bundled font.
+EN_NAMES = re.compile(
+    r"^(?:common\.appearance\.themes\.builtin\..*|app\.name|common\.appearance\.backdrop\.mica_alt"
+    r"|common\.appearance\.font\.default)$"
+)
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
 FORBIDDEN_I18N_BYPASSES = (
@@ -700,7 +755,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--strict-no-kit-in-api",
         action="store_true",
-        help="Fail if a public item's signature in `crates/ui` names a kit component state or event type",
+        help=(
+            "Fail if a public item's signature, pub field, enum variant or trait item in `crates/ui` names "
+            "a kit component, state or event type neo-ui does not re-export"
+        ),
+    )
+    parser.add_argument(
+        "--strict-en-style",
+        action="store_true",
+        help="Fail if an English UI string uses American spelling or a label is in Title Case",
     )
     parser.add_argument(
         "--strict-skills",
@@ -719,7 +782,7 @@ def parse_args() -> argparse.Namespace:
             "Enable all permanent Phase 3 strict gates (--strict-no-nsl-backend --strict-no-nsl-sqlite "
             "--strict-no-ui-core --strict-no-dup-assets --strict-no-i18n-bypass --strict-file-size "
             "--strict-no-panic --strict-too-many-args --strict-forbid-unsafe --strict-lf --strict-ui-layer "
-            "--strict-product-names --strict-no-kit-in-api --strict-skills)"
+            "--strict-product-names --strict-no-kit-in-api --strict-en-style --strict-skills)"
         ),
     )
     parser.add_argument(
@@ -742,6 +805,7 @@ def parse_args() -> argparse.Namespace:
         args.strict_ui_layer = True
         args.strict_product_names = True
         args.strict_no_kit_in_api = True
+        args.strict_en_style = True
         args.strict_skills = True
     return args
 
@@ -939,6 +1003,43 @@ def shared_dictionary(package: str | None) -> dict[str, dict[str, str]]:
         found, _, _ = parse_locale_yaml(yml)
         entries.update(found)
     return entries
+
+
+def en_label_capitals(text: str) -> list[str]:
+    """The words after the first that a label capitalises and should not, if `text` is a label:
+    a short string with no sentence in it."""
+    if re.search(r"[.!:;\"“”]\s|[.!:;]$|\n", text) or len(text.split()) > 8:
+        return []
+    words = re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", re.sub(r"%\{[^}]*\}|\([^)]*\)", " ", text))
+    words = [re.sub(r"['’]s$", "", w) for w in words[1:]]
+    return [w for w in words if w[0].isupper() and w not in EN_LABEL_CAPITALS]
+
+
+def check_en_style(errors: list[str], warnings: list[str], *, strict: bool) -> None:
+    """English UI text: British spelling, and labels in sentence case."""
+    found: list[str] = []
+    scanned = 0
+    for yml in sorted((REPO_ROOT / "crates").glob("*/locales/*.yml")):
+        entries, _, _ = parse_locale_yaml(yml)
+        rel = yml.relative_to(REPO_ROOT)
+        for key_path, locs in sorted(entries.items()):
+            en = locs.get("en")
+            if en is None:
+                continue
+            scanned += 1
+            for m in EN_AMERICAN_SPELLINGS.finditer(en):
+                found.append(f"en-style: {rel}: {key_path}: \"{m.group(0)}\" is American; write it as British English")
+            if not EN_NAMES.match(key_path):
+                capitals = en_label_capitals(en)
+                if capitals:
+                    found.append(
+                        f"en-style: {rel}: {key_path}: \"{en}\" is in Title Case ({', '.join(capitals)}); "
+                        f"write a label in sentence case"
+                    )
+    if found:
+        (errors if strict else warnings).extend(found)
+    else:
+        print(f"[ok] en-style check: {scanned} English strings, British spelling, labels in sentence case")
 
 
 def check_i18n(
@@ -1515,23 +1616,76 @@ def private_tuple_fields_dropped(signature: str) -> str:
     return signature
 
 
-def kit_reexports(parsed_files: list[ParsedRustFile]) -> set[str]:
-    """The names under which neo-ui re-exports kit types: `pub use gpui_kit::a::B;`, `::{B, C as D}`."""
+def use_tree_leaves(tree: str) -> list[tuple[tuple[str, ...], str]]:
+    """The leaves of a `use` tree after `gpui_kit::`, as (path, local name): `a::{b::C, D as E}`."""
+    leaves: list[tuple[tuple[str, ...], str]] = []
+
+    def walk(prefix: tuple[str, ...], text: str) -> None:
+        text = text.strip()
+        if not text:
+            return
+        brace = text.find("{")
+        if brace != -1:
+            head = tuple(seg.strip() for seg in text[:brace].split("::") if seg.strip())
+            inner = text[brace + 1 : text.rindex("}")]
+            depth, begin = 0, 0
+            for k, ch in enumerate(inner):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                elif ch == "," and depth == 0:
+                    walk(prefix + head, inner[begin:k])
+                    begin = k + 1
+            walk(prefix + head, inner[begin:])
+            return
+        parts = text.split()
+        path, local = (parts[0], parts[2]) if len(parts) == 3 and parts[1] == "as" else (text, "")
+        segs = tuple(seg.strip() for seg in path.split("::") if seg.strip())
+        if segs and segs[-1] not in ("*", "self"):
+            leaves.append((prefix + segs, local or segs[-1]))
+
+    walk((), tree)
+    return leaves
+
+
+def kit_reexports(parsed_files: list[ParsedRustFile]) -> tuple[set[str], set[str], list[str]]:
+    """What neo-ui re-exports kit types as (`pub use gpui_kit::a::B;`, `::{B, C as D}`), the kit's
+    names of those types, and the re-exports of a type `KIT_NEVER_REEXPORTED` lists."""
     names: set[str] = set()
+    kit_names: set[str] = set()
+    refused: list[str] = []
     for pf in parsed_files:
         if pf.is_test_only or pf.crate_name != "ui":
             continue
-        for m in PUB_USE_KIT_RE.finditer(pf.prod_code_only):
-            tree = m.group(1)
-            leaves = tree[tree.index("{") + 1 : tree.rindex("}")].split(",") if "{" in tree else [tree]
-            for leaf in leaves:
-                leaf = leaf.strip()
-                if not leaf:
+        code = pf.prod_code_only
+        for m in PUB_USE_KIT_RE.finditer(code):
+            for path, local in use_tree_leaves(m.group(1)):
+                if path[-1] in KIT_NEVER_REEXPORTED:
+                    lineno = code.count("\n", 0, m.start()) + 1
+                    refused.append(
+                        f"kit-in-api: {pf.rel}:{lineno}: re-exports the kit's `{path[-1]}`, which neo-ui "
+                        f"wraps; give apps neo-ui's own type instead"
+                    )
                     continue
-                parts = leaf.split()
-                name = parts[-1] if len(parts) == 3 and parts[1] == "as" else leaf.split("::")[-1]
-                names.add(name.strip())
-    return names
+                names.add(local)
+                kit_names.add(path[-1])
+    return names, kit_names, refused
+
+
+def kit_types_imported(code: str, reexported_kit: set[str]) -> dict[str, str]:
+    """The names a file gives the kit's component-layer types it imports (`BaseButton` for the
+    kit's `Button`), by local name, leaving out those neo-ui re-exports and `as _` imports."""
+    local_names: dict[str, str] = {}
+    for m in USE_KIT_RE.finditer(code):
+        for path, local in use_tree_leaves(m.group(1)):
+            name = path[-1]
+            if path[0] not in KIT_LAYERS or local == "_" or not name[:1].isupper():
+                continue
+            if name in reexported_kit:
+                continue
+            local_names[local] = name
+    return local_names
 
 
 def is_deprecated_item(code: str, start: int) -> bool:
@@ -1540,41 +1694,143 @@ def is_deprecated_item(code: str, start: int) -> bool:
     return re.search(r"#\s*\[\s*deprecated\b", code[before + 1 : start]) is not None
 
 
+def item_body(code: str, start: int) -> tuple[int, int] | None:
+    """The span between the braces of the item at `start`'s body, when it has one."""
+    open_at = start + len(pub_item_signature(code, start))
+    if open_at >= len(code) or code[open_at] != "{":
+        return None
+    depth = 0
+    for k in range(open_at, len(code)):
+        if code[k] == "{":
+            depth += 1
+        elif code[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return open_at + 1, k
+    return open_at + 1, len(code)
+
+
+def split_top_level(text: str, base: int) -> list[tuple[int, str]]:
+    """`text` split at the commas outside any bracket, each part with its offset (`base` + start)."""
+    parts: list[tuple[int, str]] = []
+    depth, begin = 0, 0
+    for k, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "<":
+            depth += 1
+        elif ch == ">" and (k == 0 or text[k - 1] not in "-="):
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append((base + begin, text[begin:k]))
+            begin = k + 1
+    parts.append((base + begin, text[begin:]))
+    return parts
+
+
+VARIANT_NAME_RE = re.compile(r"^\s*(?:#\s*\[[^\]]*\]\s*)*([A-Za-z_][A-Za-z0-9_]*)", re.S)
+PUB_FIELD_RE = re.compile(r"^\s*(?:#\s*\[[^\]]*\]\s*)*pub\s+([A-Za-z_][A-Za-z0-9_]*)\s*:", re.S)
+TRAIT_ITEM_RE = re.compile(r"(?<![A-Za-z0-9_])(fn|type|const)\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def public_api_texts(code: str) -> list[tuple[int, str, str, str]]:
+    """What a file shows of its API, as (offset, what it is, the item it belongs to, its text): the
+    signatures of its public items, the `pub` fields of its public structs, the variants of its
+    public enums, the items of its public traits, and its `pub type`, `const` and `static`."""
+    texts: list[tuple[int, str, str, str]] = []
+    for m in PUB_API_ITEM_RE.finditer(code):
+        kind, name = m.group(1), m.group(2)
+        signature = pub_item_signature(code, m.start())
+        if kind == "struct":
+            signature = private_tuple_fields_dropped(signature)
+        texts.append((m.start(), f"pub {kind} {name}", name, signature))
+        body = item_body(code, m.start()) if kind in ("struct", "enum", "trait") else None
+        if body is None:
+            continue
+        inside = code[body[0] : body[1]]
+        if kind == "struct":
+            for at, field in split_top_level(inside, body[0]):
+                fm = PUB_FIELD_RE.match(field)
+                if fm:
+                    texts.append((at, f"field `{name}::{fm.group(1)}`", name, field[fm.end() :]))
+        elif kind == "enum":
+            for at, variant in split_top_level(inside, body[0]):
+                vm = VARIANT_NAME_RE.match(variant)
+                if vm:
+                    # What the variant carries, not its name (a `ContextMenu` event is no kit menu).
+                    texts.append((at, f"variant `{name}::{vm.group(1)}`", name, variant[vm.end() :]))
+        else:
+            depth = 0
+            last = 0
+            for im in TRAIT_ITEM_RE.finditer(inside):
+                for ch in inside[last : im.start()]:
+                    if ch in "{([":
+                        depth += 1
+                    elif ch in "})]":
+                        depth -= 1
+                last = im.start()
+                if depth == 0:
+                    item = pub_item_signature(code, body[0] + im.start())
+                    texts.append((body[0] + im.start(), f"`{name}::{im.group(2)}`", name, item))
+    for m in PUB_API_VALUE_RE.finditer(code):
+        kind, name = m.group(1), m.group(2)
+        text = pub_item_signature(code, m.start())
+        if kind != "type":
+            # Its type, not the expression that gives its value.
+            text = text.split("=", 1)[0]
+        texts.append((m.start(), f"pub {kind} {name}", name, text))
+    return texts
+
+
+def kit_types_named(text: str, imported: dict[str, str], reexported: set[str], reexported_kit: set[str]) -> list[str]:
+    """The kit types `text` names that neo-ui does not re-export, as the kit calls them."""
+    found = set(KIT_API_TYPES_RE.findall(text)) - reexported
+    for m in RUST_IDENT_RE.finditer(text):
+        kit_name = imported.get(m.group(0))
+        if kit_name:
+            found.add(kit_name if kit_name == m.group(0) else f"{kit_name} (as {m.group(0)})")
+    for m in KIT_LAYER_PATH_RE.finditer(text):
+        if m.group(1) not in reexported_kit:
+            found.add(m.group(1))
+    return sorted(found)
+
+
 def check_no_kit_in_api(
     parsed_files: list[ParsedRustFile], errors: list[str], warnings: list[str], *, strict: bool
 ) -> None:
     """neo-ui's public items name none of the kit's component types it does not re-export."""
-    found: list[str] = []
+    reexported, reexported_kit, found = kit_reexports(parsed_files)
     allowed_hits: set[tuple[str, str]] = set()
-    reexported = kit_reexports(parsed_files)
-    scanned = 0
+    scanned = members = 0
     for pf in parsed_files:
         if pf.is_test_only or pf.crate_name != "ui":
             continue
         scanned += 1
         code = pf.prod_code_only
         allowed = KIT_API_ALLOWED.get(pf.rel, ())
-        for m in PUB_API_ITEM_RE.finditer(code):
-            signature = pub_item_signature(code, m.start())
-            if m.group(1) == "struct":
-                signature = private_tuple_fields_dropped(signature)
-            kit_types = sorted(set(KIT_API_TYPES_RE.findall(signature)) - reexported)
+        imported = kit_types_imported(code, reexported_kit)
+        texts = public_api_texts(code)
+        owners = {name: at for at, what, name, _ in texts if what.startswith("pub ")}
+        for at, what, owner, text in texts:
+            if not what.startswith("pub "):
+                members += 1
+            kit_types = kit_types_named(text, imported, reexported, reexported_kit)
             if not kit_types:
                 continue
-            lineno = code.count("\n", 0, m.start()) + 1
-            if m.group(2) in allowed:
-                allowed_hits.add((pf.rel, m.group(2)))
-                if not is_deprecated_item(code, m.start()):
+            lineno = code.count("\n", 0, at) + 1
+            if owner in allowed:
+                allowed_hits.add((pf.rel, owner))
+                if not is_deprecated_item(code, owners.get(owner, at)):
                     found.append(
-                        f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` is listed in "
-                        f"KIT_API_ALLOWED but not `#[deprecated]`; only deprecated shims may name "
-                        f"{', '.join(kit_types)}"
+                        f"kit-in-api: {pf.rel}:{lineno}: `{owner}` is listed in KIT_API_ALLOWED but not "
+                        f"`#[deprecated]`; only deprecated shims may name {', '.join(kit_types)}"
                     )
                 continue
             found.append(
-                f"kit-in-api: {pf.rel}:{lineno}: `pub {m.group(1)} {m.group(2)}` names "
-                f"{', '.join(kit_types)}; take neo-ui's own types instead, or re-export the kit's "
-                f"under a neo-ui path"
+                f"kit-in-api: {pf.rel}:{lineno}: {what} names {', '.join(kit_types)}; take neo-ui's own "
+                f"types instead, or re-export the kit's under a neo-ui path"
             )
     # An entry whose item no longer names a kit type (or is gone) comes off the list.
     for rel, names in KIT_API_ALLOWED.items():
@@ -1585,9 +1841,9 @@ def check_no_kit_in_api(
         (errors if strict else warnings).extend(found)
     else:
         print(
-            f"[ok] kit-in-api check: {scanned} neo-ui files, no public item names a kit type neo-ui does "
-            f"not re-export ({len(reexported)} re-exported; {len(allowed_hits)} deprecated shims listed "
-            f"in KIT_API_ALLOWED)"
+            f"[ok] kit-in-api check: {scanned} neo-ui files, no public item, field, variant or trait item "
+            f"({members} members read) names a kit type neo-ui does not re-export ({len(reexported)} "
+            f"re-exported; {len(allowed_hits)} deprecated shims listed in KIT_API_ALLOWED)"
         )
 
 
@@ -1775,6 +2031,7 @@ def main() -> int:
     check_ui_layer(errors, warnings, strict=args.strict_ui_layer)
     check_product_names(parsed_files, errors, warnings, strict=args.strict_product_names)
     check_no_kit_in_api(parsed_files, errors, warnings, strict=args.strict_no_kit_in_api)
+    check_en_style(errors, warnings, strict=args.strict_en_style)
     check_skills(errors, warnings, strict=args.strict_skills)
 
     if args.strict_no_nsl_backend or args.strict_no_nsl_sqlite or args.strict_no_ui_core:

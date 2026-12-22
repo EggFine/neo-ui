@@ -9,15 +9,11 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use neo_ui::Button;
-use neo_ui::neo_chrome::{
-    NeoBreadcrumbItem, NeoEntityHeader, NeoEntityIcon, NeoHeroBanner, NeoKpiItem,
-    NeoStatusIndicator, NeoTaskRowProps, NeoTaskStatus, SparklineProps, render_kpi_strip,
-    render_neo_entity_header, render_neo_hero_banner, render_neo_task_row,
-    render_open_section_header, render_sparkline,
+use neo_ui::chrome::{
+    Breadcrumb, EntityHeader, EntityIcon, HeroBanner, Kpi, KpiStrip, SectionHeader, Sparkline,
+    StatusIndicator, TaskRow, TaskStatus,
 };
-use neo_ui::neo_settings::{
-    NeoAboutActions, NeoAboutIcon, NeoAboutLink, NeoAboutProduct, render_neo_about,
-};
+use neo_ui::settings::{About, AboutLink};
 
 use crate::app_icon;
 use crate::gallery::Gallery;
@@ -64,11 +60,7 @@ impl Gallery {
         ]
     }
 
-    pub(super) fn about_samples(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<Sample> {
+    pub(super) fn about_samples(&mut self) -> Vec<Sample> {
         vec![Sample::new(
             "about_page",
             include_str!("samples/about_page.rs"),

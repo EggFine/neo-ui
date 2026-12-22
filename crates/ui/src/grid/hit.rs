@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 EggFine. Part of neo-ui: https://github.com/EggFine/neo-ui
+// Licensed under GPL-3.0; see LICENSE.
+
+//! Where things are on screen: the headers, the four panes frozen rows and
+//! columns make, the cells in them, and what a point is over.
+//!
+//! Positions along the sheet are logical pixels at 100% in `f64`; the
+//! scroll is how far the unfrozen part has moved, from where the frozen
+//! lines end. On screen they are the logical size times the zoom.
+
+use std::ops::Range;
+
+use gpui_kit::{Bounds, Pixels, Point, Size, point, px, size};
+
+use super::axis::AxisSizes;
+use super::types::{GridCell, GridHit, GridRange};
+
+/// How near a header's edge, either side, the pointer grabs it to resize.
+pub(crate) const GRIP: f32 = 4.;
+
+/// The grid as it was laid out: enough to find what is where.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Geometry {
+    /// The grid, in the window.
+    pub(crate) bounds: Bounds<Pixels>,
+    pub(crate) zoom: f32,
+    /// How wide the row headers are and how tall the column headers; both
+    /// 0 without headers.
+    pub(crate) header: Size<Pixels>,
+    /// Frozen rows and columns, and how far they reach (logical).
+    pub(crate) frozen: (u32, u32),
+    pub(crate) frozen_height: f64,
+    pub(crate) frozen_width: f64,
+    /// How far the unfrozen part is scrolled (logical).
+    pub(crate) scroll_x: f64,
+    pub(crate) scroll_y: f64,
+}
+
+impl Default for Geometry {
+    fn default() -> Self {
+        Self {
+            bounds: Bounds::default(),
+            zoom: 1.,
+            header: Size::default(),
+            frozen: (0, 0),
+            frozen_height: 0.,
+            frozen_width: 0.,
+            scroll_x: 0.,
+            scroll_y: 0.,
+        }
+    }
+}
+
+/// A header's edge the pointer is on: the column or row before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Divider {
+    Column(u32),
+    Row(u32),
+}
+
+/// One of the four parts frozen panes make, and the lines it shows.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Pane {
+    pub(crate) rows: Range<u32>,
+    pub(crate) cols: Range<u32>,
+    /// Where it is drawn, in the window.
+    pub(crate) clip: Bounds<Pixels>,
+}
+
+impl Geometry {
+    fn zoom(&self) -> f64 {
+        f64::from(self.zoom.max(0.01))
+    }
+
+    /// The left of column `col`, from the grid's left, on screen.
+    pub(crate) fn col_left(&self, cols: &AxisSizes, col: u32) -> f64 {
+        let z = self.zoom();
+        let header = f64::from(self.header.width);
+        if col < self.frozen.1 {
+            header + cols.start(col) * z
+        } else {
+            header
+                + self.frozen_width * z
+                + (cols.start(col) - self.frozen_width - self.scroll_x) * z
+        }
+    }
+
+    /// The top of row `row`, from the grid's top, on screen.
+    pub(crate) fn row_top(&self, rows: &AxisSizes, row: u32) -> f64 {
+        let z = self.zoom();
+        let header = f64::from(self.header.height);
+        if row < self.frozen.0 {
+            header + rows.start(row) * z
+        } else {
+            header
+                + self.frozen_height * z
+                + (rows.start(row) - self.frozen_height - self.scroll_y) * z
+        }
+    }
+
+    /// Where `range` is drawn, in the window: the merge or cell as one box.
+    pub(crate) fn range_bounds(
+        &self,
+        rows: &AxisSizes,
+        cols: &AxisSizes,
+        range: GridRange,
+    ) -> Bounds<Pixels> {
+        let left = self.col_left(cols, range.start.col);
+        let top = self.row_top(rows, range.start.row);
+        let right =
+            self.col_left(cols, range.end.col) + f64::from(cols.size(range.end.col)) * self.zoom();
+        let bottom =
+            self.row_top(rows, range.end.row) + f64::from(rows.size(range.end.row)) * self.zoom();
+        Bounds::new(
+            self.bounds.origin + point(px(left as f32), px(top as f32)),
+            size(px((right - left) as f32), px((bottom - top) as f32)),
+        )
+    }
+
+    /// Where the unfrozen part starts, from the grid's top left, on screen.
+    pub(crate) fn free_origin(&self) -> Point<Pixels> {
+        let z = self.zoom();
+        point(
+            self.header.width + px((self.frozen_width * z) as f32),
+            self.header.height + px((self.frozen_height * z) as f32),
+        )
+    }
+
+    /// The unfrozen part that scrolls both ways, in the window.
+    pub(crate) fn free_bounds(&self) -> Bounds<Pixels> {
+        let origin = self.free_origin();
+        let width = (self.bounds.size.width - origin.x).max(px(0.));
+        let height = (self.bounds.size.height - origin.y).max(px(0.));
+        Bounds::new(self.bounds.origin + origin, size(width, height))
+    }
+
+    /// How large the unfrozen part's view is, logical.
+    pub(crate) fn free_view(&self) -> (f64, f64) {
+        let free = self.free_bounds();
+        let z = self.zoom();
+        (
+            f64::from(free.size.width) / z,
+            f64::from(free.size.height) / z,
+        )
+    }
+
+    /// The column at `x` from the grid's left, if any is there.
+    pub(crate) fn col_at(&self, cols: &AxisSizes, x: f64) -> Option<u32> {
+        let z = self.zoom();
+        let header = f64::from(self.header.width);
+        let into = (x - header) / z;
+        let logical = if into < self.frozen_width {
+            into
+        } else {
+            self.frozen_width + self.scroll_x + (into - self.frozen_width)
+        };
+        (logical >= 0. && logical < cols.total()).then(|| cols.index_at(logical))
+    }
+
+    /// The row at `y` from the grid's top, if any is there.
+    pub(crate) fn row_at(&self, rows: &AxisSizes, y: f64) -> Option<u32> {
+        let z = self.zoom();
+        let header = f64::from(self.header.height);
+        let into = (y - header) / z;
+        let logical = if into < self.frozen_height {
+            into
+        } else {
+            self.frozen_height + self.scroll_y + (into - self.frozen_height)
+        };
+        (logical >= 0. && logical < rows.total()).then(|| rows.index_at(logical))
+    }
+
+    /// What the window point `at` is over.
+    pub(crate) fn hit(
+        &self,
+        rows: &AxisSizes,
+        cols: &AxisSizes,
+        at: Point<Pixels>,
+    ) -> Option<GridHit> {
+        if !self.bounds.contains(&at) {
+            return None;
+        }
+        let local = at - self.bounds.origin;
+        let (x, y) = (f64::from(local.x), f64::from(local.y));
+        let in_rows = local.x < self.header.width;
+        let in_cols = local.y < self.header.height;
+        match (in_rows, in_cols) {
+            (true, true) => Some(GridHit::Corner),
+            (true, false) => self.row_at(rows, y).map(GridHit::RowHeader),
+            (false, true) => self.col_at(cols, x).map(GridHit::ColumnHeader),
+            (false, false) => Some(GridHit::Cell(GridCell::new(
+                self.row_at(rows, y)?,
+                self.col_at(cols, x)?,
+            ))),
+        }
+    }
+
+    /// The cell nearest the window point `at`, inside or not: where a drag
+    /// that left the grid reaches.
+    pub(crate) fn nearest_cell(
+        &self,
+        rows: &AxisSizes,
+        cols: &AxisSizes,
+        at: Point<Pixels>,
+    ) -> GridCell {
+        let local = at - self.bounds.origin;
+        let origin = self.header;
+        let x = f64::from(local.x.max(origin.width)).min(f64::from(self.bounds.size.width) - 1.);
+        let y = f64::from(local.y.max(origin.height)).min(f64::from(self.bounds.size.height) - 1.);
+        let col = self
+            .col_at(cols, x)
+            .unwrap_or_else(|| cols.last_shown().unwrap_or(0));
+        let row = self
+            .row_at(rows, y)
+            .unwrap_or_else(|| rows.last_shown().unwrap_or(0));
+        GridCell::new(row, col)
+    }
+
+    /// The header edge the window point `at` is on, if it is near one: the
+    /// right edge of a column header or the bottom edge of a row header.
+    pub(crate) fn divider(
+        &self,
+        rows: &AxisSizes,
+        cols: &AxisSizes,
+        at: Point<Pixels>,
+    ) -> Option<Divider> {
+        if !self.bounds.contains(&at) {
+            return None;
+        }
+        let local = at - self.bounds.origin;
+        let (x, y) = (f64::from(local.x), f64::from(local.y));
+        let grip = f64::from(GRIP);
+        if local.y < self.header.height && local.x >= self.header.width {
+            let col = self.col_at(cols, x)?;
+            let left = self.col_left(cols, col);
+            let right = left + f64::from(cols.size(col)) * self.zoom();
+            if (right - x).abs() <= grip {
+                return Some(Divider::Column(col));
+            }
+            if (x - left).abs() <= grip {
+                return cols.next_shown(col, false).map(Divider::Column);
+            }
+        } else if local.x < self.header.width && local.y >= self.header.height {
+            let row = self.row_at(rows, y)?;
+            let top = self.row_top(rows, row);
+            let bottom = top + f64::from(rows.size(row)) * self.zoom();
+            if (bottom - y).abs() <= grip {
+                return Some(Divider::Row(row));
+            }
+            if (y - top).abs() <= grip {
+                return rows.next_shown(row, false).map(Divider::Row);
+            }
+        }
+        None
+    }
+
+    /// The lines one direction of a pane shows: `frozen` of them from the
+    /// start, or those of the unfrozen part from `scroll` for `view`.
+    fn lines(
+        axis: &AxisSizes,
+        frozen: u32,
+        extent: f64,
+        scroll: f64,
+        view: f64,
+        free: bool,
+    ) -> Range<u32> {
+        if axis.count() == 0 {
+            return 0..0;
+        }
+        if !free {
+            return 0..frozen.min(axis.count());
+        }
+        if frozen >= axis.count() || view <= 0. {
+            return frozen..frozen;
+        }
+        let first = axis.index_at(extent + scroll).max(frozen);
+        let last = axis.index_at(extent + scroll + view);
+        first..(last + 1).min(axis.count()).max(first)
+    }
+
+    /// The panes on screen, each with the lines it shows: the frozen corner,
+    /// the frozen rows, the frozen columns and the rest, those that are
+    /// there.
+    pub(crate) fn panes(&self, rows: &AxisSizes, cols: &AxisSizes) -> Vec<Pane> {
+        let origin = self.bounds.origin;
+        let free = self.free_origin();
+        let (width, height) = (self.bounds.size.width, self.bounds.size.height);
+        let (view_x, view_y) = self.free_view();
+        let mut panes = Vec::with_capacity(4);
+        for frozen_rows in [true, false] {
+            for frozen_cols in [true, false] {
+                if (frozen_rows && self.frozen.0 == 0) || (frozen_cols && self.frozen.1 == 0) {
+                    continue;
+                }
+                let (top, bottom) = if frozen_rows {
+                    (self.header.height, free.y.min(height))
+                } else {
+                    (free.y, height)
+                };
+                let (left, right) = if frozen_cols {
+                    (self.header.width, free.x.min(width))
+                } else {
+                    (free.x, width)
+                };
+                if bottom <= top || right <= left {
+                    continue;
+                }
+                let pane_rows = Self::lines(
+                    rows,
+                    self.frozen.0,
+                    self.frozen_height,
+                    self.scroll_y,
+                    view_y,
+                    !frozen_rows,
+                );
+                let pane_cols = Self::lines(
+                    cols,
+                    self.frozen.1,
+                    self.frozen_width,
+                    self.scroll_x,
+                    view_x,
+                    !frozen_cols,
+                );
+                panes.push(Pane {
+                    rows: pane_rows,
+                    cols: pane_cols,
+                    clip: Bounds::new(origin + point(left, top), size(right - left, bottom - top)),
+                });
+            }
+        }
+        panes
+    }
+
+    /// How many rows and columns of the unfrozen part are wholly in view:
+    /// a screen for Page Up and Page Down.
+    pub(crate) fn page(&self, rows: &AxisSizes, cols: &AxisSizes) -> (u32, u32) {
+        let (view_x, view_y) = self.free_view();
+        let count = |axis: &AxisSizes, extent: f64, scroll: f64, view: f64| -> u32 {
+            if axis.count() == 0 || view <= 0. {
+                return 1;
+            }
+            let first = axis.index_at(extent + scroll);
+            let end = extent + scroll + view;
+            let mut last = axis.index_at(end);
+            if axis.end(last) > end + 0.01 && last > first {
+                last -= 1;
+            }
+            let mut shown = 0;
+            let mut at = Some(first);
+            while let Some(ix) = at {
+                if ix > last {
+                    break;
+                }
+                if !axis.is_hidden(ix) {
+                    shown += 1;
+                }
+                at = axis.next_shown(ix, true);
+            }
+            shown.max(1)
+        };
+        (
+            count(rows, self.frozen_height, self.scroll_y, view_y),
+            count(cols, self.frozen_width, self.scroll_x, view_x),
+        )
+    }
+}

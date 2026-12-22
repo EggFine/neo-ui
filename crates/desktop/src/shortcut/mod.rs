@@ -43,6 +43,7 @@ const MAX_SHORTCUT_STEM_CHARS: usize = 120;
 
 /// macOS desktop launcher artifact format.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum MacOsShortcutKind {
     /// Executable `<Name>.command` shell script (`0o755`).
     #[default]
@@ -52,7 +53,10 @@ pub enum MacOsShortcutKind {
 }
 
 /// Complete specification for creating a cross-platform desktop shortcut.
+///
+/// Built with [`DesktopShortcutSpec::new`] and its `with_*` setters.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct DesktopShortcutSpec {
     /// Stable unique identifier used to name cached icon files (e.g. instance or server ID).
     pub id: String,
@@ -176,6 +180,7 @@ impl DesktopShortcutSpec {
 
 /// Result returned after creating a desktop shortcut.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct DesktopShortcutReport {
     /// Absolute path to the created shortcut (`.lnk`, `.desktop`, `.command`, or `.app`).
     pub shortcut_path: PathBuf,

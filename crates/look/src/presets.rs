@@ -40,8 +40,10 @@ pub const NEOTHEME_FORMAT_VERSION: u64 = 1;
 /// Maximum character length for a saved custom theme's display caption.
 pub const THEME_NAME_MAX_CHARS: usize = 24;
 
-/// One theme card: a built-in preset or the `"custom"` card.
+/// One theme card: a built-in preset or the `"custom"` card, built with
+/// [`ThemePreset::new`] or [`ThemePreset::custom`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ThemePreset {
     pub id: &'static str,
     pub i18n_key: &'static str,
@@ -259,7 +261,12 @@ pub fn match_builtin_theme_preset_id(
 }
 
 /// Theme-recorded visual properties exchanged via portable `*.neotheme.json` files.
+///
+/// Built with [`ThemeSpec::from_look`] or read with
+/// [`ThemeSpec::from_json_value`]; its fields can then be set, and
+/// [`ThemeSpec::normalized`] makes them agree.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ThemeSpec {
     pub mode: Mode,
     pub accent: Accent,
@@ -421,13 +428,27 @@ impl ThemeSpec {
 
 /// Parsed portable `*.neotheme.json` document.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NeoThemeDocument {
     pub name: String,
     pub spec: ThemeSpec,
 }
 
+impl NeoThemeDocument {
+    /// A theme called `name` (on one line, at most
+    /// [`THEME_NAME_MAX_CHARS`] characters, as [`parse_neotheme_json`] reads
+    /// it) that holds `spec`.
+    pub fn new(name: &str, spec: ThemeSpec) -> Self {
+        Self {
+            name: sanitize_theme_name(name),
+            spec,
+        }
+    }
+}
+
 /// Error returned when parsing a `*.neotheme.json` file fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ThemeFileError {
     /// Not JSON, wrong `"format"`, or missing required `"look"` fields.
     InvalidFormat,
@@ -668,6 +689,15 @@ mod tests {
         );
         assert_eq!(suggested_neotheme_filename("夜航 / 2"), "夜航  2.neotheme.json");
         assert_eq!(suggested_neotheme_filename("???"), "theme.neotheme.json");
+    }
+
+    #[test]
+    fn a_document_made_with_new_is_the_one_its_file_reads_back() {
+        let spec = ThemeSpec::from_look(&Look::default().with_mode(Mode::Dark));
+        let doc = NeoThemeDocument::new("  Dusk \n Rose ", spec);
+        assert_eq!(doc.name, "Dusk Rose");
+        let written = serialize_neotheme_json(&doc.name, &doc.spec).expect("serialize");
+        assert_eq!(parse_neotheme_json(&written), Ok(doc));
     }
 
     #[test]

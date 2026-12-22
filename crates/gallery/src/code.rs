@@ -7,10 +7,10 @@
 
 use std::ops::Range;
 
-use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::*;
-use neo_look::{CAPTION, mix, radius_lg};
+use neo_look::{CAPTION, CONTROL_2XS, radius_lg};
+use neo_ui::CopyButton;
 
 use crate::ui_text;
 
@@ -146,10 +146,12 @@ fn keyed(key: &str, part: &str) -> ElementId {
 }
 
 /// The panel a sample's source sits in: the code, and a button that copies it.
+/// It is drawn as neo-ui's Markdown draws a code block, on the same fill with
+/// the same copy button, so that the two kinds on one page look like one.
 pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let source = SharedString::from(source.trim().to_string());
-    let fill = mix(theme.muted, 0.55, theme.background);
+    let fill = theme.muted;
     h_flex()
         .id(keyed(key, "panel"))
         .w_full()
@@ -172,9 +174,10 @@ pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
                 .child(highlighted(source.clone(), cx)),
         )
         .child(
-            Clipboard::new(keyed(key, "copy"))
-                .value(source)
-                .tooltip(ui_text!("ui.copy")),
+            CopyButton::new(keyed(key, "copy"), source)
+                .tooltip(ui_text!("ui.copy"))
+                .accessibility_label(ui_text!("ui.copy"))
+                .size(CONTROL_2XS),
         )
 }
 

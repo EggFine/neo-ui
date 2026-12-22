@@ -6,4 +6,17 @@ h_flex()
     .child(Tag::warning().child("即将过期"))
     .child(Tag::danger().child("已停用"))
     .child(Tag::outline().child("实验"))
-    .child(Tag::chip().child("筛选条件"))
+    // A filter that can be taken off: the app puts its × in.
+    .child(
+        Tag::chip().pr_0p5().child("筛选条件").child(
+            Button::new("chip-remove")
+                .ghost()
+                .compact()
+                .size(rems(1.))
+                .icon(IconName::X)
+                .tooltip("移除筛选条件")
+                .on_click(|_, window, cx| {
+                    Toast::info("移除：应用在这里去掉这个筛选条件").show(window, cx)
+                }),
+        ),
+    )

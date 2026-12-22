@@ -770,8 +770,8 @@ sample:
       en: Kinds
       zh-CN: 样式
     note:
-      en: Chips are for filters people can take off.
-      zh-CN: chip 用于可以移除的筛选条件。
+      en: Chips are for filters people can take off; the app puts the × in.
+      zh-CN: chip 用于可以移除的筛选条件，× 由应用放进去。
   tag_small:
     title:
       en: Small

@@ -21,9 +21,10 @@ use gpui_kit::{
 };
 use neo_look::{Look, Motion};
 
+use super::super::frame::{Frame, PaneFrame, Shaped, TextItem};
 use super::super::{
-    AxisSizes, CellKind, CellLook, CellView, DataGrid, Direction, GridCell, GridDelegate,
-    GridEvent, GridHit, GridRange, GridSelection,
+    AxisSizes, CellAlign, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, GridCell,
+    GridDelegate, GridEvent, GridHit, GridRange, GridSelection,
 };
 
 fn cell(row: u32, col: u32) -> GridCell {
@@ -1860,4 +1861,371 @@ fn the_fill_preview_stands_out_from_the_paper_in_every_look(cx: &mut TestAppCont
             }
         }
     });
+}
+
+/// A title merged across A1:D1, over the freeze line after column A, with
+/// two rows frozen: centred in the merge, it starts in A (or before) and
+/// ends past the freeze line.
+const ACROSS: &str = "冻结线两边各有一半的标题，跨过冻结线也连在一起";
+
+fn merged_across_the_freeze(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) {
+    update(harness, window, cx, |grid, cx| {
+        let centred = Arc::new(CellLook {
+            align: CellAlign::Center,
+            ..CellLook::default()
+        });
+        grid.delegate_mut()
+            .put(cell(0, 0), CellView::text(ACROSS).look(centred));
+        grid.set_frozen(2, 1, cx);
+        grid.set_merges(vec![GridRange::new(cell(0, 0), cell(0, 3))], cx);
+    });
+}
+
+/// The pane of `frame` that shows the window point `at`.
+fn pane_at(frame: &Frame, at: Point<Pixels>) -> &PaneFrame {
+    frame
+        .panes
+        .iter()
+        .find(|pane| pane.clip.contains(&at))
+        .unwrap_or_else(|| panic!("a pane shows {at:?}"))
+}
+
+/// `text` as `pane` lays it out on one line, and how wide it is.
+fn laid_out<'a>(pane: &'a PaneFrame, text: &str) -> Option<(&'a TextItem, Pixels)> {
+    pane.texts.iter().find_map(|item| match &item.shaped {
+        Shaped::Line(line) if line.text.as_ref() == text => Some((item, line.width())),
+        _ => None,
+    })
+}
+
+/// How many gridlines `pane` draws inside `merge` (where the pane places
+/// it), its own right and bottom edges aside, where the pane shows them;
+/// each must be under one of the pane's covers, as the merge's paper or
+/// fill hides it.
+fn gridlines_covered(pane: &PaneFrame, merge: Bounds<Pixels>) -> usize {
+    let inside = Bounds::from_corners(merge.origin, merge.bottom_right() - point(px(1.), px(1.)))
+        .intersect(&pane.clip);
+    if inside.size.width <= px(0.) || inside.size.height <= px(0.) {
+        return 0;
+    }
+    let mut lines = Vec::new();
+    for col in &pane.cols {
+        let x = col.end() - px(1.);
+        if x >= inside.left() && x < inside.right() {
+            lines.push(Bounds::from_corners(
+                point(x, inside.top()),
+                point(x + px(1.), inside.bottom()),
+            ));
+        }
+    }
+    for row in &pane.rows {
+        let y = row.end() - px(1.);
+        if y >= inside.top() && y < inside.bottom() {
+            lines.push(Bounds::from_corners(
+                point(inside.left(), y),
+                point(inside.right(), y + px(1.)),
+            ));
+        }
+    }
+    for line in &lines {
+        assert!(
+            pane.covers
+                .iter()
+                .any(|(cover, _)| cover.left() <= line.left()
+                    && cover.top() <= line.top()
+                    && cover.right() >= line.right()
+                    && cover.bottom() >= line.bottom()),
+            "the gridline at {line:?} shows through the merge"
+        );
+    }
+    lines.len()
+}
+
+/// The parts of `pane`'s outline that show, up and down or across.
+fn outline_shown(pane: &PaneFrame, upright: bool) -> Vec<Bounds<Pixels>> {
+    pane.outlines
+        .iter()
+        .map(|side| side.intersect(&pane.clip))
+        .filter(|side| side.size.width > px(0.) && side.size.height > px(0.))
+        .filter(|side| (side.size.height > side.size.width) == upright)
+        .collect()
+}
+
+/// How many cells the panes of the grid as last laid out show.
+fn cells_in_view(harness: &Entity<Harness>, cx: &mut TestAppContext) -> usize {
+    read(harness, cx, |grid| {
+        grid.geometry
+            .panes(&grid.rows, &grid.cols)
+            .iter()
+            .map(|pane| {
+                (pane.rows.end - pane.rows.start) as usize
+                    * (pane.cols.end - pane.cols.start) as usize
+            })
+            .sum()
+    })
+}
+
+/// How many cells a frame worked out now asks of the delegate.
+fn frame_asked(
+    harness: &Entity<Harness>,
+    window: AnyWindowHandle,
+    cx: &mut TestAppContext,
+) -> usize {
+    frame(harness, window, cx).asked
+}
+
+#[gpui_kit::test]
+async fn a_merge_across_the_freeze_line_is_drawn_in_each_pane_it_reaches(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    merged_across_the_freeze(&harness, window, cx);
+    let drawn = frame(&harness, window, cx);
+    let merge = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 0))).expect("A1:D1");
+    let freeze = drawn.freeze_x.expect("a column is frozen");
+    let y = merge.center().y;
+    let left = pane_at(&drawn, point(freeze - px(1.), y));
+    let right = pane_at(&drawn, point(freeze, y));
+    // Each pane covers its part: no gridline shows inside the merge.
+    assert_eq!(gridlines_covered(left, merge), 1, "A's right edge");
+    assert_eq!(gridlines_covered(right, merge), 2, "B's and C's");
+    // The title is laid out against the whole merge in both, so that the
+    // halves meet at the freeze line.
+    let (in_left, width) = laid_out(left, ACROSS).expect("in the frozen column");
+    let (in_right, _) = laid_out(right, ACROSS).expect("past the freeze line");
+    assert_eq!(in_left.origin, in_right.origin);
+    let x = in_left.origin.x;
+    assert!(
+        x < freeze && x + width > freeze,
+        "{x:?} and {width:?} wide, over {freeze:?}"
+    );
+    assert!(
+        (x + width / 2. - merge.center().x).abs() < px(0.5),
+        "centred in A1:D1"
+    );
+    assert_eq!(
+        (in_left.clip.left(), in_left.clip.right()),
+        (merge.left(), freeze)
+    );
+    assert_eq!(
+        (in_right.clip.left(), in_right.clip.right()),
+        (freeze, merge.right())
+    );
+    // B1:D1 are never asked for, and A1 once a frame.
+    let visible = cells_in_view(&harness, cx);
+    assert_eq!(frame_asked(&harness, window, cx), visible - 3);
+    // To a screen reader the merge is one cell, A1, whichever panes draw it.
+    let mut visual = VisualTestContext::from_window(window, cx);
+    visual.simulate_accessibility_activation();
+    for _ in 0..2 {
+        visual.update(|window, cx| window.draw(cx).clear(cx));
+        visual.run_until_parked();
+    }
+    let tree = visual
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree");
+    assert!(tree.contains("\"E1\""), "E1 beside it is a cell");
+    for under in ["\"B1, ", "\"C1\"", "\"D1\""] {
+        assert!(!tree.contains(under), "{under} is under the merge");
+    }
+    let said = format!("A1, {ACROSS}");
+    with_window(window, cx, |window, _| {
+        assert_eq!(window.find("grid-active-cell").label(), Some(said.as_str()));
+    });
+    // A click on B1 selects the merge, outlined round all of it.
+    click(window, cx, point(freeze + px(10.), y), Modifiers::default());
+    assert_eq!(
+        selection(&harness, cx).ranges(),
+        &[GridRange::new(cell(0, 0), cell(0, 3))]
+    );
+    assert_eq!(active(&harness, cx), (0, 0));
+    let clicked = frame(&harness, window, cx);
+    let left = pane_at(&clicked, point(freeze - px(1.), y));
+    let right = pane_at(&clicked, point(freeze, y));
+    let bottom = |side: &&Bounds<Pixels>| side.top() == merge.bottom() - px(1.);
+    let across_left: Vec<_> = outline_shown(left, false);
+    let across_right: Vec<_> = outline_shown(right, false);
+    assert!(
+        across_left
+            .iter()
+            .filter(bottom)
+            .any(|side| side.left() == merge.left() && side.right() == freeze),
+        "{across_left:?}"
+    );
+    assert!(
+        across_right
+            .iter()
+            .filter(bottom)
+            .any(|side| side.left() == freeze && side.right() == merge.right() + px(1.)),
+        "{across_right:?}"
+    );
+    assert_eq!(
+        outline_shown(left, true)
+            .iter()
+            .map(|side| side.right())
+            .collect::<Vec<_>>(),
+        [merge.left() + px(1.)],
+        "only the left side in the frozen column"
+    );
+    assert_eq!(
+        outline_shown(right, true)
+            .iter()
+            .map(|side| side.left())
+            .collect::<Vec<_>>(),
+        [merge.right() - px(1.)],
+        "only the right side past it"
+    );
+}
+
+#[gpui_kit::test]
+async fn a_merge_across_the_frozen_rows_or_both_lines_is_drawn_in_each_pane_it_reaches(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    // Text large enough to stand over the freeze line after row 2 too.
+    let big = Arc::new(CellLook {
+        size: Some(px(32.)),
+        align: CellAlign::Center,
+        v_align: CellVAlign::Center,
+        ..CellLook::default()
+    });
+    update(&harness, window, cx, |grid, cx| {
+        let sheet = grid.delegate_mut();
+        sheet.put(cell(1, 0), CellView::text("跨线").look(big.clone()));
+        sheet.put(cell(1, 3), CellView::text("行").look(big));
+        grid.set_frozen(2, 1, cx);
+        grid.set_merges(
+            vec![
+                GridRange::new(cell(1, 0), cell(3, 1)),
+                GridRange::new(cell(1, 3), cell(3, 3)),
+            ],
+            cx,
+        );
+        grid.set_selection(GridSelection::cell(cell(10, 5)), cx);
+    });
+    let drawn = frame(&harness, window, cx);
+    let freeze_x = drawn.freeze_x.expect("a column is frozen");
+    let freeze_y = drawn.freeze_y.expect("rows are frozen");
+    // A2:B4 reaches all four panes: each draws its part, the text laid out
+    // alike in all of them.
+    let both = read(&harness, cx, |grid| grid.cell_bounds(cell(1, 0))).expect("A2:B4");
+    let mut laid = Vec::new();
+    let mut covered = 0;
+    for at in [
+        point(freeze_x - px(1.), freeze_y - px(1.)),
+        point(freeze_x, freeze_y - px(1.)),
+        point(freeze_x - px(1.), freeze_y),
+        point(freeze_x, freeze_y),
+    ] {
+        let pane = pane_at(&drawn, at);
+        let (item, width) =
+            laid_out(pane, "跨线").unwrap_or_else(|| panic!("in the pane at {at:?}"));
+        assert_eq!(item.clip, both.intersect(&pane.clip), "at {at:?}");
+        laid.push((item.origin, width, item.line_height));
+        covered += gridlines_covered(pane, both);
+    }
+    assert!(laid.windows(2).all(|pair| pair[0] == pair[1]), "{laid:?}");
+    let (origin, width, height) = laid[0];
+    assert!(
+        origin.x < freeze_x && origin.x + width > freeze_x,
+        "{laid:?}"
+    );
+    assert!(
+        origin.y < freeze_y && origin.y + height > freeze_y,
+        "{laid:?}"
+    );
+    // A's right edge and row 2's bottom, in each pane they pass through.
+    assert_eq!(covered, 6);
+    // D2:D4 reaches the panes above and below the freeze line.
+    let rows = read(&harness, cx, |grid| grid.cell_bounds(cell(1, 3))).expect("D2:D4");
+    let x = rows.center().x;
+    let above = pane_at(&drawn, point(x, freeze_y - px(1.)));
+    let below = pane_at(&drawn, point(x, freeze_y));
+    let (up, _) = laid_out(above, "行").expect("in the frozen rows");
+    let (down, _) = laid_out(below, "行").expect("under them");
+    assert_eq!(up.origin, down.origin);
+    assert_eq!(
+        (
+            up.clip.top(),
+            up.clip.bottom(),
+            down.clip.top(),
+            down.clip.bottom()
+        ),
+        (rows.top(), freeze_y, freeze_y, rows.bottom())
+    );
+    assert_eq!(gridlines_covered(above, rows), 1, "row 2's bottom");
+    assert_eq!(gridlines_covered(below, rows), 1, "row 3's");
+    // Under the merges, only their top left cells are asked for.
+    let visible = cells_in_view(&harness, cx);
+    assert_eq!(frame_asked(&harness, window, cx), visible - 5 - 2);
+}
+
+#[gpui_kit::test]
+async fn scrolled_on_the_parts_of_a_merge_across_the_freeze_line_draw_apart(
+    cx: &mut TestAppContext,
+) {
+    let (window, harness) = open(cx).await;
+    merged_across_the_freeze(&harness, window, cx);
+    let unscrolled = frame(&harness, window, cx);
+    let merge = read(&harness, cx, |grid| grid.cell_bounds(cell(0, 0))).expect("A1:D1");
+    let freeze = unscrolled.freeze_x.expect("a column is frozen");
+    let y = merge.center().y;
+    let (title, _) = laid_out(pane_at(&unscrolled, point(freeze, y)), ACROSS).expect("laid out");
+    let title = title.origin.x;
+    // Past B: what scrolls shows the end of C and D, at the scroll; the
+    // frozen column stays as it was.
+    update(&harness, window, cx, |grid, _| {
+        grid.scroll.borrow_mut().jump(100., 0.)
+    });
+    assert_eq!(scroll(&harness, cx).0, 100.);
+    let shift = point(px(100.), px(0.));
+    let moved = Bounds::new(merge.origin - shift, merge.size);
+    let scrolled = frame(&harness, window, cx);
+    let left = pane_at(&scrolled, point(freeze - px(1.), y));
+    let right = pane_at(&scrolled, point(freeze, y));
+    let (in_left, _) = laid_out(left, ACROSS).expect("in the frozen column");
+    let (in_right, _) = laid_out(right, ACROSS).expect("past the freeze line");
+    assert_eq!(in_left.origin.x, title);
+    assert!(
+        (in_right.origin.x - (title - shift.x)).abs() < px(0.01),
+        "{:?} moved from {title:?}",
+        in_right.origin.x
+    );
+    assert_eq!(
+        (in_left.clip.left(), in_left.clip.right()),
+        (merge.left(), freeze)
+    );
+    assert_eq!(
+        (in_right.clip.left(), in_right.clip.right()),
+        (freeze, moved.right())
+    );
+    assert_eq!(gridlines_covered(left, merge), 1, "A's right edge");
+    assert_eq!(gridlines_covered(right, moved), 1, "C's");
+    assert!(
+        right
+            .covers
+            .iter()
+            .filter(|(cover, _)| cover.top() < merge.bottom())
+            .all(|(cover, _)| cover.right() <= moved.right() - px(1.)),
+        "D's right edge shows"
+    );
+    // The selection's outline: each pane its own sides, where it puts them.
+    assert_eq!(
+        outline_shown(left, true)
+            .iter()
+            .map(|side| side.right())
+            .collect::<Vec<_>>(),
+        [merge.left() + px(1.)],
+        "only the left side in the frozen column"
+    );
+    assert_eq!(
+        outline_shown(right, true)
+            .iter()
+            .map(|side| side.left())
+            .collect::<Vec<_>>(),
+        [moved.right() - px(1.)],
+        "the right side, at the scroll"
+    );
 }

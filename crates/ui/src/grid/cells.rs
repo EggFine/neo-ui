@@ -3,11 +3,12 @@
 // Licensed under GPL-3.0; see LICENSE.
 
 //! A pane's cells for a frame: each in view asked of the delegate once,
-//! merges as one block, fills, text laid out by Excel's rules (running on
-//! over empty neighbours, from out of view too), borders, the selection's
-//! tint, outline and marquee, and what a drag of the fill handle reaches.
+//! merges as one block (one across the freeze drawn in part by each pane it
+//! reaches), fills, text laid out by Excel's rules (running on over empty
+//! neighbours, from out of view too), borders, the selection's tint,
+//! outline and marquee, and what a drag of the fill handle reaches.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use gpui_kit::{
     App, Bounds, Font, FontStyle, FontWeight, Hsla, Pixels, Point, SharedString,
@@ -43,6 +44,9 @@ pub(crate) struct Lay<'a> {
     pub(crate) asked: Cell<usize>,
     /// The references of a formula being typed, to outline.
     pub(crate) references: Vec<ReferenceBox>,
+    /// What the top left cells of merges showed this frame: a merge across
+    /// the freeze is drawn by each pane it reaches, and asked for once.
+    pub(crate) merged: RefCell<Vec<(GridCell, Option<CellView>)>>,
 }
 
 impl Lay<'_> {
@@ -170,15 +174,9 @@ impl<D: GridDelegate> DataGrid<D> {
             GridCell::new(pane.rows.start, pane.cols.start),
             GridCell::new(pane.rows.end - 1, pane.cols.end - 1),
         );
-        let merges: Vec<GridRange> = self
-            .merges
-            .overlapping(lines)
-            .filter(|merge| {
-                // A merge across the freeze shows in the pane of its top left.
-                (merge.start.row >= self.frozen.0) == (pane.rows.start >= self.frozen.0)
-                    && (merge.start.col >= self.frozen.1) == (pane.cols.start >= self.frozen.1)
-            })
-            .collect();
+        // Every merge in view, across the freeze or not: each pane draws its
+        // part, as Excel does.
+        let merges: Vec<GridRange> = self.merges.overlapping(lines).collect();
 
         // Each cell in view, asked once; those under a merge not at all.
         let width = cols.len();
@@ -199,9 +197,14 @@ impl<D: GridDelegate> DataGrid<D> {
                     });
                     continue;
                 }
-                lay.ask();
+                let view = if merge.is_some() {
+                    self.merge_view(at, lay, cx)
+                } else {
+                    lay.ask();
+                    self.delegate.cell(at, cx)
+                };
                 slots.push(Slot {
-                    view: self.delegate.cell(at, cx),
+                    view,
                     covered: false,
                 });
             }
@@ -222,19 +225,12 @@ impl<D: GridDelegate> DataGrid<D> {
         };
 
         // Merges as one block: their own fill, or paper over the gridlines
-        // inside them.
+        // inside them. Each is placed whole, as this pane puts its lines,
+        // and its text laid out against all of it, so that the parts of one
+        // across the freeze meet while nothing is scrolled.
         for merge in &merges {
-            let view = match (
-                rows.iter().position(|row| row.ix == merge.start.row),
-                cols.iter().position(|col| col.ix == merge.start.col),
-            ) {
-                (Some(r), Some(c)) => slot(r, c).view.clone(),
-                _ => {
-                    lay.ask();
-                    self.delegate.cell(merge.start, cx)
-                }
-            };
-            let bounds = clipped_bounds(geometry, &self.rows, &self.cols, *merge, pane);
+            let view = self.merge_view(merge.start, lay, cx);
+            let bounds = geometry.range_bounds_in(&self.rows, &self.cols, *merge, pane);
             let fill = view
                 .as_ref()
                 .and_then(|view| view.look.as_ref())
@@ -429,6 +425,24 @@ impl<D: GridDelegate> DataGrid<D> {
         frame.rows = rows;
         frame.cols = cols;
         frame
+    }
+
+    /// What the top left cell of a merge shows, asked of the delegate once
+    /// a frame however many panes draw the merge.
+    fn merge_view(&self, start: GridCell, lay: &Lay, cx: &App) -> Option<CellView> {
+        let kept = lay
+            .merged
+            .borrow()
+            .iter()
+            .find(|(at, _)| *at == start)
+            .map(|(_, view)| view.clone());
+        if let Some(view) = kept {
+            return view;
+        }
+        lay.ask();
+        let view = self.delegate.cell(start, cx);
+        lay.merged.borrow_mut().push((start, view.clone()));
+        view
     }
 
     /// Where the text of the cell at slot (`r`, `c`) may show: the cell,
@@ -857,8 +871,9 @@ fn pane_col_end(pane: &Pane, cols: &AxisSizes, frozen: u32) -> u32 {
     }
 }
 
-/// `range` on screen, cut to the lines just round `pane` so that a range a
-/// million rows long keeps exact edges near the view.
+/// `range` on screen as `pane` puts it (see [`Geometry::range_bounds_in`]),
+/// cut to the lines just round the pane so that a range a million rows long
+/// keeps exact edges near the view.
 fn clipped_bounds(
     geometry: &Geometry,
     rows: &AxisSizes,
@@ -878,7 +893,7 @@ fn clipped_bounds(
             range.end.col.clamp(col_lo, pane.cols.end),
         ),
     );
-    geometry.range_bounds(rows, cols, near)
+    geometry.range_bounds_in(rows, cols, near, pane)
 }
 
 /// `bounds` grown a pixel back over the gridlines before it, as a fill

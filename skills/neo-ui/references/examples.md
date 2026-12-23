@@ -817,6 +817,37 @@ use gpui_kit::*;
 use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
 ```
 
+### `grid_floats`: A chart and a picture over the cells (page `grid`)
+
+The app's own things sit over the sheet, each pinned to a cell, as Excel's charts and pictures are. The first row and the first column are frozen:
+- Scroll down or across: both move with the cells and go under the frozen row and column and under the headers, cut off at the freeze line.
+- The chart keeps its size; the picture is pinned at two corners, so it stretches with the rows and columns between. Zoom with Ctrl+wheel and both grow with the cells.
+- Click one to pick it, drag it to move it: where it is let go of, its top left is pinned to the cell there. A click on the cells lets it go.
+- The wheel over either still scrolls the sheet.
+
+State: `board: Entity<neo_ui::grid::DataGrid<pages::grid_board::Board>>`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_2()
+    .child({
+        // A press on the cells, not on an item (which takes its own), lets
+        // the picked item go.
+        let board = self.board.downgrade();
+        div()
+            .w_full()
+            .h(rems(24.))
+            .capture_any_mouse_down(move |_, _, cx| Board::pick(&board, None, cx))
+            .child(self.board.clone())
+    })
+    .child(
+        div()
+            .text_sm()
+            .child(self.board.read(cx).delegate().said()),
+    )
+```
+
 ### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)
 
 The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:

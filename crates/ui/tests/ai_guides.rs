@@ -109,6 +109,10 @@ mod grid_basic {
     include!("../../../ai/guides/snippets/grid_basic.rs");
 }
 
+mod grid_floats {
+    include!("../../../ai/guides/snippets/grid_floats.rs");
+}
+
 /// The dependency lines the getting-started guide gives pin the kit as the
 /// workspace itself does.
 #[test]
@@ -257,6 +261,82 @@ async fn the_grid_guides_table_adds_a_row(cx: &mut gpui_kit::TestAppContext) {
         assert_eq!(amount.text.as_ref(), "3.50");
         assert_eq!(amount.kind, neo_ui::grid::CellKind::Number);
     });
+}
+
+/// The grid guide's chart is drawn on its cell, at its size, and a drag
+/// pins it to the cell it is let go of over.
+#[gpui_kit::test]
+async fn the_grid_guides_chart_sits_on_its_cell_and_moves(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::{TestEventExt, TestWindowExt};
+    use gpui_kit::{AppContext, Bounds, MouseButton, WindowBounds, WindowOptions, point, px, size};
+    use grid_floats::Workbook;
+    use neo_ui::grid::GridCell;
+
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        neo_look::choose(
+            neo_look::Look::default().with_motion(neo_look::Motion::Off),
+            cx,
+        );
+    });
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            Default::default(),
+            size(px(800.), px(500.)),
+        ))),
+        ..Default::default()
+    };
+    let (window, book) = cx
+        .update(|cx| {
+            gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| Workbook::new("Sales".into(), window, cx))
+            })
+        })
+        .await
+        .expect("open test window");
+    let draw = |cx: &mut gpui_kit::TestAppContext| {
+        for _ in 0..3 {
+            cx.update_window(window, |_, window, cx| window.render_frame(cx))
+                .expect("window is open");
+            cx.run_until_parked();
+        }
+    };
+    draw(cx);
+    let (d2, chart) = cx.update(|cx| {
+        let grid = book.read(cx).grid.read(cx);
+        (
+            grid.cell_bounds(GridCell::new(1, 3)).expect("D2 in view"),
+            grid.float_bounds(&"chart".into())
+                .expect("the chart in view"),
+        )
+    });
+    assert_eq!(chart.origin, d2.origin + point(px(6.), px(6.)));
+    assert_eq!(chart.size, size(px(320.), px(200.)));
+    // Dragged 64 across and 40 down: two columns and rows on.
+    let from = chart.origin + point(px(30.), px(30.));
+    let to = from + point(px(128.), px(40.));
+    let step = |cx: &mut gpui_kit::TestAppContext,
+                f: &dyn Fn(&mut gpui_kit::Window, &mut gpui_kit::App)| {
+        cx.update_window(window, |_, window, cx| f(window, cx))
+            .expect("window is open");
+        draw(cx);
+    };
+    step(cx, &|window, cx| {
+        window.pointer_move(from, None, cx);
+        window.pointer_down(from, MouseButton::Left, cx);
+    });
+    step(cx, &|window, cx| {
+        window.pointer_move(from + point(px(64.), px(20.)), Some(MouseButton::Left), cx)
+    });
+    step(cx, &|window, cx| {
+        window.pointer_move(to, Some(MouseButton::Left), cx)
+    });
+    step(cx, &|window, cx| {
+        window.pointer_up(to, MouseButton::Left, cx)
+    });
+    let at = cx.update(|cx| book.read(cx).grid.read(cx).delegate().chart_at);
+    assert_eq!(at.cell, GridCell::new(3, 5), "F4");
+    assert_eq!(at.offset, point(px(6.), px(6.)));
 }
 
 /// The locale guard of the testing guide puts back the locale it found.

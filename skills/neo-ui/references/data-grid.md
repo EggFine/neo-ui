@@ -152,6 +152,81 @@ impl Render for Ledger {
   `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
   to put a hint, such as a function's arguments, under the caret.
 
+## Charts and pictures over the cells
+
+The app's own things, a chart or a picture, go over the sheet as
+`GridFloat`s, each pinned to a cell as Excel pins its drawings:
+
+```rust
+/// Gives the grid the chart where the sheet pins it: 320 by 200 at 100%, so
+/// it moves with the cells and grows with the zoom. Call it again whenever
+/// the chart moves.
+pub fn place_chart(grid: &mut DataGrid<Sheet>, cx: &mut Context<DataGrid<Sheet>>) {
+    let this = cx.entity().downgrade();
+    let sheet = grid.delegate();
+    let (at, name) = (sheet.chart_at, sheet.chart_name.clone());
+    let chart = GridFloat::new("chart", at, size(px(320.), px(200.)), move |_, _| {
+        let (grab, moving) = (this.clone(), this.clone());
+        div()
+            .id("chart-body")
+            .role(Role::Image)
+            .aria_label(name.clone())
+            // It fills its box, which the grid sizes and places.
+            .size_full()
+            .bg(white())
+            .border_1()
+            .border_color(rgb(0xbfbfbf))
+            // A press or a drag is the chart's: the grid selects nothing
+            // under it. The wheel still scrolls the grid.
+            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                let _ = grab.update(cx, |grid, _| {
+                    if let Some(bounds) = grid.float_bounds(&"chart".into()) {
+                        grid.delegate_mut().grab = event.position - bounds.origin;
+                    }
+                });
+            })
+            .on_drag(MovingChart, |_, _, _, cx| cx.new(|_| NoPreview))
+            // Its top left follows the pointer, pinned to the cell under it.
+            .on_drag_move::<MovingChart>(move |event, _, cx| {
+                let at = event.event.position;
+                let _ = moving.update(cx, |grid, cx| {
+                    if let Some(anchor) = grid.anchor_at(at - grid.delegate().grab) {
+                        grid.delegate_mut().chart_at = anchor;
+                        place_chart(grid, cx);
+                    }
+                });
+            })
+            .into_any_element()
+    });
+    grid.set_floats([chart], cx);
+}
+```
+
+- `GridFloat::new(id, anchor, size, draw)` keeps its size (Excel's one-cell
+  anchor); `GridFloat::spanning(id, from, to, draw)` is pinned at two
+  corners and stretches with the rows and columns between. A
+  `GridAnchor` is a cell and an offset into it; offsets and sizes are
+  pixels at 100%, so the zoom scales them. Each id is the item's own.
+- `grid.set_floats([..], cx)` gives them all, in the order they are drawn
+  (a later one over an earlier); give them again when one moves.
+- The grid places each item on every frame, so it follows column widths,
+  row heights, hidden lines, the zoom and the scroll. It is drawn over the
+  cells and the selection and under the headers, the freeze lines, the
+  scroll bars and the cell editor. One pinned in the part that scrolls is
+  cut off where it passes under frozen rows or columns; one pinned in a
+  frozen part stays put.
+- `draw` makes the item's element, which fills its box (`size_full()`). It
+  is called on every frame for the items in view only: draw from what the
+  app keeps in memory. A press, a drag, the right button and hovering on it
+  are the element's; the grid selects nothing there and keeps the focus,
+  and the wheel still scrolls the grid. Give the element a role and a name
+  for a screen reader.
+- To move an item, take where the pointer is, less where it took the item
+  (`float_bounds(&id)` is the item's box as last drawn), and pin it with
+  `grid.anchor_at(point)`; `anchor_position(anchor)` turns an anchor back
+  into a point. `float_at(point)` says which item is drawn there, and
+  `hit_test` what of the grid is.
+
 ## Its words
 
 The headers' words and the grid's name for a screen reader come from the
@@ -186,4 +261,6 @@ expenses:
 The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
 sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
 `CellEdit`), frozen rows, merges, copy and paste, the fill handle, and
-pointing at cells while a formula is typed.
+pointing at cells while a formula is typed. `grid_floats` there has a
+chart and a picture over a sheet with frozen panes, picked with a click
+and moved with a drag.

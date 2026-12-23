@@ -17144,7 +17144,7 @@
       "kind": "module",
       "source": "crates/ui/src/lib.rs",
       "summary": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 columns if need be, painted by one element that asks only for the cells in view.",
-      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nA cell may carry a button ([`CellDecoration`], Excel's filter button on\na header row): a click on it, or Alt+Down on the active cell, selects\nnothing and asks the owner to open its menu\n([`GridEvent::CellButtonPressed`]).\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.",
+      "docs": "A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by\n16,384 columns if need be, painted by one element that asks only for the\ncells in view.\n\n[`DataGrid`] holds what is seen (the selection, the scroll, the zoom the\nowner sets) and is told the sheet's shape: rows and columns with their\nsizes ([`AxisSizes`]), frozen panes, merges. Its [`GridDelegate`] says\nwhat each cell shows ([`CellView`], with a [`CellLook`]) and where the\ndata ends. It tells the owner what the user asks for with [`GridEvent`]:\na new selection, columns or rows resized, a menu, a zoom, a fill.\n\nThe keys are Excel's: arrows (over hidden lines and out of merges in one\nstep), Shift to extend, Ctrl+arrows to the edge of the data, Tab and\nEnter round a selection of several cells, Home, Ctrl+Home (past frozen\npanes), Ctrl+End, Page Up and Page Down (with Alt, a screen across),\nCtrl+Space, Shift+Space, Ctrl+A and Shift+F10. A click selects a cell or\na merge, Shift+click extends, Ctrl+click adds a range, a drag selects\nand scrolls at the edges; the headers select whole columns and rows,\nthe corner all; a drag on a header's edge resizes, a double click fits.\nA cell may carry a button ([`CellDecoration`], Excel's filter button on\na header row): a click on it, or Alt+Down on the active cell, selects\nnothing and asks the owner to open its menu\n([`GridEvent::CellButtonPressed`]).\nWhere rows or columns are hidden, the headers show a double line, and a\ndrag or a double click just past it opens the last of them.\nThe wheel scrolls (Shift+wheel across), Ctrl+wheel asks to zoom.\n\nA screen reader hears a grid with its counts of rows and columns, the\nactive cell by [`GridDelegate::cell_label`], the other cells and the\nheaders in view, and what is selected.\n\nTyping into a cell edits it, as do F2, Backspace (from nothing) and a\ndouble click; the first character an input method composes starts\nediting too, and goes on into the field. A field over the cell, or in\na [`FormulaBar`] that shares the grid's [`CellEdit`], takes the text;\nEnter, Tab and the arrows (in Enter mode) keep it through\n[`GridDelegate::commit`] and move on, Ctrl+Enter keeps it in every\nselected cell, Escape lets it go. In a formula, an arrow or a click\nafter an operator points at a cell, putting its reference in (Point\nmode); the references the delegate finds\n([`GridDelegate::formula_references`]) are outlined in colours, and the\nnames of [`GridDelegate::function_names`] are offered as one is typed.\nCtrl+C, Ctrl+X and Ctrl+V ask the\ndelegate to copy, cut and paste ([`tsv`] writes and reads the text Excel\nputs on the clipboard); a copied range is outlined until Escape.\n\nA lone selection has Excel's fill handle at the bottom right of its\noutline (not while only read or editing). Dragged down, up, right or\nleft, whichever way the pointer goes farther, it outlines the range it\nreaches, scrolling on at the edges; dragged back inside, it marks the\ncells it would clear; a double click reaches down as far as the column\nbeside holds data. Let go of, the grid selects that range and asks the\nowner to fill it with [`GridEvent::FillRequested`]: the grid never\ndecides what cells hold. Escape ends a drag with nothing asked.\n\nThe owner's own things, charts and pictures, go over the cells as\n[`GridFloat`]s ([`DataGrid::set_floats`]): each is pinned to a cell\n([`GridAnchor`]) and drawn by the owner's element, which the grid\nplaces as the sheet scrolls and its lines change size, over the\nselection and under the headers, the freeze lines and the scroll bars;\nthe pointer over one is the element's. [`DataGrid::anchor_at`] and\n[`DataGrid::anchor_position`] turn a point into an anchor and back, so\nthat the owner can move one.",
       "signature": "pub mod neo_ui::grid",
       "target": "neo_ui::grid"
     },
@@ -17867,6 +17867,42 @@
           "receiver": "&mut self"
         },
         {
+          "name": "set_floats",
+          "signature": "pub fn set_floats(&mut self, floats: impl IntoIterator<Item = GridFloat>, cx: &mut Context<Self>)",
+          "summary": "The app's own items over the cells, in the order they are drawn (a later one over an earlier): see [`GridFloat`]. They replace the ones given before.",
+          "receiver": "&mut self"
+        },
+        {
+          "name": "floats",
+          "signature": "pub fn floats(&self) -> &[GridFloat]",
+          "summary": "",
+          "receiver": "&self"
+        },
+        {
+          "name": "float_bounds",
+          "signature": "pub fn float_bounds(&self, id: &ElementId) -> Option<Bounds<Pixels>>",
+          "summary": "Where the item `id` was last drawn, its whole box in the window (some of it may be cut off under the headers or the frozen panes); `None` when none of it was in view.",
+          "receiver": "&self"
+        },
+        {
+          "name": "float_at",
+          "signature": "pub fn float_at(&self, at: Point<Pixels>) -> Option<&ElementId>",
+          "summary": "The item drawn at the window point `at`, as last drawn: the top one where they overlap; `None` where the cells (or the headers, or a part an item is cut off in) show. [`DataGrid::hit_test`] says what of the grid is there, under it or not.",
+          "receiver": "&self"
+        },
+        {
+          "name": "anchor_at",
+          "signature": "pub fn anchor_at(&self, at: Point<Pixels>) -> Option<GridAnchor>",
+          "summary": "The anchor of the window point `at`, as the grid was last drawn: the cell there, in the pane it is over, and how far into it (logical pixels at 100%), so that a drag of an item can pin it again where it is let go of. A point past the cells is taken as if the sheet went on under the headers and past the grid's edges (columns scrolled off to the left are under the row headers), and is kept on the sheet, before its first line and after its last: so is the offset, inside its cell. Hidden lines are never the answer. `None` before the grid is laid out, or for a sheet with no rows or columns.",
+          "receiver": "&self"
+        },
+        {
+          "name": "anchor_position",
+          "signature": "pub fn anchor_position(&self, anchor: GridAnchor) -> Option<Point<Pixels>>",
+          "summary": "Where `anchor` is in the window, as the grid was last drawn and as the pane of its cell puts it, in view or not: the point [`DataGrid::anchor_at`] gives `anchor` back for, where it is in view and its offset inside its cell. `None` before the grid is laid out.",
+          "receiver": "&self"
+        },
+        {
           "name": "accessibility_label",
           "signature": "pub fn accessibility_label(mut self, said: impl Into<SharedString>) -> Self",
           "summary": "What a screen reader calls the grid: \"Grid\" until told otherwise; a sheet's name is a good one.",
@@ -18094,6 +18130,7 @@
         "Render"
       ],
       "samples": [
+        "grid_floats",
         "grid_sheet"
       ]
     },
@@ -18308,6 +18345,41 @@
       ]
     },
     {
+      "name": "GridAnchor",
+      "path": "neo_ui::grid::GridAnchor",
+      "crate": "neo_ui",
+      "module": "neo_ui::grid",
+      "kind": "struct",
+      "source": "crates/ui/src/grid/floats.rs",
+      "summary": "Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it from its top left, in logical pixels at 100% zoom, as Excel pins a drawing to a cell (the column, row and their offsets of `xdr:from`).",
+      "docs": "Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it\nfrom its top left, in logical pixels at 100% zoom, as Excel pins a\ndrawing to a cell (the column, row and their offsets of `xdr:from`).\n\nThe offset is kept as given: a column made narrower than it leaves the\ncorner past the cell's right edge. [`DataGrid::anchor_at`] gives one\ninside its cell.",
+      "signature": "pub struct GridAnchor",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub const fn new(cell: GridCell, offset: Point<Pixels>) -> Self",
+          "summary": "`offset` into `cell`, from its top left."
+        },
+        {
+          "name": "at",
+          "signature": "pub fn at(cell: GridCell) -> Self",
+          "summary": "The top left of `cell`."
+        }
+      ],
+      "fields": [
+        {
+          "name": "cell",
+          "ty": "GridCell",
+          "summary": ""
+        },
+        {
+          "name": "offset",
+          "ty": "Point<Pixels>",
+          "summary": ""
+        }
+      ]
+    },
+    {
       "name": "GridCell",
       "path": "neo_ui::grid::GridCell",
       "crate": "neo_ui",
@@ -18510,6 +18582,60 @@
           "ty": "{ cell: GridCell, bounds: Bounds<Pixels>, }",
           "summary": "The button of a cell's [`CellDecoration`] was pressed, or Alt+Down was pressed on the active cell that has one: open what it is for (Excel's filter menu) under `bounds`, the button in the window. The selection stays as it was; `cell` is the cell, or the top left of the merge, that carries the button."
         }
+      ]
+    },
+    {
+      "name": "GridFloat",
+      "path": "neo_ui::grid::GridFloat",
+      "crate": "neo_ui",
+      "module": "neo_ui::grid",
+      "kind": "struct",
+      "source": "crates/ui/src/grid/floats.rs",
+      "summary": "Something of the app's drawn over a [`DataGrid`]'s cells and pinned to them, such as a chart or a picture: an id, where it is pinned, how large it is, and what draws it. [`DataGrid::set_floats`] gives them to the grid.",
+      "docs": "Something of the app's drawn over a [`DataGrid`]'s cells and pinned to\nthem, such as a chart or a picture: an id, where it is pinned, how large\nit is, and what draws it. [`DataGrid::set_floats`] gives them to the\ngrid.\n\nThe grid places each one from its anchor on every frame, so that it\nfollows the columns' widths, the rows' heights, hidden lines, the zoom\nand the scroll. It is drawn over the cells, their gridlines, the\nselection and the fill handle, as Excel draws objects, and under the\nheaders, the freeze lines, the scroll bars and the field a cell is\nedited in. An item pinned in the part that scrolls is cut off where it\npasses under the frozen rows or columns or the headers; one pinned in a\nfrozen part stays put as the rest scrolls, and is drawn whole over the\ncells it reaches past the freeze line (which is drawn over it), not cut\nthere as Excel cuts it.\n\nThe element `draw` makes is laid out in the item's box, as large as the\nitem is on screen (`size_full()` fills it), and takes the pointer there:\na click, a drag, the right button and hovering over it are its, and the\ngrid does nothing with them (it selects no cell, keeps what is being\ntyped and keeps the focus where it is). The wheel over it still scrolls\nthe grid unless the element takes it. What the element draws past its\nbox, such as handles on its corners, shows as far as the item's part of\nthe grid; such handles should block the mouse\n([`InteractiveElement::block_mouse_except_scroll`]) so that the grid does\nnot take a press on them too. Only an item with some of its box in view\nis drawn, and `draw` is asked again on every frame it is: draw from what\nthe app keeps, as [`GridDelegate::cell`] answers. When what one shows\nchanges but not where it is, have the grid draw again\n([`DataGrid::refresh`], or the items given again).\n\nA screen reader meets the element as the app makes it (give it a role\nand a name), among the grid's children, in the order the items were\ngiven.",
+      "signature": "pub struct GridFloat",
+      "constructors": [
+        {
+          "name": "new",
+          "signature": "pub fn new(id: impl Into<ElementId>, anchor: GridAnchor, size: Size<Pixels>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self",
+          "summary": "An item `size` large (logical pixels at 100%, so the zoom scales it) with its top left at `anchor`: it moves with the rows and columns before it and keeps its size, as Excel's one-cell anchor (move but don't size with cells). `id` names it among the grid's items, which each need their own, and is its element's id.",
+          "callback": true
+        },
+        {
+          "name": "spanning",
+          "signature": "pub fn spanning(id: impl Into<ElementId>, anchor: GridAnchor, corner: GridAnchor, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self",
+          "summary": "An item from `anchor` to `corner`, its bottom right: it stretches and shrinks with the rows and columns between, hidden ones taking no room, as Excel's two-cell anchor (move and size with cells).",
+          "callback": true
+        }
+      ],
+      "methods": [
+        {
+          "name": "id",
+          "signature": "pub fn id(&self) -> &ElementId",
+          "summary": "",
+          "receiver": "&self"
+        },
+        {
+          "name": "anchor",
+          "signature": "pub fn anchor(&self) -> GridAnchor",
+          "summary": "Where its top left is pinned.",
+          "receiver": "&self"
+        },
+        {
+          "name": "size",
+          "signature": "pub fn size(&self) -> Option<Size<Pixels>>",
+          "summary": "How large it is, for one made with [`GridFloat::new`].",
+          "receiver": "&self"
+        },
+        {
+          "name": "corner",
+          "signature": "pub fn corner(&self) -> Option<GridAnchor>",
+          "summary": "Where its bottom right is pinned, for one made with [`GridFloat::spanning`].",
+          "receiver": "&self"
+        }
+      ],
+      "traits": [
+        "Debug"
       ]
     },
     {
@@ -22848,6 +22974,42 @@
       ]
     },
     {
+      "id": "grid_floats",
+      "title": {
+        "en": "A chart and a picture over the cells",
+        "zh-CN": "单元格上的图表和图片"
+      },
+      "note": {
+        "en": "The app's own things sit over the sheet, each pinned to a cell, as Excel's charts and pictures are. The first row and the first column are frozen:\n- Scroll down or across: both move with the cells and go under the frozen row and column and under the headers, cut off at the freeze line.\n- The chart keeps its size; the picture is pinned at two corners, so it stretches with the rows and columns between. Zoom with Ctrl+wheel and both grow with the cells.\n- Click one to pick it, drag it to move it: where it is let go of, its top left is pinned to the cell there. A click on the cells lets it go.\n- The wheel over either still scrolls the sheet.",
+        "zh-CN": "应用自己的内容浮在工作表上，各自固定在某个单元格上，就像 Excel 的图表和图片。第一行和第一列已冻结：\n- 向下或向右滚动：两者随单元格移动，滚到冻结的行列和标题下面，在冻结线处被裁掉。\n- 图表大小不变；图片的两个角都固定在单元格上，所以会随中间的行列一起伸缩。按住 Ctrl 滚动滚轮缩放，两者都会随单元格变大变小。\n- 单击即可选中，拖动即可移动：松开时，左上角固定到所在的单元格。单击单元格即取消选中。\n- 在两者上滚动滚轮，照样滚动工作表。"
+      },
+      "page": "grid",
+      "page_title": {
+        "en": "Grid",
+        "zh-CN": "表格"
+      },
+      "page_file": "crates/gallery/src/pages/grid.rs",
+      "imports": [
+        "use std::collections::{BTreeMap, BTreeSet, HashMap};",
+        "use std::rc::Rc;",
+        "use std::sync::Arc;",
+        "use gpui_kit::component::{h_flex, v_flex};",
+        "use gpui_kit::*;",
+        "use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};"
+      ],
+      "state": [
+        {
+          "name": "board",
+          "ty": "Entity<neo_ui::grid::DataGrid<pages::grid_board::Board>>",
+          "summary": ""
+        }
+      ],
+      "code": "v_flex()\n    .w_full()\n    .gap_2()\n    .child({\n        // A press on the cells, not on an item (which takes its own), lets\n        // the picked item go.\n        let board = self.board.downgrade();\n        div()\n            .w_full()\n            .h(rems(24.))\n            .capture_any_mouse_down(move |_, _, cx| Board::pick(&board, None, cx))\n            .child(self.board.clone())\n    })\n    .child(\n        div()\n            .text_sm()\n            .child(self.board.read(cx).delegate().said()),\n    )",
+      "uses": [
+        "neo_ui::grid::DataGrid"
+      ]
+    },
+    {
       "id": "grid_sheet",
       "title": {
         "en": "A budget on a sheet of Excel's size",
@@ -26963,7 +27125,7 @@
       "topic": "data-grid",
       "title": "The data grid",
       "summary": "`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel draws one. The app keeps the data; the grid asks it, through a `GridDelegate`, for the cells in view on every frame. This guide is the smallest table: three columns, a row added by a button, only read.",
-      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font\n  lacks, so Chinese text keeps Chinese glyphs on any system;\n  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colors, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n- A filtered table's header cells carry Excel's filter button:\n  `CellView::text(\"Product\").decoration(CellDecoration::Filter)`, or\n  `CellDecoration::Filtered` once that column's filter is on. A click on\n  the button, or Alt+Down on its cell, selects nothing and sends\n  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu\n  under `bounds` (the button, in the window), for example with a\n  `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the\n  rows it leaves out (0 tall in `set_rows`) and pass its rows under the\n  header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows\n  that show turn the accent color, as Excel's turn blue.\n- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:\n  subscribe to it for `CellEditEvent::CaretMoved`, and read\n  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)\n  to put a hint, such as a function's arguments, under the caret.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed.\n"
+      "body": "# The data grid\n\n`neo_ui::grid::DataGrid` is a spreadsheet's grid of cells, drawn as Excel\ndraws one. The app keeps the data; the grid asks it, through a\n`GridDelegate`, for the cells in view on every frame. This guide is the\nsmallest table: three columns, a row added by a button, only read.\n\n## The delegate and the view\n\n```rust\nuse gpui_kit::*;\nuse neo_ui::grid::{AxisSizes, CellView, DataGrid, GridCell, GridDelegate, GridPaper};\nuse neo_ui::prelude::*;\n\n// The app's text macro, from the i18n guide.\nuse crate::app_text;\n\n/// One row of the table.\npub struct Expense {\n    pub date: SharedString,\n    pub item: SharedString,\n    pub amount: f64,\n}\n\n/// What the grid asks the app for. Only `cell` has to be written; the rest\n/// (`column_label`, `commit`, `copy`, `paste`…) have defaults.\npub struct Expenses {\n    pub rows: Vec<Expense>,\n}\n\nimpl GridDelegate for Expenses {\n    fn cell(&self, at: GridCell, _: &App) -> Option<CellView> {\n        let row = self.rows.get(at.row as usize)?;\n        Some(match at.col {\n            0 => CellView::text(row.date.clone()),\n            1 => CellView::text(row.item.clone()),\n            // A number is drawn on the right, as Excel draws one.\n            2 => CellView::number(format!(\"{:.2}\", row.amount)),\n            _ => return None,\n        })\n    }\n\n    // The headers' words; the default is Excel's A, B, C.\n    fn column_label(&self, col: u32, _: &App) -> SharedString {\n        match col {\n            0 => app_text!(\"expenses.date\"),\n            1 => app_text!(\"expenses.item\"),\n            _ => app_text!(\"expenses.amount\"),\n        }\n    }\n}\n\n/// A view holding the grid, which is an entity of its own.\npub struct Ledger {\n    pub grid: Entity<DataGrid<Expenses>>,\n}\n\nimpl Ledger {\n    pub fn new(rows: Vec<Expense>, window: &mut Window, cx: &mut Context<Self>) -> Self {\n        let count = rows.len() as u32;\n        let grid = cx.new(|cx| {\n            let mut grid = DataGrid::new(Expenses { rows }, window, cx)\n                .accessibility_label(app_text!(\"expenses.title\"));\n            // A new grid is as big as Excel's sheet: give it the rows and\n            // columns there are (and their sizes, in pixels).\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n            grid.set_columns(AxisSizes::uniform(3, 120.).with([(1, 220.)]), cx);\n            // Only read: no cell is edited, no header resized.\n            grid.set_read_only(true, cx);\n            // The theme's colours, so that a dark look reaches the grid too;\n            // the default is a workbook's white paper in either mode.\n            grid.set_paper(GridPaper::Theme, cx);\n            grid\n        });\n        Self { grid }\n    }\n\n    pub fn add_row(&mut self, expense: Expense, cx: &mut Context<Self>) {\n        self.grid.update(cx, |grid, cx| {\n            grid.delegate_mut().rows.push(expense);\n            let count = grid.delegate().rows.len() as u32;\n            // Every `set_` draws the grid again. After a change to what the\n            // cells show alone, call `grid.refresh(cx)`.\n            grid.set_rows(AxisSizes::uniform(count, 24.), cx);\n        });\n    }\n}\n\nimpl Render for Ledger {\n    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {\n        v_flex()\n            .size_full()\n            .gap_2()\n            .child(\n                Button::new(\"add-row\")\n                    .label(app_text!(\"expenses.add_row\"))\n                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {\n                        let expense = Expense {\n                            date: \"2026-12-22\".into(),\n                            item: app_text!(\"expenses.new_item\"),\n                            amount: 0.,\n                        };\n                        this.add_row(expense, cx);\n                    })),\n            )\n            // The grid fills what its parent gives it: give it a size.\n            .child(div().w_full().flex_1().child(self.grid.clone()))\n    }\n}\n```\n\n- Only `GridDelegate::cell` has to be written. `column_label` and\n  `row_label` default to Excel's letters and numbers; `commit` (editing),\n  `copy`, `paste`, `clear` and the rest have defaults that refuse or do\n  nothing. `get_component` on `GridDelegate` lists which are which.\n- `cell` is asked for every cell in view on every frame: answer from data\n  already in memory, never by reading a file or the network.\n- `DataGrid` is an entity: make it once with `cx.new(..)` inside the view's\n  constructor (it needs the `&mut Window`), keep the `Entity`, and draw it\n  with `.child(grid.clone())` in a parent that has a size.\n- A new grid has Excel's size, 1,048,576 rows by 16,384 columns. A table\n  gives it its own with `set_rows` and `set_columns` (`AxisSizes`: a count\n  and a size in pixels, with `with` for the few that differ).\n- Each `set_` call draws the grid again. After a change to what the cells\n  show and nothing else, call `grid.refresh(cx)`.\n- Cells fall back on `neo_look::CJK_FALLBACKS` for characters their font\n  lacks, so Chinese text keeps Chinese glyphs on any system;\n  `set_font_fallbacks` gives another list (a Japanese sheet's), or none.\n- The grid's paper is white in a dark look too (`GridPaper::Document`, as a\n  workbook is). `set_paper(GridPaper::Theme, cx)` takes the theme's\n  colors, so that a light and dark switch reaches the grid.\n- `set_read_only(true, cx)` keeps the cells and headers as they are; leave\n  it out and write `commit` to let the user type into the cells.\n- A grid that is not read-only shows Excel's fill handle at the corner of\n  the selection. Dragging it, or a double click on it, selects the range\n  reached and sends `GridEvent::FillRequested { from, to }`: the grid\n  fills nothing itself, so subscribe to its events\n  (`cx.subscribe(&grid, ..)`) and fill `to` from `from` by the app's own\n  rules, then push the cells or `refresh`.\n- A filtered table's header cells carry Excel's filter button:\n  `CellView::text(\"Product\").decoration(CellDecoration::Filter)`, or\n  `CellDecoration::Filtered` once that column's filter is on. A click on\n  the button, or Alt+Down on its cell, selects nothing and sends\n  `GridEvent::CellButtonPressed { cell, bounds }`: open the filter's menu\n  under `bounds` (the button, in the window), for example with a\n  `PointMenu` at `bounds.bottom_left()`. While a filter is on, hide the\n  rows it leaves out (0 tall in `set_rows`) and pass its rows under the\n  header to `set_filtered_rows(Some(first..end), cx)`: the numbers of the rows\n  that show turn the accent color, as Excel's turn blue.\n- `grid.read(cx).edit()` is the `CellEdit` the cells are typed through:\n  subscribe to it for `CellEditEvent::CaretMoved`, and read\n  `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)\n  to put a hint, such as a function's arguments, under the caret.\n\n## Charts and pictures over the cells\n\nThe app's own things, a chart or a picture, go over the sheet as\n`GridFloat`s, each pinned to a cell as Excel pins its drawings:\n\n```rust\n/// Gives the grid the chart where the sheet pins it: 320 by 200 at 100%, so\n/// it moves with the cells and grows with the zoom. Call it again whenever\n/// the chart moves.\npub fn place_chart(grid: &mut DataGrid<Sheet>, cx: &mut Context<DataGrid<Sheet>>) {\n    let this = cx.entity().downgrade();\n    let sheet = grid.delegate();\n    let (at, name) = (sheet.chart_at, sheet.chart_name.clone());\n    let chart = GridFloat::new(\"chart\", at, size(px(320.), px(200.)), move |_, _| {\n        let (grab, moving) = (this.clone(), this.clone());\n        div()\n            .id(\"chart-body\")\n            .role(Role::Image)\n            .aria_label(name.clone())\n            // It fills its box, which the grid sizes and places.\n            .size_full()\n            .bg(white())\n            .border_1()\n            .border_color(rgb(0xbfbfbf))\n            // A press or a drag is the chart's: the grid selects nothing\n            // under it. The wheel still scrolls the grid.\n            .on_mouse_down(MouseButton::Left, move |event, _, cx| {\n                let _ = grab.update(cx, |grid, _| {\n                    if let Some(bounds) = grid.float_bounds(&\"chart\".into()) {\n                        grid.delegate_mut().grab = event.position - bounds.origin;\n                    }\n                });\n            })\n            .on_drag(MovingChart, |_, _, _, cx| cx.new(|_| NoPreview))\n            // Its top left follows the pointer, pinned to the cell under it.\n            .on_drag_move::<MovingChart>(move |event, _, cx| {\n                let at = event.event.position;\n                let _ = moving.update(cx, |grid, cx| {\n                    if let Some(anchor) = grid.anchor_at(at - grid.delegate().grab) {\n                        grid.delegate_mut().chart_at = anchor;\n                        place_chart(grid, cx);\n                    }\n                });\n            })\n            .into_any_element()\n    });\n    grid.set_floats([chart], cx);\n}\n```\n\n- `GridFloat::new(id, anchor, size, draw)` keeps its size (Excel's one-cell\n  anchor); `GridFloat::spanning(id, from, to, draw)` is pinned at two\n  corners and stretches with the rows and columns between. A\n  `GridAnchor` is a cell and an offset into it; offsets and sizes are\n  pixels at 100%, so the zoom scales them. Each id is the item's own.\n- `grid.set_floats([..], cx)` gives them all, in the order they are drawn\n  (a later one over an earlier); give them again when one moves.\n- The grid places each item on every frame, so it follows column widths,\n  row heights, hidden lines, the zoom and the scroll. It is drawn over the\n  cells and the selection and under the headers, the freeze lines, the\n  scroll bars and the cell editor. One pinned in the part that scrolls is\n  cut off where it passes under frozen rows or columns; one pinned in a\n  frozen part stays put.\n- `draw` makes the item's element, which fills its box (`size_full()`). It\n  is called on every frame for the items in view only: draw from what the\n  app keeps in memory. A press, a drag, the right button and hovering on it\n  are the element's; the grid selects nothing there and keeps the focus,\n  and the wheel still scrolls the grid. Give the element a role and a name\n  for a screen reader.\n- To move an item, take where the pointer is, less where it took the item\n  (`float_bounds(&id)` is the item's box as last drawn), and pin it with\n  `grid.anchor_at(point)`; `anchor_position(anchor)` turns an anchor back\n  into a point. `float_at(point)` says which item is drawn there, and\n  `hit_test` what of the grid is.\n\n## Its words\n\nThe headers' words and the grid's name for a screen reader come from the\napp's dictionary, as every other word does:\n\n```yaml\n_version: 2\n\nexpenses:\n  title:\n    en: \"Expenses\"\n    zh-CN: \"支出\"\n  date:\n    en: \"Date\"\n    zh-CN: \"日期\"\n  item:\n    en: \"Item\"\n    zh-CN: \"项目\"\n  amount:\n    en: \"Amount\"\n    zh-CN: \"金额\"\n  add_row:\n    en: \"Add row\"\n    zh-CN: \"添加一行\"\n  new_item:\n    en: \"New item\"\n    zh-CN: \"新项目\"\n```\n\n## More\n\nThe gallery's Grid page (`get_example` `grid_sheet`) is a whole budget\nsheet: editing, the formula bar (`FormulaBar`, sharing the grid's\n`CellEdit`), frozen rows, merges, copy and paste, the fill handle, and\npointing at cells while a formula is typed. `grid_floats` there has a\nchart and a picture over a sheet with frozen panes, picked with a click\nand moved with a drag.\n"
     }
   ],
   "migration": {

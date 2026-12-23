@@ -1831,6 +1831,81 @@ impl Render for Ledger {
   `edit.read(cx).caret(cx)` (`offset`, `bounds` in the window, `surface`)
   to put a hint, such as a function's arguments, under the caret.
 
+### Charts and pictures over the cells
+
+The app's own things, a chart or a picture, go over the sheet as
+`GridFloat`s, each pinned to a cell as Excel pins its drawings:
+
+```rust
+/// Gives the grid the chart where the sheet pins it: 320 by 200 at 100%, so
+/// it moves with the cells and grows with the zoom. Call it again whenever
+/// the chart moves.
+pub fn place_chart(grid: &mut DataGrid<Sheet>, cx: &mut Context<DataGrid<Sheet>>) {
+    let this = cx.entity().downgrade();
+    let sheet = grid.delegate();
+    let (at, name) = (sheet.chart_at, sheet.chart_name.clone());
+    let chart = GridFloat::new("chart", at, size(px(320.), px(200.)), move |_, _| {
+        let (grab, moving) = (this.clone(), this.clone());
+        div()
+            .id("chart-body")
+            .role(Role::Image)
+            .aria_label(name.clone())
+            // It fills its box, which the grid sizes and places.
+            .size_full()
+            .bg(white())
+            .border_1()
+            .border_color(rgb(0xbfbfbf))
+            // A press or a drag is the chart's: the grid selects nothing
+            // under it. The wheel still scrolls the grid.
+            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                let _ = grab.update(cx, |grid, _| {
+                    if let Some(bounds) = grid.float_bounds(&"chart".into()) {
+                        grid.delegate_mut().grab = event.position - bounds.origin;
+                    }
+                });
+            })
+            .on_drag(MovingChart, |_, _, _, cx| cx.new(|_| NoPreview))
+            // Its top left follows the pointer, pinned to the cell under it.
+            .on_drag_move::<MovingChart>(move |event, _, cx| {
+                let at = event.event.position;
+                let _ = moving.update(cx, |grid, cx| {
+                    if let Some(anchor) = grid.anchor_at(at - grid.delegate().grab) {
+                        grid.delegate_mut().chart_at = anchor;
+                        place_chart(grid, cx);
+                    }
+                });
+            })
+            .into_any_element()
+    });
+    grid.set_floats([chart], cx);
+}
+```
+
+- `GridFloat::new(id, anchor, size, draw)` keeps its size (Excel's one-cell
+  anchor); `GridFloat::spanning(id, from, to, draw)` is pinned at two
+  corners and stretches with the rows and columns between. A
+  `GridAnchor` is a cell and an offset into it; offsets and sizes are
+  pixels at 100%, so the zoom scales them. Each id is the item's own.
+- `grid.set_floats([..], cx)` gives them all, in the order they are drawn
+  (a later one over an earlier); give them again when one moves.
+- The grid places each item on every frame, so it follows column widths,
+  row heights, hidden lines, the zoom and the scroll. It is drawn over the
+  cells and the selection and under the headers, the freeze lines, the
+  scroll bars and the cell editor. One pinned in the part that scrolls is
+  cut off where it passes under frozen rows or columns; one pinned in a
+  frozen part stays put.
+- `draw` makes the item's element, which fills its box (`size_full()`). It
+  is called on every frame for the items in view only: draw from what the
+  app keeps in memory. A press, a drag, the right button and hovering on it
+  are the element's; the grid selects nothing there and keeps the focus,
+  and the wheel still scrolls the grid. Give the element a role and a name
+  for a screen reader.
+- To move an item, take where the pointer is, less where it took the item
+  (`float_bounds(&id)` is the item's box as last drawn), and pin it with
+  `grid.anchor_at(point)`; `anchor_position(anchor)` turns an anchor back
+  into a point. `float_at(point)` says which item is drawn there, and
+  `hit_test` what of the grid is.
+
 ### Its words
 
 The headers' words and the grid's name for a screen reader come from the
@@ -1865,7 +1940,9 @@ expenses:
 The gallery's Grid page (`get_example` `grid_sheet`) is a whole budget
 sheet: editing, the formula bar (`FormulaBar`, sharing the grid's
 `CellEdit`), frozen rows, merges, copy and paste, the fill handle, and
-pointing at cells while a formula is typed.
+pointing at cells while a formula is typed. `grid_floats` there has a
+chart and a picture over a sheet with frozen panes, picked with a click
+and moved with a drag.
 
 # API
 
@@ -7368,9 +7445,11 @@ pub mod neo_ui::grid
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.
 - `neo_ui::grid::FormulaReference` (struct) — A reference in a formula being typed, for colouring it and the range it points at: its bytes in the text, the range, and whether it is on this sheet.
+- `neo_ui::grid::GridAnchor` (struct) — Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it from its top left, in logical pixels at 100% zoom, as Excel pins a drawing to a cell (…
 - `neo_ui::grid::GridCell` (struct) — A cell: its row and its column, both counted from 0 (A1 is row 0, column 0).
 - `neo_ui::grid::GridDelegate` (trait) — What a [`DataGrid`] asks of its owner. The sheet's shape (rows, columns, their sizes, merges, frozen panes) is pushed to the grid with its setters; the delegat…
 - `neo_ui::grid::GridEvent` (enum) — What the user asks of the owner of a [`DataGrid`].
+- `neo_ui::grid::GridFloat` (struct) — Something of the app's drawn over a [`DataGrid`]'s cells and pinned to them, such as a chart or a picture: an id, where it is pinned, how large it is, and what…
 - `neo_ui::grid::GridHit` (enum) — What a point of the grid is over.
 - `neo_ui::grid::GridPaper` (enum) — What the cells are drawn on.
 - `neo_ui::grid::GridRange` (struct) — The cells from `start` to `end`, both included: `start` is the top left and `end` the bottom right, as [`GridRange::new`] puts them.
@@ -7438,6 +7517,15 @@ cells it would clear; a double click reaches down as far as the column
 beside holds data. Let go of, the grid selects that range and asks the
 owner to fill it with [`GridEvent::FillRequested`]: the grid never
 decides what cells hold. Escape ends a drag with nothing asked.
+
+The owner's own things, charts and pictures, go over the cells as
+[`GridFloat`]s ([`DataGrid::set_floats`]): each is pinned to a cell
+([`GridAnchor`]) and drawn by the owner's element, which the grid
+places as the sheet scrolls and its lines change size, over the
+selection and under the headers, the freeze lines and the scroll bars;
+the pointer over one is the element's. [`DataGrid::anchor_at`] and
+[`DataGrid::anchor_position`] turn a point into an anchor and back, so
+that the owner can move one.
 
 ### `neo_ui::grid::AxisSizes`
 
@@ -7850,6 +7938,12 @@ pub struct DataGrid<D: GridDelegate>
 - `begin_edit(&mut self, initial: Option<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> bool` — Starts editing the active cell: from `initial`, replacing what the cell holds (Enter mode, as typing does), or with `None` from [`GridDelegate::edit_text`], the caret at its end (Edit mode, as F2 does). Returns whether it started: not while editing already, in a grid that is only read, or in a cell that [`GridDelegate::is_editable`] refuses.
 - `cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>)` — Lets go of what is being typed: the cell keeps what it held, and the grid takes the focus back.
 - `commit_edit(&mut self, then: CommitMove, window: &mut Window, cx: &mut Context<Self>) -> Result<(), SharedString>` — Keeps what is being typed, as Enter does with `CommitMove::Down`: the delegate's [`commit`](GridDelegate::commit), then the active cell moves `then`. An `Err` keeps the field open, saying why.
+- `set_floats(&mut self, floats: impl IntoIterator<Item = GridFloat>, cx: &mut Context<Self>)` — The app's own items over the cells, in the order they are drawn (a later one over an earlier): see [`GridFloat`]. They replace the ones given before.
+- `floats(&self) -> &[GridFloat]`
+- `float_bounds(&self, id: &ElementId) -> Option<Bounds<Pixels>>` — Where the item `id` was last drawn, its whole box in the window (some of it may be cut off under the headers or the frozen panes); `None` when none of it was in view.
+- `float_at(&self, at: Point<Pixels>) -> Option<&ElementId>` — The item drawn at the window point `at`, as last drawn: the top one where they overlap; `None` where the cells (or the headers, or a part an item is cut off in) show. [`DataGrid::hit_test`] says what of the grid is there, under it or not.
+- `anchor_at(&self, at: Point<Pixels>) -> Option<GridAnchor>` — The anchor of the window point `at`, as the grid was last drawn: the cell there, in the pane it is over, and how far into it (logical pixels at 100%), so that a drag of an item can pin it again where it is let go of. A point past the cells is taken as if the sheet went on under the headers and past the grid's edges (columns scrolled off to the left are under the row headers), and is kept on the sheet, before its first line and after its last: so is the offset, inside its cell. Hidden lines are never the answer. `None` before the grid is laid out, or for a sheet with no rows or columns.
+- `anchor_position(&self, anchor: GridAnchor) -> Option<Point<Pixels>>` — Where `anchor` is in the window, as the grid was last drawn and as the pane of its cell puts it, in view or not: the point [`DataGrid::anchor_at`] gives `anchor` back for, where it is in view and its offset inside its cell. `None` before the grid is laid out.
 - `set_rows(&mut self, rows: AxisSizes, cx: &mut Context<Self>)` — The rows: how many, and how tall.
 - `set_columns(&mut self, cols: AxisSizes, cx: &mut Context<Self>)` — The columns: how many, and how wide.
 - `rows(&self) -> &AxisSizes`
@@ -7896,6 +7990,11 @@ Emits `GridEvent` (`cx.subscribe(&entity, |this, _, event: &E, cx| ..)`).
 
 #### Examples
 
+- `grid_floats`: A chart and a picture over the cells — The app's own things sit over the sheet, each pinned to a cell, as Excel's charts and pictures are. The first row and the first column are frozen:
+- Scroll down or across: both move with the cells and go under the frozen row and column and under the headers, cut off at the freeze line.
+- The chart keeps its size; the picture is pinned at two corners, so it stretches with the rows and columns between. Zoom with Ctrl+wheel and both grow with the cells.
+- Click one to pick it, drag it to move it: where it is let go of, its top left is pinned to the cell there. A click on the cells lets it go.
+- The wheel over either still scrolls the sheet.
 - `grid_sheet`: A budget on a sheet of Excel's size — The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:
 - Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.
 - Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
@@ -8065,6 +8164,38 @@ pub struct FormulaReference
 - `range: GridRange`
 - `this_sheet: bool`
 
+### `neo_ui::grid::GridAnchor`
+
+struct · `crates/ui/src/grid/floats.rs`
+
+Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it from its top left, in logical pixels at 100% zoom, as Excel pins a drawing to a cell (the column, row and their offsets of `xdr:from`).
+
+Import: `use neo_ui::grid::GridAnchor;`.
+
+```rust
+pub struct GridAnchor
+```
+
+#### Fields
+
+- `cell: GridCell`
+- `offset: Point<Pixels>`
+
+#### Constructors
+
+- `const fn new(cell: GridCell, offset: Point<Pixels>) -> Self` — `offset` into `cell`, from its top left.
+- `at(cell: GridCell) -> Self` — The top left of `cell`.
+
+#### Documentation
+
+Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it
+from its top left, in logical pixels at 100% zoom, as Excel pins a
+drawing to a cell (the column, row and their offsets of `xdr:from`).
+
+The offset is kept as given: a column made narrower than it leaves the
+corner past the cell's right edge. [`DataGrid::anchor_at`] gives one
+inside its cell.
+
 ### `neo_ui::grid::GridCell`
 
 struct · `crates/ui/src/grid/types.rs`
@@ -8144,6 +8275,71 @@ pub enum GridEvent
 - `ZoomBy(f32)` — Ctrl+wheel: zoom in by this many wheel notches (out when below 0); the owner keeps the zoom and sets it.
 - `FillRequested{ from: GridRange, to: GridRange }` — The fill handle, the small square at the bottom right of a lone selection, was dragged and let go of, or clicked twice: fill `to` from `from`, by the owner's own rules (copies, series, formulas moved). The grid never decides what cells hold.
 - `CellButtonPressed{ cell: GridCell, bounds: Bounds<Pixels>, }` — The button of a cell's [`CellDecoration`] was pressed, or Alt+Down was pressed on the active cell that has one: open what it is for (Excel's filter menu) under `bounds`, the button in the window. The selection stays as it was; `cell` is the cell, or the top left of the merge, that carries the button.
+
+### `neo_ui::grid::GridFloat`
+
+struct · `crates/ui/src/grid/floats.rs`
+
+Something of the app's drawn over a [`DataGrid`]'s cells and pinned to them, such as a chart or a picture: an id, where it is pinned, how large it is, and what draws it. [`DataGrid::set_floats`] gives them to the grid.
+
+Import: `use neo_ui::grid::GridFloat;`.
+
+```rust
+pub struct GridFloat
+```
+
+#### Constructors
+
+- `new(id: impl Into<ElementId>, anchor: GridAnchor, size: Size<Pixels>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self` — An item `size` large (logical pixels at 100%, so the zoom scales it) with its top left at `anchor`: it moves with the rows and columns before it and keeps its size, as Excel's one-cell anchor (move but don't size with cells). `id` names it among the grid's items, which each need their own, and is its element's id.
+- `spanning(id: impl Into<ElementId>, anchor: GridAnchor, corner: GridAnchor, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self` — An item from `anchor` to `corner`, its bottom right: it stretches and shrinks with the rows and columns between, hidden ones taking no room, as Excel's two-cell anchor (move and size with cells).
+
+#### Methods
+
+- `id(&self) -> &ElementId`
+- `anchor(&self) -> GridAnchor` — Where its top left is pinned.
+- `size(&self) -> Option<Size<Pixels>>` — How large it is, for one made with [`GridFloat::new`].
+- `corner(&self) -> Option<GridAnchor>` — Where its bottom right is pinned, for one made with [`GridFloat::spanning`].
+
+#### Implements
+
+`Debug`
+
+#### Documentation
+
+Something of the app's drawn over a [`DataGrid`]'s cells and pinned to
+them, such as a chart or a picture: an id, where it is pinned, how large
+it is, and what draws it. [`DataGrid::set_floats`] gives them to the
+grid.
+
+The grid places each one from its anchor on every frame, so that it
+follows the columns' widths, the rows' heights, hidden lines, the zoom
+and the scroll. It is drawn over the cells, their gridlines, the
+selection and the fill handle, as Excel draws objects, and under the
+headers, the freeze lines, the scroll bars and the field a cell is
+edited in. An item pinned in the part that scrolls is cut off where it
+passes under the frozen rows or columns or the headers; one pinned in a
+frozen part stays put as the rest scrolls, and is drawn whole over the
+cells it reaches past the freeze line (which is drawn over it), not cut
+there as Excel cuts it.
+
+The element `draw` makes is laid out in the item's box, as large as the
+item is on screen (`size_full()` fills it), and takes the pointer there:
+a click, a drag, the right button and hovering over it are its, and the
+grid does nothing with them (it selects no cell, keeps what is being
+typed and keeps the focus where it is). The wheel over it still scrolls
+the grid unless the element takes it. What the element draws past its
+box, such as handles on its corners, shows as far as the item's part of
+the grid; such handles should block the mouse
+([`InteractiveElement::block_mouse_except_scroll`]) so that the grid does
+not take a press on them too. Only an item with some of its box in view
+is drawn, and `draw` is asked again on every frame it is: draw from what
+the app keeps, as [`GridDelegate::cell`] answers. When what one shows
+changes but not where it is, have the grid draw again
+([`DataGrid::refresh`], or the items given again).
+
+A screen reader meets the element as the app makes it (give it a role
+and a name), among the grid's children, in the order the items were
+given.
 
 ### `neo_ui::grid::GridHit`
 
@@ -14726,6 +14922,37 @@ use std::sync::Arc;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use neo_ui::grid::{AxisSizes, BorderStroke, BorderStyle, CellAlign, CellBorders, CellCommit, CellDecoration, CellKind, CellLook, CellVAlign, CellView, DataGrid, Direction, EditMode, FormulaReference, GridCell, GridDelegate, GridEvent, GridHit, GridRange, GridSelection, a1_cell, a1_column, a1_range, tsv};
+```
+
+#### `grid_floats`: A chart and a picture over the cells (page `grid`)
+
+The app's own things sit over the sheet, each pinned to a cell, as Excel's charts and pictures are. The first row and the first column are frozen:
+- Scroll down or across: both move with the cells and go under the frozen row and column and under the headers, cut off at the freeze line.
+- The chart keeps its size; the picture is pinned at two corners, so it stretches with the rows and columns between. Zoom with Ctrl+wheel and both grow with the cells.
+- Click one to pick it, drag it to move it: where it is let go of, its top left is pinned to the cell there. A click on the cells lets it go.
+- The wheel over either still scrolls the sheet.
+
+State: `board: Entity<neo_ui::grid::DataGrid<pages::grid_board::Board>>`.
+
+```rust
+v_flex()
+    .w_full()
+    .gap_2()
+    .child({
+        // A press on the cells, not on an item (which takes its own), lets
+        // the picked item go.
+        let board = self.board.downgrade();
+        div()
+            .w_full()
+            .h(rems(24.))
+            .capture_any_mouse_down(move |_, _, cx| Board::pick(&board, None, cx))
+            .child(self.board.clone())
+    })
+    .child(
+        div()
+            .text_sm()
+            .child(self.board.read(cx).delegate().said()),
+    )
 ```
 
 #### `grid_sheet`: A budget on a sheet of Excel's size (page `grid`)

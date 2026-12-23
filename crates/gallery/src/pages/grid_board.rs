@@ -180,7 +180,7 @@ fn frame(
 ) -> Stateful<Div> {
     // The look's light accent, which reads on the sheet's white paper.
     let accent = neo_look::light_primary(cx);
-    let (press, drag, moving) = (grid.clone(), grid.clone(), grid.clone());
+    let (press, moving) = (grid.clone(), grid.clone());
     div()
         .id(SharedString::from(format!("{}-body", item.id())))
         .role(Role::Image)
@@ -190,13 +190,16 @@ fn frame(
         .border_1()
         .border_color(if picked { accent } else { rgb(0xbfbfbf).into() })
         .hover(move |this| this.border_color(accent))
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+        .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+            // Where in the item the pointer took it, for a drag.
+            let _ = press.update(cx, |grid, _| {
+                if let Some(bounds) = grid.float_bounds(&item.id().into()) {
+                    grid.delegate_mut().grab = event.position - bounds.origin;
+                }
+            });
             Board::pick(&press, Some(item), cx)
         })
-        .on_drag(Moving(item), move |_, offset, _, cx| {
-            let _ = drag.update(cx, |grid, _| grid.delegate_mut().grab = offset);
-            cx.new(|_| Unseen)
-        })
+        .on_drag(Moving(item), |_, _, _, cx| cx.new(|_| Unseen))
         .on_drag_move::<Moving>(move |event, _, cx| {
             if *event.drag(cx) == Moving(item) {
                 Board::moved(&moving, item, event.event.position, cx);

@@ -562,6 +562,23 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   click, Enter and Space tell the same; OK in the picker behind "More
   colors…" tells `More`, and a colour used lately `Recent(place)`. See
   Migrating to 0.3.
+- The gallery's samples speak the gallery's language: their labels,
+  titles, messages, table cells and made-up documents come from
+  `sample_text` in `gallery.yml`, in English and Chinese, so the English
+  gallery no longer shows Chinese content. A sample writes
+  `say!("sample_text.<sample>.<what>")`, a gallery-only macro; the code under
+  it, and what its copy button copies, shows each call as the string literal
+  an app would write (`.title("Rename album")`, `.title("重命名相册")`), and a
+  text with values, `say!("…", album = self.album)`, as the `format!` that
+  makes it (`format!("Album: {}", self.album)`). The samples' state follows
+  too: select options are kept by id, and the budget sheet, the slides and
+  the conversations are made again when the language changes, with a name
+  renamed by hand left as it is. neo-ui-mcp publishes the samples
+  (`ai/catalog.json`, `skills/neo-ui/references/examples.md`,
+  `llms-full.txt`) with their English words written out the same way. A
+  test keeps Chinese out of a sample's code unless a comment says why.
+  `check-guardrails.py --strict-en-style` lets a label capitalize short
+  forms (AI, PDF, MB), languages, months, days and a quoted name or title.
 
 ### Removed
 

@@ -2,13 +2,13 @@ div()
     .id("publish-wrap")
     .flex()
     .tooltip(|window, cx| {
-        Tooltip::new("先保存才能发布")
+        Tooltip::new(say!("sample_text.tooltip_shortcut.save_first"))
             .shortcut("Ctrl+S")
             .build(window, cx)
     })
     .child(
         Button::new("publish")
             .primary()
-            .label("发布")
+            .label(say!("sample_text.tooltip_shortcut.publish"))
             .disabled(true),
     )

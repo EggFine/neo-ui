@@ -1,5 +1,5 @@
-ErrorState::new("加载失败")
-    .detail("连接超时，请检查网络后重试。")
+ErrorState::new(say!("sample_text.error_state.title"))
+    .detail(say!("sample_text.error_state.detail"))
     .retrying(self.retrying)
     .on_retry(
         "retry",

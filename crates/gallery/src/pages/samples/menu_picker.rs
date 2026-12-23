@@ -1,7 +1,7 @@
 {
     let view = cx.weak_entity();
     let picked = self.menu_view;
-    let layouts = ["列表", "网格", "卡片"];
+    let layouts = [say!("sample_text.menu_picker.list"), say!("sample_text.menu_picker.grid"), say!("sample_text.menu_picker.cards")];
     menu_picker("layout-picker", layouts[picked], cx)
         .w(rems(12.))
         .dropdown_menu(move |menu, _, _| {

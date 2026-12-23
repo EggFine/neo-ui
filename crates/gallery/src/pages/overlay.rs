@@ -15,6 +15,7 @@ use neo_ui::{
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 impl Gallery {
     pub(super) fn menu_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

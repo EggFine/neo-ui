@@ -1,8 +1,8 @@
 Segmented::new("motion-level")
     .trough()
-    .child("完整")
-    .child("减少")
-    .child("关闭")
+    .child(say!("sample_text.motion_levels.full"))
+    .child(say!("sample_text.motion_levels.reduced"))
+    .child(say!("sample_text.motion_levels.off"))
     .selected_index(match neo_look::chosen(cx).motion() {
         Motion::Full => 0,
         Motion::Reduced => 1,

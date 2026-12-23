@@ -7,9 +7,9 @@ v_flex()
     .child(
         Button::new("simulate-reply")
             .label(if self.replying {
-                "正在回复…"
+                say!("sample_text.markdown_stream.replying")
             } else {
-                "模拟回复"
+                say!("sample_text.markdown_stream.simulate")
             })
             .disabled(self.replying)
             .on_click(cx.listener(|this, _, _, cx| this.simulate_reply(cx))),

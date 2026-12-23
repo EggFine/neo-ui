@@ -14,6 +14,7 @@ use neo_ui::{Button, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// The reply "Simulate a reply" writes, a few characters at a time.
 const REPLY: &str = "好的，下面是把一段回复一点点显示出来的做法：

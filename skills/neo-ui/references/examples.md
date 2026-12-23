@@ -43,7 +43,7 @@ rounded(cx)
             .child(
                 div().flex_none().p_3().child(
                     PromptInput::new(&self.ai_sidebar.prompt)
-                        .accessibility_label("给 AI 助手发消息")
+                        .accessibility_label("Message the AI assistant")
                         .running(self.ai_sidebar.log.read(cx).replying)
                         // What goes with the prompt, in sight before it is sent.
                         .context(scope_picker(&self.ai_sidebar.log, cx))
@@ -53,8 +53,8 @@ rounded(cx)
                                 .ghost()
                                 .small()
                                 .icon(IconName::BookOpen)
-                                .label("只回答")
-                                .tooltip("只回答，不改文档")
+                                .label("Answer only")
+                                .tooltip("Only answer, and leave the document as it is")
                                 .selected(self.ai_sidebar.log.read(cx).answer_only)
                                 .on_click(move |_, _, cx| toggle_answer_only(&log, cx))
                         })
@@ -107,41 +107,41 @@ State: `chat_undone: bool`.
         .child(
             ChatMessage::new("actions-older", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name("Assistant")
                 .time("10:02")
-                .text("把标题改成了“第二季度经营情况”。")
-                .copy_text("把标题改成了“第二季度经营情况”。")
+                .text("Changed the title to “Second quarter results”.")
+                .copy_text("Changed the title to “Second quarter results”.")
                 .action(
-                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
-                        .on_click(said("撤销：应用在这里撤回标题的修改")),
+                    ChatAction::new("undo", IconName::Undo2, "Undo this change")
+                        .on_click(said("Undo: the app takes the title change back here")),
                 ),
         )
         .child(
             ChatMessage::new("actions-latest", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name("Assistant")
                 .time("10:03")
-                .markdown("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
-                .copy_text("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
-                .on_retry(said("重试：应用在这里重新请求这条回复"))
+                .markdown("Made 3 changes: the second paragraph is half as long, and two typos are fixed.")
+                .copy_text("Made 3 changes: the second paragraph is half as long, and two typos are fixed.")
+                .on_retry(said("Retry: the app asks for this reply again here"))
                 .action(
-                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                    ChatAction::new("undo", IconName::Undo2, "Undo this change")
                         .show_label(true)
                         .disabled(undone)
                         .tooltip(if undone {
-                            "这次修改已经撤销了"
+                            "This change is undone"
                         } else {
-                            "一次撤回这条回答改的 3 处"
+                            "Takes back this answer's 3 changes at once"
                         })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.chat_undone = true;
-                            Toast::info("已撤销这次修改").show(window, cx);
+                            Toast::info("Change undone").show(window, cx);
                             cx.notify();
                         })),
                 )
                 .action(
-                    ChatAction::new("good", IconName::ThumbsUp, "回答得好")
-                        .on_click(said("谢谢反馈")),
+                    ChatAction::new("good", IconName::ThumbsUp, "Good answer")
+                        .on_click(said("Thanks for the feedback")),
                 )
                 .latest(true),
         )
@@ -164,7 +164,7 @@ v_flex()
     .gap_3()
     .child(h_flex().child(
         Button::new("approval-again")
-            .label("再问一次")
+            .label("Ask again")
             .on_click(cx.listener(|this, _, _, cx| {
                 this.approval = None;
                 this.approval_round += 1;
@@ -174,23 +174,23 @@ v_flex()
     .child(
         ChatMessage::new("approval-answer", ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name("Assistant")
             .time("10:06")
-            .text("要查最新的数据，得用网上的搜索工具。")
+            .text("To find the latest figures, I need the web search tool.")
             .child(
                 div().pt_2().child(
                     ApprovalCard::new(
                         ("approval", self.approval_round),
-                        "把选中的 3 段发给 example.com 的搜索工具",
+                        "Send the 3 selected paragraphs to the search tool at example.com",
                     )
-                    .description("search_web：文字会发到 example.com，并在那里保存 30 天。")
+                    .description("search_web: the text goes to example.com and is kept there for 30 days.")
                     .decided(self.approval)
                     .focus_on_appear(self.approval_round > 0)
                     .on_decide(cx.listener(|this, choice: &ApprovalChoice, window, cx| {
                         this.approval = Some(*choice);
                         let said = match choice {
-                            ApprovalChoice::Deny => "没有发送",
-                            _ => "应用在这里调用工具",
+                            ApprovalChoice::Deny => "Not sent",
+                            _ => "The app calls the tool here",
                         };
                         Toast::info(said).show(window, cx);
                         cx.notify();
@@ -200,7 +200,7 @@ v_flex()
     )
     .child(
         // One answered earlier, as the conversation's history keeps it.
-        ApprovalCard::new("approval-earlier", "把整篇文档发给 example.com 的翻译工具")
+        ApprovalCard::new("approval-earlier", "Send the whole document to the translation tool at example.com")
             .decided(Some(ApprovalChoice::Deny)),
     )
 ```
@@ -214,14 +214,14 @@ Point at a message, or Tab into it, to see its actions; the newest reply always 
 // the column, a note about the conversation and a reply that failed. Each
 // action here only says what it would do.
 {
-    let answer = r#"把每一段文字推进 `MarkdownState`，再交给消息画出来：
+    let answer = r#"Push each piece of text into a `MarkdownState`, and hand it to the message to draw:
 
 ~~~rust
 let reply = cx.new(MarkdownState::new);
 reply.update(cx, |reply, cx| reply.push(piece, cx));
 ~~~
 
-全部写完了调用 `finish`。"#;
+Call `finish` once it is all written."#;
     let said = |what: &'static str| {
         move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             Toast::info(what).show(window, cx);
@@ -231,17 +231,17 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
         .w_full()
         .child(
             ChatMessage::new("chat-ask", ChatRole::User)
-                .text("怎么让回复一边生成一边显示？")
+                .text("How do I show a reply while it is being written?")
                 .time("9:41")
-                .full_time("2026年12月22日 星期二 9:41")
-                .copy_text("怎么让回复一边生成一边显示？")
-                .on_copied(|_, window, cx| Toast::info("已复制问题").show(window, cx))
-                .on_edit(said("编辑：应用在这里换上自己的输入框")),
+                .full_time("Tuesday, December 22, 2026, 9:41 AM")
+                .copy_text("How do I show a reply while it is being written?")
+                .on_copied(|_, window, cx| Toast::info("Question copied").show(window, cx))
+                .on_edit(said("Edit: the app puts its own input box here")),
         )
         .child(
             ChatMessage::new("chat-answer", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name("Assistant")
                 .time("9:41")
                 .markdown(answer),
         )
@@ -252,23 +252,23 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)
-                .text("中途要停，不再推送就是了，已经推送的字会留着。")
+                .text("To stop halfway, just stop pushing; what was pushed stays.")
                 .copy_text(answer)
-                .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
-                .on_retry(said("重试：应用在这里重新请求这条回复")),
+                .on_copied(|_, window, cx| Toast::info("Reply copied").show(window, cx))
+                .on_retry(said("Retry: the app asks for this reply again here")),
         )
         .child(
             ChatMessage::new("chat-note", ChatRole::System)
-                .text("已换用更快的模型")
+                .text("Switched to a faster model")
                 .time("9:42"),
         )
         .child(
             ChatMessage::new("chat-failed", ChatRole::Error)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name("Assistant")
                 .time("9:42")
-                .text("模型正忙，这条回复没能完成。")
-                .on_retry(said("重试：应用在这里重新请求这条回复")),
+                .text("The model is busy, and this reply couldn't be finished.")
+                .on_retry(said("Retry: the app asks for this reply again here")),
         )
 }
 ```
@@ -291,9 +291,9 @@ v_flex()
     .child(
         Button::new("chat-simulate")
             .label(if self.chat_replying {
-                "正在回复…"
+                "Replying…"
             } else {
-                "模拟回复"
+                "Simulate a reply"
             })
             .disabled(self.chat_replying)
             .on_click(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx))),
@@ -301,12 +301,12 @@ v_flex()
     .child(
         ChatMessage::new("chat-streamed", ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name("Assistant")
             .reply(&self.chat_reply)
             // Thinking, before its first words: being written all the same.
             .streaming(self.chat_replying)
             .copy_text(self.chat_reply.read(cx).text().to_string())
-            .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
+            .on_copied(|_, window, cx| Toast::info("Reply copied").show(window, cx))
             .on_retry(cx.listener(|this, _, _, cx| this.stream_chat_reply(cx)))
             .latest(true),
     )
@@ -329,9 +329,9 @@ v_flex()
     .child(h_flex().child(
         Button::new("tool-run")
             .label(if self.tool_running {
-                "正在修改…"
+                "Editing…"
             } else {
-                "再改一次"
+                "Edit again"
             })
             .disabled(self.tool_running)
             .on_click(cx.listener(|this, _, _, cx| this.run_tool_demo(cx))),
@@ -339,17 +339,17 @@ v_flex()
     .child(
         ChatMessage::new("tools-answer", ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name("Assistant")
             .time("10:05")
             // What it did with its tools, over what it says.
             .tool_call(
-                ToolCall::new("tool-read", "读取了第 2 节")
+                ToolCall::new("tool-read", "Read section 2")
                     .icon(IconName::FileSearch)
                     .status(ToolCallStatus::Done)
-                    .details("read_section({\"section\": 2})\n→ 3 段，412 字"),
+                    .details("read_section({\"section\": 2})\n→ 3 paragraphs, 412 words"),
             )
             .tool_call(
-                ToolCall::new("tool-edit", "修改了 3 处")
+                ToolCall::new("tool-edit", "Made 3 edits")
                     .icon(IconName::FilePenLine)
                     .status(if self.tool_running {
                         ToolCallStatus::Running
@@ -359,11 +359,11 @@ v_flex()
                     .details("replace_text({\"paragraph\": 2, \"edits\": 3})"),
             )
             .tool_call(
-                ToolCall::new("tool-web", "打开 example.com 上的报告")
+                ToolCall::new("tool-web", "Open the report on example.com")
                     .icon(IconName::Globe)
-                    .status(ToolCallStatus::failed("侧栏里的助手不能上网")),
+                    .status(ToolCallStatus::failed("The assistant in the sidebar can't go online")),
             )
-            .markdown("第二段改短了一半，两个错别字也改好了。")
+            .markdown("The second paragraph is half as long now, and two typos are fixed.")
             .latest(true),
     )
 ```
@@ -401,16 +401,16 @@ v_flex()
             .child(
                 Button::new("chat-list-stream")
                     .label(if self.chat_log.read(cx).streaming {
-                        "正在回复…"
+                        "Replying…"
                     } else {
-                        "流式生成一条长回复"
+                        "Stream a long reply"
                     })
                     .disabled(self.chat_log.read(cx).streaming)
                     .on_click(cx.listener(|this, _, _, cx| this.stream_chat_list_reply(cx))),
             )
             .child(
                 Button::new("chat-list-add")
-                    .label("来一条新消息")
+                    .label("A new message comes")
                     .on_click(cx.listener(|this, _, _, cx| this.add_chat_line(cx))),
             ),
     )
@@ -436,13 +436,13 @@ v_flex()
                         match line.role {
                             ChatRole::Assistant if line.streamed => message
                                 .avatar(ChatAvatar::icon(IconName::Bot))
-                                .name("助手")
+                                .name("Assistant")
                                 .reply(&log.reply)
                                 .copy_text(log.reply.read(cx).text().to_string())
                                 .latest(ix + 1 == log.lines.len()),
                             ChatRole::Assistant => message
                                 .avatar(ChatAvatar::icon(IconName::Bot))
-                                .name("助手")
+                                .name("Assistant")
                                 .copy_text(line.text.clone())
                                 .markdown(line.text.clone()),
                             _ => message.text(line.text.clone()),
@@ -450,9 +450,9 @@ v_flex()
                     }
                 })
                 .empty(
-                    EmptyState::new("还没有消息")
+                    EmptyState::new("No messages yet")
                         .icon(IconName::MessagesSquare)
-                        .description("问点什么，对话就从这里开始。"),
+                        .description("Ask something, and the conversation starts here."),
                 )
                 .on_reach_top({
                     let this = cx.weak_entity();
@@ -487,7 +487,7 @@ h_flex()
     .gap_3()
     .child(
         Button::new("leave-open")
-            .label("关闭文档…")
+            .label("Close document…")
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
                 Dialog::open(window, cx, move |dialog, _, _| {
@@ -504,23 +504,23 @@ h_flex()
                         )
                     };
                     dialog
-                        .title("要保存对“年度总结”的更改吗？")
-                        .description("不保存的话，这次的更改会丢失。")
+                        .title("Save the changes to “Annual review”?")
+                        .description("If you don't save, these changes are lost.")
                         .w(rems(28.))
                         // The answers weigh the same: Enter picks none.
                         .on_ok(|_, _, _| false)
                         .footer(
                             DialogFooter::new()
                                 .divided()
-                                .start(answer("leave-discard", "不保存").danger())
+                                .start(answer("leave-discard", "Don't save").danger())
                                 .cancel("leave-cancel")
-                                .child(answer("leave-save", "保存").primary()),
+                                .child(answer("leave-save", "Save").primary()),
                         )
                 });
             })),
     )
     .when(!self.answer.is_empty(), |row| {
-        row.child(format!("选了：{}", self.answer))
+        row.child(format!("Chosen: {}", self.answer))
     })
 ```
 
@@ -536,7 +536,7 @@ h_flex()
     .gap_3()
     .child(
         Button::new("share-open")
-            .label("共享相册…")
+            .label("Share album…")
             .on_click(cx.listener(|this, _, window, cx| {
                 let (to, note) = (this.share_to.clone(), this.share_note.clone());
                 let view = cx.weak_entity();
@@ -544,7 +544,7 @@ h_flex()
                     let (to_value, view) = (to.clone(), view.clone());
                     let send = Button::new("share-send")
                         .primary()
-                        .label("共享")
+                        .label("Share")
                         .on_click(move |_, window, cx| {
                             let who = to_value.read(cx).value().trim().to_string();
                             if who.is_empty() {
@@ -557,18 +557,18 @@ h_flex()
                             Dialog::close(window, cx);
                         });
                     dialog
-                        .title("共享“春游”")
+                        .title("Share “Spring outing”")
                         .w(rems(28.))
                         // A label at the top stands as far under the title
                         // as a field without one would.
                         .child(
                             fields()
-                                .child(field().label("共享给").control(Input::new(&to)))
+                                .child(field().label("Share with").control(Input::new(&to)))
                                 .child(
                                     field()
-                                        .label("附言")
+                                        .label("Message")
                                         .control(Input::new(&note))
-                                        .description("对方打开相册时会看到。"),
+                                        .description("They see it when they open the album."),
                                 ),
                         )
                         .footer(DialogFooter::new().cancel("share-cancel").child(send))
@@ -577,7 +577,7 @@ h_flex()
             })),
     )
     .when(!self.shared_with.is_empty(), |row| {
-        row.child(format!("已共享给：{}", self.shared_with))
+        row.child(format!("Shared with: {}", self.shared_with))
     })
 ```
 
@@ -593,7 +593,7 @@ h_flex()
     .gap_3()
     .child(
         Button::new("rename-open")
-            .label("重命名…")
+            .label("Rename…")
             .on_click(cx.listener(|this, _, window, cx| {
                 // Made before it opens: the dialog only reads it.
                 let name = this.album_name.clone();
@@ -603,7 +603,7 @@ h_flex()
                     let field = Input::new(&name);
                     let save = Button::new("rename-save")
                         .primary()
-                        .label("保存")
+                        .label("Save")
                         .on_click(move |_, window, cx| {
                             let next = name.read(cx).value().trim().to_string();
                             if next.is_empty() {
@@ -616,7 +616,7 @@ h_flex()
                             Dialog::close(window, cx);
                         });
                     dialog
-                        .title("重命名相册")
+                        .title("Rename album")
                         .w(rems(26.))
                         .child(field)
                         .footer(DialogFooter::new().cancel("rename-cancel").child(save))
@@ -624,7 +624,7 @@ h_flex()
                 this.album_name.update(cx, |state, cx| state.focus(window, cx));
             })),
     )
-    .child(format!("相册：{}", self.album))
+    .child(format!("Album: {}", self.album))
 ```
 
 ### `skeleton_card`: Shapes of a card (page `skeleton`)
@@ -665,7 +665,7 @@ v_flex()
     .gap_3()
     .child(
         Switch::new("rows-loading")
-            .label("正在加载")
+            .label("Loading")
             .checked(self.rows_loading)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.rows_loading = *on;
@@ -680,12 +680,12 @@ v_flex()
             });
             column.child(
                 SkeletonGroup::new("albums-loading")
-                    .accessibility_label("正在加载相册")
+                    .accessibility_label("Loading albums")
                     .gap_2()
                     .children(rows),
             )
         } else {
-            let rows = ["春游", "毕业旅行", "家里的猫"].map(|name| {
+            let rows = ["Spring outing", "Graduation trip", "The cats at home"].map(|name| {
                 h_flex()
                     .h_11()
                     .px_3()
@@ -706,14 +706,14 @@ The label says what it waits for, in quieter text sized to the spinner. A screen
 ```rust
 v_flex()
     .gap_3()
-    .child(Spinner::new("versions-loading").small().label("正在加载版本…"))
-    .child(Spinner::new("upload-queued").xsmall().label("正在排队，前面还有 2 个"))
+    .child(Spinner::new("versions-loading").small().label("Loading versions…"))
+    .child(Spinner::new("upload-queued").xsmall().label("Queued, 2 ahead"))
     .child(
         // A part of a page that loads by itself.
         h_flex()
             .h(rems(6.))
             .justify_center()
-            .child(Spinner::new("page-loading").label("正在读取相册…")),
+            .child(Spinner::new("page-loading").label("Reading the album…")),
     )
 ```
 
@@ -746,12 +746,12 @@ h_flex()
         Button::new("toast-delete")
             .danger()
             .icon(IconName::Trash)
-            .label("删除 3 张照片")
+            .label("Delete 3 photos")
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
                 // It stays until it is closed or undone; Undo runs once.
-                Toast::success("已删除 3 张照片")
-                    .action("撤销", move |_, _, cx| {
+                Toast::success("3 photos deleted")
+                    .action("Undo", move |_, _, cx| {
                         let _ = view.update(cx, |this, cx| {
                             this.undone += 1;
                             cx.notify();
@@ -761,7 +761,7 @@ h_flex()
             })),
     )
     .when(self.undone > 0, |row| {
-        row.child(format!("已撤销 {} 次", self.undone))
+        row.child(format!("Undone {} times", self.undone))
     })
 ```
 
@@ -776,31 +776,31 @@ h_flex()
     .gap_2()
     .child(
         Button::new("toast-success")
-            .label("成功")
+            .label("Success")
             .on_click(|_, window, cx| {
-                Toast::success("设置已保存").show(window, cx);
+                Toast::success("Settings saved").show(window, cx);
             }),
     )
     .child(
         Button::new("toast-info")
-            .label("提示")
+            .label("Info")
             .on_click(|_, window, cx| {
-                Toast::info("有 3 个文件可以更新").show(window, cx);
+                Toast::info("3 files can be updated").show(window, cx);
             }),
     )
     .child(
         Button::new("toast-warning")
-            .label("警告")
+            .label("Warning")
             .on_click(|_, window, cx| {
-                Toast::warning("有 1 个文件没能复制").show(window, cx);
+                Toast::warning("1 file couldn't be copied").show(window, cx);
             }),
     )
     .child(
         Button::new("toast-error")
-            .label("失败")
+            .label("Error")
             .on_click(|_, window, cx| {
-                Toast::error("磁盘空间不足，清理后再试一次。")
-                    .title("没能导出")
+                Toast::error("Not enough disk space. Free some up and try again.")
+                    .title("Couldn't export")
                     .show(window, cx);
             }),
     )
@@ -864,9 +864,9 @@ v_flex()
             .gap_4()
             .text_sm()
             .child(edit_mode(mode))
-            .child(format!("选中 {}", neo_ui::grid::a1_range(picked.bounds())))
-            .child(format!("活动单元格 {}", neo_ui::grid::a1_cell(picked.active())))
-            .child(format!("缩放 {:.0}%", grid.zoom() * 100.))
+            .child(format!("Selected {}", neo_ui::grid::a1_range(picked.bounds())))
+            .child(format!("Active cell {}", neo_ui::grid::a1_cell(picked.active())))
+            .child(format!("Zoom {:.0}%", grid.zoom() * 100.))
             .child(grid.delegate().said.clone())
     })
 ```
@@ -1587,7 +1587,7 @@ State: `advanced_open: bool`.
 
 ```rust
 CollapsibleSection::new("advanced", self.advanced_open)
-    .accessibility_label("高级选项")
+    .accessibility_label("Advanced options")
     .w_full()
     .header(
         Button::new("advanced-toggle")
@@ -1598,7 +1598,7 @@ CollapsibleSection::new("advanced", self.advanced_open)
             } else {
                 IconName::ChevronRight
             })
-            .label("高级选项")
+            .label("Advanced options")
             .accessibility_expanded(self.advanced_open)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.advanced_open = !this.advanced_open;
@@ -1610,8 +1610,8 @@ CollapsibleSection::new("advanced", self.advanced_open)
             .gap_2()
             .pt_2()
             .pl_6()
-            .child(Checkbox::new("verbose").label("记录详细日志"))
-            .child(Checkbox::new("experimental").label("启用实验功能")),
+            .child(Checkbox::new("verbose").label("Keep a detailed log"))
+            .child(Checkbox::new("experimental").label("Turn on experimental features")),
     )
 ```
 
@@ -1623,8 +1623,8 @@ State: `name: Entity<InputState>`.
 
 ```rust
 field()
-    .label("显示名称")
-    .description("别人看到的名字，随时可以改。")
+    .label("Display name")
+    .description("The name others see. You can change it at any time.")
     .control(Input::new(&self.name))
     .w(rems(24.))
 ```
@@ -1639,8 +1639,8 @@ State: `wifi: bool`.
 v_flex().w(rems(26.)).child(
     field()
         .horizontal()
-        .label("无线网络")
-        .description("连接附近的网络")
+        .label("Wi-Fi")
+        .description("Connect to networks nearby")
         .control(
             Switch::new("wifi-field")
                 .checked(self.wifi)
@@ -1659,11 +1659,11 @@ Fields that belong together, under one heading.
 State: `site: Entity<InputState>`, `password: Entity<InputState>`.
 
 ```rust
-field_set("连接")
+field_set("Connection")
     .child(
         fields()
-            .child(field().label("地址").control(Input::new(&self.site)))
-            .child(field().label("密码").control(Input::new(&self.password))),
+            .child(field().label("Address").control(Input::new(&self.site)))
+            .child(field().label("Password").control(Input::new(&self.password))),
     )
 ```
 
@@ -1678,7 +1678,7 @@ v_flex()
     .w_full()
     .gap_px()
     .children(
-        ["周报.knd", "预算.kns", "发布会.knp"]
+        ["Weekly report.knd", "Budget.kns", "Launch event.knp"]
             .into_iter()
             .enumerate()
             .map(|(ix, name)| {
@@ -1703,7 +1703,7 @@ v_flex()
                             div()
                                 .text_size(CAPTION)
                                 .opacity(hover.progress)
-                                .child("昨天修改"),
+                                .child("Changed yesterday"),
                         )
                     })
             }),
@@ -1721,11 +1721,11 @@ v_flex()
     .w_full()
     .gap_4()
     .child(
-        SettingRow::new("自动检查更新")
-            .note("有新版本时在后台下载，下次启动时安装。")
+        SettingRow::new("Check for updates automatically")
+            .note("Downloads a new version in the background and installs it the next time you start.")
             .control(
                 Switch::new("auto-update")
-                    .accessibility_label("自动检查更新")
+                    .accessibility_label("Check for updates automatically")
                     .checked(self.wifi)
                     .on_click(cx.listener(|this, on: &bool, _, cx| {
                         this.wifi = *on;
@@ -1735,13 +1735,13 @@ v_flex()
             .wide(true),
     )
     .child(
-        SettingRow::new("界面密度")
-            .note("列表和表格的行距。")
+        SettingRow::new("Density")
+            .note("The row spacing of lists and tables.")
             .control(
                 Segmented::new("row-density")
-                    .child("紧凑")
-                    .child("标准")
-                    .child("宽松")
+                    .child("Compact")
+                    .child("Standard")
+                    .child("Roomy")
                     .selected_index(self.density)
                     .on_click(cx.listener(|this, ix: &usize, _, cx| {
                         this.density = *ix;
@@ -1787,24 +1787,24 @@ State: `workspace: Entity<SplitState>`, `editor_notes: Entity<SplitState>`.
                 .child(
                     Split::new("workspace", &self.workspace)
                         .named_pane(
-                            "大纲",
-                            pane("大纲", "拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。"),
+                            "Outline",
+                            pane("Outline", "Drag the divider on the right. Drag it half again past the narrowest and it folds away; double-click the divider to open it again."),
                         )
                         .named_pane(
-                            "编辑区",
+                            "Editor",
                             Split::new("editor-notes", &self.editor_notes)
                                 .named_pane(
-                                    "幻灯片",
-                                    pane("幻灯片", "窗口变宽时变宽的是这里，两边的窗格宽度不变。"),
+                                    "Slides",
+                                    pane("Slides", "When the window widens, this is what widens; the panes at its sides keep their width."),
                                 )
                                 .named_pane(
-                                    "备注",
-                                    pane("备注", "上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。"),
+                                    "Notes",
+                                    pane("Notes", "Drag the divider up or down, or Tab to it and move it with the up and down arrows."),
                                 ),
                         )
                         .named_pane(
-                            "属性",
-                            pane("属性", "Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。"),
+                            "Properties",
+                            pane("Properties", "Home and End make it narrowest or widest, Enter folds or opens it, and with Shift it moves further at a time."),
                         ),
                 ),
         )
@@ -1812,7 +1812,7 @@ State: `workspace: Entity<SplitState>`, `editor_notes: Entity<SplitState>`.
             div()
                 .text_size(CAPTION)
                 .text_color(muted)
-                .child(format!("大纲宽 {outline}，备注高 {notes}")),
+                .child(format!("Outline width {outline}, notes height {notes}")),
         )
 }
 ```
@@ -1825,9 +1825,9 @@ Inset sinks into the page; floating rises over it.
 v_flex()
     .w_full()
     .gap_4()
-    .child(inset(cx).p_4().child("inset：嵌在页面里，放次要内容。"))
+    .child(inset(cx).p_4().child("inset: set into the page, for what matters less."))
     .child(separator(cx))
-    .child(floating(cx).p_4().child("floating：浮在内容上面，比如弹出层。"))
+    .child(floating(cx).p_4().child("floating: over the content, as a popup is."))
 ```
 
 ## `crates/gallery/src/pages/markdown.rs`
@@ -1848,30 +1848,30 @@ Each code block has its language and a copy button. A link does only what the ap
 // Markdown that is written already: release notes, a message in a history.
 Markdown::new(
     "release-notes",
-    r#"## 0.3 版本
+    r#"## Version 0.3
 
-这一版的重点是**启动更快**，还有几处小改动：
+This release is about **starting faster**, with a few small changes:
 
-- 冷启动快了一倍
-- 表格可以按列排序
-- 修好了暗色下 `Select` 的边框
+- Cold starts take half the time
+- Tables can be sorted by column
+- The border of `Select` in a dark look is fixed
 
-| 平台 | 状态 |
+| Platform | Status |
 | --- | --- |
-| Windows | 已发布 |
-| macOS | 测试中 |
+| Windows | Released |
+| macOS | In testing |
 
-升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。
+Read the [migration guide](https://neo-ui.dev/upgrade) before you upgrade.
 
 ~~~rust
 let reply = cx.new(MarkdownState::new);
-reply.update(cx, |reply, cx| reply.push("你好", cx));
+reply.update(cx, |reply, cx| reply.push("Hello", cx));
 ~~~
 "#,
 )
 // A link does only this: here, say where it would go.
 .on_link_click(|url, window, cx| {
-    Toast::info(format!("会打开 {url}")).show(window, cx);
+    Toast::info(format!("Would open {url}")).show(window, cx);
 })
 ```
 
@@ -1891,9 +1891,9 @@ v_flex()
     .child(
         Button::new("simulate-reply")
             .label(if self.replying {
-                "正在回复…"
+                "Replying…"
             } else {
-                "模拟回复"
+                "Simulate a reply"
             })
             .disabled(self.replying)
             .on_click(cx.listener(|this, _, _, cx| this.simulate_reply(cx))),
@@ -1946,9 +1946,9 @@ Full moves everything, Reduced only fades, Off changes at once. The system's red
 ```rust
 Segmented::new("motion-level")
     .trough()
-    .child("完整")
-    .child("减少")
-    .child("关闭")
+    .child("Full")
+    .child("Reduced")
+    .child("Off")
     .selected_index(match neo_look::chosen(cx).motion() {
         Motion::Full => 0,
         Motion::Reduced => 1,
@@ -1975,7 +1975,7 @@ v_flex()
             .outline()
             .small()
             .icon(IconName::RefreshCw)
-            .label("换一张")
+            .label("Next card")
             .on_click(cx.listener(|this, _, _, cx| {
                 this.card += 1;
                 cx.notify();
@@ -1994,8 +1994,8 @@ v_flex()
                     .gap_1()
                     .rounded(radius_lg(cx))
                     .bg(cx.theme().muted)
-                    .child(div().font_semibold().child(format!("第 {} 张", self.card + 1)))
-                    .child(div().text_sm().child("换卡片时，新内容从下方淡入。")),
+                    .child(div().font_semibold().child(format!("Card {}", self.card + 1)))
+                    .child(div().text_sm().child("When the card changes, the new one fades in from below.")),
             ),
     )
 ```
@@ -2023,7 +2023,7 @@ State: `demo_fold: SidebarFold`, `demo_folded: bool`.
                 .overflow_hidden()
                 .rounded(radius_lg(cx))
                 .bg(cx.theme().sidebar)
-                .children([(IconName::House, "首页"), (IconName::Search, "搜索"), (IconName::Settings, "设置")].map(
+                .children([(IconName::House, "Home"), (IconName::Search, "Search"), (IconName::Settings, "Settings")].map(
                     |(icon, label)| {
                         h_flex()
                             .h(rems(2.))
@@ -2038,7 +2038,7 @@ State: `demo_fold: SidebarFold`, `demo_folded: bool`.
             Button::new("fold-demo")
                 .outline()
                 .small()
-                .label(if self.demo_folded { "展开" } else { "收起" })
+                .label(if self.demo_folded { "Expand" } else { "Collapse" })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.demo_folded = !this.demo_folded;
                     cx.notify();
@@ -2055,7 +2055,7 @@ The new look opens in a circle from the click. The title bar's toggle and the Ap
 Button::new("reveal-here")
     .primary()
     .icon(if cx.theme().is_dark() { IconName::Sun } else { IconName::Moon })
-    .label(if cx.theme().is_dark() { "从这里切到浅色" } else { "从这里切到深色" })
+    .label(if cx.theme().is_dark() { "Switch to light from here" } else { "Switch to dark from here" })
     .on_click(cx.listener(|this, click: &ClickEvent, window, cx| {
         this.flip_mode(RevealOrigin::From(click.position()), window, cx);
     }))
@@ -2079,7 +2079,7 @@ State: `many_active: u64`.
 ```rust
 div().w(rems(26.)).child(
     SheetTabs::new("many-sheets")
-        .tabs((1..=30).map(|key| SheetTab::new(key, format!("第 {key} 周"))))
+        .tabs((1..=30).map(|key| SheetTab::new(key, format!("Week {key}"))))
         .active(self.many_active)
         .on_select({
             let view = cx.weak_entity();
@@ -2143,13 +2143,13 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                         || name.chars().count() > 31
                         || name.contains([':', '\\', '/', '?', '*', '[', ']'])
                     {
-                        return Err("名称不能为空、不能超过 31 个字符，也不能含 : \\ / ? * [ ]".into());
+                        return Err("A name can't be empty or longer than 31 characters, or hold : \\ / ? * [ ]".into());
                     }
                     let taken = this.sheets.iter().any(|(other, kept, _)| {
                         *other != key && kept.to_lowercase() == name.to_lowercase()
                     });
                     if taken {
-                        return Err("已经有同名的工作表了".into());
+                        return Err("There is already a sheet with that name".into());
                     }
                     if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {
                         sheet.1 = name.to_owned().into();
@@ -2200,7 +2200,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
         })
         .context_menu(move |key, menu, _, _| {
             let (rename, colour, clear) = (on_menu.clone(), on_menu.clone(), on_menu.clone());
-            menu.item(MenuItem::new("重命名").on_click(move |_, _, cx| {
+            menu.item(MenuItem::new("Rename").on_click(move |_, _, cx| {
                 rename
                     .update(cx, |this, cx| {
                         this.sheet_renaming = Some(key);
@@ -2209,7 +2209,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                     .ok();
             }))
             .separator()
-            .item(MenuItem::new("标签颜色：绿色").on_click(move |_, _, cx| {
+            .item(MenuItem::new("Tab color: green").on_click(move |_, _, cx| {
                 colour
                     .update(cx, |this, cx| {
                         if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {
@@ -2219,7 +2219,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                     })
                     .ok();
             }))
-            .item(MenuItem::new("无颜色").on_click(move |_, _, cx| {
+            .item(MenuItem::new("No color").on_click(move |_, _, cx| {
                 clear
                     .update(cx, |this, cx| {
                         if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {
@@ -2249,8 +2249,8 @@ h_flex()
         let (chosen, current) = deck.selection();
         v_flex()
             .gap_1()
-            .child(format!("选中 {} 张", chosen.len()))
-            .children(current.map(|key| format!("当前：第 {key} 号幻灯片")))
+            .child(format!("{} selected", chosen.len()))
+            .children(current.map(|key| format!("Current: slide {key}")))
     })
 ```
 
@@ -2294,7 +2294,7 @@ State: `point_said: SharedString`, `point_menu: Option<PointMenu>`.
         .border_1()
         .border_color(cx.theme().border)
         .text_color(cx.theme().muted_foreground)
-        .child(format!("在这里点右键，菜单开在按下的那一点：{said}"))
+        .child(format!("Right-click here, and the menu opens at that point: {said}"))
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -2314,9 +2314,9 @@ State: `point_said: SharedString`, `point_menu: Option<PointMenu>`.
                     window,
                     cx,
                     move |menu, _, _| {
-                        menu.item(MenuItem::new("剪切").on_click(did("剪切")))
-                            .item(MenuItem::new("复制").on_click(did("复制")))
-                            .item(MenuItem::new("粘贴").on_click(did("粘贴")))
+                        menu.item(MenuItem::new("Cut").on_click(did("Cut")))
+                            .item(MenuItem::new("Copy").on_click(did("Copy")))
+                            .item(MenuItem::new("Paste").on_click(did("Paste")))
                     },
                     |this, _, cx| {
                         this.point_menu = None;
@@ -2340,7 +2340,7 @@ State: `menu_sort: usize`.
 {
     let view = cx.weak_entity();
     let sort = self.menu_sort;
-    let orders = ["名称", "修改日期", "大小"];
+    let orders = ["Name", "Date modified", "Size"];
     div()
         .id("files-area")
         .h(rems(6.))
@@ -2352,7 +2352,7 @@ State: `menu_sort: usize`.
         .border_1()
         .border_color(cx.theme().border)
         .text_color(cx.theme().muted_foreground)
-        .child(format!("在这里点右键：按{}排列", orders[sort]))
+        .child(format!("Right-click here. Sorted by: {}", orders[sort]))
         .context_menu(move |menu, _, _| {
             let order = |place: usize| {
                 let view = view.clone();
@@ -2366,13 +2366,13 @@ State: `menu_sort: usize`.
                         .ok();
                     })
             };
-            menu.label("排列方式")
+            menu.label("Sort by")
                 .item(order(0))
                 .item(order(1))
                 .item(order(2))
                 .separator()
-                .submenu("新建", |menu, _, _| menu.item("文件夹").item("文本文档"))
-                .item(MenuItem::new("刷新").icon(IconName::RefreshCw))
+                .submenu("New", |menu, _, _| menu.item("Folder").item("Text document"))
+                .item(MenuItem::new("Refresh").icon(IconName::RefreshCw))
         })
 }
 ```
@@ -2397,32 +2397,32 @@ State: `menu_said: SharedString`.
         }
     };
     let menu = move |menu: Menu, _: &mut Window, _: &mut App| {
-        menu.accessibility_label("季度报告.docx")
+        menu.accessibility_label("Quarterly report.docx")
             .item(
-                MenuItem::new("打开")
+                MenuItem::new("Open")
                     .icon(IconName::FolderOpen)
-                    .hint("双击")
-                    .on_click(did("打开")),
+                    .hint("Double-click")
+                    .on_click(did("Open")),
             )
             .item(
-                MenuItem::new("导出")
+                MenuItem::new("Export")
                     .icon(IconName::Download)
-                    .description("存成 PDF 或纯文本")
-                    .on_click(did("导出")),
+                    .description("Save as PDF or plain text")
+                    .on_click(did("Export")),
             )
-            .item(MenuItem::new("共享").icon(IconName::Share2).disabled(true))
+            .item(MenuItem::new("Share").icon(IconName::Share2).disabled(true))
             .separator()
             .item(
-                MenuItem::new("删除")
+                MenuItem::new("Delete")
                     .icon(IconName::Trash)
                     .danger()
-                    .on_click(did("删除")),
+                    .on_click(did("Delete")),
             )
     };
     h_flex()
         .items_center()
         .gap_3()
-        .child("季度报告.docx")
+        .child("Quarterly report.docx")
         .child(
             more_button("report-more")
                 .small()
@@ -2431,7 +2431,7 @@ State: `menu_said: SharedString`.
         .child(
             div()
                 .text_color(cx.theme().muted_foreground)
-                .child(format!("上次选的：{}", self.menu_said)),
+                .child(format!("Last chosen: {}", self.menu_said)),
         )
 }
 ```
@@ -2446,7 +2446,7 @@ State: `menu_view: usize`.
 {
     let view = cx.weak_entity();
     let picked = self.menu_view;
-    let layouts = ["列表", "网格", "卡片"];
+    let layouts = ["List", "Grid", "Cards"];
     menu_picker("layout-picker", layouts[picked], cx)
         .w(rems(12.))
         .dropdown_menu(move |menu, _, _| {
@@ -2476,13 +2476,13 @@ State: `popover_hidden: bool`, `popover_sizes: bool`.
 ```rust
 h_flex().child(
     Popover::new("view-options")
-        .title("显示")
+        .title("View")
         .trigger(
             Button::new("view-options-trigger")
                 .outline()
                 .small()
                 .icon(IconName::SlidersHorizontal)
-                .label("显示"),
+                .label("View"),
         )
         .child(
             v_flex()
@@ -2490,7 +2490,7 @@ h_flex().child(
                 .gap_3()
                 .child(
                     Switch::new("show-hidden")
-                        .label("显示隐藏的文件")
+                        .label("Show hidden files")
                         .checked(self.popover_hidden)
                         .on_click(cx.listener(|this, on: &bool, _, cx| {
                             this.popover_hidden = *on;
@@ -2499,7 +2499,7 @@ h_flex().child(
                 )
                 .child(
                     Switch::new("show-sizes")
-                        .label("显示文件大小")
+                        .label("Show file sizes")
                         .checked(self.popover_sizes)
                         .on_click(cx.listener(|this, on: &bool, _, cx| {
                             this.popover_sizes = *on;
@@ -2520,7 +2520,7 @@ State: `popover_open: bool`, `name: Entity<InputState>`.
 h_flex().child(
     Popover::new("rename-popover")
         .anchor(Anchor::TopRight)
-        .title("重命名")
+        .title("Rename")
         .open(self.popover_open)
         .on_open_change(cx.listener(|this, open: &bool, _, cx| {
             this.popover_open = *open;
@@ -2531,7 +2531,7 @@ h_flex().child(
                 .outline()
                 .small()
                 .icon(IconName::Pencil)
-                .label("重命名"),
+                .label("Rename"),
         )
         .child(
             v_flex()
@@ -2546,7 +2546,7 @@ h_flex().child(
                             Button::new("rename-cancel")
                                 .ghost()
                                 .small()
-                                .label("取消")
+                                .label("Cancel")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.popover_open = false;
                                     cx.notify();
@@ -2556,7 +2556,7 @@ h_flex().child(
                             Button::new("rename-save")
                                 .primary()
                                 .small()
-                                .label("保存")
+                                .label("Save")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.popover_open = false;
                                     cx.notify();
@@ -2579,15 +2579,15 @@ h_flex()
         Button::new("tip-bold")
             .ghost()
             .icon(IconName::Bold)
-            .tooltip("加粗"),
+            .tooltip("Bold"),
     )
     .child(
         div()
             .id("tip-long-name")
             .w(rems(10.))
             .truncate()
-            .child("二〇二六年第四季度工作总结（定稿）.docx")
-            .tooltip(tooltip("二〇二六年第四季度工作总结（定稿）.docx")),
+            .child("Fourth quarter 2026 work summary (final).docx")
+            .tooltip(tooltip("Fourth quarter 2026 work summary (final).docx")),
     )
 ```
 
@@ -2607,21 +2607,21 @@ div()
             .rounded(rems(0.25))
             .bg(cx.theme().success),
     )
-    .child("节点在线")
+    .child("Node online")
     .tooltip(|window, cx| {
         Tooltip::element(|_, cx| {
             v_flex()
                 .py_1()
                 .gap_0p5()
-                .child(div().font_weight(FontWeight::MEDIUM).child("3 / 20 人在线"))
+                .child(div().font_weight(FontWeight::MEDIUM).child("3 / 20 people online"))
                 .child(
                     div()
                         .text_size(CAPTION)
                         .text_color(cx.theme().muted_foreground)
-                        .child("延迟 32 毫秒，已运行 6 小时"),
+                        .child("32 ms latency, up for 6 hours"),
                 )
         })
-        .accessibility_label("3 / 20 人在线，延迟 32 毫秒，已运行 6 小时")
+        .accessibility_label("3 / 20 people online, 32 ms latency, up for 6 hours")
         .build(window, cx)
     })
 ```
@@ -2635,14 +2635,14 @@ div()
     .id("publish-wrap")
     .flex()
     .tooltip(|window, cx| {
-        Tooltip::new("先保存才能发布")
+        Tooltip::new("Save before you publish")
             .shortcut("Ctrl+S")
             .build(window, cx)
     })
     .child(
         Button::new("publish")
             .primary()
-            .label("发布")
+            .label("Publish")
             .disabled(true),
     )
 ```
@@ -2685,7 +2685,7 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
 // sent: here how much of a document, from a menu. The button says what it
 // chooses and what is chosen, for the eye and for a screen reader.
 {
-    let scopes = ["选中的内容", "整篇文档", "不带文档"];
+    let scopes = ["Selection", "Whole document", "No document"];
     let scope = self.prompt_demo.scope;
     let view = cx.weak_entity();
     PromptInput::new(&self.prompt_demo.scoped)
@@ -2700,8 +2700,8 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
                 })
                 .label(scopes[scope])
                 .caret()
-                .tooltip("发送时带上什么")
-                .accessibility_label(format!("带上：{}", scopes[scope]))
+                .tooltip("What to send with it")
+                .accessibility_label(format!("Send with it: {}", scopes[scope]))
                 .dropdown_menu(move |menu, _, _| {
                     scopes.into_iter().enumerate().fold(menu, |menu, (place, label)| {
                         let view = view.clone();
@@ -2753,14 +2753,14 @@ v_flex()
             Turn::Answered { id, reply } => {
                 ChatMessage::new(("prompt-answer", *id), ChatRole::Assistant)
                     .avatar(ChatAvatar::icon(IconName::Bot))
-                    .name("助手")
+                    .name("Assistant")
                     .reply(reply)
             }
         },
     )))
     .child(
         PromptInput::new(&self.prompt_demo.prompt)
-            .accessibility_label("给助手发消息")
+            .accessibility_label("Message the assistant")
             // The send button is a stop button while this is true.
             .running(self.prompt_demo.replying)
             .attach_button(true)
@@ -2768,7 +2768,7 @@ v_flex()
                 Button::new("prompt-model")
                     .ghost()
                     .small()
-                    .label("快速模型")
+                    .label("Fast model")
                     .caret(),
             ),
     )
@@ -2802,22 +2802,22 @@ div()
     .child(if self.backstage_open {
         Backstage::new("demo-backstage")
             .focus(&self.backstage_focus)
-            .item(BackstageItem::page("open", "打开").icon(IconName::FolderOpen))
-            .item(BackstageItem::page("info", "信息").icon(IconName::Info))
+            .item(BackstageItem::page("open", "Open").icon(IconName::FolderOpen))
+            .item(BackstageItem::page("info", "Info").icon(IconName::Info))
             .item(
                 BackstageItem::command(
                     "save",
-                    "保存",
+                    "Save",
                     cx.listener(|this, _, _, cx| {
-                        this.ribbon_said = "保存了".into();
+                        this.ribbon_said = "Saved".into();
                         cx.notify();
                     }),
                 )
                 .icon(IconName::Save)
-                .tooltip(with_shortcut("保存", "Ctrl+S")),
+                .tooltip(with_shortcut("Save", "Ctrl+S")),
             )
             .separator()
-            .item(BackstageItem::page("export", "导出").icon(IconName::FileOutput))
+            .item(BackstageItem::page("export", "Export").icon(IconName::FileOutput))
             .selected(self.backstage_page.clone())
             .on_select(cx.listener(|this, page: &SharedString, _, cx| {
                 this.backstage_page = page.clone();
@@ -2836,11 +2836,11 @@ div()
                 "open" => v_flex()
                     .gap_2()
                     .items_start()
-                    .child("最近使用的文档")
-                    .child(Button::new("demo-browse").outline().icon(IconName::FolderOpen).label("浏览…"))
+                    .child("Recent documents")
+                    .child(Button::new("demo-browse").outline().icon(IconName::FolderOpen).label("Browse…"))
                     .into_any_element(),
-                "info" => div().child("文档的属性").into_any_element(),
-                _ => Button::new("demo-pdf").primary().label("创建 PDF").into_any_element(),
+                "info" => div().child("The document's properties").into_any_element(),
+                _ => Button::new("demo-pdf").primary().label("Create PDF").into_any_element(),
             })
             .into_any_element()
     } else {
@@ -2849,11 +2849,11 @@ div()
             .items_center()
             .justify_center()
             .gap_2()
-            .child("文档")
+            .child("Document")
             .child(
                 Button::new("demo-backstage-open")
                     .outline()
-                    .label("文件")
+                    .label("File")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.backstage_open = true;
                         window.focus(&this.backstage_focus, cx);
@@ -2872,36 +2872,36 @@ A large button is as tall as the group and may open a menu. A split button's bod
 h_flex()
     .items_start()
     .gap_6()
-    .child(RibbonButton::new("big-picture", IconName::ImagePlus, "图片").tooltip("插入图片…"))
+    .child(RibbonButton::new("big-picture", IconName::ImagePlus, "Picture").tooltip("Insert a picture…"))
     .child(
-        RibbonButton::new("big-margins", IconName::Proportions, "页边距")
+        RibbonButton::new("big-margins", IconName::Proportions, "Margins")
             .caret()
             .dropdown_menu(|menu, _, _| {
-                menu.item("常规")
-                    .item("窄")
+                menu.item("Normal")
+                    .item("Narrow")
                     .separator()
-                    .item("自定义页边距…")
+                    .item("Custom margins…")
             }),
     )
     .child(
-        RibbonSplitButton::new("big-paste", IconName::ClipboardPaste, "粘贴")
+        RibbonSplitButton::new("big-paste", IconName::ClipboardPaste, "Paste")
             .large()
-            .arrow_label("粘贴选项")
+            .arrow_label("Paste options")
             .menu(|menu, _, _| {
-                menu.item("保留源格式").item("只保留文本")
+                menu.item("Keep source formatting").item("Keep text only")
             }),
     )
     .child(
         ribbon_rows()
             .child(
-                RibbonSplitButton::new("small-colour", IconName::Baseline, "字体颜色")
-                    .arrow_label("字体颜色选项")
-                    .menu(|menu, _, _| menu.item("红色").item("蓝色")),
+                RibbonSplitButton::new("small-colour", IconName::Baseline, "Font color")
+                    .arrow_label("Font color options")
+                    .menu(|menu, _, _| menu.item("Red").item("Blue")),
             )
             .child(
-                RibbonSplitButton::new("small-highlight", IconName::Highlighter, "文本突出显示颜色")
-                    .arrow_label("突出显示颜色选项")
-                    .menu(|menu, _, _| menu.item("黄色").item("无颜色")),
+                RibbonSplitButton::new("small-highlight", IconName::Highlighter, "Text highlight color")
+                    .arrow_label("Highlight color options")
+                    .menu(|menu, _, _| menu.item("Yellow").item("No color")),
             ),
     )
 ```
@@ -2913,12 +2913,22 @@ A row of choices with the current one marked; the button at its end shows them a
 State: `ribbon_style: SharedString`.
 
 ```rust
-RibbonGallery::new("demo-styles", "样式")
+RibbonGallery::new("demo-styles", "Styles")
     .visible(4)
     .items(
-        ["正文", "无间隔", "标题 1", "标题 2", "标题", "副标题", "引用", "强调"]
-            .into_iter()
-            .map(|name| RibbonGalleryItem::new(name, name)),
+        [
+            ("normal", "Normal"),
+            ("no-spacing", "No spacing"),
+            ("heading-1", "Heading 1"),
+            ("heading-2", "Heading 2"),
+            ("title", "Title"),
+            ("subtitle", "Subtitle"),
+            ("quote", "Quote"),
+            ("emphasis", "Emphasis"),
+        ]
+        .into_iter()
+        // A style is kept by its id: the names follow the language.
+        .map(|(id, name)| RibbonGalleryItem::new(id, name)),
     )
     .selected(Some(self.ribbon_style.clone()))
     .on_select(cx.listener(|this, id: &SharedString, _, cx| {
@@ -2934,21 +2944,21 @@ Each choice is an icon over its name, as a slide transition's are. The name is w
 State: `ribbon_transition: SharedString`.
 
 ```rust
-RibbonGallery::new("demo-transitions", "切换效果")
+RibbonGallery::new("demo-transitions", "Transitions")
     .visible(6)
     .items(
         [
-            ("无", IconName::Ban),
-            ("淡出", IconName::Blend),
-            ("推进", IconName::ArrowRightToLine),
-            ("擦除", IconName::Eraser),
-            ("分割", IconName::SquareSplitHorizontal),
-            ("揭开", IconName::PanelRightOpen),
-            ("覆盖", IconName::PanelLeftClose),
-            ("闪光", IconName::Zap),
+            ("none", "None", IconName::Ban),
+            ("fade", "Fade", IconName::Blend),
+            ("push", "Push", IconName::ArrowRightToLine),
+            ("wipe", "Wipe", IconName::Eraser),
+            ("split", "Split", IconName::SquareSplitHorizontal),
+            ("reveal", "Reveal", IconName::PanelRightOpen),
+            ("cover", "Cover", IconName::PanelLeftClose),
+            ("flash", "Flash", IconName::Zap),
         ]
         .into_iter()
-        .map(|(name, icon)| RibbonGalleryItem::new(name, name).icon(icon)),
+        .map(|(id, name, icon)| RibbonGalleryItem::new(id, name).icon(icon)),
     )
     .selected(Some(self.ribbon_transition.clone()))
     .on_select(cx.listener(|this, id: &SharedString, _, cx| {
@@ -2966,22 +2976,22 @@ State: `fruits: Rc<[SelectOption<SharedString>]>`, `fruit: SharedString`.
 ```rust
 div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
     Ribbon::new("narrow-ribbon")
-        .tab(RibbonTab::new("home", "开始"))
+        .tab(RibbonTab::new("home", "Home"))
         .selected("home")
         .group(
-            RibbonGroup::new("clipboard", "剪贴板")
+            RibbonGroup::new("clipboard", "Clipboard")
                 .icon(IconName::Clipboard)
-                .child(RibbonButton::new("narrow-paste", IconName::ClipboardPaste, "粘贴")),
+                .child(RibbonButton::new("narrow-paste", IconName::ClipboardPaste, "Paste")),
         )
         .group(
-            RibbonGroup::new("font", "字体").icon(IconName::Type).child(
+            RibbonGroup::new("font", "Font").icon(IconName::Type).child(
                 ribbon_rows()
                     .child(
                         ribbon_row().child(
                             Select::new("narrow-fruit", self.fruits.clone())
                                 .selected(Some(self.fruit.clone()))
                                 .size(SelectSize::Compact)
-                                .accessibility_label("水果")
+                                .accessibility_label("Fruit")
                                 .on_change(cx.listener(|this, fruit: &SharedString, _, cx| {
                                     this.fruit = fruit.clone();
                                     cx.notify();
@@ -2991,16 +3001,16 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
                     )
                     .child(
                         ribbon_row()
-                            .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip("加粗"))
-                            .child(Button::new("narrow-italic").ghost().compact().icon(IconName::Italic).tooltip("倾斜")),
+                            .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip("Bold"))
+                            .child(Button::new("narrow-italic").ghost().compact().icon(IconName::Italic).tooltip("Italic")),
                     ),
             ),
         )
         .group(
-            RibbonGroup::new("editing", "编辑")
+            RibbonGroup::new("editing", "Editing")
                 .icon(IconName::Search)
-                .child(RibbonButton::new("narrow-find", IconName::Search, "查找"))
-                .child(RibbonButton::new("narrow-replace", IconName::Replace, "替换")),
+                .child(RibbonButton::new("narrow-find", IconName::Search, "Find"))
+                .child(RibbonButton::new("narrow-replace", IconName::Replace, "Replace")),
         ),
 )
 ```
@@ -3017,10 +3027,10 @@ v_flex()
     .gap_3()
     .child(
         Ribbon::new("demo-ribbon")
-            .tab(RibbonTab::app("file", "文件"))
-            .tab(RibbonTab::new("home", "开始"))
-            .tab(RibbonTab::new("insert", "插入"))
-            .tab(RibbonTab::new("table", "表布局").contextual().hidden(!self.ribbon_in_table))
+            .tab(RibbonTab::app("file", "File"))
+            .tab(RibbonTab::new("home", "Home"))
+            .tab(RibbonTab::new("insert", "Insert"))
+            .tab(RibbonTab::new("table", "Table layout").contextual().hidden(!self.ribbon_in_table))
             .selected(self.ribbon_tab.clone())
             .collapsed(self.ribbon_folded)
             .collapse_shortcut("Ctrl+F1")
@@ -3029,7 +3039,7 @@ v_flex()
                 cx.notify();
             }))
             .on_app(cx.listener(|this, _, _, cx| {
-                this.ribbon_said = "打开了“文件”".into();
+                this.ribbon_said = "Opened “File”".into();
                 cx.notify();
             }))
             .on_collapse(cx.listener(|this, folded: &bool, _, cx| {
@@ -3038,34 +3048,34 @@ v_flex()
             }))
             .groups(match self.ribbon_tab.as_ref() {
                 "home" => vec![
-                    RibbonGroup::new("clipboard", "剪贴板")
+                    RibbonGroup::new("clipboard", "Clipboard")
                         .icon(IconName::Clipboard)
                         .child(
-                            RibbonButton::new("demo-paste", IconName::ClipboardPaste, "粘贴")
-                                .tooltip(with_shortcut("粘贴", "Ctrl+V"))
+                            RibbonButton::new("demo-paste", IconName::ClipboardPaste, "Paste")
+                                .tooltip(with_shortcut("Paste", "Ctrl+V"))
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.ribbon_said = "粘贴".into();
+                                    this.ribbon_said = "Paste".into();
                                     cx.notify();
                                 })),
                         )
                         .child(
                             ribbon_rows()
                                 .child(ribbon_row().child(
-                                    Button::new("demo-cut").ghost().compact().icon(IconName::Scissors).label("剪切"),
+                                    Button::new("demo-cut").ghost().compact().icon(IconName::Scissors).label("Cut"),
                                 ))
                                 .child(ribbon_row().child(
-                                    Button::new("demo-copy").ghost().compact().icon(IconName::Copy).label("复制"),
+                                    Button::new("demo-copy").ghost().compact().icon(IconName::Copy).label("Copy"),
                                 ))
                                 .child(ribbon_row().child(
-                                    Button::new("demo-painter").ghost().compact().icon(IconName::Paintbrush).label("格式刷"),
+                                    Button::new("demo-painter").ghost().compact().icon(IconName::Paintbrush).label("Format painter"),
                                 )),
                         ),
-                    RibbonGroup::new("paragraph", "段落")
+                    RibbonGroup::new("paragraph", "Paragraph")
                         .icon(IconName::Pilcrow)
                         .launcher(
-                            "段落设置",
+                            "Paragraph settings",
                             cx.listener(|this, _, _, cx| {
-                                this.ribbon_said = "打开了“段落”对话框".into();
+                                this.ribbon_said = "Opened the “Paragraph” dialog".into();
                                 cx.notify();
                             }),
                         )
@@ -3073,33 +3083,33 @@ v_flex()
                             ribbon_rows()
                                 .child(
                                     ribbon_row()
-                                        .child(Button::new("demo-bullets").ghost().compact().icon(IconName::List).tooltip("项目符号"))
-                                        .child(Button::new("demo-numbers").ghost().compact().icon(IconName::ListOrdered).tooltip("编号")),
+                                        .child(Button::new("demo-bullets").ghost().compact().icon(IconName::List).tooltip("Bullets"))
+                                        .child(Button::new("demo-numbers").ghost().compact().icon(IconName::ListOrdered).tooltip("Numbering")),
                                 )
                                 .child(
                                     ribbon_row()
-                                        .child(Button::new("demo-left").ghost().compact().icon(IconName::TextAlignStart).tooltip("左对齐").selected(true))
-                                        .child(Button::new("demo-center").ghost().compact().icon(IconName::TextAlignCenter).tooltip("居中")),
+                                        .child(Button::new("demo-left").ghost().compact().icon(IconName::TextAlignStart).tooltip("Align left").selected(true))
+                                        .child(Button::new("demo-center").ghost().compact().icon(IconName::TextAlignCenter).tooltip("Center")),
                                 ),
                         ),
-                    RibbonGroup::new("editing", "编辑").icon(IconName::Search).child(
+                    RibbonGroup::new("editing", "Editing").icon(IconName::Search).child(
                         ribbon_rows()
                             .child(ribbon_row().child(
-                                Button::new("demo-find").ghost().compact().icon(IconName::Search).label("查找"),
+                                Button::new("demo-find").ghost().compact().icon(IconName::Search).label("Find"),
                             ))
                             .child(ribbon_row().child(
-                                Button::new("demo-replace").ghost().compact().icon(IconName::Replace).label("替换"),
+                                Button::new("demo-replace").ghost().compact().icon(IconName::Replace).label("Replace"),
                             ))
                             .child(ribbon_row().child(
-                                Button::new("demo-select").ghost().compact().icon(IconName::SquareDashedMousePointer).label("选择"),
+                                Button::new("demo-select").ghost().compact().icon(IconName::SquareDashedMousePointer).label("Select"),
                             )),
                     ),
                 ],
-                "insert" => vec![RibbonGroup::new("pages", "页面").child(
-                    RibbonButton::new("demo-page-break", IconName::FilePlus, "分页"),
+                "insert" => vec![RibbonGroup::new("pages", "Pages").child(
+                    RibbonButton::new("demo-page-break", IconName::FilePlus, "Page break"),
                 )],
-                _ => vec![RibbonGroup::new("rows", "行和列").child(
-                    RibbonButton::new("demo-row-above", IconName::BetweenHorizontalStart, "在上方插入"),
+                _ => vec![RibbonGroup::new("rows", "Rows and columns").child(
+                    RibbonButton::new("demo-row-above", IconName::BetweenHorizontalStart, "Insert above"),
                 )],
             }),
     )
@@ -3109,7 +3119,7 @@ v_flex()
             .items_center()
             .child(
                 Checkbox::new("demo-in-table")
-                    .label("光标在表格里")
+                    .label("The cursor is in a table")
                     .checked(self.ribbon_in_table)
                     .on_click(cx.listener(|this, checked: &bool, _, cx| {
                         this.ribbon_in_table = *checked;
@@ -3143,10 +3153,10 @@ About::new(app_icon(), "neo-ui Gallery", env!("CARGO_PKG_VERSION"))
     .website_url("https://github.com/EggFine/neo-ui")
     .website_label("github.com/EggFine/neo-ui")
     .legal(
-        vec!["neo-ui 和这个展示程序都按 GPL-3.0-only 发布。".into()],
+        vec!["neo-ui and this gallery are released under GPL-3.0-only.".into()],
         vec![AboutLink::new(
             "license",
-            "许可证",
+            "License",
             "https://github.com/EggFine/neo-ui/blob/main/LICENSE",
         )],
         vec![],
@@ -3159,18 +3169,18 @@ The top of a detail page, with its status, version and actions.
 
 ```rust
 EntityHeader::new(
-    "示例项目",
-    EntityIcon::monogram("示例项目", cx.theme().primary),
+    "Sample project",
+    EntityIcon::monogram("Sample project", cx.theme().primary),
 )
-.breadcrumb(Breadcrumb::new("全部项目"))
-.status(StatusIndicator::new(cx.theme().success).tooltip("运行中"))
+.breadcrumb(Breadcrumb::new("All projects"))
+.status(StatusIndicator::new(cx.theme().success).tooltip("Running"))
 .core_tag("v1.2.0")
-.metadata("3 分钟前更新")
+.metadata("Updated 3 minutes ago")
 .primary_action(
-    Button::new("run").primary().icon(IconName::Play).label("运行"),
+    Button::new("run").primary().icon(IconName::Play).label("Run"),
 )
 .secondary_action(
-    Button::new("more").ghost().icon(IconName::Ellipsis).tooltip("更多"),
+    Button::new("more").ghost().icon(IconName::Ellipsis).tooltip("More"),
 )
 ```
 
@@ -3179,11 +3189,11 @@ EntityHeader::new(
 The first thing on a home page.
 
 ```rust
-HeroBanner::new("欢迎回来")
-    .eyebrow("今天")
-    .subtitle("继续上次的工作，或者从一个新项目开始。")
-    .primary_cta(Button::new("hero-continue").primary().label("继续"))
-    .secondary_cta(Button::new("hero-new").outline().label("新建项目"))
+HeroBanner::new("Welcome back")
+    .eyebrow("Today")
+    .subtitle("Pick up where you left off, or start a new project.")
+    .primary_cta(Button::new("hero-continue").primary().label("Continue"))
+    .secondary_cta(Button::new("hero-new").outline().label("New project"))
 ```
 
 ### `kpi_strip`: Figures (page `metrics`)
@@ -3192,16 +3202,16 @@ A few figures side by side; a sparkline shows how one has moved.
 
 ```rust
 KpiStrip::new(vec![
-    Kpi::new("cpu", "处理器", "23%")
-        .subtext("8 核")
+    Kpi::new("cpu", "Processor", "23%")
+        .subtext("8 cores")
         .sparkline(Sparkline::new(
             "cpu-trend",
             vec![12., 18., 15., 22., 30., 26., 23.],
             cx.theme().primary,
         )),
-    Kpi::new("memory", "内存", "5.2 GB").subtext("共 16 GB"),
-    Kpi::new("players", "在线", "12")
-        .subtext("上限 20")
+    Kpi::new("memory", "Memory", "5.2 GB").subtext("16 GB in all"),
+    Kpi::new("players", "Online", "12")
+        .subtext("Up to 20")
         .accent(cx.theme().success),
 ])
 ```
@@ -3211,9 +3221,9 @@ KpiStrip::new(vec![
 The heading over a run of cards, with actions on the right.
 
 ```rust
-SectionHeader::new("最近使用")
-    .subtitle("按打开时间排列")
-    .action(Button::new("see-all").ghost().small().label("查看全部"))
+SectionHeader::new("Recent")
+    .subtitle("By when they were opened")
+    .action(Button::new("see-all").ghost().small().label("See all"))
 ```
 
 ### `sparkline`: Sparkline (page `metrics`)
@@ -3240,20 +3250,20 @@ A task at work shows its progress, speed and time left; a failed one says why.
 v_flex()
     .w_full()
     .child(
-        TaskRow::new("download", TaskStatus::Running, "下载资源包")
+        TaskRow::new("download", TaskStatus::Running, "Download the assets")
             .subtitle("assets.zip")
             .progress(Some(41.))
             .bytes_text("12.4 MB / 30 MB")
             .speed_text("2.1 MB/s")
-            .eta_text("8 秒"),
+            .eta_text("8 s"),
     )
     .child(
-        TaskRow::new("verify", TaskStatus::Completed, "校验文件")
-            .subtitle("1,204 个文件"),
+        TaskRow::new("verify", TaskStatus::Completed, "Check the files")
+            .subtitle("1,204 files"),
     )
     .child(
-        TaskRow::new("upload", TaskStatus::Failed, "上传备份")
-            .error_text("服务器拒绝了连接"),
+        TaskRow::new("upload", TaskStatus::Failed, "Upload the backup")
+            .error_text("The server refused the connection"),
     )
 ```
 
@@ -3431,11 +3441,11 @@ h_flex()
         Button::new("delete")
             .danger()
             .icon(IconName::Trash)
-            .label("删除文件…")
+            .label("Delete file…")
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
-                Confirm::new("删除这个文件？", "删除", "取消")
-                    .detail("删除后无法恢复。")
+                Confirm::new("Delete this file?", "Delete", "Cancel")
+                    .detail("Once it is deleted, it can't be brought back.")
                     .dangerous()
                     .ask(window, cx, move |_, cx| {
                         let _ = view.update(cx, |this, cx| {
@@ -3445,7 +3455,7 @@ h_flex()
                     });
             })),
     )
-    .when(self.deleted, |row| row.child("已删除"))
+    .when(self.deleted, |row| row.child("Deleted"))
 ```
 
 ### `empty_inline`: Inline (page `states`)
@@ -3453,10 +3463,10 @@ h_flex()
 Inside a list that filters found nothing, with a way to clear them.
 
 ```rust
-EmptyState::new("没有匹配的结果")
+EmptyState::new("No matches")
     .inline()
     .icon(IconName::SearchX)
-    .description("换个关键词试试。")
+    .description("Try other words.")
     .action(ClearFiltersButton::new("clear").on_click(|_, _, _| {}))
 ```
 
@@ -3465,10 +3475,10 @@ EmptyState::new("没有匹配的结果")
 Say what would be here, and how to get it there.
 
 ```rust
-EmptyState::new("还没有收藏")
+EmptyState::new("No favorites yet")
     .icon(IconName::Star)
-    .description("在列表里点星标，收藏的内容会出现在这里。")
-    .action(Button::new("browse").outline().label("去看看"))
+    .description("Star something in a list, and it shows up here.")
+    .action(Button::new("browse").outline().label("Browse"))
 ```
 
 ### `error_state`: Error state (page `states`)
@@ -3478,8 +3488,8 @@ What went wrong in plain words, and a retry that shows it is at work.
 State: `retrying: bool`.
 
 ```rust
-ErrorState::new("加载失败")
-    .detail("连接超时，请检查网络后重试。")
+ErrorState::new("Couldn't load")
+    .detail("The connection timed out. Check the network and try again.")
     .retrying(self.retrying)
     .on_retry(
         "retry",
@@ -3500,8 +3510,8 @@ State: `retrying: bool`.
 
 ```rust
 InlineErrorAlert::new("save-failed")
-    .title("保存失败")
-    .detail("磁盘空间不足，腾出空间后再试一次。")
+    .title("Couldn't save")
+    .detail("Not enough disk space. Free some up and try again.")
     .retrying(self.retrying)
     .on_retry(cx.listener(|this, _, _, cx| {
         this.retrying = true;
@@ -3531,9 +3541,9 @@ Loading runs a piece along the bar when nobody can say how far.
 v_flex()
     .w(rems(22.))
     .gap_4()
-    .child(Progress::new("working").accessibility_label("准备中").loading(true))
-    .child(Progress::new("failed").accessibility_label("失败").value(72.).danger())
-    .child(Progress::new("paused").accessibility_label("已暂停").value(35.).muted())
+    .child(Progress::new("working").accessibility_label("Preparing").loading(true))
+    .child(Progress::new("failed").accessibility_label("Failed").value(72.).danger())
+    .child(Progress::new("paused").accessibility_label("Paused").value(35.).muted())
 ```
 
 ### `progress_value`: How far (page `progress`)
@@ -3548,7 +3558,7 @@ v_flex()
     .gap_3()
     .child(
         Progress::new("upload")
-            .accessibility_label("上传")
+            .accessibility_label("Upload")
             .value(self.progress * 100.),
     )
     .child(
@@ -3559,7 +3569,7 @@ v_flex()
                     .outline()
                     .small()
                     .icon(IconName::Minus)
-                    .tooltip("减少")
+                    .tooltip("Less")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.progress = (this.progress - 0.1).max(0.);
                         cx.notify();
@@ -3570,7 +3580,7 @@ v_flex()
                     .outline()
                     .small()
                     .icon(IconName::Plus)
-                    .tooltip("增加")
+                    .tooltip("More")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.progress = (this.progress + 0.1).min(1.);
                         cx.notify();
@@ -3593,24 +3603,24 @@ h_flex()
     .child(
         Button::new("close-document")
             .outline()
-            .label("关闭文档…")
+            .label("Close document…")
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
-                Question::new("要保存对“季度报告”的更改吗？")
-                    .detail("不保存，这次的更改就会丢失。")
-                    .primary("保存")
-                    .danger("不保存")
-                    .answer("取消")
+                Question::new("Save the changes to “Quarterly report”?")
+                    .detail("Unless you save, these changes are lost.")
+                    .primary("Save")
+                    .danger("Don't save")
+                    .answer("Cancel")
                     .escape(2)
                     .ask(window, cx, move |answer, _, cx| {
                         let _ = view.update(cx, |this, cx| {
-                            this.close_answer = Some(["保存", "不保存", "取消"][answer]);
+                            this.close_answer = Some(["Save", "Don't save", "Cancel"][answer]);
                             cx.notify();
                         });
                     });
             })),
     )
-    .when_some(self.close_answer, |row, answer| row.child(format!("回答：{answer}")))
+    .when_some(self.close_answer, |row, answer| row.child(format!("Answer: {answer}")))
 ```
 
 ### `save_bar`: Save bar (page `saving`)
@@ -3627,7 +3637,7 @@ v_flex()
     .h(rems(9.))
     .child(
         Switch::new("dirty")
-            .label("有未保存的改动")
+            .label("Unsaved changes")
             .checked(self.dirty)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.dirty = *on;
@@ -3665,22 +3675,22 @@ Chips are for filters people can take off; the app puts the × in.
 h_flex()
     .flex_wrap()
     .gap_2()
-    .child(Tag::primary().child("推荐"))
-    .child(Tag::secondary().child("测试版"))
-    .child(Tag::warning().child("即将过期"))
-    .child(Tag::danger().child("已停用"))
-    .child(Tag::outline().child("实验"))
+    .child(Tag::primary().child("Recommended"))
+    .child(Tag::secondary().child("Beta"))
+    .child(Tag::warning().child("Expiring soon"))
+    .child(Tag::danger().child("Disabled"))
+    .child(Tag::outline().child("Experimental"))
     // A filter that can be taken off: the app puts its × in.
     .child(
-        Tag::chip().pr_0p5().child("筛选条件").child(
+        Tag::chip().pr_0p5().child("Filter").child(
             Button::new("chip-remove")
                 .ghost()
                 .compact()
                 .size(rems(1.))
                 .icon(IconName::X)
-                .tooltip("移除筛选条件")
+                .tooltip("Remove the filter")
                 .on_click(|_, window, cx| {
-                    Toast::info("移除：应用在这里去掉这个筛选条件").show(window, cx)
+                    Toast::info("Remove: the app takes this filter off here").show(window, cx)
                 }),
         ),
     )
@@ -3693,9 +3703,9 @@ Beside a name in a list row.
 ```rust
 h_flex()
     .gap_2()
-    .child(Tag::primary().small().child("新"))
+    .child(Tag::primary().small().child("New"))
     .child(Tag::secondary().small().child("v1.2"))
-    .child(Tag::outline().small().child("只读"))
+    .child(Tag::outline().small().child("Read-only"))
 ```
 
 ## `crates/gallery/src/pages/text.rs`
@@ -3721,13 +3731,13 @@ State: `font_sizes: Rc<[SharedString]>`, `font_size: SharedString`.
         .suggestions(self.font_sizes.clone())
         .numeric(true)
         .size(SelectSize::Compact)
-        .accessibility_label("字号")
+        .accessibility_label("Font size")
         .on_commit(move |text, _, cx| {
             let text = text.trim();
             let fits = named.iter().any(|size| size.as_ref() == text)
                 || text.parse::<f32>().is_ok_and(|size| (1. ..=409.).contains(&size));
             if !fits {
-                return Err("请输入 1 到 409 之间的数字".into());
+                return Err("Enter a number from 1 to 409".into());
             }
             view.update(cx, |this, cx| {
                 this.font_size = text.to_string().into();
@@ -3756,10 +3766,10 @@ State: `cell_name: SharedString`, `range_names: Rc<[SharedString]>`.
                 .suggestions(self.range_names.clone())
                 .filter(ComboFilter::Prefix)
                 .size(SelectSize::Small)
-                .accessibility_label("名称框")
+                .accessibility_label("Name box")
                 .on_commit(move |text, _, cx| {
                     if text.trim().is_empty() {
-                        return Err("请输入单元格或区域的名称".into());
+                        return Err("Enter the name of a cell or range".into());
                     }
                     view.update(cx, |this, cx| {
                         this.cell_name = text.trim().to_uppercase().into();
@@ -3770,7 +3780,7 @@ State: `cell_name: SharedString`, `range_names: Rc<[SharedString]>`.
                 })
                 .w(rems(9.)),
         )
-        .child(format!("转到 {}", self.cell_name))
+        .child(format!("Go to {}", self.cell_name))
 }
 ```
 
@@ -3782,13 +3792,13 @@ State: `site: Entity<InputState>`.
 
 ```rust
 Input::new(&self.site)
-    .accessibility_label("网址")
+    .accessibility_label("Web address")
     .prefix(Icon::new(IconName::Globe).xsmall())
     .suffix(
         div()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child("已验证"),
+            .child("Verified"),
     )
     .cleanable(true)
     .w(rems(22.))
@@ -3812,7 +3822,7 @@ State: `password: Entity<InputState>`.
 
 ```rust
 Input::new(&self.password)
-    .accessibility_label("密码")
+    .accessibility_label("Password")
     .prefix(Icon::new(IconName::KeyRound).xsmall())
     // The eye at the end shows what is typed, and hides it again.
     .mask_toggle(true)
@@ -3836,7 +3846,7 @@ v_flex()
     )
     .child(
         Switch::new("searching")
-            .label("正在搜索")
+            .label("Searching")
             .checked(self.searching)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.searching = *on;
@@ -3854,7 +3864,7 @@ State: `fruits: Rc<[SelectOption<SharedString>]>`, `fruit: SharedString`.
 ```rust
 Select::new("fruit", self.fruits.clone())
     .selected(Some(self.fruit.clone()))
-    .accessibility_label("水果")
+    .accessibility_label("Fruit")
     .on_change(cx.listener(|this, fruit: &SharedString, _, cx| {
         this.fruit = fruit.clone();
         cx.notify();
@@ -3874,7 +3884,7 @@ Select::new("font-picker", self.fonts.clone())
     .searchable(true)
     .size(SelectSize::Compact)
     .menu_width(rems(14.))
-    .accessibility_label("字体")
+    .accessibility_label("Font")
     .on_change(cx.listener(|this, font: &SharedString, _, cx| {
         this.font = font.clone();
         cx.notify();
@@ -3892,7 +3902,7 @@ State: `sorts: Rc<[SelectOption<SharedString>]>`, `sort: SharedString`.
 Select::new("sort", self.sorts.clone())
     .selected(Some(self.sort.clone()))
     .size(SelectSize::Small)
-    .accessibility_label("排序")
+    .accessibility_label("Sort")
     .on_change(cx.listener(|this, sort: &SharedString, _, cx| {
         this.sort = sort.clone();
         cx.notify();
@@ -3913,15 +3923,15 @@ h_flex()
     .child(
         Select::new("weekday", self.weekdays.clone())
             .selected(self.weekday)
-            .placeholder("选一天")
-            .accessibility_label("星期")
+            .placeholder("Pick a day")
+            .accessibility_label("Weekday")
             .on_change(cx.listener(|this, day: &usize, _, cx| {
                 this.weekday = Some(*day);
                 cx.notify();
             }))
             .w(rems(12.)),
     )
-    .child("聚焦后直接打字：输入 t 到周二，再按 t 到周四")
+    .child("Focus it and type: t goes to Tuesday, and t again to Thursday")
 ```
 
 ### `tabs_basic`: Page tabs (page `tabs`)
@@ -3932,10 +3942,10 @@ State: `tab: usize`.
 
 ```rust
 PageTabs::new("tabs")
-    .tab(PageTab::new("overview", "概览"))
-    .tab(PageTab::new("files", "文件").count(12))
-    .tab(PageTab::new("logs", "日志").icon(IconName::ScrollText))
-    .tab(PageTab::new("locked", "设置").disabled(true))
+    .tab(PageTab::new("overview", "Overview"))
+    .tab(PageTab::new("files", "Files").count(12))
+    .tab(PageTab::new("logs", "Logs").icon(IconName::ScrollText))
+    .tab(PageTab::new("locked", "Settings").disabled(true))
     .selected_index(self.tab)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.tab = *ix;
@@ -3952,9 +3962,9 @@ State: `inner_tab: usize`.
 ```rust
 PageTabs::new("inner-tabs")
     .variant(PageTabsVariant::Compact)
-    .tab(PageTab::new("summary", "摘要"))
-    .tab(PageTab::new("changes", "改动").count(3))
-    .tab(PageTab::new("history", "历史"))
+    .tab(PageTab::new("summary", "Summary"))
+    .tab(PageTab::new("changes", "Changes").count(3))
+    .tab(PageTab::new("history", "History"))
     .selected_index(self.inner_tab)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.inner_tab = *ix;
@@ -3970,6 +3980,6 @@ State: `notes: Entity<TextareaState>`.
 
 ```rust
 Textarea::new(&self.notes)
-    .accessibility_label("备注")
+    .accessibility_label("Notes")
     .w(rems(26.))
 ```

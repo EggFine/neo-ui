@@ -22,6 +22,7 @@ use neo_ui::grid::{
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 use crate::ui_text;
 
 /// A sparse sheet as a workbook keeps one: its cells by place, and indexes

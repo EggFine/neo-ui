@@ -18,6 +18,7 @@ use neo_ui::{Button, EmptyState};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// How many messages the conversation starts with, and how many older ones
 /// each approach to the top loads, how many times.

@@ -12,6 +12,7 @@ use neo_ui::{MenuItem, SheetTab, SheetTabs, ThumbnailDelegate, ThumbnailEvent, T
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// The gallery's deck: each slide's key, title and colour, and which are
 /// hidden.

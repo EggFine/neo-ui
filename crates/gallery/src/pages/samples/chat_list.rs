@@ -11,16 +11,16 @@ v_flex()
             .child(
                 Button::new("chat-list-stream")
                     .label(if self.chat_log.read(cx).streaming {
-                        "正在回复…"
+                        say!("sample_text.chat_list.replying")
                     } else {
-                        "流式生成一条长回复"
+                        say!("sample_text.chat_list.stream")
                     })
                     .disabled(self.chat_log.read(cx).streaming)
                     .on_click(cx.listener(|this, _, _, cx| this.stream_chat_list_reply(cx))),
             )
             .child(
                 Button::new("chat-list-add")
-                    .label("来一条新消息")
+                    .label(say!("sample_text.chat_list.add"))
                     .on_click(cx.listener(|this, _, _, cx| this.add_chat_line(cx))),
             ),
     )
@@ -46,13 +46,13 @@ v_flex()
                         match line.role {
                             ChatRole::Assistant if line.streamed => message
                                 .avatar(ChatAvatar::icon(IconName::Bot))
-                                .name("助手")
+                                .name(say!("sample_text.chat_list.assistant"))
                                 .reply(&log.reply)
                                 .copy_text(log.reply.read(cx).text().to_string())
                                 .latest(ix + 1 == log.lines.len()),
                             ChatRole::Assistant => message
                                 .avatar(ChatAvatar::icon(IconName::Bot))
-                                .name("助手")
+                                .name(say!("sample_text.chat_list.assistant"))
                                 .copy_text(line.text.clone())
                                 .markdown(line.text.clone()),
                             _ => message.text(line.text.clone()),
@@ -60,9 +60,9 @@ v_flex()
                     }
                 })
                 .empty(
-                    EmptyState::new("还没有消息")
+                    EmptyState::new(say!("sample_text.chat_list.empty"))
                         .icon(IconName::MessagesSquare)
-                        .description("问点什么，对话就从这里开始。"),
+                        .description(say!("sample_text.chat_list.empty_note")),
                 )
                 .on_reach_top({
                     let this = cx.weak_entity();

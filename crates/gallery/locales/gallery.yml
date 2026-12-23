@@ -1472,3 +1472,1191 @@ sample_text:
     swap:
       en: Change the color
       zh-CN: 换个颜色
+  input_affixes:
+    address:
+      en: Web address
+      zh-CN: 网址
+    verified:
+      en: Verified
+      zh-CN: 已验证
+  input_password:
+    password:
+      en: Password
+      zh-CN: 密码
+  textarea_basic:
+    notes:
+      en: Notes
+      zh-CN: 备注
+  search_basic:
+    searching:
+      en: Searching
+      zh-CN: 正在搜索
+  markdown_static:
+    notes:
+      en: "## Version 0.3\n\nThis release is about **starting faster**, with a few small changes:\n\n- Cold starts take half the time\n- Tables can be sorted by column\n- The border of `Select` in a dark look is fixed\n\n| Platform | Status |\n| --- | --- |\n| Windows | Released |\n| macOS | In testing |\n\nRead the [migration guide](https://neo-ui.dev/upgrade) before you upgrade.\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(\"Hello\", cx));\n~~~\n"
+      zh-CN: "## 0.3 版本\n\n这一版的重点是**启动更快**，还有几处小改动：\n\n- 冷启动快了一倍\n- 表格可以按列排序\n- 修好了暗色下 `Select` 的边框\n\n| 平台 | 状态 |\n| --- | --- |\n| Windows | 已发布 |\n| macOS | 测试中 |\n\n升级前先读一遍[迁移指南](https://neo-ui.dev/upgrade)。\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(\"你好\", cx));\n~~~\n"
+    would_open:
+      en: Would open %{url}
+      zh-CN: 会打开 %{url}
+  markdown_stream:
+    replying:
+      en: Replying…
+      zh-CN: 正在回复…
+    simulate:
+      en: Simulate a reply
+      zh-CN: 模拟回复
+  chat_conversation:
+    answer:
+      en: "Push each piece of text into a `MarkdownState`, and hand it to the message to draw:\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\n~~~\n\nCall `finish` once it is all written."
+      zh-CN: "把每一段文字推进 `MarkdownState`，再交给消息画出来：\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\n~~~\n\n全部写完了调用 `finish`。"
+    question:
+      en: How do I show a reply while it is being written?
+      zh-CN: 怎么让回复一边生成一边显示？
+    full_time:
+      en: Tuesday, December 22, 2026, 9:41 AM
+      zh-CN: 2026年12月22日 星期二 9:41
+    question_copied:
+      en: Question copied
+      zh-CN: 已复制问题
+    edit:
+      en: "Edit: the app puts its own input box here"
+      zh-CN: 编辑：应用在这里换上自己的输入框
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    stop:
+      en: To stop halfway, just stop pushing; what was pushed stays.
+      zh-CN: 中途要停，不再推送就是了，已经推送的字会留着。
+    reply_copied:
+      en: Reply copied
+      zh-CN: 已复制回复
+    retry:
+      en: "Retry: the app asks for this reply again here"
+      zh-CN: 重试：应用在这里重新请求这条回复
+    faster_model:
+      en: Switched to a faster model
+      zh-CN: 已换用更快的模型
+    busy:
+      en: "The model is busy, and this reply couldn't be finished."
+      zh-CN: 模型正忙，这条回复没能完成。
+  chat_stream:
+    replying:
+      en: Replying…
+      zh-CN: 正在回复…
+    simulate:
+      en: Simulate a reply
+      zh-CN: 模拟回复
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    reply_copied:
+      en: Reply copied
+      zh-CN: 已复制回复
+  chat_actions:
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    retitled:
+      en: Changed the title to “Second quarter results”.
+      zh-CN: 把标题改成了“第二季度经营情况”。
+    undo:
+      en: Undo this change
+      zh-CN: 撤销这次修改
+    undo_title:
+      en: "Undo: the app takes the title change back here"
+      zh-CN: 撤销：应用在这里撤回标题的修改
+    edited:
+      en: "Made 3 changes: the second paragraph is half as long, and two typos are fixed."
+      zh-CN: 改了 3 处：第二段缩短了一半，两个错别字也改好了。
+    retry:
+      en: "Retry: the app asks for this reply again here"
+      zh-CN: 重试：应用在这里重新请求这条回复
+    undone:
+      en: This change is undone
+      zh-CN: 这次修改已经撤销了
+    undo_all:
+      en: "Takes back this answer's 3 changes at once"
+      zh-CN: 一次撤回这条回答改的 3 处
+    undone_toast:
+      en: Change undone
+      zh-CN: 已撤销这次修改
+    good:
+      en: Good answer
+      zh-CN: 回答得好
+    thanks:
+      en: Thanks for the feedback
+      zh-CN: 谢谢反馈
+  chat_tool_calls:
+    editing:
+      en: Editing…
+      zh-CN: 正在修改…
+    again:
+      en: Edit again
+      zh-CN: 再改一次
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    read:
+      en: Read section 2
+      zh-CN: 读取了第 2 节
+    read_details:
+      en: "read_section({\"section\": 2})\n→ 3 paragraphs, 412 words"
+      zh-CN: "read_section({\"section\": 2})\n→ 3 段，412 字"
+    edited:
+      en: Made 3 edits
+      zh-CN: 修改了 3 处
+    web:
+      en: Open the report on example.com
+      zh-CN: 打开 example.com 上的报告
+    offline:
+      en: "The assistant in the sidebar can't go online"
+      zh-CN: 侧栏里的助手不能上网
+    answer:
+      en: The second paragraph is half as long now, and two typos are fixed.
+      zh-CN: 第二段改短了一半，两个错别字也改好了。
+  chat_approval:
+    again:
+      en: Ask again
+      zh-CN: 再问一次
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    needs:
+      en: To find the latest figures, I need the web search tool.
+      zh-CN: 要查最新的数据，得用网上的搜索工具。
+    send:
+      en: Send the 3 selected paragraphs to the search tool at example.com
+      zh-CN: 把选中的 3 段发给 example.com 的搜索工具
+    send_details:
+      en: "search_web: the text goes to example.com and is kept there for 30 days."
+      zh-CN: search_web：文字会发到 example.com，并在那里保存 30 天。
+    denied:
+      en: Not sent
+      zh-CN: 没有发送
+    allowed:
+      en: The app calls the tool here
+      zh-CN: 应用在这里调用工具
+    earlier:
+      en: Send the whole document to the translation tool at example.com
+      zh-CN: 把整篇文档发给 example.com 的翻译工具
+  chat_list:
+    replying:
+      en: Replying…
+      zh-CN: 正在回复…
+    stream:
+      en: Stream a long reply
+      zh-CN: 流式生成一条长回复
+    add:
+      en: A new message comes
+      zh-CN: 来一条新消息
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    empty:
+      en: No messages yet
+      zh-CN: 还没有消息
+    empty_note:
+      en: Ask something, and the conversation starts here.
+      zh-CN: 问点什么，对话就从这里开始。
+  prompt_conversation:
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    label:
+      en: Message the assistant
+      zh-CN: 给助手发消息
+    model:
+      en: Fast model
+      zh-CN: 快速模型
+  prompt_context:
+    selection:
+      en: Selection
+      zh-CN: 选中的内容
+    document:
+      en: Whole document
+      zh-CN: 整篇文档
+    none:
+      en: No document
+      zh-CN: 不带文档
+    tooltip:
+      en: What to send with it
+      zh-CN: 发送时带上什么
+    label:
+      en: "Send with it: %{scope}"
+      zh-CN: 带上：%{scope}
+  ai_sidebar:
+    label:
+      en: Message the AI assistant
+      zh-CN: 给 AI 助手发消息
+    answer_only:
+      en: Answer only
+      zh-CN: 只回答
+    answer_only_tip:
+      en: Only answer, and leave the document as it is
+      zh-CN: 只回答，不改文档
+  select_basic:
+    fruit:
+      en: Fruit
+      zh-CN: 水果
+  select_small:
+    sort:
+      en: Sort
+      zh-CN: 排序
+  select_fonts:
+    font:
+      en: Font
+      zh-CN: 字体
+  select_typeahead:
+    placeholder:
+      en: Pick a day
+      zh-CN: 选一天
+    weekday:
+      en: Weekday
+      zh-CN: 星期
+    hint:
+      en: "Focus it and type: t goes to Tuesday, and t again to Thursday"
+      zh-CN: 聚焦后直接打字：输入 t 到周二，再按 t 到周四
+  combobox_font_size:
+    size:
+      en: Font size
+      zh-CN: 字号
+    range:
+      en: Enter a number from 1 to 409
+      zh-CN: 请输入 1 到 409 之间的数字
+  combobox_name_box:
+    label:
+      en: Name box
+      zh-CN: 名称框
+    empty:
+      en: Enter the name of a cell or range
+      zh-CN: 请输入单元格或区域的名称
+    go_to:
+      en: Go to %{cell}
+      zh-CN: 转到 %{cell}
+  tabs_basic:
+    overview:
+      en: Overview
+      zh-CN: 概览
+    files:
+      en: Files
+      zh-CN: 文件
+    logs:
+      en: Logs
+      zh-CN: 日志
+    settings:
+      en: Settings
+      zh-CN: 设置
+  tabs_compact:
+    summary:
+      en: Summary
+      zh-CN: 摘要
+    changes:
+      en: Changes
+      zh-CN: 改动
+    history:
+      en: History
+      zh-CN: 历史
+  menu_dropdown:
+    file:
+      en: Quarterly report.docx
+      zh-CN: 季度报告.docx
+    open:
+      en: Open
+      zh-CN: 打开
+    double_click:
+      en: Double-click
+      zh-CN: 双击
+    export:
+      en: Export
+      zh-CN: 导出
+    export_note:
+      en: Save as PDF or plain text
+      zh-CN: 存成 PDF 或纯文本
+    share:
+      en: Share
+      zh-CN: 共享
+    delete:
+      en: Delete
+      zh-CN: 删除
+    last:
+      en: "Last chosen: %{said}"
+      zh-CN: 上次选的：%{said}
+  menu_context:
+    name:
+      en: Name
+      zh-CN: 名称
+    modified:
+      en: Date modified
+      zh-CN: 修改日期
+    size:
+      en: Size
+      zh-CN: 大小
+    area:
+      en: "Right-click here. Sorted by: %{order}"
+      zh-CN: 在这里点右键：按%{order}排列
+    sort_by:
+      en: Sort by
+      zh-CN: 排列方式
+    new:
+      en: New
+      zh-CN: 新建
+    folder:
+      en: Folder
+      zh-CN: 文件夹
+    text_file:
+      en: Text document
+      zh-CN: 文本文档
+    refresh:
+      en: Refresh
+      zh-CN: 刷新
+  menu_picker:
+    list:
+      en: List
+      zh-CN: 列表
+    grid:
+      en: Grid
+      zh-CN: 网格
+    cards:
+      en: Cards
+      zh-CN: 卡片
+  menu_at_point:
+    area:
+      en: "Right-click here, and the menu opens at that point: %{said}"
+      zh-CN: 在这里点右键，菜单开在按下的那一点：%{said}
+    cut:
+      en: Cut
+      zh-CN: 剪切
+    copy:
+      en: Copy
+      zh-CN: 复制
+    paste:
+      en: Paste
+      zh-CN: 粘贴
+  tooltip_basic:
+    bold:
+      en: Bold
+      zh-CN: 加粗
+    file:
+      en: Fourth quarter 2026 work summary (final).docx
+      zh-CN: 二〇二六年第四季度工作总结（定稿）.docx
+  tooltip_shortcut:
+    save_first:
+      en: Save before you publish
+      zh-CN: 先保存才能发布
+    publish:
+      en: Publish
+      zh-CN: 发布
+  tooltip_rich:
+    online:
+      en: Node online
+      zh-CN: 节点在线
+    people:
+      en: 3 / 20 people online
+      zh-CN: 3 / 20 人在线
+    details:
+      en: 32 ms latency, up for 6 hours
+      zh-CN: 延迟 32 毫秒，已运行 6 小时
+    label:
+      en: 3 / 20 people online, 32 ms latency, up for 6 hours
+      zh-CN: 3 / 20 人在线，延迟 32 毫秒，已运行 6 小时
+  popover_basic:
+    view:
+      en: View
+      zh-CN: 显示
+    hidden:
+      en: Show hidden files
+      zh-CN: 显示隐藏的文件
+    sizes:
+      en: Show file sizes
+      zh-CN: 显示文件大小
+  popover_controlled:
+    rename:
+      en: Rename
+      zh-CN: 重命名
+    cancel:
+      en: Cancel
+      zh-CN: 取消
+    save:
+      en: Save
+      zh-CN: 保存
+  progress_value:
+    upload:
+      en: Upload
+      zh-CN: 上传
+    less:
+      en: Less
+      zh-CN: 减少
+    more:
+      en: More
+      zh-CN: 增加
+  progress_kinds:
+    preparing:
+      en: Preparing
+      zh-CN: 准备中
+    failed:
+      en: Failed
+      zh-CN: 失败
+    paused:
+      en: Paused
+      zh-CN: 已暂停
+  tag_kinds:
+    recommended:
+      en: Recommended
+      zh-CN: 推荐
+    beta:
+      en: Beta
+      zh-CN: 测试版
+    expiring:
+      en: Expiring soon
+      zh-CN: 即将过期
+    disabled:
+      en: Disabled
+      zh-CN: 已停用
+    experimental:
+      en: Experimental
+      zh-CN: 实验
+    filter:
+      en: Filter
+      zh-CN: 筛选条件
+    remove:
+      en: Remove the filter
+      zh-CN: 移除筛选条件
+    removed:
+      en: "Remove: the app takes this filter off here"
+      zh-CN: 移除：应用在这里去掉这个筛选条件
+  tag_small:
+    new:
+      en: New
+      zh-CN: 新
+    read_only:
+      en: Read-only
+      zh-CN: 只读
+  empty_state:
+    title:
+      en: No favorites yet
+      zh-CN: 还没有收藏
+    note:
+      en: Star something in a list, and it shows up here.
+      zh-CN: 在列表里点星标，收藏的内容会出现在这里。
+    browse:
+      en: Browse
+      zh-CN: 去看看
+  empty_inline:
+    title:
+      en: No matches
+      zh-CN: 没有匹配的结果
+    note:
+      en: Try other words.
+      zh-CN: 换个关键词试试。
+  error_state:
+    title:
+      en: "Couldn't load"
+      zh-CN: 加载失败
+    detail:
+      en: The connection timed out. Check the network and try again.
+      zh-CN: 连接超时，请检查网络后重试。
+  inline_alert:
+    title:
+      en: "Couldn't save"
+      zh-CN: 保存失败
+    detail:
+      en: Not enough disk space. Free some up and try again.
+      zh-CN: 磁盘空间不足，腾出空间后再试一次。
+  save_bar:
+    dirty:
+      en: Unsaved changes
+      zh-CN: 有未保存的改动
+  confirm_ask:
+    open:
+      en: Delete file…
+      zh-CN: 删除文件…
+    title:
+      en: Delete this file?
+      zh-CN: 删除这个文件？
+    delete:
+      en: Delete
+      zh-CN: 删除
+    cancel:
+      en: Cancel
+      zh-CN: 取消
+    detail:
+      en: "Once it is deleted, it can't be brought back."
+      zh-CN: 删除后无法恢复。
+    deleted:
+      en: Deleted
+      zh-CN: 已删除
+  question_ask:
+    open:
+      en: Close document…
+      zh-CN: 关闭文档…
+    title:
+      en: Save the changes to “Quarterly report”?
+      zh-CN: 要保存对“季度报告”的更改吗？
+    detail:
+      en: Unless you save, these changes are lost.
+      zh-CN: 不保存，这次的更改就会丢失。
+    save:
+      en: Save
+      zh-CN: 保存
+    dont_save:
+      en: "Don't save"
+      zh-CN: 不保存
+    cancel:
+      en: Cancel
+      zh-CN: 取消
+    answered:
+      en: "Answer: %{answer}"
+      zh-CN: 回答：%{answer}
+  field_basic:
+    label:
+      en: Display name
+      zh-CN: 显示名称
+    note:
+      en: The name others see. You can change it at any time.
+      zh-CN: 别人看到的名字，随时可以改。
+  field_set:
+    connection:
+      en: Connection
+      zh-CN: 连接
+    address:
+      en: Address
+      zh-CN: 地址
+    password:
+      en: Password
+      zh-CN: 密码
+  field_horizontal:
+    wifi:
+      en: Wi-Fi
+      zh-CN: 无线网络
+    note:
+      en: Connect to networks nearby
+      zh-CN: 连接附近的网络
+  setting_rows:
+    updates:
+      en: Check for updates automatically
+      zh-CN: 自动检查更新
+    updates_note:
+      en: Downloads a new version in the background and installs it the next time you start.
+      zh-CN: 有新版本时在后台下载，下次启动时安装。
+    density:
+      en: Density
+      zh-CN: 界面密度
+    density_note:
+      en: The row spacing of lists and tables.
+      zh-CN: 列表和表格的行距。
+    compact:
+      en: Compact
+      zh-CN: 紧凑
+    standard:
+      en: Standard
+      zh-CN: 标准
+    roomy:
+      en: Roomy
+      zh-CN: 宽松
+  collapse_section:
+    advanced:
+      en: Advanced options
+      zh-CN: 高级选项
+    verbose:
+      en: Keep a detailed log
+      zh-CN: 记录详细日志
+    experimental:
+      en: Turn on experimental features
+      zh-CN: 启用实验功能
+  hover_rows:
+    weekly:
+      en: Weekly report.knd
+      zh-CN: 周报.knd
+    budget:
+      en: Budget.kns
+      zh-CN: 预算.kns
+    launch:
+      en: Launch event.knp
+      zh-CN: 发布会.knp
+    changed:
+      en: Changed yesterday
+      zh-CN: 昨天修改
+  surfaces:
+    inset:
+      en: "inset: set into the page, for what matters less."
+      zh-CN: inset：嵌在页面里，放次要内容。
+    floating:
+      en: "floating: over the content, as a popup is."
+      zh-CN: floating：浮在内容上面，比如弹出层。
+  split_workspace:
+    outline:
+      en: Outline
+      zh-CN: 大纲
+    outline_note:
+      en: Drag the divider on the right. Drag it half again past the narrowest and it folds away; double-click the divider to open it again.
+      zh-CN: 拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。
+    editor:
+      en: Editor
+      zh-CN: 编辑区
+    slides:
+      en: Slides
+      zh-CN: 幻灯片
+    slides_note:
+      en: When the window widens, this is what widens; the panes at its sides keep their width.
+      zh-CN: 窗口变宽时变宽的是这里，两边的窗格宽度不变。
+    notes:
+      en: Notes
+      zh-CN: 备注
+    notes_note:
+      en: Drag the divider up or down, or Tab to it and move it with the up and down arrows.
+      zh-CN: 上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。
+    properties:
+      en: Properties
+      zh-CN: 属性
+    properties_note:
+      en: Home and End make it narrowest or widest, Enter folds or opens it, and with Shift it moves further at a time.
+      zh-CN: Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。
+    sizes:
+      en: Outline width %{outline}, notes height %{notes}
+      zh-CN: 大纲宽 %{outline}，备注高 %{notes}
+  entity_header:
+    project:
+      en: Sample project
+      zh-CN: 示例项目
+    all:
+      en: All projects
+      zh-CN: 全部项目
+    running:
+      en: Running
+      zh-CN: 运行中
+    updated:
+      en: Updated 3 minutes ago
+      zh-CN: 3 分钟前更新
+    run:
+      en: Run
+      zh-CN: 运行
+    more:
+      en: More
+      zh-CN: 更多
+  ribbon_tabs:
+    file:
+      en: File
+      zh-CN: 文件
+    home:
+      en: Home
+      zh-CN: 开始
+    insert:
+      en: Insert
+      zh-CN: 插入
+    table:
+      en: Table layout
+      zh-CN: 表布局
+    opened_file:
+      en: Opened “File”
+      zh-CN: 打开了“文件”
+    clipboard:
+      en: Clipboard
+      zh-CN: 剪贴板
+    paste:
+      en: Paste
+      zh-CN: 粘贴
+    cut:
+      en: Cut
+      zh-CN: 剪切
+    copy:
+      en: Copy
+      zh-CN: 复制
+    painter:
+      en: Format painter
+      zh-CN: 格式刷
+    paragraph:
+      en: Paragraph
+      zh-CN: 段落
+    paragraph_settings:
+      en: Paragraph settings
+      zh-CN: 段落设置
+    opened_paragraph:
+      en: Opened the “Paragraph” dialog
+      zh-CN: 打开了“段落”对话框
+    bullets:
+      en: Bullets
+      zh-CN: 项目符号
+    numbering:
+      en: Numbering
+      zh-CN: 编号
+    left:
+      en: Align left
+      zh-CN: 左对齐
+    center:
+      en: Center
+      zh-CN: 居中
+    editing:
+      en: Editing
+      zh-CN: 编辑
+    find:
+      en: Find
+      zh-CN: 查找
+    replace:
+      en: Replace
+      zh-CN: 替换
+    select:
+      en: Select
+      zh-CN: 选择
+    pages:
+      en: Pages
+      zh-CN: 页面
+    page_break:
+      en: Page break
+      zh-CN: 分页
+    rows:
+      en: Rows and columns
+      zh-CN: 行和列
+    insert_above:
+      en: Insert above
+      zh-CN: 在上方插入
+    in_table:
+      en: The cursor is in a table
+      zh-CN: 光标在表格里
+  ribbon_narrow:
+    home:
+      en: Home
+      zh-CN: 开始
+    clipboard:
+      en: Clipboard
+      zh-CN: 剪贴板
+    paste:
+      en: Paste
+      zh-CN: 粘贴
+    font:
+      en: Font
+      zh-CN: 字体
+    fruit:
+      en: Fruit
+      zh-CN: 水果
+    bold:
+      en: Bold
+      zh-CN: 加粗
+    italic:
+      en: Italic
+      zh-CN: 倾斜
+    editing:
+      en: Editing
+      zh-CN: 编辑
+    find:
+      en: Find
+      zh-CN: 查找
+    replace:
+      en: Replace
+      zh-CN: 替换
+  ribbon_buttons:
+    picture:
+      en: Picture
+      zh-CN: 图片
+    insert_picture:
+      en: Insert a picture…
+      zh-CN: 插入图片…
+    margins:
+      en: Margins
+      zh-CN: 页边距
+    normal:
+      en: Normal
+      zh-CN: 常规
+    narrow:
+      en: Narrow
+      zh-CN: 窄
+    custom:
+      en: Custom margins…
+      zh-CN: 自定义页边距…
+    paste:
+      en: Paste
+      zh-CN: 粘贴
+    paste_options:
+      en: Paste options
+      zh-CN: 粘贴选项
+    keep_source:
+      en: Keep source formatting
+      zh-CN: 保留源格式
+    text_only:
+      en: Keep text only
+      zh-CN: 只保留文本
+    font_colour:
+      en: Font color
+      zh-CN: 字体颜色
+    font_colour_options:
+      en: Font color options
+      zh-CN: 字体颜色选项
+    red:
+      en: Red
+      zh-CN: 红色
+    blue:
+      en: Blue
+      zh-CN: 蓝色
+    highlight:
+      en: Text highlight color
+      zh-CN: 文本突出显示颜色
+    highlight_options:
+      en: Highlight color options
+      zh-CN: 突出显示颜色选项
+    yellow:
+      en: Yellow
+      zh-CN: 黄色
+    no_colour:
+      en: No color
+      zh-CN: 无颜色
+  ribbon_gallery:
+    styles:
+      en: Styles
+      zh-CN: 样式
+    normal:
+      en: Normal
+      zh-CN: 正文
+    no_spacing:
+      en: No spacing
+      zh-CN: 无间隔
+    heading_1:
+      en: Heading 1
+      zh-CN: 标题 1
+    heading_2:
+      en: Heading 2
+      zh-CN: 标题 2
+    title:
+      en: Title
+      zh-CN: 标题
+    subtitle:
+      en: Subtitle
+      zh-CN: 副标题
+    quote:
+      en: Quote
+      zh-CN: 引用
+    emphasis:
+      en: Emphasis
+      zh-CN: 强调
+  ribbon_gallery_icons:
+    transitions:
+      en: Transitions
+      zh-CN: 切换效果
+    none:
+      en: None
+      zh-CN: 无
+    fade:
+      en: Fade
+      zh-CN: 淡出
+    push:
+      en: Push
+      zh-CN: 推进
+    wipe:
+      en: Wipe
+      zh-CN: 擦除
+    split:
+      en: Split
+      zh-CN: 分割
+    reveal:
+      en: Reveal
+      zh-CN: 揭开
+    cover:
+      en: Cover
+      zh-CN: 覆盖
+    flash:
+      en: Flash
+      zh-CN: 闪光
+  ribbon_backstage:
+    open:
+      en: Open
+      zh-CN: 打开
+    info:
+      en: Info
+      zh-CN: 信息
+    save:
+      en: Save
+      zh-CN: 保存
+    saved:
+      en: Saved
+      zh-CN: 保存了
+    export:
+      en: Export
+      zh-CN: 导出
+    recent:
+      en: Recent documents
+      zh-CN: 最近使用的文档
+    browse:
+      en: Browse…
+      zh-CN: 浏览…
+    properties:
+      en: "The document's properties"
+      zh-CN: 文档的属性
+    pdf:
+      en: Create PDF
+      zh-CN: 创建 PDF
+    document:
+      en: Document
+      zh-CN: 文档
+    file:
+      en: File
+      zh-CN: 文件
+  hero_banner:
+    title:
+      en: Welcome back
+      zh-CN: 欢迎回来
+    today:
+      en: Today
+      zh-CN: 今天
+    subtitle:
+      en: Pick up where you left off, or start a new project.
+      zh-CN: 继续上次的工作，或者从一个新项目开始。
+    continue:
+      en: Continue
+      zh-CN: 继续
+    new:
+      en: New project
+      zh-CN: 新建项目
+  section_header:
+    title:
+      en: Recent
+      zh-CN: 最近使用
+    subtitle:
+      en: By when they were opened
+      zh-CN: 按打开时间排列
+    all:
+      en: See all
+      zh-CN: 查看全部
+  kpi_strip:
+    cpu:
+      en: Processor
+      zh-CN: 处理器
+    cores:
+      en: 8 cores
+      zh-CN: 8 核
+    memory:
+      en: Memory
+      zh-CN: 内存
+    memory_total:
+      en: 16 GB in all
+      zh-CN: 共 16 GB
+    online:
+      en: Online
+      zh-CN: 在线
+    limit:
+      en: Up to 20
+      zh-CN: 上限 20
+  task_rows:
+    download:
+      en: Download the assets
+      zh-CN: 下载资源包
+    eta:
+      en: 8 s
+      zh-CN: 8 秒
+    verify:
+      en: Check the files
+      zh-CN: 校验文件
+    files:
+      en: 1,204 files
+      zh-CN: 1,204 个文件
+    upload:
+      en: Upload the backup
+      zh-CN: 上传备份
+    refused:
+      en: The server refused the connection
+      zh-CN: 服务器拒绝了连接
+  about_page:
+    legal:
+      en: neo-ui and this gallery are released under GPL-3.0-only.
+      zh-CN: neo-ui 和这个展示程序都按 GPL-3.0-only 发布。
+    license:
+      en: License
+      zh-CN: 许可证
+  motion_stage:
+    next:
+      en: Next card
+      zh-CN: 换一张
+    card:
+      en: Card %{number}
+      zh-CN: 第 %{number} 张
+    note:
+      en: When the card changes, the new one fades in from below.
+      zh-CN: 换卡片时，新内容从下方淡入。
+  sidebar_fold:
+    home:
+      en: Home
+      zh-CN: 首页
+    search:
+      en: Search
+      zh-CN: 搜索
+    settings:
+      en: Settings
+      zh-CN: 设置
+    expand:
+      en: Expand
+      zh-CN: 展开
+    collapse:
+      en: Collapse
+      zh-CN: 收起
+  theme_reveal:
+    to_light:
+      en: Switch to light from here
+      zh-CN: 从这里切到浅色
+    to_dark:
+      en: Switch to dark from here
+      zh-CN: 从这里切到深色
+  motion_levels:
+    full:
+      en: Full
+      zh-CN: 完整
+    reduced:
+      en: Reduced
+      zh-CN: 减少
+    off:
+      en: "Off"
+      zh-CN: 关闭
+  toast_kinds:
+    success:
+      en: Success
+      zh-CN: 成功
+    saved:
+      en: Settings saved
+      zh-CN: 设置已保存
+    info:
+      en: Info
+      zh-CN: 提示
+    updates:
+      en: 3 files can be updated
+      zh-CN: 有 3 个文件可以更新
+    warning:
+      en: Warning
+      zh-CN: 警告
+    not_copied:
+      en: "1 file couldn't be copied"
+      zh-CN: 有 1 个文件没能复制
+    error:
+      en: Error
+      zh-CN: 失败
+    disk:
+      en: Not enough disk space. Free some up and try again.
+      zh-CN: 磁盘空间不足，清理后再试一次。
+    not_exported:
+      en: "Couldn't export"
+      zh-CN: 没能导出
+  toast_action:
+    delete:
+      en: Delete 3 photos
+      zh-CN: 删除 3 张照片
+    deleted:
+      en: 3 photos deleted
+      zh-CN: 已删除 3 张照片
+    undo:
+      en: Undo
+      zh-CN: 撤销
+    undone:
+      en: Undone %{times} times
+      zh-CN: 已撤销 %{times} 次
+  dialog_form:
+    open:
+      en: Rename…
+      zh-CN: 重命名…
+    save:
+      en: Save
+      zh-CN: 保存
+    title:
+      en: Rename album
+      zh-CN: 重命名相册
+    album:
+      en: "Album: %{album}"
+      zh-CN: 相册：%{album}
+  dialog_fields:
+    open:
+      en: Share album…
+      zh-CN: 共享相册…
+    share:
+      en: Share
+      zh-CN: 共享
+    title:
+      en: Share “Spring outing”
+      zh-CN: 共享“春游”
+    to:
+      en: Share with
+      zh-CN: 共享给
+    message:
+      en: Message
+      zh-CN: 附言
+    message_note:
+      en: They see it when they open the album.
+      zh-CN: 对方打开相册时会看到。
+    shared:
+      en: "Shared with: %{who}"
+      zh-CN: 已共享给：%{who}
+  dialog_choice:
+    open:
+      en: Close document…
+      zh-CN: 关闭文档…
+    title:
+      en: Save the changes to “Annual review”?
+      zh-CN: 要保存对“年度总结”的更改吗？
+    detail:
+      en: "If you don't save, these changes are lost."
+      zh-CN: 不保存的话，这次的更改会丢失。
+    dont_save:
+      en: "Don't save"
+      zh-CN: 不保存
+    save:
+      en: Save
+      zh-CN: 保存
+    chosen:
+      en: "Chosen: %{answer}"
+      zh-CN: 选了：%{answer}
+  spinner_label:
+    versions:
+      en: Loading versions…
+      zh-CN: 正在加载版本…
+    queued:
+      en: Queued, 2 ahead
+      zh-CN: 正在排队，前面还有 2 个
+    album:
+      en: Reading the album…
+      zh-CN: 正在读取相册…
+  skeleton_rows:
+    loading:
+      en: Loading
+      zh-CN: 正在加载
+    loading_albums:
+      en: Loading albums
+      zh-CN: 正在加载相册
+    spring:
+      en: Spring outing
+      zh-CN: 春游
+    graduation:
+      en: Graduation trip
+      zh-CN: 毕业旅行
+    cats:
+      en: The cats at home
+      zh-CN: 家里的猫
+  grid_sheet:
+    selected:
+      en: Selected %{range}
+      zh-CN: 选中 %{range}
+    active:
+      en: Active cell %{cell}
+      zh-CN: 活动单元格 %{cell}
+    zoom:
+      en: Zoom %{zoom}%
+      zh-CN: 缩放 %{zoom}%
+  sheet_tabs_workbook:
+    bad_name:
+      en: "A name can't be empty or longer than 31 characters, or hold : \\ / ? * [ ]"
+      zh-CN: "名称不能为空、不能超过 31 个字符，也不能含 : \\ / ? * [ ]"
+    taken:
+      en: There is already a sheet with that name
+      zh-CN: 已经有同名的工作表了
+    rename:
+      en: Rename
+      zh-CN: 重命名
+    green:
+      en: "Tab color: green"
+      zh-CN: 标签颜色：绿色
+    no_colour:
+      en: No color
+      zh-CN: 无颜色
+  sheet_tabs_many:
+    week:
+      en: Week %{key}
+      zh-CN: 第 %{key} 周
+  thumbnails_slides:
+    selected:
+      en: "%{count} selected"
+      zh-CN: 选中 %{count} 张
+    current:
+      en: "Current: slide %{key}"
+      zh-CN: 当前：第 %{key} 号幻灯片

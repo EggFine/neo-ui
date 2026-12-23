@@ -40,13 +40,13 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                         || name.chars().count() > 31
                         || name.contains([':', '\\', '/', '?', '*', '[', ']'])
                     {
-                        return Err("名称不能为空、不能超过 31 个字符，也不能含 : \\ / ? * [ ]".into());
+                        return Err(say!("sample_text.sheet_tabs_workbook.bad_name").into());
                     }
                     let taken = this.sheets.iter().any(|(other, kept, _)| {
                         *other != key && kept.to_lowercase() == name.to_lowercase()
                     });
                     if taken {
-                        return Err("已经有同名的工作表了".into());
+                        return Err(say!("sample_text.sheet_tabs_workbook.taken").into());
                     }
                     if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {
                         sheet.1 = name.to_owned().into();
@@ -97,7 +97,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
         })
         .context_menu(move |key, menu, _, _| {
             let (rename, colour, clear) = (on_menu.clone(), on_menu.clone(), on_menu.clone());
-            menu.item(MenuItem::new("重命名").on_click(move |_, _, cx| {
+            menu.item(MenuItem::new(say!("sample_text.sheet_tabs_workbook.rename")).on_click(move |_, _, cx| {
                 rename
                     .update(cx, |this, cx| {
                         this.sheet_renaming = Some(key);
@@ -106,7 +106,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                     .ok();
             }))
             .separator()
-            .item(MenuItem::new("标签颜色：绿色").on_click(move |_, _, cx| {
+            .item(MenuItem::new(say!("sample_text.sheet_tabs_workbook.green")).on_click(move |_, _, cx| {
                 colour
                     .update(cx, |this, cx| {
                         if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {
@@ -116,7 +116,7 @@ v_flex().w_full().h(rems(5.)).justify_end().child({
                     })
                     .ok();
             }))
-            .item(MenuItem::new("无颜色").on_click(move |_, _, cx| {
+            .item(MenuItem::new(say!("sample_text.sheet_tabs_workbook.no_colour")).on_click(move |_, _, cx| {
                 clear
                     .update(cx, |this, cx| {
                         if let Some(sheet) = this.sheets.iter_mut().find(|sheet| sheet.0 == key) {

@@ -7,6 +7,6 @@ h_flex()
         let (chosen, current) = deck.selection();
         v_flex()
             .gap_1()
-            .child(format!("选中 {} 张", chosen.len()))
-            .children(current.map(|key| format!("当前：第 {key} 号幻灯片")))
+            .child(say!("sample_text.thumbnails_slides.selected", count = chosen.len()))
+            .children(current.map(|key| say!("sample_text.thumbnails_slides.current", key = key)))
     })

@@ -53,8 +53,9 @@ Zero-dependency Python 3 script run both locally and in `.github/workflows/ci.ym
      `licence` or `-ise` forms (`EN_BRITISH_SPELLINGS`); a code name in the text, such as
      `ColourPicked` or `theme_colour`, keeps its spelling, as the API's names do; and a label (a
      short string that is not a sentence) is in sentence case: no word after the first is
-     capitalised unless it is a name, a key or a product (`EN_LABEL_CAPITALS`), or the whole
-     string is a name (`EN_NAMES`, such as a theme's).
+     capitalised unless it is a name, a key, a product, a short form, a language, a month or a day
+     (`EN_LABEL_CAPITALS`) or stands in “quotes”, or the whole string is a name (`EN_NAMES`, such
+     as a theme's, or a person's in the gallery's samples).
  15. Agent Skills (`--strict-skills`): every `skills/<name>/SKILL.md` follows the Agent Skills
      format (agentskills.io): YAML frontmatter whose `name` (1-64 characters of `a-z`, `0-9` and
      single hyphens, not at either end) is the folder's name, a `description` of 1-1,024
@@ -236,18 +237,23 @@ EN_BRITISH_SPELLINGS = re.compile(
     r"|serialis|capitalis|emphasis|standardis|utilis)(?:e|es|ed|ing|ation|ations))\b",
     re.IGNORECASE,
 )
-# Words a label may capitalise after its first: names of keys, systems and products.
+# Words a label may capitalise after its first: names of keys, systems and products, short forms
+# written in capitals, languages, months and days.
 EN_LABEL_CAPITALS = {
     "Alt", "Ctrl", "Shift", "Cmd", "Esc", "Escape", "Enter", "Tab", "Space", "Home", "End", "Page",
     "Up", "Down", "Left", "Right", "Delete", "F2", "F10", "S", "R", "C",
     "Windows", "Explorer", "Finder", "Mac", "macOS", "Linux", "Excel", "PowerPoint", "Word", "Office",
     "Mica", "Acrylic", "DirectX", "Metal", "Vulkan", "Wayland", "X11", "UTF-8", "SHA-256", "Black",
+    "AI", "PDF", "KB", "MB", "GB", "AM", "PM", "English", "Chinese",
+    "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December",
+    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
 }
 # Strings that are names, and so keep their capitals: built-in themes, the gallery's own name, the
 # Windows material, the bundled font.
 EN_NAMES = re.compile(
     r"^(?:common\.appearance\.themes\.builtin\..*|app\.name|common\.appearance\.backdrop\.mica_alt"
-    r"|common\.appearance\.font\.default)$"
+    r"|common\.appearance\.font\.default|sample_text\..*\.person_[a-z0-9_]+)$"
 )
 
 # Forbidden i18n bypass helpers in production Rust code (`--strict-no-i18n-bypass`).
@@ -1012,7 +1018,10 @@ def en_label_capitals(text: str) -> list[str]:
     a short string with no sentence in it."""
     if re.search(r"[.!:;\"“”]\s|[.!:;]$|\n", text) or len(text.split()) > 8:
         return []
-    words = re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", re.sub(r"%\{[^}]*\}|\([^)]*\)", " ", text))
+    # A placeholder, an aside in brackets and a quoted name or title keep their own case.
+    words = re.findall(
+        r"[A-Za-z][A-Za-z0-9'’\-]*", re.sub(r"%\{[^}]*\}|\([^)]*\)|“[^”]*”", " ", text)
+    )
     words = [re.sub(r"['’]s$", "", w) for w in words[1:]]
     return [w for w in words if w[0].isupper() and w not in EN_LABEL_CAPITALS]
 

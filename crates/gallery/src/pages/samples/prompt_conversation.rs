@@ -24,14 +24,14 @@ v_flex()
             Turn::Answered { id, reply } => {
                 ChatMessage::new(("prompt-answer", *id), ChatRole::Assistant)
                     .avatar(ChatAvatar::icon(IconName::Bot))
-                    .name("助手")
+                    .name(say!("sample_text.prompt_conversation.assistant"))
                     .reply(reply)
             }
         },
     )))
     .child(
         PromptInput::new(&self.prompt_demo.prompt)
-            .accessibility_label("给助手发消息")
+            .accessibility_label(say!("sample_text.prompt_conversation.label"))
             // The send button is a stop button while this is true.
             .running(self.prompt_demo.replying)
             .attach_button(true)
@@ -39,7 +39,7 @@ v_flex()
                 Button::new("prompt-model")
                     .ghost()
                     .small()
-                    .label("快速模型")
+                    .label(say!("sample_text.prompt_conversation.model"))
                     .caret(),
             ),
     )

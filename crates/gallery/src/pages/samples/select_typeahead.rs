@@ -4,12 +4,12 @@ h_flex()
     .child(
         Select::new("weekday", self.weekdays.clone())
             .selected(self.weekday)
-            .placeholder("选一天")
-            .accessibility_label("星期")
+            .placeholder(say!("sample_text.select_typeahead.placeholder"))
+            .accessibility_label(say!("sample_text.select_typeahead.weekday"))
             .on_change(cx.listener(|this, day: &usize, _, cx| {
                 this.weekday = Some(*day);
                 cx.notify();
             }))
             .w(rems(12.)),
     )
-    .child("聚焦后直接打字：输入 t 到周二，再按 t 到周四")
+    .child(say!("sample_text.select_typeahead.hint"))

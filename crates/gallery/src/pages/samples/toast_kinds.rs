@@ -4,31 +4,31 @@ h_flex()
     .gap_2()
     .child(
         Button::new("toast-success")
-            .label("成功")
+            .label(say!("sample_text.toast_kinds.success"))
             .on_click(|_, window, cx| {
-                Toast::success("设置已保存").show(window, cx);
+                Toast::success(say!("sample_text.toast_kinds.saved")).show(window, cx);
             }),
     )
     .child(
         Button::new("toast-info")
-            .label("提示")
+            .label(say!("sample_text.toast_kinds.info"))
             .on_click(|_, window, cx| {
-                Toast::info("有 3 个文件可以更新").show(window, cx);
+                Toast::info(say!("sample_text.toast_kinds.updates")).show(window, cx);
             }),
     )
     .child(
         Button::new("toast-warning")
-            .label("警告")
+            .label(say!("sample_text.toast_kinds.warning"))
             .on_click(|_, window, cx| {
-                Toast::warning("有 1 个文件没能复制").show(window, cx);
+                Toast::warning(say!("sample_text.toast_kinds.not_copied")).show(window, cx);
             }),
     )
     .child(
         Button::new("toast-error")
-            .label("失败")
+            .label(say!("sample_text.toast_kinds.error"))
             .on_click(|_, window, cx| {
-                Toast::error("磁盘空间不足，清理后再试一次。")
-                    .title("没能导出")
+                Toast::error(say!("sample_text.toast_kinds.disk"))
+                    .title(say!("sample_text.toast_kinds.not_exported"))
                     .show(window, cx);
             }),
     )

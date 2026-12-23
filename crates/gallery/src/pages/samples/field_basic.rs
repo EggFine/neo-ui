@@ -1,5 +1,5 @@
 field()
-    .label("显示名称")
-    .description("别人看到的名字，随时可以改。")
+    .label(say!("sample_text.field_basic.label"))
+    .description(say!("sample_text.field_basic.note"))
     .control(Input::new(&self.name))
     .w(rems(24.))

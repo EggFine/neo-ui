@@ -19,6 +19,7 @@ use neo_ui::{Button, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// What the reply says before "Simulate a reply" is pressed.
 const WAITING: &str = "点上面的按钮，看一条回复一边生成一边显示。";

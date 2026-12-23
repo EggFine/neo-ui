@@ -9,22 +9,22 @@ div()
     .child(if self.backstage_open {
         Backstage::new("demo-backstage")
             .focus(&self.backstage_focus)
-            .item(BackstageItem::page("open", "打开").icon(IconName::FolderOpen))
-            .item(BackstageItem::page("info", "信息").icon(IconName::Info))
+            .item(BackstageItem::page("open", say!("sample_text.ribbon_backstage.open")).icon(IconName::FolderOpen))
+            .item(BackstageItem::page("info", say!("sample_text.ribbon_backstage.info")).icon(IconName::Info))
             .item(
                 BackstageItem::command(
                     "save",
-                    "保存",
+                    say!("sample_text.ribbon_backstage.save"),
                     cx.listener(|this, _, _, cx| {
-                        this.ribbon_said = "保存了".into();
+                        this.ribbon_said = say!("sample_text.ribbon_backstage.saved").into();
                         cx.notify();
                     }),
                 )
                 .icon(IconName::Save)
-                .tooltip(with_shortcut("保存", "Ctrl+S")),
+                .tooltip(with_shortcut(say!("sample_text.ribbon_backstage.save"), "Ctrl+S")),
             )
             .separator()
-            .item(BackstageItem::page("export", "导出").icon(IconName::FileOutput))
+            .item(BackstageItem::page("export", say!("sample_text.ribbon_backstage.export")).icon(IconName::FileOutput))
             .selected(self.backstage_page.clone())
             .on_select(cx.listener(|this, page: &SharedString, _, cx| {
                 this.backstage_page = page.clone();
@@ -43,11 +43,11 @@ div()
                 "open" => v_flex()
                     .gap_2()
                     .items_start()
-                    .child("最近使用的文档")
-                    .child(Button::new("demo-browse").outline().icon(IconName::FolderOpen).label("浏览…"))
+                    .child(say!("sample_text.ribbon_backstage.recent"))
+                    .child(Button::new("demo-browse").outline().icon(IconName::FolderOpen).label(say!("sample_text.ribbon_backstage.browse")))
                     .into_any_element(),
-                "info" => div().child("文档的属性").into_any_element(),
-                _ => Button::new("demo-pdf").primary().label("创建 PDF").into_any_element(),
+                "info" => div().child(say!("sample_text.ribbon_backstage.properties")).into_any_element(),
+                _ => Button::new("demo-pdf").primary().label(say!("sample_text.ribbon_backstage.pdf")).into_any_element(),
             })
             .into_any_element()
     } else {
@@ -56,11 +56,11 @@ div()
             .items_center()
             .justify_center()
             .gap_2()
-            .child("文档")
+            .child(say!("sample_text.ribbon_backstage.document"))
             .child(
                 Button::new("demo-backstage-open")
                     .outline()
-                    .label("文件")
+                    .label(say!("sample_text.ribbon_backstage.file"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.backstage_open = true;
                         window.focus(&this.backstage_focus, cx);

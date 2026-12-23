@@ -2,14 +2,7 @@
 // the column, a note about the conversation and a reply that failed. Each
 // action here only says what it would do.
 {
-    let answer = r#"把每一段文字推进 `MarkdownState`，再交给消息画出来：
-
-~~~rust
-let reply = cx.new(MarkdownState::new);
-reply.update(cx, |reply, cx| reply.push(piece, cx));
-~~~
-
-全部写完了调用 `finish`。"#;
+    let answer = say!("sample_text.chat_conversation.answer");
     let said = |what: &'static str| {
         move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             Toast::info(what).show(window, cx);
@@ -19,17 +12,17 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
         .w_full()
         .child(
             ChatMessage::new("chat-ask", ChatRole::User)
-                .text("怎么让回复一边生成一边显示？")
+                .text(say!("sample_text.chat_conversation.question"))
                 .time("9:41")
-                .full_time("2026年12月22日 星期二 9:41")
-                .copy_text("怎么让回复一边生成一边显示？")
-                .on_copied(|_, window, cx| Toast::info("已复制问题").show(window, cx))
-                .on_edit(said("编辑：应用在这里换上自己的输入框")),
+                .full_time(say!("sample_text.chat_conversation.full_time"))
+                .copy_text(say!("sample_text.chat_conversation.question"))
+                .on_copied(|_, window, cx| Toast::info(say!("sample_text.chat_conversation.question_copied")).show(window, cx))
+                .on_edit(said(say!("sample_text.chat_conversation.edit"))),
         )
         .child(
             ChatMessage::new("chat-answer", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name(say!("sample_text.chat_conversation.assistant"))
                 .time("9:41")
                 .markdown(answer),
         )
@@ -40,22 +33,22 @@ reply.update(cx, |reply, cx| reply.push(piece, cx));
             ChatMessage::new("chat-answer-more", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
                 .continued(true)
-                .text("中途要停，不再推送就是了，已经推送的字会留着。")
+                .text(say!("sample_text.chat_conversation.stop"))
                 .copy_text(answer)
-                .on_copied(|_, window, cx| Toast::info("已复制回复").show(window, cx))
-                .on_retry(said("重试：应用在这里重新请求这条回复")),
+                .on_copied(|_, window, cx| Toast::info(say!("sample_text.chat_conversation.reply_copied")).show(window, cx))
+                .on_retry(said(say!("sample_text.chat_conversation.retry"))),
         )
         .child(
             ChatMessage::new("chat-note", ChatRole::System)
-                .text("已换用更快的模型")
+                .text(say!("sample_text.chat_conversation.faster_model"))
                 .time("9:42"),
         )
         .child(
             ChatMessage::new("chat-failed", ChatRole::Error)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name(say!("sample_text.chat_conversation.assistant"))
                 .time("9:42")
-                .text("模型正忙，这条回复没能完成。")
-                .on_retry(said("重试：应用在这里重新请求这条回复")),
+                .text(say!("sample_text.chat_conversation.busy"))
+                .on_retry(said(say!("sample_text.chat_conversation.retry"))),
         )
 }

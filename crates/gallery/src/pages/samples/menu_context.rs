@@ -1,7 +1,7 @@
 {
     let view = cx.weak_entity();
     let sort = self.menu_sort;
-    let orders = ["名称", "修改日期", "大小"];
+    let orders = [say!("sample_text.menu_context.name"), say!("sample_text.menu_context.modified"), say!("sample_text.menu_context.size")];
     div()
         .id("files-area")
         .h(rems(6.))
@@ -13,7 +13,7 @@
         .border_1()
         .border_color(cx.theme().border)
         .text_color(cx.theme().muted_foreground)
-        .child(format!("在这里点右键：按{}排列", orders[sort]))
+        .child(say!("sample_text.menu_context.area", order = orders[sort]))
         .context_menu(move |menu, _, _| {
             let order = |place: usize| {
                 let view = view.clone();
@@ -27,12 +27,12 @@
                         .ok();
                     })
             };
-            menu.label("排列方式")
+            menu.label(say!("sample_text.menu_context.sort_by"))
                 .item(order(0))
                 .item(order(1))
                 .item(order(2))
                 .separator()
-                .submenu("新建", |menu, _, _| menu.item("文件夹").item("文本文档"))
-                .item(MenuItem::new("刷新").icon(IconName::RefreshCw))
+                .submenu(say!("sample_text.menu_context.new"), |menu, _, _| menu.item(say!("sample_text.menu_context.folder")).item(say!("sample_text.menu_context.text_file")))
+                .item(MenuItem::new(say!("sample_text.menu_context.refresh")).icon(IconName::RefreshCw))
         })
 }

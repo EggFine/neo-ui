@@ -16,6 +16,7 @@ use neo_ui::{Button, Checkbox, DropdownMenu as _, Select, SelectSize, with_short
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 impl Gallery {
     pub(super) fn ribbon_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

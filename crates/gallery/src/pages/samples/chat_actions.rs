@@ -14,41 +14,41 @@
         .child(
             ChatMessage::new("actions-older", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name(say!("sample_text.chat_actions.assistant"))
                 .time("10:02")
-                .text("把标题改成了“第二季度经营情况”。")
-                .copy_text("把标题改成了“第二季度经营情况”。")
+                .text(say!("sample_text.chat_actions.retitled"))
+                .copy_text(say!("sample_text.chat_actions.retitled"))
                 .action(
-                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
-                        .on_click(said("撤销：应用在这里撤回标题的修改")),
+                    ChatAction::new("undo", IconName::Undo2, say!("sample_text.chat_actions.undo"))
+                        .on_click(said(say!("sample_text.chat_actions.undo_title"))),
                 ),
         )
         .child(
             ChatMessage::new("actions-latest", ChatRole::Assistant)
                 .avatar(ChatAvatar::icon(IconName::Bot))
-                .name("助手")
+                .name(say!("sample_text.chat_actions.assistant"))
                 .time("10:03")
-                .markdown("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
-                .copy_text("改了 3 处：第二段缩短了一半，两个错别字也改好了。")
-                .on_retry(said("重试：应用在这里重新请求这条回复"))
+                .markdown(say!("sample_text.chat_actions.edited"))
+                .copy_text(say!("sample_text.chat_actions.edited"))
+                .on_retry(said(say!("sample_text.chat_actions.retry")))
                 .action(
-                    ChatAction::new("undo", IconName::Undo2, "撤销这次修改")
+                    ChatAction::new("undo", IconName::Undo2, say!("sample_text.chat_actions.undo"))
                         .show_label(true)
                         .disabled(undone)
                         .tooltip(if undone {
-                            "这次修改已经撤销了"
+                            say!("sample_text.chat_actions.undone")
                         } else {
-                            "一次撤回这条回答改的 3 处"
+                            say!("sample_text.chat_actions.undo_all")
                         })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.chat_undone = true;
-                            Toast::info("已撤销这次修改").show(window, cx);
+                            Toast::info(say!("sample_text.chat_actions.undone_toast")).show(window, cx);
                             cx.notify();
                         })),
                 )
                 .action(
-                    ChatAction::new("good", IconName::ThumbsUp, "回答得好")
-                        .on_click(said("谢谢反馈")),
+                    ChatAction::new("good", IconName::ThumbsUp, say!("sample_text.chat_actions.good"))
+                        .on_click(said(say!("sample_text.chat_actions.thanks"))),
                 )
                 .latest(true),
         )

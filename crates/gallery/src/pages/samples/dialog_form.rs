@@ -3,7 +3,7 @@ h_flex()
     .gap_3()
     .child(
         Button::new("rename-open")
-            .label("重命名…")
+            .label(say!("sample_text.dialog_form.open"))
             .on_click(cx.listener(|this, _, window, cx| {
                 // Made before it opens: the dialog only reads it.
                 let name = this.album_name.clone();
@@ -13,7 +13,7 @@ h_flex()
                     let field = Input::new(&name);
                     let save = Button::new("rename-save")
                         .primary()
-                        .label("保存")
+                        .label(say!("sample_text.dialog_form.save"))
                         .on_click(move |_, window, cx| {
                             let next = name.read(cx).value().trim().to_string();
                             if next.is_empty() {
@@ -26,7 +26,7 @@ h_flex()
                             Dialog::close(window, cx);
                         });
                     dialog
-                        .title("重命名相册")
+                        .title(say!("sample_text.dialog_form.title"))
                         .w(rems(26.))
                         .child(field)
                         .footer(DialogFooter::new().cancel("rename-cancel").child(save))
@@ -34,4 +34,4 @@ h_flex()
                 this.album_name.update(cx, |state, cx| state.focus(window, cx));
             })),
     )
-    .child(format!("相册：{}", self.album))
+    .child(say!("sample_text.dialog_form.album", album = self.album))

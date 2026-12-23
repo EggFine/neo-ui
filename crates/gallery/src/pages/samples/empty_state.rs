@@ -1,4 +1,4 @@
-EmptyState::new("还没有收藏")
+EmptyState::new(say!("sample_text.empty_state.title"))
     .icon(IconName::Star)
-    .description("在列表里点星标，收藏的内容会出现在这里。")
-    .action(Button::new("browse").outline().label("去看看"))
+    .description(say!("sample_text.empty_state.note"))
+    .action(Button::new("browse").outline().label(say!("sample_text.empty_state.browse")))

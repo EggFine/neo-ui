@@ -1,8 +1,8 @@
 v_flex().w(rems(26.)).child(
     field()
         .horizontal()
-        .label("无线网络")
-        .description("连接附近的网络")
+        .label(say!("sample_text.field_horizontal.wifi"))
+        .description(say!("sample_text.field_horizontal.note"))
         .control(
             Switch::new("wifi-field")
                 .checked(self.wifi)

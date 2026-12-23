@@ -23,6 +23,7 @@ use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// How wide the sidebar is.
 pub(crate) const SIDEBAR: f32 = 340.;

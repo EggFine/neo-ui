@@ -5,12 +5,12 @@ h_flex()
         Button::new("toast-delete")
             .danger()
             .icon(IconName::Trash)
-            .label("删除 3 张照片")
+            .label(say!("sample_text.toast_action.delete"))
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
                 // It stays until it is closed or undone; Undo runs once.
-                Toast::success("已删除 3 张照片")
-                    .action("撤销", move |_, _, cx| {
+                Toast::success(say!("sample_text.toast_action.deleted"))
+                    .action(say!("sample_text.toast_action.undo"), move |_, _, cx| {
                         let _ = view.update(cx, |this, cx| {
                             this.undone += 1;
                             cx.notify();
@@ -20,5 +20,5 @@ h_flex()
             })),
     )
     .when(self.undone > 0, |row| {
-        row.child(format!("已撤销 {} 次", self.undone))
+        row.child(say!("sample_text.toast_action.undone", times = self.undone))
     })

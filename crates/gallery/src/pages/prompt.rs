@@ -24,6 +24,7 @@ use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 /// The reply every prompt gets, a few characters at a time.
 const REPLY: &str = "收到。这是一个演示回复，会一点一点地写出来：

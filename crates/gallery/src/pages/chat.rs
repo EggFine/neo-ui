@@ -19,23 +19,13 @@ use neo_ui::{Button, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::sample_text::text;
 use crate::say;
 
-/// What the reply says before "Simulate a reply" is pressed.
-const WAITING: &str = "点上面的按钮，看一条回复一边生成一边显示。";
-
-/// The reply "Simulate a reply" writes, a few characters at a time.
-const REPLY: &str = "可以，把回复交给 `ChatMessage::reply`：
-
-1. 写的时候，消息下面显示**正在回复**，复制和重试先藏起来；
-2. 写完了，读屏软件会听到一句“助手已回复完毕”，只说一次。
-
-```rust
-ChatMessage::new(\"reply\", ChatRole::Assistant)
-    .reply(&self.reply)
-    .latest(true)
-```
-";
+/// What the reply says before "Simulate a reply" is pressed, and the reply
+/// it writes, a few characters at a time.
+const WAITING: &str = "sample_text.chat_stream.waiting";
+const REPLY: &str = "sample_text.chat_stream.reply";
 
 /// How long the model thinks before its first words, and how many
 /// characters come at a time after that, and how often.
@@ -94,7 +84,7 @@ impl Gallery {
         cx.notify();
     }
 
-    /// Writes [`REPLY`] into `self.chat_reply` again, after a moment's
+    /// Writes the words of [`REPLY`] into `self.chat_reply` again, after a moment's
     /// thought, a few characters at a time, as a model would.
     pub(crate) fn stream_chat_reply(&mut self, cx: &mut Context<Self>) {
         if self.chat_replying {
@@ -104,7 +94,7 @@ impl Gallery {
         self.chat_reply.update(cx, |reply, cx| reply.clear(cx));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(THINKING).await;
-            let chars: Vec<char> = REPLY.chars().collect();
+            let chars: Vec<char> = text(REPLY).chars().collect();
             for piece in chars.chunks(PIECE) {
                 let piece: String = piece.iter().collect();
                 let pushed = this.update(cx, |this, cx| {
@@ -131,7 +121,7 @@ impl Gallery {
 pub(crate) fn new_reply(cx: &mut App) -> Entity<MarkdownState> {
     cx.new(|cx| {
         let mut reply = MarkdownState::new(cx);
-        reply.push(WAITING, cx);
+        reply.push(text(WAITING), cx);
         reply.finish(cx);
         reply
     })

@@ -18,6 +18,7 @@ use neo_ui::{Button, EmptyState};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::sample_text::text;
 use crate::say;
 
 /// How many messages the conversation starts with, and how many older ones
@@ -27,33 +28,37 @@ const PAGE: usize = 40;
 const PAGES: usize = 3;
 
 /// The made-up conversation, one question and its answer at a time: short
-/// and long, plain and Markdown, so that the messages differ in height.
+/// and long, plain and Markdown, so that the messages differ in height. By
+/// the keys of their words.
 const TURNS: [(&str, &str); 6] = [
     (
-        "这个函数为什么会越跑越慢？",
-        "因为每次调用都把整份数据复制了一遍。改成传引用，或者只复制要改的那部分，就不会越来越慢了。",
+        "sample_text.chat_list.slow_question",
+        "sample_text.chat_list.slow_answer",
     ),
     (
-        "能帮我把这段话改得简短一点吗？",
-        "可以，把那段话发过来就行。",
+        "sample_text.chat_list.shorter_question",
+        "sample_text.chat_list.shorter_answer",
     ),
     (
-        "列表虚拟化是什么意思？",
-        "虚拟化就是只画看得见的那几行：\n\n1. 列表知道一共有多少行；\n2. 滚动时只为视野里的行建元素；\n3. 看不见的行只记一个高度。\n\n所以几千条消息也和几十条一样流畅。",
+        "sample_text.chat_list.virtual_question",
+        "sample_text.chat_list.virtual_answer",
     ),
     (
-        "周末去爬山，带什么好？",
-        "**带上这些：**\n\n- 水和一点吃的\n- 一件外套，山顶风大\n- 充好电的手机\n\n出发前看一眼天气。",
+        "sample_text.chat_list.hike_question",
+        "sample_text.chat_list.hike_answer",
     ),
     (
-        "给我讲讲 Rust 的所有权。",
-        "所有权说的是：每个值有且只有一个主人，主人离开作用域，值就被释放。\n\n```rust\nlet a = String::from(\"你好\");\nlet b = a; // a 把值交给了 b\n```\n\n借用（`&a`）可以让别人用，但不拿走。",
+        "sample_text.chat_list.ownership_question",
+        "sample_text.chat_list.ownership_answer",
     ),
-    ("好的，谢谢！", "不客气，有问题随时再问。"),
+    (
+        "sample_text.chat_list.thanks_question",
+        "sample_text.chat_list.thanks_answer",
+    ),
 ];
 
 /// The long reply "Stream a long reply" writes, a few characters at a time.
-const LONG: &str = "好，下面一步一步来。\n\n## 第一步：量一量\n\n先别急着改代码，用计时器量出最慢的那一段，免得改错地方。\n\n## 第二步：找重复\n\n看看循环里有没有每次都重新算一遍、其实结果不变的东西，把它挪到循环外面。\n\n## 第三步：少复制\n\n大块数据传引用，不要每次都复制一份：\n\n```rust\nfn total(rows: &[Row]) -> u64 {\n    rows.iter().map(|row| row.amount).sum()\n}\n```\n\n## 第四步：再量一次\n\n改完再计时，和第一步的数字比一比。快了，就收工；没快，回到第一步换个地方找。\n\n这样一般能找到问题出在哪儿。往上翻一翻再点上面的按钮，可以看到列表不会跟着跳。";
+const LONG: &str = "sample_text.chat_list.long_reply";
 
 /// How many characters come at a time, and how often.
 const PIECE: usize = 4;
@@ -95,7 +100,7 @@ impl ChatLog {
             },
             text: {
                 let (question, answer) = TURNS[turn % TURNS.len()];
-                if asked { question } else { answer }.into()
+                text(if asked { question } else { answer }).into()
             },
             time: format!("{}:{:02}", minutes / 60 % 24, minutes % 60).into(),
             streamed: false,
@@ -169,7 +174,7 @@ impl Gallery {
             log.reply.update(cx, |reply, cx| reply.clear(cx));
             let n = log.made as usize;
             let mut asked = log.line(n * 2);
-            asked.text = "能一步一步讲讲怎么找出程序慢在哪儿吗？".into();
+            asked.text = say!("sample_text.chat_list.long_question").into();
             let mut reply = log.line(n * 2 + 1);
             reply.streamed = true;
             reply.text = SharedString::default();
@@ -181,7 +186,7 @@ impl Gallery {
         self.chat_list.update(cx, |list, cx| list.push(2, cx));
         let log = self.chat_log.downgrade();
         cx.spawn(async move |_, cx| {
-            let chars: Vec<char> = LONG.chars().collect();
+            let chars: Vec<char> = text(LONG).chars().collect();
             for piece in chars.chunks(PIECE) {
                 let piece: String = piece.iter().collect();
                 let pushed = log.update(cx, |log, cx| {
@@ -207,7 +212,11 @@ impl Gallery {
         self.chat_log.update(cx, |log, cx| {
             let n = log.made as usize;
             let mut line = log.line(n * 2);
-            line.text = format!("又来了一条消息（第 {} 条）", log.lines.len() + 1).into();
+            line.text = say!(
+                "sample_text.chat_list.another",
+                number = log.lines.len() + 1
+            )
+            .into();
             log.lines.push(line);
             cx.notify();
         });

@@ -22,6 +22,7 @@ use neo_ui::grid::{
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::sample_text::text;
 use crate::say;
 use crate::ui_text;
 
@@ -50,21 +51,26 @@ const FUNCTIONS: [&str; 8] = [
     "AVERAGE", "COUNT", "IF", "MAX", "MIN", "ROUND", "SUM", "SUMIF",
 ];
 
-/// The months of the budget, and what each item costs in them.
-const MONTHS: [&str; 3] = ["一月", "二月", "三月"];
+/// The months of the budget, and what each item costs in them, by the keys
+/// of their names.
+const MONTHS: [&str; 3] = [
+    "sample_text.grid_sheet.january",
+    "sample_text.grid_sheet.february",
+    "sample_text.grid_sheet.march",
+];
 const ITEMS: [&str; 12] = [
-    "房租",
-    "水电",
-    "网络",
-    "工资",
-    "社保",
-    "差旅",
-    "办公用品",
-    "设备",
-    "培训",
-    "市场推广",
-    "法务",
-    "杂项",
+    "sample_text.grid_sheet.rent",
+    "sample_text.grid_sheet.utilities",
+    "sample_text.grid_sheet.internet",
+    "sample_text.grid_sheet.salaries",
+    "sample_text.grid_sheet.insurance",
+    "sample_text.grid_sheet.travel",
+    "sample_text.grid_sheet.supplies",
+    "sample_text.grid_sheet.equipment",
+    "sample_text.grid_sheet.training",
+    "sample_text.grid_sheet.marketing",
+    "sample_text.grid_sheet.legal",
+    "sample_text.grid_sheet.other",
 ];
 
 impl Ledger {
@@ -127,14 +133,18 @@ impl Ledger {
             ..CellLook::default()
         });
 
-        ledger.put(0, 0, CellView::text("2027 年第一季度预算").look(title));
-        // The header row carries Excel's filter buttons, the 超支 column's
-        // filter on.
+        ledger.put(
+            0,
+            0,
+            CellView::text(say!("sample_text.grid_sheet.title")).look(title),
+        );
+        // The header row carries Excel's filter buttons, the filter of the
+        // column of what goes over on.
         let filter = CellDecoration::Filter;
         ledger.put(
             1,
             0,
-            CellView::text("项目")
+            CellView::text(say!("sample_text.grid_sheet.item"))
                 .look(heading.clone())
                 .decoration(filter),
         );
@@ -142,7 +152,7 @@ impl Ledger {
             ledger.put(
                 1,
                 ix as u32 + 1,
-                CellView::text(*month)
+                CellView::text(text(month))
                     .look(heading.clone())
                     .decoration(filter),
             );
@@ -150,21 +160,21 @@ impl Ledger {
         ledger.put(
             1,
             4,
-            CellView::text("合计")
+            CellView::text(say!("sample_text.grid_sheet.total"))
                 .look(heading.clone())
                 .decoration(filter),
         );
         ledger.put(
             1,
             5,
-            CellView::text("超支")
+            CellView::text(say!("sample_text.grid_sheet.over"))
                 .look(heading)
                 .decoration(CellDecoration::Filtered),
         );
         let mut sums = [0u64; 3];
         for (row, item) in ITEMS.iter().enumerate() {
             let row = row as u32 + 2;
-            ledger.put(row, 0, CellView::text(*item));
+            ledger.put(row, 0, CellView::text(text(item)));
             let mut line = 0;
             for month in 0..3u32 {
                 let amount = 800 + u64::from(row * 37 + month * 211) % 900 * 10;
@@ -178,7 +188,11 @@ impl Ledger {
             ledger.put(row, 5, if spent { flag.look(over.clone()) } else { flag });
         }
         let last = ITEMS.len() as u32 + 2;
-        ledger.put(last, 0, CellView::text("合计").look(total.clone()));
+        ledger.put(
+            last,
+            0,
+            CellView::text(say!("sample_text.grid_sheet.total")).look(total.clone()),
+        );
         for (month, sum) in sums.iter().enumerate() {
             ledger.put(
                 last,
@@ -195,20 +209,31 @@ impl Ledger {
         ledger.put(
             last + 2,
             0,
-            CellView::text("说明：金额以元计，超支指一个季度超过一万五千元；这一行文字很长，会跑到右边空着的格子上。")
-                .look(note),
+            CellView::text(say!("sample_text.grid_sheet.note")).look(note),
         );
         ledger.put(
             last + 4,
             1,
-            CellView::text("这一格自动换行，文字太长就折到下一行。").look(wrapped),
+            CellView::text(say!("sample_text.grid_sheet.wrapped")).look(wrapped),
         );
         // A narrow column for a wide number: it shows #s.
         ledger.put(last + 4, 6, CellView::number("1234567890"));
         // Far down and far across, so the sheet is used to its corner.
-        ledger.put(500_000, 2, CellView::text("第 500,001 行"));
-        ledger.put(1_048_575, 0, CellView::text("最后一行"));
-        ledger.put(1_048_575, 16_383, CellView::text("XFD1048576：最后一格"));
+        ledger.put(
+            500_000,
+            2,
+            CellView::text(say!("sample_text.grid_sheet.far_row")),
+        );
+        ledger.put(
+            1_048_575,
+            0,
+            CellView::text(say!("sample_text.grid_sheet.last_row")),
+        );
+        ledger.put(
+            1_048_575,
+            16_383,
+            CellView::text(say!("sample_text.grid_sheet.last_cell")),
+        );
         ledger
     }
 
@@ -323,7 +348,10 @@ impl Ledger {
 
     /// The defined names the name box offers.
     pub(crate) fn names() -> Rc<[SharedString]> {
-        Rc::from(vec![SharedString::from("预算"), "合计".into()])
+        Rc::from(vec![
+            SharedString::from(say!("sample_text.grid_sheet.budget_name")),
+            say!("sample_text.grid_sheet.total_name").into(),
+        ])
     }
 
     /// What the name box goes to: a defined name, a cell ("B3") or a range
@@ -334,9 +362,15 @@ impl Ledger {
         cx: &mut Context<DataGrid<Self>>,
     ) -> Result<(), SharedString> {
         let last = ITEMS.len() as u32 + 2;
+        // A defined name is found whatever its case, as in Excel.
+        let named = |name: &str, key: &str| name.to_lowercase() == text(key).to_lowercase();
         let range = match name.trim() {
-            "预算" => GridRange::new(GridCell::new(1, 0), GridCell::new(last, 5)),
-            "合计" => GridRange::new(GridCell::new(last, 1), GridCell::new(last, 4)),
+            name if named(name, "sample_text.grid_sheet.budget_name") => {
+                GridRange::new(GridCell::new(1, 0), GridCell::new(last, 5))
+            }
+            name if named(name, "sample_text.grid_sheet.total_name") => {
+                GridRange::new(GridCell::new(last, 1), GridCell::new(last, 4))
+            }
             name => {
                 let mut ends = name.split(':').map(parse_a1);
                 match (ends.next().flatten(), ends.next(), ends.next()) {
@@ -365,8 +399,8 @@ impl Ledger {
         );
         grid.set_frozen(2, 1, cx);
         let last = ITEMS.len() as u32 + 2;
-        // 超支's filter is on: the items under the header row are its, and
-        // their numbers show in the accent.
+        // The filter of the column of what goes over is on: the items under
+        // the header row are its, and their numbers show in the accent.
         grid.set_filtered_rows(Some(2..last), cx);
         grid.set_merges(
             vec![
@@ -404,17 +438,27 @@ impl Ledger {
                 grid.set_zoom((zoom * 10.).round() / 10., cx);
             }
             GridEvent::ContextMenu { hit, .. } => {
-                grid.delegate_mut().said = format!("菜单：{}", hit_name(hit)).into();
+                grid.delegate_mut().said =
+                    say!("sample_text.grid_sheet.menu", what = hit_name(hit)).into();
                 cx.notify();
             }
             GridEvent::CellButtonPressed { cell, .. } => {
-                grid.delegate_mut().said = format!("筛选：{}", a1_cell(*cell)).into();
+                grid.delegate_mut().said = say!(
+                    "sample_text.grid_sheet.filter_pressed",
+                    cell = a1_cell(*cell)
+                )
+                .into();
                 cx.notify();
             }
             GridEvent::FillRequested { from, to } => {
                 let ledger = grid.delegate_mut();
                 ledger.fill(*from, *to);
-                ledger.said = format!("填充：{} → {}", a1_range(*from), a1_range(*to)).into();
+                ledger.said = say!(
+                    "sample_text.grid_sheet.filled",
+                    from = a1_range(*from),
+                    to = a1_range(*to)
+                )
+                .into();
                 grid.refresh(cx);
             }
             _ => {}
@@ -426,11 +470,18 @@ impl Ledger {
 fn hit_name(hit: &GridHit) -> String {
     match hit {
         GridHit::Cell(cell) => a1_cell(*cell).to_string(),
-        GridHit::ColumnHeader(col) => format!("{} 列", a1_column(*col)),
-        GridHit::RowHeader(row) => format!("第 {} 行", row + 1),
-        GridHit::Corner => "全部".to_string(),
-        GridHit::CellButton(cell) => format!("{} 的筛选按钮", a1_cell(*cell)),
-        _ => "表格".to_string(),
+        GridHit::ColumnHeader(col) => {
+            say!("sample_text.grid_sheet.column", column = a1_column(*col))
+        }
+        GridHit::RowHeader(row) => say!("sample_text.grid_sheet.row", row = row + 1),
+        GridHit::Corner => say!("sample_text.grid_sheet.all").to_string(),
+        GridHit::CellButton(cell) => {
+            say!(
+                "sample_text.grid_sheet.filter_button",
+                cell = a1_cell(*cell)
+            )
+        }
+        _ => say!("sample_text.grid_sheet.sheet").to_string(),
     }
 }
 
@@ -646,8 +697,13 @@ impl GridDelegate for Ledger {
 
     fn cell_label(&self, at: GridCell, _: &App) -> SharedString {
         match self.cells.get(&at) {
-            Some(view) => format!("{}，{}", a1_cell(at), view.text).into(),
-            None => format!("{}，空白", a1_cell(at)).into(),
+            Some(view) => say!(
+                "sample_text.grid_sheet.cell_label",
+                cell = a1_cell(at),
+                text = view.text
+            )
+            .into(),
+            None => say!("sample_text.grid_sheet.cell_blank", cell = a1_cell(at)).into(),
         }
     }
 

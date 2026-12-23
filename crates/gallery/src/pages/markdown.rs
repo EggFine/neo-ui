@@ -14,28 +14,11 @@ use neo_ui::{Button, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::sample_text::text;
 use crate::say;
 
 /// The reply "Simulate a reply" writes, a few characters at a time.
-const REPLY: &str = "好的，下面是把一段回复一点点显示出来的做法：
-
-1. 新建一个 `MarkdownState`，交给 `Markdown::stream` 去画。
-2. 每收到一段文字就 `push` 进去，不用自己攒。
-3. 全部写完了调用 `finish`。
-
-```rust
-let reply = cx.new(MarkdownState::new);
-reply.update(cx, |reply, cx| reply.push(piece, cx));
-reply.update(cx, |reply, cx| reply.finish(cx));
-```
-
-| 方法 | 什么时候调用 |
-| --- | --- |
-| `push` | 每来一段文字 |
-| `finish` | 回复写完了 |
-
-还没写完的代码块、列表和表格，也会先按代码块、列表和表格显示。
-";
+const REPLY: &str = "sample_text.markdown_stream.reply";
 
 /// How many characters come at a time, and how often: about as fast as a
 /// model writes.
@@ -58,7 +41,7 @@ impl Gallery {
         ]
     }
 
-    /// Writes [`REPLY`] into `self.reply` again, a few characters at a time,
+    /// Writes the words of [`REPLY`] into `self.reply` again, a few characters at a time,
     /// as a model would.
     pub(crate) fn simulate_reply(&mut self, cx: &mut Context<Self>) {
         if self.replying {
@@ -67,7 +50,7 @@ impl Gallery {
         self.replying = true;
         self.reply.update(cx, |reply, cx| reply.clear(cx));
         cx.spawn(async move |this, cx| {
-            let chars: Vec<char> = REPLY.chars().collect();
+            let chars: Vec<char> = text(REPLY).chars().collect();
             for piece in chars.chunks(PIECE) {
                 cx.background_executor().timer(EVERY).await;
                 let piece: String = piece.iter().collect();

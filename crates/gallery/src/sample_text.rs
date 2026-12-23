@@ -83,3 +83,13 @@ pub(crate) fn shown_in(code: &str, locale: &str) -> String {
             .then(|| text_in(key, locale).to_string())
     })
 }
+
+/// Held by a test that changes the gallery's language, or reads words in
+/// the language it is in, so that two such tests do not see each other's.
+#[cfg(test)]
+pub(crate) fn hold_language() -> std::sync::MutexGuard<'static, ()> {
+    static LANGUAGE: Mutex<()> = Mutex::new(());
+    LANGUAGE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}

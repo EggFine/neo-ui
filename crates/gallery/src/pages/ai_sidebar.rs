@@ -23,17 +23,14 @@ use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::sample_text::text;
 use crate::say;
 
 /// How wide the sidebar is.
 pub(crate) const SIDEBAR: f32 = 340.;
 
 /// The reply every prompt gets, a few characters at a time.
-const REPLY: &str = "好的。我先读了一遍这一节，下面是改短以后的样子：
-
-> 第二季度收入比上季度多 12%，主要来自华东区的新客户。
-
-要直接替换原文，点回答下面的按钮。";
+const REPLY: &str = "sample_text.ai_sidebar.reply";
 
 /// The id of the first entry the person sends here: what came before is the
 /// made-up history.
@@ -77,19 +74,19 @@ pub(crate) struct Tool {
 impl Tool {
     fn read(status: ToolCallStatus) -> Self {
         Self {
-            title: "读取了第 2 节",
+            title: say!("sample_text.ai_sidebar.read"),
             icon: IconName::FileSearch,
             status,
-            details: "read_section({\"section\": 2})\n→ 3 段，412 字",
+            details: say!("sample_text.ai_sidebar.read_details"),
         }
     }
 
     fn edit(status: ToolCallStatus) -> Self {
         Self {
-            title: "改写了第 2 段",
+            title: say!("sample_text.ai_sidebar.rewrote"),
             icon: IconName::FilePenLine,
             status,
-            details: "replace_paragraph({\"paragraph\": 2})\n→ 改了 1 处",
+            details: say!("sample_text.ai_sidebar.rewrote_details"),
         }
     }
 }
@@ -126,18 +123,12 @@ fn written(text: &str, cx: &mut App) -> Entity<MarkdownState> {
 
 impl SidebarDemo {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> (Self, Vec<Subscription>) {
-        let first = written(
-            "这一节讲第二季度的收入，一共三段。要点：\n\n1. 收入比上季度多 **12%**；\n2. 增长主要来自华东区的新客户；\n3. 退款率降到了 `1.8%`。\n\n算增长率用的是：\n\n```text\n(本季度收入 - 上季度收入) / 上季度收入 = (5.6 - 5.0) / 5.0 = 0.12\n```",
-            cx,
-        );
-        let second = written(
-            "可以。原文第二段有一句很长的网址 https://example.com/reports/2026/q2/revenue-by-region-and-customer-type ，放在脚注里会更好读。",
-            cx,
-        );
+        let first = written(say!("sample_text.ai_sidebar.summary"), cx);
+        let second = written(say!("sample_text.ai_sidebar.shorter"), cx);
         let entries = vec![
             Entry::Asked {
                 id: 0,
-                text: "帮我总结一下这一节".into(),
+                text: say!("sample_text.ai_sidebar.ask_summary").into(),
             },
             Entry::Answered {
                 id: 1,
@@ -146,16 +137,15 @@ impl SidebarDemo {
             },
             Entry::Asked {
                 id: 2,
-                text: "把第三段翻译成英文".into(),
+                text: say!("sample_text.ai_sidebar.ask_translate").into(),
             },
             Entry::Failed {
                 id: 3,
-                text: "网络断开了，这条回复没能完成。".into(),
+                text: say!("sample_text.ai_sidebar.failed").into(),
             },
             Entry::Asked {
                 id: 4,
-                text: "第二段能不能写得再短一点？太长了，读起来有点累，最好一两句话就说清楚。"
-                    .into(),
+                text: say!("sample_text.ai_sidebar.ask_shorter").into(),
             },
             Entry::Answered {
                 id: 5,
@@ -164,7 +154,7 @@ impl SidebarDemo {
             },
             Entry::Approval {
                 id: 6,
-                what: "把这个网址发给 example.com 的工具，看它还能不能打开".into(),
+                what: say!("sample_text.ai_sidebar.ask_link").into(),
                 decided: None,
             },
         ];
@@ -180,18 +170,24 @@ impl SidebarDemo {
         let list = cx.new(|cx| ChatListState::new(count, cx));
         let prompt = cx.new(|cx| {
             PromptInputState::new(window, cx)
-                .placeholder("问问这份文档，输入 / 选命令")
+                .placeholder(say!("sample_text.ai_sidebar.placeholder"))
                 .trigger(
                     PromptTrigger::commands('/').suggestions([
-                        PromptSuggestion::new("summarise", "/总结")
-                            .description("把这一节总结成三条要点")
-                            .icon(IconName::Sparkles),
-                        PromptSuggestion::new("shorten", "/改短")
-                            .description("把选中的段落改短，意思不变")
+                        PromptSuggestion::new(
+                            "summarise",
+                            say!("sample_text.ai_sidebar.summarize"),
+                        )
+                        .description(say!("sample_text.ai_sidebar.summarize_note"))
+                        .icon(IconName::Sparkles),
+                        PromptSuggestion::new("shorten", say!("sample_text.ai_sidebar.shorten"))
+                            .description(say!("sample_text.ai_sidebar.shorten_note"))
                             .icon(IconName::Scissors),
-                        PromptSuggestion::new("proofread", "/查错别字")
-                            .description("找出这一节里写错的字和标点")
-                            .icon(IconName::SpellCheck),
+                        PromptSuggestion::new(
+                            "proofread",
+                            say!("sample_text.ai_sidebar.proofread"),
+                        )
+                        .description(say!("sample_text.ai_sidebar.proofread_note"))
+                        .icon(IconName::SpellCheck),
                     ]),
                 )
         });
@@ -242,7 +238,7 @@ fn ask(log: &Entity<SidebarLog>, list: &Entity<ChatListState>, text: SharedStrin
                 log.set_tools(|tools| tools[1].status = ToolCallStatus::Done);
                 cx.notify();
             });
-            let chars: Vec<char> = REPLY.chars().collect();
+            let chars: Vec<char> = crate::sample_text::text(REPLY).chars().collect();
             for piece in chars.chunks(PIECE) {
                 let piece: String = piece.iter().collect();
                 let pushed = writer.update(cx, |_, cx| {
@@ -280,7 +276,7 @@ fn stop(log: &Entity<SidebarLog>, cx: &mut App) {
         log.writing = None;
         if let Some(Entry::Answered { reply, .. }) = log.entries.last() {
             reply.update(cx, |reply, cx| {
-                reply.push("\n\n*（已停止）*", cx);
+                reply.push(say!("sample_text.ai_sidebar.stopped"), cx);
                 reply.finish(cx);
             });
         }
@@ -301,22 +297,20 @@ pub(crate) fn document(cx: &App) -> impl IntoElement {
         .gap_3()
         .bg(card(cx))
         .text_color(theme.foreground)
-        .child(div().text_size(HEADING).child("第二季度经营情况"))
+        .child(
+            div()
+                .text_size(HEADING)
+                .child(say!("sample_text.ai_sidebar.document_title")),
+        )
         .child(
             div()
                 .text_size(CAPTION)
                 .text_color(theme.muted_foreground)
-                .child("草稿 · 第 2 节，共 5 节"),
+                .child(say!("sample_text.ai_sidebar.document_where")),
         )
-        .child(paragraph(
-            "第二季度公司收入 5.6 亿元，比第一季度的 5.0 亿元多 12%。增长主要来自华东区：那里新签了 38 家客户，贡献了新增收入的七成。",
-        ))
-        .child(paragraph(
-            "华北区和华南区的收入和上季度差不多。华北区有两家大客户续约推迟到了第三季度，按合同预计 8 月前签完；华南区新开的两个城市还在铺渠道，收入要到年底才看得出来。",
-        ))
-        .child(paragraph(
-            "退款率从 2.6% 降到了 1.8%，主要是因为发货前多了一道检查。客服的平均回复时间也从 6 小时缩短到了 2 小时。",
-        ))
+        .child(paragraph(say!("sample_text.ai_sidebar.paragraph_1")))
+        .child(paragraph(say!("sample_text.ai_sidebar.paragraph_2")))
+        .child(paragraph(say!("sample_text.ai_sidebar.paragraph_3")))
 }
 
 impl Gallery {
@@ -353,25 +347,25 @@ pub(crate) fn header(cx: &App) -> impl IntoElement {
                 .truncate()
                 .text_size(BODY)
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("AI 助手"),
+                .child(say!("sample_text.ai_sidebar.title")),
         )
         .child(
             Button::new("ai-sidebar-new")
                 .ghost()
                 .small()
                 .icon(IconName::SquarePen)
-                .tooltip("新对话")
-                .accessibility_label("新对话")
-                .on_click(said("新对话：应用在这里清空对话")),
+                .tooltip(say!("sample_text.ai_sidebar.new"))
+                .accessibility_label(say!("sample_text.ai_sidebar.new"))
+                .on_click(said(say!("sample_text.ai_sidebar.new_said"))),
         )
         .child(
             Button::new("ai-sidebar-close")
                 .ghost()
                 .small()
                 .icon(IconName::PanelRightClose)
-                .tooltip("收起侧栏")
-                .accessibility_label("收起侧栏")
-                .on_click(said("收起：应用在这里收起侧栏")),
+                .tooltip(say!("sample_text.ai_sidebar.close"))
+                .accessibility_label(say!("sample_text.ai_sidebar.close"))
+                .on_click(said(say!("sample_text.ai_sidebar.close_said"))),
         )
 }
 
@@ -404,7 +398,7 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
         Entry::Answered { id, reply, tools } => {
             ChatMessage::new(("ai-sidebar", *id), ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name(say!("sample_text.ai_sidebar.assistant"))
             .time("14:02")
             // What it did with its tools, over what it says.
             .tool_calls(tools.iter().enumerate().map(|(at, tool)| {
@@ -418,13 +412,13 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
             // written all the same.
             .streaming(latest && log.replying)
             .copy_text(reply.read(cx).text().to_string())
-            .on_retry(said("重试：应用在这里重新请求这条回复"))
+            .on_retry(said(say!("sample_text.ai_sidebar.retry")))
             // A reply to what was sent here can replace the paragraph.
             .when(*id >= FIRST_SENT, |message| {
                 message.action(
-                    ChatAction::new("replace", IconName::Replace, "替换原文")
+                    ChatAction::new("replace", IconName::Replace, say!("sample_text.ai_sidebar.replace"))
                         .show_label(true)
-                        .on_click(said("替换：应用在这里用改短的句子替换第二段")),
+                        .on_click(said(say!("sample_text.ai_sidebar.replace_said"))),
                 )
             })
             .latest(latest)
@@ -438,7 +432,7 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
                 .pt_3()
                 .child(
                     ApprovalCard::new(("ai-sidebar-ask", *id), what.clone())
-                        .description("check_link：只发这个网址，不发文档里的字。")
+                        .description(say!("sample_text.ai_sidebar.link_details"))
                         .decided(*decided)
                         .on_decide(move |choice, window, cx| {
                             let choice = *choice;
@@ -454,8 +448,8 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
                             })
                             .ok();
                             let said = match choice {
-                                ApprovalChoice::Deny => "没有发送",
-                                _ => "应用在这里调用工具",
+                                ApprovalChoice::Deny => say!("sample_text.ai_sidebar.denied"),
+                                _ => say!("sample_text.ai_sidebar.allowed"),
                             };
                             Toast::info(said).show(window, cx);
                         }),
@@ -464,16 +458,20 @@ pub(crate) fn entry(handle: &Entity<SidebarLog>, ix: usize, cx: &App) -> AnyElem
         }
         Entry::Failed { id, text } => ChatMessage::new(("ai-sidebar", *id), ChatRole::Error)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name(say!("sample_text.ai_sidebar.assistant"))
             .time("14:01")
             .text(text.clone())
-            .on_retry(said("重试：应用在这里重新请求这条回复"))
+            .on_retry(said(say!("sample_text.ai_sidebar.retry")))
             .into_any_element(),
     }
 }
 
-/// What can go with a prompt.
-pub(crate) const SCOPES: [&str; 3] = ["选中的内容", "整篇文档", "不带文档"];
+/// What can go with a prompt, by the keys of its words.
+pub(crate) const SCOPES: [&str; 3] = [
+    "sample_text.ai_sidebar.selection",
+    "sample_text.ai_sidebar.document",
+    "sample_text.ai_sidebar.no_document",
+];
 
 /// The choice of what goes with a prompt, at the top of the box: a small
 /// button that says what is chosen and opens a menu of the choices.
@@ -488,17 +486,20 @@ pub(crate) fn scope_picker(log: &Entity<SidebarLog>, cx: &App) -> impl IntoEleme
         } else {
             IconName::FileText
         })
-        .label(SCOPES[scope])
+        .label(text(SCOPES[scope]))
         .caret()
-        .tooltip("发送时带上什么")
-        .accessibility_label(format!("带上：{}", SCOPES[scope]))
+        .tooltip(say!("sample_text.ai_sidebar.scope_tooltip"))
+        .accessibility_label(say!(
+            "sample_text.ai_sidebar.scope_label",
+            scope = text(SCOPES[scope])
+        ))
         .dropdown_menu(move |menu, _, _| {
             SCOPES
                 .into_iter()
                 .enumerate()
                 .fold(menu, |menu, (place, label)| {
                     let log = log.clone();
-                    menu.item(MenuItem::new(label).checked(place == scope).on_click(
+                    menu.item(MenuItem::new(text(label)).checked(place == scope).on_click(
                         move |_, _, cx| {
                             log.update(cx, |log, cx| {
                                 log.scope = place;

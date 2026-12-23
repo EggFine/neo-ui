@@ -27,12 +27,7 @@ use crate::sample::Sample;
 use crate::say;
 
 /// The reply every prompt gets, a few characters at a time.
-const REPLY: &str = "收到。这是一个演示回复，会一点一点地写出来：
-
-- 写的时候，发送按钮变成**停止**，按它或者按 Esc 就停下；
-- 写完了，按钮变回发送。
-
-附件先“上传”一会儿，进度走完才能发送。";
+const REPLY: &str = "sample_text.prompt_conversation.reply";
 
 /// How long the model thinks before its first words, how many characters
 /// come at a time after that, and how often.
@@ -79,12 +74,12 @@ impl PromptDemo {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Gallery>) -> (Self, Vec<Subscription>) {
         let prompt = cx.new(|cx| {
             PromptInputState::new(window, cx)
-                .placeholder("给助手发消息，输入 / 选命令，@ 提及同事或文件")
+                .placeholder(say!("sample_text.prompt_conversation.placeholder"))
                 .trigger(PromptTrigger::commands('/').suggestions(commands()))
                 .trigger(
                     PromptTrigger::mentions('@')
                         .asynchronous(true)
-                        .accessibility_label("同事和文件"),
+                        .accessibility_label(say!("sample_text.prompt_conversation.mentions")),
                 )
                 .long_paste_as_attachment(true)
                 .max_attachments(5)
@@ -92,37 +87,37 @@ impl PromptDemo {
         });
         let chips = cx.new(|cx| {
             let mut state = PromptInputState::new(window, cx)
-                .placeholder("看看附件的几种状态")
+                .placeholder(say!("sample_text.prompt_attachments.placeholder"))
                 .clear_on_send(false);
             state.add_attachment(
-                PromptAttachment::file("设计稿.png")
+                PromptAttachment::file(say!("sample_text.prompt_attachments.mockup"))
                     .with_size(2_400_000)
                     .with_status(AttachmentStatus::uploading(Some(0.4))),
                 cx,
             );
             state.add_attachment(
-                PromptAttachment::file("需求说明.pdf").with_size(860_000),
+                PromptAttachment::file(say!("sample_text.prompt_attachments.requirements"))
+                    .with_size(860_000),
                 cx,
             );
             state.add_attachment(
-                PromptAttachment::file("销售数据.csv")
+                PromptAttachment::file(say!("sample_text.prompt_attachments.sales"))
                     .with_size(12_000)
-                    .with_status(AttachmentStatus::failed(Some("网络断开了".into()))),
+                    .with_status(AttachmentStatus::failed(Some(
+                        say!("sample_text.prompt_attachments.offline").into(),
+                    ))),
                 cx,
             );
             state
         });
         let scoped = cx.new(|cx| {
             PromptInputState::new(window, cx)
-                .placeholder("问问这份文档")
+                .placeholder(say!("sample_text.prompt_context.placeholder"))
                 .clear_on_send(false)
         });
         let answer = cx.new(|cx| {
             let mut reply = MarkdownState::new(cx);
-            reply.push(
-                "写得挺清楚。两点建议：把**本周完成**放在最前面，风险那一节给每条写上负责人。",
-                cx,
-            );
+            reply.push(say!("sample_text.prompt_conversation.answer"), cx);
             reply.finish(cx);
             reply
         });
@@ -133,7 +128,7 @@ impl PromptDemo {
             cx.subscribe_in(&chips, window, |_, chips, event, window, cx| match event {
                 PromptInputEvent::Retry(attachment) => upload(chips, attachment.id(), cx),
                 PromptInputEvent::Send(_) => {
-                    Toast::info("这个框只演示附件，不发送").show(window, cx)
+                    Toast::info(say!("sample_text.prompt_attachments.no_send")).show(window, cx)
                 }
                 _ => {}
             }),
@@ -146,8 +141,8 @@ impl PromptDemo {
             turns: vec![
                 Turn::Asked {
                     id: 0,
-                    text: "能帮我看看这份周报写得清楚吗？".into(),
-                    files: vec!["周报.docx".into()],
+                    text: say!("sample_text.prompt_conversation.question").into(),
+                    files: vec![say!("sample_text.prompt_conversation.weekly").into()],
                 },
                 Turn::Answered {
                     id: 1,
@@ -177,7 +172,7 @@ impl PromptDemo {
             PromptInputEvent::Command(command) if command.value == "clear" => {
                 self.stop(cx);
                 self.turns.clear();
-                Toast::info("对话已清空").show(window, cx);
+                Toast::info(say!("sample_text.prompt_conversation.cleared")).show(window, cx);
                 cx.notify();
             }
             PromptInputEvent::Suggest(asked) => find(prompt, asked.clone(), cx),
@@ -188,15 +183,24 @@ impl PromptDemo {
                     .iter()
                     .map(|refused| {
                         let reason = match refused.reason {
-                            RefusalReason::TooMany => "最多 5 个",
-                            RefusalReason::TooLarge => "超过 20 MB",
-                            _ => "不支持这种文件",
+                            RefusalReason::TooMany => {
+                                say!("sample_text.prompt_conversation.too_many")
+                            }
+                            RefusalReason::TooLarge => {
+                                say!("sample_text.prompt_conversation.too_large")
+                            }
+                            _ => say!("sample_text.prompt_conversation.unsupported"),
                         };
-                        format!("{}（{reason}）", refused.attachment.name())
+                        say!(
+                            "sample_text.prompt_conversation.refused",
+                            file = refused.attachment.name(),
+                            reason = reason
+                        )
                     })
                     .collect::<Vec<_>>()
-                    .join("、");
-                Toast::warning(format!("没有添加：{why}")).show(window, cx);
+                    .join(&neo_i18n::common::list_separator());
+                Toast::warning(say!("sample_text.prompt_conversation.not_added", why = why))
+                    .show(window, cx);
             }
             _ => {}
         }
@@ -219,7 +223,7 @@ impl PromptDemo {
         self.replying = true;
         self.writing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(THINKING).await;
-            let chars: Vec<char> = REPLY.chars().collect();
+            let chars: Vec<char> = crate::sample_text::text(REPLY).chars().collect();
             for piece in chars.chunks(PIECE) {
                 let piece: String = piece.iter().collect();
                 let pushed = this.update(cx, |_, cx| {
@@ -245,7 +249,7 @@ impl PromptDemo {
         self.writing = None;
         if let Some(Turn::Answered { reply, .. }) = self.turns.last() {
             reply.update(cx, |reply, cx| {
-                reply.push("\n\n*（已停止）*", cx);
+                reply.push(say!("sample_text.prompt_conversation.stopped"), cx);
                 reply.finish(cx);
             });
         }
@@ -257,17 +261,23 @@ impl PromptDemo {
 /// The commands under `/`: two that write their text, one that runs.
 fn commands() -> Vec<PromptSuggestion> {
     vec![
-        PromptSuggestion::new("summarise", "/总结")
-            .description("把上面的对话总结成要点")
-            .icon(IconName::Sparkles)
-            .search_aliases(["zongjie", "zj", "summarise"]),
-        PromptSuggestion::new("translate", "/翻译")
-            .description("把下面的话翻译成英文")
-            .icon(IconName::Languages)
-            .search_aliases(["fanyi", "fy", "translate"])
-            .insert_text("/翻译 成英文："),
-        PromptSuggestion::new("clear", "/清空对话")
-            .description("从头开始，清掉上面所有消息")
+        PromptSuggestion::new(
+            "summarise",
+            say!("sample_text.prompt_conversation.summarize"),
+        )
+        .description(say!("sample_text.prompt_conversation.summarize_note"))
+        .icon(IconName::Sparkles)
+        .search_aliases(["zongjie", "zj", "summarise"]),
+        PromptSuggestion::new(
+            "translate",
+            say!("sample_text.prompt_conversation.translate"),
+        )
+        .description(say!("sample_text.prompt_conversation.translate_note"))
+        .icon(IconName::Languages)
+        .search_aliases(["fanyi", "fy", "translate"])
+        .insert_text(say!("sample_text.prompt_conversation.translate_text")),
+        PromptSuggestion::new("clear", say!("sample_text.prompt_conversation.clear"))
+            .description(say!("sample_text.prompt_conversation.clear_note"))
             .icon(IconName::Eraser)
             .search_aliases(["qingkong", "qk", "clear"])
             .runs(true),
@@ -277,27 +287,39 @@ fn commands() -> Vec<PromptSuggestion> {
 /// Who and what can be mentioned, as the made-up server keeps them.
 fn mentionable() -> Vec<PromptSuggestion> {
     vec![
-        PromptSuggestion::new("user:zhangwei", "张伟")
-            .description("产品经理")
-            .icon(IconName::User)
-            .search_aliases(["zhangwei", "zw"]),
-        PromptSuggestion::new("user:lina", "李娜")
-            .description("设计")
-            .icon(IconName::User)
-            .search_aliases(["lina", "ln"]),
-        PromptSuggestion::new("user:wangfang", "王芳")
-            .description("后端开发")
-            .icon(IconName::User)
-            .search_aliases(["wangfang", "wf"]),
+        PromptSuggestion::new(
+            "user:zhangwei",
+            say!("sample_text.prompt_conversation.person_zhang_wei"),
+        )
+        .description(say!("sample_text.prompt_conversation.product_manager"))
+        .icon(IconName::User)
+        .search_aliases(["zhangwei", "zw"]),
+        PromptSuggestion::new(
+            "user:lina",
+            say!("sample_text.prompt_conversation.person_li_na"),
+        )
+        .description(say!("sample_text.prompt_conversation.design"))
+        .icon(IconName::User)
+        .search_aliases(["lina", "ln"]),
+        PromptSuggestion::new(
+            "user:wangfang",
+            say!("sample_text.prompt_conversation.person_wang_fang"),
+        )
+        .description(say!("sample_text.prompt_conversation.back_end"))
+        .icon(IconName::User)
+        .search_aliases(["wangfang", "wf"]),
         PromptSuggestion::new("user:ada", "Ada Lovelace")
-            .description("顾问")
+            .description(say!("sample_text.prompt_conversation.consultant"))
             .icon(IconName::User),
-        PromptSuggestion::new("file:weekly", "周报.docx")
-            .description("文档")
-            .icon(IconName::FileText)
-            .search_aliases(["zhoubao", "zb", "weekly"]),
-        PromptSuggestion::new("file:sales", "销售数据.csv")
-            .description("表格")
+        PromptSuggestion::new(
+            "file:weekly",
+            say!("sample_text.prompt_conversation.weekly"),
+        )
+        .description(say!("sample_text.prompt_conversation.document"))
+        .icon(IconName::FileText)
+        .search_aliases(["zhoubao", "zb", "weekly"]),
+        PromptSuggestion::new("file:sales", say!("sample_text.prompt_conversation.sales"))
+            .description(say!("sample_text.prompt_conversation.spreadsheet"))
             .icon(IconName::FileSpreadsheet)
             .search_aliases(["xiaoshoushuju", "xssj", "sales"]),
     ]

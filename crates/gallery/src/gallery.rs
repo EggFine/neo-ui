@@ -30,10 +30,14 @@ use neo_ui::{
 use neo_ui::{ThumbnailAxis, ThumbnailEvent, ThumbnailList};
 
 use crate::nav::{GROUPS, Page, group_title};
+use crate::pages::ai_sidebar::SidebarDemo;
+use crate::pages::chat_list::ChatLog;
 use crate::pages::grid::Ledger;
 use crate::pages::office::Deck;
+use crate::pages::prompt::PromptDemo;
+use crate::sample_text::{text, text_in};
 use crate::search::Search;
-use crate::{app_icon, pages, ui_text};
+use crate::{app_icon, pages, say, ui_text};
 
 actions!(neo_gallery, [FocusSearch]);
 
@@ -186,12 +190,88 @@ pub struct Gallery {
     pub(crate) tool_running: bool,
     pub(crate) approval: Option<neo_ui::chat::ApprovalChoice>,
     pub(crate) approval_round: u64,
-    pub(crate) chat_log: Entity<pages::chat_list::ChatLog>,
+    pub(crate) chat_log: Entity<ChatLog>,
     pub(crate) chat_list: Entity<neo_ui::chat::ChatListState>,
-    pub(crate) prompt_demo: pages::prompt::PromptDemo,
-    pub(crate) ai_sidebar: pages::ai_sidebar::SidebarDemo,
+    pub(crate) prompt_demo: PromptDemo,
+    pub(crate) ai_sidebar: SidebarDemo,
 
     _subscriptions: Vec<Subscription>,
+    /// The subscriptions to the made-up content, made again with it.
+    _content_subscriptions: Vec<Subscription>,
+}
+
+/// The album the dialogs rename and share, as it is called at first.
+const ALBUM: &str = "sample_text.dialog_form.album_name";
+/// The sheets of the workbook, as they are called at first, by key.
+const SHEETS: [&str; 4] = [
+    "sample_text.sheet_tabs_workbook.january",
+    "sample_text.sheet_tabs_workbook.february",
+    "sample_text.sheet_tabs_workbook.march",
+    "sample_text.sheet_tabs_workbook.summary",
+];
+
+/// The samples' content that is made up in words as it is made: the budget
+/// sheet, the slides and the conversations. A change of the gallery's
+/// language makes it again, in the new language.
+struct Content {
+    ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
+    deck: Entity<ThumbnailList<Deck>>,
+    strip: Entity<ThumbnailList<Deck>>,
+    chat_log: Entity<ChatLog>,
+    chat_list: Entity<neo_ui::chat::ChatListState>,
+    prompt_demo: PromptDemo,
+    ai_sidebar: SidebarDemo,
+    subscriptions: Vec<Subscription>,
+}
+
+impl Content {
+    fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
+        let mut subscriptions = Vec::new();
+        let (chat_log, chat_list) = pages::chat_list::new_chat_log(cx);
+        let deck = cx.new(|cx| ThumbnailList::new(Deck::new(), window, cx));
+        let strip = cx
+            .new(|cx| ThumbnailList::new(Deck::new(), window, cx).axis(ThumbnailAxis::Horizontal));
+        for list in [&deck, &strip] {
+            // A presentation opens on a slide: the second, here.
+            list.update(cx, |list, cx| list.set_selection([2], Some(2), cx));
+            subscriptions.push(cx.subscribe(list, |_, list, event: &ThumbnailEvent, cx| {
+                list.update(cx, |list, cx| Deck::heard(list, event, cx));
+                cx.notify();
+            }));
+        }
+        let ledger = cx.new(|cx| {
+            let mut grid = neo_ui::grid::DataGrid::new(Ledger::new(), window, cx)
+                .accessibility_label(say!("sample_text.grid_sheet.label"));
+            Ledger::shape(&mut grid, cx);
+            grid
+        });
+        subscriptions.push(
+            cx.subscribe_in(&ledger, window, |_, grid, event, window, cx| {
+                // A filter button answers with a word, as its menu would open.
+                if let neo_ui::grid::GridEvent::CellButtonPressed { cell, .. } = event {
+                    let column = grid.read(cx).delegate().column_name(*cell);
+                    neo_ui::Toast::info(ui_text!("sample.grid_sheet.filter", column = column))
+                        .show(window, cx);
+                }
+                grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
+                cx.notify();
+            }),
+        );
+        let (prompt_demo, prompt_subscriptions) = PromptDemo::new(window, cx);
+        subscriptions.extend(prompt_subscriptions);
+        let (ai_sidebar, sidebar_subscriptions) = SidebarDemo::new(window, cx);
+        subscriptions.extend(sidebar_subscriptions);
+        Self {
+            ledger,
+            deck,
+            strip,
+            chat_log,
+            chat_list,
+            prompt_demo,
+            ai_sidebar,
+            subscriptions,
+        }
+    }
 }
 
 impl Gallery {
@@ -204,7 +284,9 @@ impl Gallery {
         focus.focus(window, cx);
         let picked = Hex::new(0x3d, 0xd5, 0xff);
         let picker = cx.new(|cx| ColourPicker::new(picked, window, cx));
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("你的名字"));
+        let name = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(say!("sample_text.input_basic.placeholder"))
+        });
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
@@ -214,9 +296,11 @@ impl Gallery {
         let notes = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder("写点什么…")
+                .placeholder(say!("sample_text.textarea_basic.placeholder"))
         });
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("搜索组件"));
+        let query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(say!("sample_text.search_basic.placeholder"))
+        });
 
         let see_through = cx.new(|cx| ColourPicker::new(picked, window, cx).with_alpha(0.6));
         let mut subscriptions = vec![
@@ -238,36 +322,7 @@ impl Gallery {
             },
         ));
         subscriptions.push(cx.observe(&see_through, |_, _, cx| cx.notify()));
-        let (chat_log, chat_list) = pages::chat_list::new_chat_log(cx);
-        let deck = cx.new(|cx| ThumbnailList::new(Deck::new(), window, cx));
-        let strip = cx
-            .new(|cx| ThumbnailList::new(Deck::new(), window, cx).axis(ThumbnailAxis::Horizontal));
-        for list in [&deck, &strip] {
-            // A presentation opens on a slide: the second, here.
-            list.update(cx, |list, cx| list.set_selection([2], Some(2), cx));
-            subscriptions.push(cx.subscribe(list, |_, list, event: &ThumbnailEvent, cx| {
-                list.update(cx, |list, cx| Deck::heard(list, event, cx));
-                cx.notify();
-            }));
-        }
-        let ledger = cx.new(|cx| {
-            let mut grid =
-                neo_ui::grid::DataGrid::new(Ledger::new(), window, cx).accessibility_label("预算");
-            Ledger::shape(&mut grid, cx);
-            grid
-        });
-        subscriptions.push(
-            cx.subscribe_in(&ledger, window, |_, grid, event, window, cx| {
-                // A filter button answers with a word, as its menu would open.
-                if let neo_ui::grid::GridEvent::CellButtonPressed { cell, .. } = event {
-                    let column = grid.read(cx).delegate().column_name(*cell);
-                    neo_ui::Toast::info(ui_text!("sample.grid_sheet.filter", column = column))
-                        .show(window, cx);
-                }
-                grid.update(cx, |grid, cx| Ledger::heard(grid, event, cx));
-                cx.notify();
-            }),
-        );
+        let content = Content::new(window, cx);
         // A presentation's window: the outline, the slide over its notes,
         // and the properties.
         let workspace = cx.new(|_| {
@@ -301,10 +356,6 @@ impl Gallery {
         for split in [&workspace, &editor_notes] {
             subscriptions.push(cx.subscribe(split, |_, _, _: &SplitEvent, cx| cx.notify()));
         }
-        let (prompt_demo, prompt_subscriptions) = pages::prompt::PromptDemo::new(window, cx);
-        subscriptions.extend(prompt_subscriptions);
-        let (ai_sidebar, sidebar_subscriptions) = pages::ai_sidebar::SidebarDemo::new(window, cx);
-        subscriptions.extend(sidebar_subscriptions);
 
         Self {
             page,
@@ -349,59 +400,15 @@ impl Gallery {
             notes,
             query,
             searching: false,
-            fruits: options(["苹果", "香蕉", "樱桃"]),
-            fruit: "苹果".into(),
-            sorts: options(["最新", "最热", "名称"]),
-            sort: "最热".into(),
-            weekdays: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-                .into_iter()
-                .enumerate()
-                .map(|(day, name)| {
-                    let english = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day];
-                    // Typed by its English name too: "t" for Tuesday.
-                    let option =
-                        SelectOption::new(day, format!("{english} {name}")).disabled(day == 6);
-                    if day >= 5 {
-                        option.hint("休息日")
-                    } else {
-                        option
-                    }
-                })
-                .collect(),
+            fruits: fruits(),
+            fruit: "apple".into(),
+            sorts: sorts(),
+            sort: "popular".into(),
+            weekdays: weekdays(),
             weekday: Some(0),
-            fonts: [
-                "Arial",
-                "Calibri",
-                "Georgia",
-                "Times New Roman",
-                "宋体",
-                "黑体",
-                "楷体",
-            ]
-            .into_iter()
-            .map(|font| {
-                let name = SharedString::from(font);
-                let face = name.clone();
-                // The Chinese fonts are found by their English names too.
-                let aliases: &[&str] = match font {
-                    "宋体" => &["SimSun", "Songti"],
-                    "黑体" => &["SimHei", "Heiti"],
-                    "楷体" => &["KaiTi", "Kaiti"],
-                    _ => &[],
-                };
-                SelectOption::new(name.clone(), name.clone())
-                    .search_aliases(aliases.iter().copied())
-                    .preview(move |_, _| div().font_family(face.clone()).child(face.clone()))
-            })
-            .collect(),
-            font: "宋体".into(),
-            font_sizes: [
-                "初号", "小初", "一号", "小一", "二号", "8", "9", "10", "10.5", "11", "12", "14",
-                "16", "18", "20", "24", "28", "36", "48", "72",
-            ]
-            .into_iter()
-            .map(SharedString::from)
-            .collect(),
+            fonts: fonts(),
+            font: "SimSun".into(),
+            font_sizes: font_sizes(),
             font_size: "12".into(),
             range_names: ["A1", "B2:D7", "Sales", "Sales2026", "Table1"]
                 .into_iter()
@@ -447,26 +454,29 @@ impl Gallery {
             fill_recent: Vec::new(),
             fill_open: false,
             sheets: vec![
-                (1, "一月".into(), Some(standard_colours()[5])),
-                (2, "二月".into(), None),
-                (3, "三月".into(), Some(standard_colours()[7])),
-                (4, "汇总".into(), None),
+                (1, text(SHEETS[0]).into(), Some(standard_colours()[5])),
+                (2, text(SHEETS[1]).into(), None),
+                (3, text(SHEETS[2]).into(), Some(standard_colours()[7])),
+                (4, text(SHEETS[3]).into(), None),
             ],
             sheet_active: 1,
             sheet_renaming: None,
             sheets_made: 4,
             many_active: 18,
-            deck,
-            strip,
-            ledger,
+            deck: content.deck,
+            strip: content.strip,
+            ledger: content.ledger,
             ledger_bar_expanded: false,
             workspace,
             editor_notes,
 
             undone: 0,
-            album: "春游".into(),
-            album_name: cx.new(|cx| InputState::new(window, cx).default_value("春游")),
-            share_to: cx.new(|cx| InputState::new(window, cx).placeholder("名字或邮箱")),
+            album: text(ALBUM).into(),
+            album_name: cx.new(|cx| InputState::new(window, cx).default_value(text(ALBUM))),
+            share_to: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(say!("sample_text.dialog_fields.to_placeholder"))
+            }),
             share_note: cx.new(|cx| InputState::new(window, cx)),
             shared_with: SharedString::default(),
             answer: SharedString::default(),
@@ -479,12 +489,13 @@ impl Gallery {
             tool_running: false,
             approval: None,
             approval_round: 0,
-            chat_log,
-            chat_list,
-            prompt_demo,
-            ai_sidebar,
+            chat_log: content.chat_log,
+            chat_list: content.chat_list,
+            prompt_demo: content.prompt_demo,
+            ai_sidebar: content.ai_sidebar,
 
             _subscriptions: subscriptions,
+            _content_subscriptions: content.subscriptions,
         }
     }
 
@@ -598,11 +609,73 @@ impl Gallery {
     }
 
     pub(crate) fn set_locale(&mut self, locale: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let before = neo_i18n::current_locale();
         neo_i18n::set_locale(locale);
         self.search.field.update(cx, |state, cx| {
             state.set_placeholder(ui_text!("nav.search"), window, cx)
         });
+        if neo_i18n::current_locale() != before {
+            self.follow_language(&before, window, cx);
+        }
         cx.refresh_windows();
+    }
+
+    /// What the samples' state says, in the language just chosen: the
+    /// options and what the fields say before anything is typed, the names
+    /// given at first that are still as they were in `before`, and the
+    /// made-up content, made again. What was typed, renamed or chosen by
+    /// hand stays; a reply being written goes on in the language it began in.
+    fn follow_language(&mut self, before: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.fruits = fruits();
+        self.sorts = sorts();
+        self.weekdays = weekdays();
+        self.fonts = fonts();
+        self.font_sizes = font_sizes();
+        self.name.update(cx, |state, cx| {
+            state.set_placeholder(say!("sample_text.input_basic.placeholder"), window, cx)
+        });
+        self.notes.update(cx, |state, cx| {
+            state.set_placeholder(say!("sample_text.textarea_basic.placeholder"), window, cx)
+        });
+        self.query.update(cx, |state, cx| {
+            state.set_placeholder(say!("sample_text.search_basic.placeholder"), window, cx)
+        });
+        self.share_to.update(cx, |state, cx| {
+            state.set_placeholder(say!("sample_text.dialog_fields.to_placeholder"), window, cx)
+        });
+
+        let untouched = |now: &str, key: &str| now == text_in(key, before);
+        if untouched(&self.album, ALBUM) {
+            self.album = text(ALBUM).into();
+        }
+        if untouched(&self.album_name.read(cx).value(), ALBUM) {
+            self.album_name
+                .update(cx, |state, cx| state.set_value(text(ALBUM), window, cx));
+        }
+        for (key, name, _) in &mut self.sheets {
+            if let Some(first) = SHEETS.get((*key as usize).wrapping_sub(1))
+                && untouched(name, first)
+            {
+                *name = text(first).into();
+            }
+        }
+
+        let content = Content::new(window, cx);
+        self.ledger = content.ledger;
+        self.deck = content.deck;
+        self.strip = content.strip;
+        self.chat_log = content.chat_log;
+        self.chat_list = content.chat_list;
+        self.prompt_demo = content.prompt_demo;
+        self.ai_sidebar = content.ai_sidebar;
+        self._content_subscriptions = content.subscriptions;
+        if !self.chat_replying {
+            self.chat_reply = pages::chat::new_reply(cx);
+        }
+        if !self.replying {
+            self.reply = pages::markdown::new_reply(cx);
+        }
+        cx.notify();
     }
 
     /// Folds the sidebar to its rail once the window is narrower than
@@ -942,19 +1015,103 @@ impl Render for Gallery {
     }
 }
 
-/// Options that stand for their own labels.
-fn options<const N: usize>(labels: [&'static str; N]) -> Rc<[SelectOption<SharedString>]> {
-    labels
+/// Options by their ids, with labels in the gallery's language.
+fn options<const N: usize>(
+    options: [(&'static str, &'static str); N],
+) -> Rc<[SelectOption<SharedString>]> {
+    options
         .into_iter()
-        .map(|label| SelectOption::new(SharedString::from(label), label))
+        .map(|(id, label)| SelectOption::new(SharedString::from(id), label))
+        .collect()
+}
+
+/// The fruits the selects offer.
+fn fruits() -> Rc<[SelectOption<SharedString>]> {
+    options([
+        ("apple", say!("sample_text.select_basic.apple")),
+        ("banana", say!("sample_text.select_basic.banana")),
+        ("cherry", say!("sample_text.select_basic.cherry")),
+    ])
+}
+
+/// The orders the small select offers.
+fn sorts() -> Rc<[SelectOption<SharedString>]> {
+    options([
+        ("newest", say!("sample_text.select_small.newest")),
+        ("popular", say!("sample_text.select_small.popular")),
+        ("name", say!("sample_text.select_small.name")),
+    ])
+}
+
+/// The days of the week, Saturday and Sunday with a hint, Sunday not to be
+/// chosen. Each is typed by its English name: "t" for Tuesday.
+fn weekdays() -> Rc<[SelectOption<usize>]> {
+    [
+        say!("sample_text.select_typeahead.monday"),
+        say!("sample_text.select_typeahead.tuesday"),
+        say!("sample_text.select_typeahead.wednesday"),
+        say!("sample_text.select_typeahead.thursday"),
+        say!("sample_text.select_typeahead.friday"),
+        say!("sample_text.select_typeahead.saturday"),
+        say!("sample_text.select_typeahead.sunday"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(day, name)| {
+        let option = SelectOption::new(day, name).disabled(day == 6);
+        if day >= 5 {
+            option.hint(say!("sample_text.select_typeahead.weekend"))
+        } else {
+            option
+        }
+    })
+    .collect()
+}
+
+/// The fonts of the font list: each shown in itself, the Chinese ones by
+/// their names in the gallery's language and found by the others too.
+fn fonts() -> Rc<[SelectOption<SharedString>]> {
+    let chinese = [
+        ("SimSun", "sample_text.select_fonts.simsun", "Songti"),
+        ("SimHei", "sample_text.select_fonts.simhei", "Heiti"),
+        ("KaiTi", "sample_text.select_fonts.kaiti", "Kaiti"),
+    ];
+    let latin =
+        ["Arial", "Calibri", "Georgia", "Times New Roman"].map(|font| (font, font, Vec::new()));
+    let chinese = chinese.map(|(id, key, alias)| {
+        let aliases = vec![text_in(key, "en"), text_in(key, "zh-CN"), alias];
+        (id, text(key), aliases)
+    });
+    latin
+        .into_iter()
+        .chain(chinese)
+        .map(|(id, name, aliases)| {
+            let face = SharedString::from(name);
+            SelectOption::new(SharedString::from(id), name)
+                .search_aliases(aliases)
+                .preview(move |_, _| div().font_family(face.clone()).child(face.clone()))
+        })
+        .collect()
+}
+
+/// The sizes the font size box suggests, in the order a word processor in
+/// the gallery's language lists them: Chinese ones start with the named
+/// sizes.
+fn font_sizes() -> Rc<[SharedString]> {
+    say!("sample_text.combobox_font_size.sizes")
+        .split(' ')
+        .map(SharedString::from)
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::{AppContext as _, TestAppContext, WindowBounds, WindowOptions, px, size};
+    use gpui_kit::{
+        AppContext as _, Entity, TestAppContext, WindowBounds, WindowOptions, px, size,
+    };
     use neo_look::{Look, Motion};
+    use neo_ui::grid::{GridCell, GridDelegate as _};
 
     use super::{Gallery, bind_keys};
     use crate::nav::Page;
@@ -1020,6 +1177,86 @@ mod tests {
         gallery.update(cx, |gallery, cx| gallery.open(Page::About, cx));
         draw(cx);
         assert!(shown(cx).0, "the last page's row");
+    }
+
+    /// The samples' content follows a change of language: the options, what
+    /// a field says before anything is typed, the names given at first, the
+    /// sheet, the slides and the conversations. A name changed by hand
+    /// stays.
+    #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
+    async fn the_samples_content_follows_the_language(cx: &mut TestAppContext) {
+        let _language = crate::sample_text::hold_language();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            neo_look::choose(Look::default().with_motion(Motion::Off), cx);
+            bind_keys(cx);
+            neo_i18n::set_locale("zh-CN");
+        });
+        let (window, gallery) = cx
+            .update(|cx| {
+                gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                    cx.new(|cx| Gallery::new(Page::Grid, window, cx))
+                })
+            })
+            .await
+            .expect("open the gallery");
+        let said = |gallery: &Entity<Gallery>, cx: &mut TestAppContext| {
+            gallery.read_with(cx, |gallery, cx| {
+                let title = gallery
+                    .ledger
+                    .read(cx)
+                    .delegate()
+                    .cell(GridCell::new(0, 0), cx)
+                    .map(|cell| cell.text.to_string())
+                    .unwrap_or_default();
+                let slide = gallery.deck.read(cx).delegate().slides[0].1.to_string();
+                let line = gallery.chat_log.read(cx).lines[0].text.to_string();
+                let sheets: Vec<String> = gallery
+                    .sheets
+                    .iter()
+                    .map(|sheet| sheet.1.to_string())
+                    .collect();
+                (
+                    gallery.fruits[0].label().to_string(),
+                    gallery.album.to_string(),
+                    gallery.album_name.read(cx).value().to_string(),
+                    sheets,
+                    title,
+                    slide,
+                    line,
+                )
+            })
+        };
+        let (fruit, album, field, sheets, title, slide, line) = said(&gallery, cx);
+        assert_eq!(
+            (fruit.as_str(), album.as_str(), field.as_str()),
+            ("苹果", "春游", "春游")
+        );
+        assert_eq!(sheets, ["一月", "二月", "三月", "汇总"]);
+        assert_eq!(title, "2027 年第一季度预算");
+        assert_eq!(slide, "封面");
+        assert!(line.contains('慢'), "{line}");
+
+        // The second sheet renamed by hand, then the language changed.
+        gallery.update(cx, |gallery, _| gallery.sheets[1].1 = "Q2".into());
+        cx.update_window(window, |_, window, cx| {
+            gallery.update(cx, |gallery, cx| gallery.set_locale("en", window, cx));
+        })
+        .expect("window is open");
+        let (fruit, album, field, sheets, title, slide, line) = said(&gallery, cx);
+        assert_eq!(
+            (fruit.as_str(), album.as_str(), field.as_str()),
+            ("Apple", "Spring outing", "Spring outing")
+        );
+        assert_eq!(sheets, ["January", "Q2", "March", "Summary"]);
+        assert_eq!(title, "Budget for the first quarter of 2027");
+        assert_eq!(slide, "Cover");
+        assert!(line.contains("slower"), "{line}");
+        assert_eq!(neo_i18n::current_locale(), "en");
     }
 
     /// A window narrower than [`super::NARROW`] folds the sidebar to its

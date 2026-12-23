@@ -20,7 +20,7 @@ use neo_ui::{Button, DropdownMenu as _, MenuItem, Toast};
 
 Everything fits the narrow column: a long word or link breaks, a code block puts its copy button over its code, and the row under the box wraps.
 
-State: `ai_sidebar: pages::ai_sidebar::SidebarDemo`.
+State: `ai_sidebar: SidebarDemo`.
 
 ```rust
 // An AI sidebar 340 pixels wide beside the document it talks about: the
@@ -385,7 +385,7 @@ use neo_ui::{Button, EmptyState};
 
 Stream a reply, then scroll up while it is written and add a message: the list stays where you are, and the round button counts what came. Older messages load as the top comes near.
 
-State: `chat_log: Entity<pages::chat_list::ChatLog>`, `chat_list: Entity<neo_ui::chat::ChatListState>`.
+State: `chat_log: Entity<ChatLog>`, `chat_list: Entity<neo_ui::chat::ChatListState>`.
 
 ```rust
 // A conversation of a few hundred messages: only those in view are built.
@@ -824,9 +824,9 @@ The first two rows and the first column are frozen, and column H is hidden. Try 
 - Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.
 - Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.
 - Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.
-- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.
+- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or Budget into the box to go there.
 - Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.
-- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
+- Filters: the header row has filter buttons (the filter of Over is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.
 - Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.
 
 State: `ledger: Entity<neo_ui::grid::DataGrid<Ledger>>`, `ledger_bar_expanded: bool`.
@@ -2664,7 +2664,7 @@ use neo_ui::{Button, DropdownMenu as _, MenuItem, Tag, Toast};
 
 Each chip shows its name, its size and how its upload is getting on; one that failed can be tried again. Nothing is sent until every one is ready.
 
-State: `prompt_demo: pages::prompt::PromptDemo`.
+State: `prompt_demo: PromptDemo`.
 
 ```rust
 // What the app says about each attachment: going up (with how far, when it
@@ -2678,7 +2678,7 @@ PromptInput::new(&self.prompt_demo.chips).attach_button(true)
 
 A row at the top of the box holds the app's own choice, here how much of the document to send, from a menu. It is in sight before anything is sent, and Tab meets it before the words.
 
-State: `prompt_demo: pages::prompt::PromptDemo`.
+State: `prompt_demo: PromptDemo`.
 
 ```rust
 // What goes with the prompt, chosen at the top of the box before anything is
@@ -2722,9 +2722,9 @@ State: `prompt_demo: pages::prompt::PromptDemo`.
 
 ### `prompt_conversation`: Under a conversation (page `prompt`)
 
-Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
+Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/clear clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
 
-State: `prompt_demo: pages::prompt::PromptDemo`.
+State: `prompt_demo: PromptDemo`.
 
 ```rust
 // A conversation over the box. Enter sends what is written, and a made-up
@@ -3874,7 +3874,7 @@ Select::new("fruit", self.fruits.clone())
 
 ### `select_fonts`: Searchable, with previews (page `select`)
 
-As Word's font list, compact for a ribbon. Typing goes into the search, which finds 宋体 by "SimSun" too; each font is shown in itself.
+As Word's font list, compact for a ribbon. Typing goes into the search, which finds SimSun by its Chinese name and "Songti" too; each font is shown in itself.
 
 State: `fonts: Rc<[SelectOption<SharedString>]>`, `font: SharedString`.
 

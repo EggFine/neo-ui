@@ -580,7 +580,7 @@ sample:
       en: A budget on a sheet of Excel's size
       zh-CN: Excel 大小的工作表上的一份预算
     note:
-      en: "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu."
+      en: "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or Budget into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Filters: the header row has filter buttons (the filter of Over is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu."
       zh-CN: "前两行和第一列已冻结，H 列已隐藏。可以试试 Excel 的快捷键：\n- 移动：方向键，以及配合 Shift、Ctrl（Ctrl+下会先到第 500,001 行，再到最后一行），Tab 和 Enter 在选区内循环，Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A。\n- 大小：拖动标题的边缘调整，双击则自动适应；在 G 和 I 之间的双线右侧拖动或双击即可显示 H 列。\n- 编辑：直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。\n- 公式：运算符后面按方向键或点单元格即可引用它；输入函数名时会列出可选的函数，按 Tab 选用。\n- 编辑栏和名称框：点编辑栏就在那里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。\n- 复制和填充：Ctrl+C、Ctrl+X、Ctrl+V，用的是 Excel 的文本格式；拖动选区角上的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。\n- 筛选：标题行有筛选按钮（“超支”一列已筛选，筛出的各行行号用强调色显示）：点一下，或在它的单元格上按 Alt+向下键。\n- 另外：Ctrl+滚轮缩放，Shift+F10 打开菜单。"
     ready:
       en: Ready
@@ -720,7 +720,7 @@ sample:
       en: Under a conversation
       zh-CN: 对话下面的输入框
     note:
-      en: Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
+      en: Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/clear clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.
       zh-CN: 按 Enter 发送，会有一条演示回复一点点写出来，这时发送按钮可以停止它。把文件粘贴或拖到框里，或者点回形针添加；粘贴很长的文字会变成一个单独的附件。在开头输入 / 选命令（/清空对话 会清掉上面的消息），输入 @ 提及同事或文件：它们像从服务器查来的一样要等一下，也能用拼音首字母找，比如 zw；用上下键和 Enter 选。
   prompt_attachments:
     title:
@@ -762,7 +762,7 @@ sample:
       en: Searchable, with previews
       zh-CN: 可搜索，带预览
     note:
-      en: As Word's font list, compact for a ribbon. Typing goes into the search, which finds 宋体 by "SimSun" too; each font is shown in itself.
+      en: As Word's font list, compact for a ribbon. Typing goes into the search, which finds SimSun by its Chinese name and "Songti" too; each font is shown in itself.
       zh-CN: 和 Word 的字体列表一样，紧凑尺寸适合功能区。打字会输入到搜索框里，输入“SimSun”也能找到宋体；每种字体都用它自己显示。
   combobox_font_size:
     title:
@@ -1487,10 +1487,16 @@ sample_text:
     notes:
       en: Notes
       zh-CN: 备注
+    placeholder:
+      en: Write something…
+      zh-CN: 写点什么…
   search_basic:
     searching:
       en: Searching
       zh-CN: 正在搜索
+    placeholder:
+      en: Search controls
+      zh-CN: 搜索组件
   markdown_static:
     notes:
       en: "## Version 0.3\n\nThis release is about **starting faster**, with a few small changes:\n\n- Cold starts take half the time\n- Tables can be sorted by column\n- The border of `Select` in a dark look is fixed\n\n| Platform | Status |\n| --- | --- |\n| Windows | Released |\n| macOS | In testing |\n\nRead the [migration guide](https://neo-ui.dev/upgrade) before you upgrade.\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(\"Hello\", cx));\n~~~\n"
@@ -1505,6 +1511,9 @@ sample_text:
     simulate:
       en: Simulate a reply
       zh-CN: 模拟回复
+    reply:
+      en: "Sure. Here is how a reply is shown a little at a time:\n\n1. Make a `MarkdownState`, and give it to `Markdown::stream` to draw.\n2. `push` each piece of text into it as it comes; there is no need to gather it yourself.\n3. Call `finish` once it is all written.\n\n```rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\nreply.update(cx, |reply, cx| reply.finish(cx));\n```\n\n| Method | When to call it |\n| --- | --- |\n| `push` | As each piece of text comes |\n| `finish` | When the reply is done |\n\nA code block, list or table still being written shows as one already.\n"
+      zh-CN: "好的，下面是把一段回复一点点显示出来的做法：\n\n1. 新建一个 `MarkdownState`，交给 `Markdown::stream` 去画。\n2. 每收到一段文字就 `push` 进去，不用自己攒。\n3. 全部写完了调用 `finish`。\n\n```rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\nreply.update(cx, |reply, cx| reply.finish(cx));\n```\n\n| 方法 | 什么时候调用 |\n| --- | --- |\n| `push` | 每来一段文字 |\n| `finish` | 回复写完了 |\n\n还没写完的代码块、列表和表格，也会先按代码块、列表和表格显示。\n"
   chat_conversation:
     answer:
       en: "Push each piece of text into a `MarkdownState`, and hand it to the message to draw:\n\n~~~rust\nlet reply = cx.new(MarkdownState::new);\nreply.update(cx, |reply, cx| reply.push(piece, cx));\n~~~\n\nCall `finish` once it is all written."
@@ -1552,6 +1561,12 @@ sample_text:
     reply_copied:
       en: Reply copied
       zh-CN: 已复制回复
+    waiting:
+      en: Press the button above to see a reply shown while it is written.
+      zh-CN: 点上面的按钮，看一条回复一边生成一边显示。
+    reply:
+      en: "Yes: hand the reply to `ChatMessage::reply`.\n\n1. While it is written, the message says **Replying** under it, and copy and retry wait;\n2. Once it is done, a screen reader hears “Assistant finished replying”, once.\n\n```rust\nChatMessage::new(\"reply\", ChatRole::Assistant)\n    .reply(&self.reply)\n    .latest(true)\n```\n"
+      zh-CN: "可以，把回复交给 `ChatMessage::reply`：\n\n1. 写的时候，消息下面显示**正在回复**，复制和重试先藏起来；\n2. 写完了，读屏软件会听到一句“助手已回复完毕”，只说一次。\n\n```rust\nChatMessage::new(\"reply\", ChatRole::Assistant)\n    .reply(&self.reply)\n    .latest(true)\n```\n"
   chat_actions:
     assistant:
       en: Assistant
@@ -1658,6 +1673,51 @@ sample_text:
     empty_note:
       en: Ask something, and the conversation starts here.
       zh-CN: 问点什么，对话就从这里开始。
+    slow_question:
+      en: Why does this function get slower the longer it runs?
+      zh-CN: 这个函数为什么会越跑越慢？
+    slow_answer:
+      en: Because each call copies all of the data. Pass a reference instead, or copy only the part you change, and it stops slowing down.
+      zh-CN: 因为每次调用都把整份数据复制了一遍。改成传引用，或者只复制要改的那部分，就不会越来越慢了。
+    shorter_question:
+      en: Could you make this paragraph a little shorter?
+      zh-CN: 能帮我把这段话改得简短一点吗？
+    shorter_answer:
+      en: Sure, just send it over.
+      zh-CN: 可以，把那段话发过来就行。
+    virtual_question:
+      en: What does it mean for a list to be virtualized?
+      zh-CN: 列表虚拟化是什么意思？
+    virtual_answer:
+      en: "It means that only the rows in sight are drawn:\n\n1. The list knows how many rows there are;\n2. As it scrolls, it builds elements only for the rows in view;\n3. A row out of sight is only a height.\n\nSo thousands of messages scroll as smoothly as a few dozen."
+      zh-CN: "虚拟化就是只画看得见的那几行：\n\n1. 列表知道一共有多少行；\n2. 滚动时只为视野里的行建元素；\n3. 看不见的行只记一个高度。\n\n所以几千条消息也和几十条一样流畅。"
+    hike_question:
+      en: What should I take on a hike this weekend?
+      zh-CN: 周末去爬山，带什么好？
+    hike_answer:
+      en: "**Take these:**\n\n- Water and something to eat\n- A jacket, as it is windy at the top\n- A charged phone\n\nCheck the weather before you set off."
+      zh-CN: "**带上这些：**\n\n- 水和一点吃的\n- 一件外套，山顶风大\n- 充好电的手机\n\n出发前看一眼天气。"
+    ownership_question:
+      en: Tell me about ownership in Rust.
+      zh-CN: 给我讲讲 Rust 的所有权。
+    ownership_answer:
+      en: "Ownership means that every value has exactly one owner, and when the owner goes out of scope, the value is dropped.\n\n```rust\nlet a = String::from(\"hello\");\nlet b = a; // a hands its value to b\n```\n\nA borrow (`&a`) lets others use it without taking it."
+      zh-CN: "所有权说的是：每个值有且只有一个主人，主人离开作用域，值就被释放。\n\n```rust\nlet a = String::from(\"你好\");\nlet b = a; // a 把值交给了 b\n```\n\n借用（`&a`）可以让别人用，但不拿走。"
+    thanks_question:
+      en: Great, thanks!
+      zh-CN: 好的，谢谢！
+    thanks_answer:
+      en: "You're welcome. Ask again any time."
+      zh-CN: 不客气，有问题随时再问。
+    long_question:
+      en: Could you walk me through finding where a program is slow, step by step?
+      zh-CN: 能一步一步讲讲怎么找出程序慢在哪儿吗？
+    long_reply:
+      en: "Sure, one step at a time.\n\n## Step 1: measure\n\nDon't change the code yet: time it to find the slowest part, so that you don't change the wrong thing.\n\n## Step 2: find what repeats\n\nLook for anything a loop works out again each time though the result never changes, and move it out of the loop.\n\n## Step 3: copy less\n\nPass large data by reference rather than copying it each time:\n\n```rust\nfn total(rows: &[Row]) -> u64 {\n    rows.iter().map(|row| row.amount).sum()\n}\n```\n\n## Step 4: measure again\n\nTime it again after the change and compare it with the numbers from step 1. Faster, and you're done; if not, go back to step 1 and look somewhere else.\n\nThis usually finds where the problem is. Scroll up a little and press the button above: the list doesn't jump."
+      zh-CN: "好，下面一步一步来。\n\n## 第一步：量一量\n\n先别急着改代码，用计时器量出最慢的那一段，免得改错地方。\n\n## 第二步：找重复\n\n看看循环里有没有每次都重新算一遍、其实结果不变的东西，把它挪到循环外面。\n\n## 第三步：少复制\n\n大块数据传引用，不要每次都复制一份：\n\n```rust\nfn total(rows: &[Row]) -> u64 {\n    rows.iter().map(|row| row.amount).sum()\n}\n```\n\n## 第四步：再量一次\n\n改完再计时，和第一步的数字比一比。快了，就收工；没快，回到第一步换个地方找。\n\n这样一般能找到问题出在哪儿。往上翻一翻再点上面的按钮，可以看到列表不会跟着跳。"
+    another:
+      en: Another message (number %{number})
+      zh-CN: 又来了一条消息（第 %{number} 条）
   prompt_conversation:
     assistant:
       en: Assistant
@@ -1668,6 +1728,96 @@ sample_text:
     model:
       en: Fast model
       zh-CN: 快速模型
+    reply:
+      en: "Got it. This is a made-up reply, written a little at a time:\n\n- While it is written, the send button turns into **Stop**; press it, or Esc, to stop it;\n- Once it is done, the button sends again.\n\nAn attachment “uploads” for a moment first, and can be sent once it is done."
+      zh-CN: "收到。这是一个演示回复，会一点一点地写出来：\n\n- 写的时候，发送按钮变成**停止**，按它或者按 Esc 就停下；\n- 写完了，按钮变回发送。\n\n附件先“上传”一会儿，进度走完才能发送。"
+    placeholder:
+      en: Message the assistant, type / for commands, or @ to mention a colleague or a file
+      zh-CN: 给助手发消息，输入 / 选命令，@ 提及同事或文件
+    mentions:
+      en: Colleagues and files
+      zh-CN: 同事和文件
+    answer:
+      en: "It's clear. Two suggestions: put **Done this week** first, and give each risk in that section an owner."
+      zh-CN: 写得挺清楚。两点建议：把**本周完成**放在最前面，风险那一节给每条写上负责人。
+    question:
+      en: Could you check whether this weekly report is clear?
+      zh-CN: 能帮我看看这份周报写得清楚吗？
+    weekly:
+      en: Weekly report.docx
+      zh-CN: 周报.docx
+    cleared:
+      en: Conversation cleared
+      zh-CN: 对话已清空
+    too_many:
+      en: 5 at most
+      zh-CN: 最多 5 个
+    too_large:
+      en: Over 20 MB
+      zh-CN: 超过 20 MB
+    unsupported:
+      en: "This kind of file isn't supported"
+      zh-CN: 不支持这种文件
+    refused:
+      en: "%{file} (%{reason})"
+      zh-CN: "%{file}（%{reason}）"
+    not_added:
+      en: "Not added: %{why}"
+      zh-CN: 没有添加：%{why}
+    stopped:
+      en: "\n\n*(Stopped)*"
+      zh-CN: "\n\n*（已停止）*"
+    summarize:
+      en: "/summarize"
+      zh-CN: "/总结"
+    summarize_note:
+      en: Sum up the conversation above in points
+      zh-CN: 把上面的对话总结成要点
+    translate:
+      en: "/translate"
+      zh-CN: "/翻译"
+    translate_note:
+      en: Translate what follows into English
+      zh-CN: 把下面的话翻译成英文
+    translate_text:
+      en: "/translate into English: "
+      zh-CN: "/翻译 成英文："
+    clear:
+      en: "/clear"
+      zh-CN: "/清空对话"
+    clear_note:
+      en: Start over, clearing every message above
+      zh-CN: 从头开始，清掉上面所有消息
+    person_zhang_wei:
+      en: Wei Zhang
+      zh-CN: 张伟
+    product_manager:
+      en: Product manager
+      zh-CN: 产品经理
+    person_li_na:
+      en: Na Li
+      zh-CN: 李娜
+    design:
+      en: Design
+      zh-CN: 设计
+    person_wang_fang:
+      en: Fang Wang
+      zh-CN: 王芳
+    back_end:
+      en: Back-end developer
+      zh-CN: 后端开发
+    consultant:
+      en: Consultant
+      zh-CN: 顾问
+    document:
+      en: Document
+      zh-CN: 文档
+    sales:
+      en: Sales figures.csv
+      zh-CN: 销售数据.csv
+    spreadsheet:
+      en: Spreadsheet
+      zh-CN: 表格
   prompt_context:
     selection:
       en: Selection
@@ -1684,6 +1834,9 @@ sample_text:
     label:
       en: "Send with it: %{scope}"
       zh-CN: 带上：%{scope}
+    placeholder:
+      en: Ask about this document
+      zh-CN: 问问这份文档
   ai_sidebar:
     label:
       en: Message the AI assistant
@@ -1694,18 +1847,171 @@ sample_text:
     answer_only_tip:
       en: Only answer, and leave the document as it is
       zh-CN: 只回答，不改文档
+    reply:
+      en: "Sure. I read the section first, and here it is, shorter:\n\n> Second-quarter revenue was 12% higher than the first quarter's, mostly from new customers in the East region.\n\nTo put it in place of the text, press the button under this answer."
+      zh-CN: "好的。我先读了一遍这一节，下面是改短以后的样子：\n\n> 第二季度收入比上季度多 12%，主要来自华东区的新客户。\n\n要直接替换原文，点回答下面的按钮。"
+    read:
+      en: Read section 2
+      zh-CN: 读取了第 2 节
+    read_details:
+      en: "read_section({\"section\": 2})\n→ 3 paragraphs, 412 words"
+      zh-CN: "read_section({\"section\": 2})\n→ 3 段，412 字"
+    rewrote:
+      en: Rewrote paragraph 2
+      zh-CN: 改写了第 2 段
+    rewrote_details:
+      en: "replace_paragraph({\"paragraph\": 2})\n→ 1 change"
+      zh-CN: "replace_paragraph({\"paragraph\": 2})\n→ 改了 1 处"
+    summary:
+      en: "This section is about second-quarter revenue, in three paragraphs. The points:\n\n1. Revenue was **12%** higher than in the quarter before;\n2. Most of the growth came from new customers in the East region;\n3. Refunds fell to `1.8%`.\n\nThe growth rate is worked out as:\n\n```text\n(this quarter - last quarter) / last quarter = (5.6 - 5.0) / 5.0 = 0.12\n```"
+      zh-CN: "这一节讲第二季度的收入，一共三段。要点：\n\n1. 收入比上季度多 **12%**；\n2. 增长主要来自华东区的新客户；\n3. 退款率降到了 `1.8%`。\n\n算增长率用的是：\n\n```text\n(本季度收入 - 上季度收入) / 上季度收入 = (5.6 - 5.0) / 5.0 = 0.12\n```"
+    shorter:
+      en: Yes. The second paragraph has a very long address, https://example.com/reports/2026/q2/revenue-by-region-and-customer-type , which would read better in a footnote.
+      zh-CN: 可以。原文第二段有一句很长的网址 https://example.com/reports/2026/q2/revenue-by-region-and-customer-type ，放在脚注里会更好读。
+    ask_summary:
+      en: Sum up this section for me
+      zh-CN: 帮我总结一下这一节
+    ask_translate:
+      en: Translate the third paragraph into English
+      zh-CN: 把第三段翻译成英文
+    failed:
+      en: "The network went down, and this reply couldn't be finished."
+      zh-CN: 网络断开了，这条回复没能完成。
+    ask_shorter:
+      en: "Could the second paragraph be shorter? It's too long and tiring to read; a sentence or two would be best."
+      zh-CN: 第二段能不能写得再短一点？太长了，读起来有点累，最好一两句话就说清楚。
+    ask_link:
+      en: Send this address to the tool at example.com to see whether it still opens
+      zh-CN: 把这个网址发给 example.com 的工具，看它还能不能打开
+    placeholder:
+      en: Ask about this document, or type / for commands
+      zh-CN: 问问这份文档，输入 / 选命令
+    summarize:
+      en: "/summarize"
+      zh-CN: "/总结"
+    summarize_note:
+      en: Sum up this section in three points
+      zh-CN: 把这一节总结成三条要点
+    shorten:
+      en: "/shorten"
+      zh-CN: "/改短"
+    shorten_note:
+      en: Shorten the selected paragraph, keeping its meaning
+      zh-CN: 把选中的段落改短，意思不变
+    proofread:
+      en: "/proofread"
+      zh-CN: "/查错别字"
+    proofread_note:
+      en: Find the typos and wrong punctuation in this section
+      zh-CN: 找出这一节里写错的字和标点
+    stopped:
+      en: "\n\n*(Stopped)*"
+      zh-CN: "\n\n*（已停止）*"
+    document_title:
+      en: Second quarter results
+      zh-CN: 第二季度经营情况
+    document_where:
+      en: Draft, section 2 of 5
+      zh-CN: 草稿 · 第 2 节，共 5 节
+    paragraph_1:
+      en: "The company's revenue in the second quarter was 560 million yuan, 12% more than the 500 million of the first. Most of the growth came from the East region, which signed 38 new customers and brought in seven tenths of the new revenue."
+      zh-CN: 第二季度公司收入 5.6 亿元，比第一季度的 5.0 亿元多 12%。增长主要来自华东区：那里新签了 38 家客户，贡献了新增收入的七成。
+    paragraph_2:
+      en: "Revenue in the North and South regions was about the same as the quarter before. In the North, two large customers put their renewals off to the third quarter, due to be signed by August under their contracts; in the South, the two new cities are still building their channels, and their revenue won't show until the end of the year."
+      zh-CN: 华北区和华南区的收入和上季度差不多。华北区有两家大客户续约推迟到了第三季度，按合同预计 8 月前签完；华南区新开的两个城市还在铺渠道，收入要到年底才看得出来。
+    paragraph_3:
+      en: "Refunds fell from 2.6% to 1.8%, mostly because of a new check before shipping. Support's average reply time also came down from 6 hours to 2."
+      zh-CN: 退款率从 2.6% 降到了 1.8%，主要是因为发货前多了一道检查。客服的平均回复时间也从 6 小时缩短到了 2 小时。
+    title:
+      en: AI assistant
+      zh-CN: AI 助手
+    new:
+      en: New conversation
+      zh-CN: 新对话
+    new_said:
+      en: "New conversation: the app clears the conversation here"
+      zh-CN: 新对话：应用在这里清空对话
+    close:
+      en: Close the sidebar
+      zh-CN: 收起侧栏
+    close_said:
+      en: "Close: the app closes the sidebar here"
+      zh-CN: 收起：应用在这里收起侧栏
+    assistant:
+      en: Assistant
+      zh-CN: 助手
+    retry:
+      en: "Retry: the app asks for this reply again here"
+      zh-CN: 重试：应用在这里重新请求这条回复
+    replace:
+      en: Replace the text
+      zh-CN: 替换原文
+    replace_said:
+      en: "Replace: the app puts the shorter sentence in place of the second paragraph here"
+      zh-CN: 替换：应用在这里用改短的句子替换第二段
+    link_details:
+      en: "check_link: only this address goes, none of the document's text."
+      zh-CN: check_link：只发这个网址，不发文档里的字。
+    denied:
+      en: Not sent
+      zh-CN: 没有发送
+    allowed:
+      en: The app calls the tool here
+      zh-CN: 应用在这里调用工具
+    selection:
+      en: Selection
+      zh-CN: 选中的内容
+    document:
+      en: Whole document
+      zh-CN: 整篇文档
+    no_document:
+      en: No document
+      zh-CN: 不带文档
+    scope_tooltip:
+      en: What to send with it
+      zh-CN: 发送时带上什么
+    scope_label:
+      en: "Send with it: %{scope}"
+      zh-CN: 带上：%{scope}
   select_basic:
     fruit:
       en: Fruit
       zh-CN: 水果
+    apple:
+      en: Apple
+      zh-CN: 苹果
+    banana:
+      en: Banana
+      zh-CN: 香蕉
+    cherry:
+      en: Cherry
+      zh-CN: 樱桃
   select_small:
     sort:
       en: Sort
       zh-CN: 排序
+    newest:
+      en: Newest
+      zh-CN: 最新
+    popular:
+      en: Most popular
+      zh-CN: 最热
+    name:
+      en: Name
+      zh-CN: 名称
   select_fonts:
     font:
       en: Font
       zh-CN: 字体
+    simsun:
+      en: SimSun
+      zh-CN: 宋体
+    simhei:
+      en: SimHei
+      zh-CN: 黑体
+    kaiti:
+      en: KaiTi
+      zh-CN: 楷体
   select_typeahead:
     placeholder:
       en: Pick a day
@@ -1716,6 +2022,30 @@ sample_text:
     hint:
       en: "Focus it and type: t goes to Tuesday, and t again to Thursday"
       zh-CN: 聚焦后直接打字：输入 t 到周二，再按 t 到周四
+    monday:
+      en: Monday
+      zh-CN: Mon 周一
+    tuesday:
+      en: Tuesday
+      zh-CN: Tue 周二
+    wednesday:
+      en: Wednesday
+      zh-CN: Wed 周三
+    thursday:
+      en: Thursday
+      zh-CN: Thu 周四
+    friday:
+      en: Friday
+      zh-CN: Fri 周五
+    saturday:
+      en: Saturday
+      zh-CN: Sat 周六
+    sunday:
+      en: Sunday
+      zh-CN: Sun 周日
+    weekend:
+      en: Weekend
+      zh-CN: 休息日
   combobox_font_size:
     size:
       en: Font size
@@ -1723,6 +2053,9 @@ sample_text:
     range:
       en: Enter a number from 1 to 409
       zh-CN: 请输入 1 到 409 之间的数字
+    sizes:
+      en: "8 9 10 10.5 11 12 14 16 18 20 24 28 36 48 72"
+      zh-CN: 初号 小初 一号 小一 二号 8 9 10 10.5 11 12 14 16 18 20 24 28 36 48 72
   combobox_name_box:
     label:
       en: Name box
@@ -2556,6 +2889,9 @@ sample_text:
     album:
       en: "Album: %{album}"
       zh-CN: 相册：%{album}
+    album_name:
+      en: Spring outing
+      zh-CN: 春游
   dialog_fields:
     open:
       en: Share album…
@@ -2578,6 +2914,9 @@ sample_text:
     shared:
       en: "Shared with: %{who}"
       zh-CN: 已共享给：%{who}
+    to_placeholder:
+      en: Name or email
+      zh-CN: 名字或邮箱
   dialog_choice:
     open:
       en: Close document…
@@ -2633,6 +2972,117 @@ sample_text:
     zoom:
       en: Zoom %{zoom}%
       zh-CN: 缩放 %{zoom}%
+    label:
+      en: Budget
+      zh-CN: 预算
+    title:
+      en: Budget for the first quarter of 2027
+      zh-CN: 2027 年第一季度预算
+    item:
+      en: Item
+      zh-CN: 项目
+    january:
+      en: Jan
+      zh-CN: 一月
+    february:
+      en: Feb
+      zh-CN: 二月
+    march:
+      en: Mar
+      zh-CN: 三月
+    total:
+      en: Total
+      zh-CN: 合计
+    over:
+      en: Over
+      zh-CN: 超支
+    rent:
+      en: Rent
+      zh-CN: 房租
+    utilities:
+      en: Utilities
+      zh-CN: 水电
+    internet:
+      en: Internet
+      zh-CN: 网络
+    salaries:
+      en: Salaries
+      zh-CN: 工资
+    insurance:
+      en: Insurance
+      zh-CN: 社保
+    travel:
+      en: Travel
+      zh-CN: 差旅
+    supplies:
+      en: Supplies
+      zh-CN: 办公用品
+    equipment:
+      en: Equipment
+      zh-CN: 设备
+    training:
+      en: Training
+      zh-CN: 培训
+    marketing:
+      en: Marketing
+      zh-CN: 市场推广
+    legal:
+      en: Legal
+      zh-CN: 法务
+    other:
+      en: Other
+      zh-CN: 杂项
+    note:
+      en: "Note: the amounts are in yuan, and over means more than 15,000 in a quarter; this line is long, so it runs on over the empty cells to its right."
+      zh-CN: 说明：金额以元计，超支指一个季度超过一万五千元；这一行文字很长，会跑到右边空着的格子上。
+    wrapped:
+      en: "This cell wraps: text too long for it goes on to the next line."
+      zh-CN: 这一格自动换行，文字太长就折到下一行。
+    far_row:
+      en: Row 500,001
+      zh-CN: 第 500,001 行
+    last_row:
+      en: The last row
+      zh-CN: 最后一行
+    last_cell:
+      en: "XFD1048576: the last cell"
+      zh-CN: XFD1048576：最后一格
+    budget_name:
+      en: Budget
+      zh-CN: 预算
+    total_name:
+      en: Total
+      zh-CN: 合计
+    menu:
+      en: "Menu: %{what}"
+      zh-CN: 菜单：%{what}
+    filter_pressed:
+      en: "Filter: %{cell}"
+      zh-CN: 筛选：%{cell}
+    filled:
+      en: "Fill: %{from} → %{to}"
+      zh-CN: 填充：%{from} → %{to}
+    column:
+      en: Column %{column}
+      zh-CN: "%{column} 列"
+    row:
+      en: Row %{row}
+      zh-CN: 第 %{row} 行
+    all:
+      en: All
+      zh-CN: 全部
+    filter_button:
+      en: The filter button of %{cell}
+      zh-CN: "%{cell} 的筛选按钮"
+    sheet:
+      en: The sheet
+      zh-CN: 表格
+    cell_label:
+      en: "%{cell}, %{text}"
+      zh-CN: "%{cell}，%{text}"
+    cell_blank:
+      en: "%{cell}, blank"
+      zh-CN: "%{cell}，空白"
   sheet_tabs_workbook:
     bad_name:
       en: "A name can't be empty or longer than 31 characters, or hold : \\ / ? * [ ]"
@@ -2649,6 +3099,18 @@ sample_text:
     no_colour:
       en: No color
       zh-CN: 无颜色
+    january:
+      en: January
+      zh-CN: 一月
+    february:
+      en: February
+      zh-CN: 二月
+    march:
+      en: March
+      zh-CN: 三月
+    summary:
+      en: Summary
+      zh-CN: 汇总
   sheet_tabs_many:
     week:
       en: Week %{key}
@@ -2660,3 +3122,60 @@ sample_text:
     current:
       en: "Current: slide %{key}"
       zh-CN: 当前：第 %{key} 号幻灯片
+    cover:
+      en: Cover
+      zh-CN: 封面
+    contents:
+      en: Contents
+      zh-CN: 目录
+    last_year:
+      en: Last year
+      zh-CN: 去年回顾
+    goals:
+      en: "This year's goals"
+      zh-CN: 今年目标
+    budget:
+      en: Budget
+      zh-CN: 预算
+    schedule:
+      en: Schedule
+      zh-CN: 日程
+    summary:
+      en: Summary
+      zh-CN: 总结
+    new_slide:
+      en: New slide %{key}
+      zh-CN: 新幻灯片 %{key}
+    slide_label:
+      en: "Slide %{number}: %{title}"
+      zh-CN: 幻灯片 %{number}：%{title}
+  input_basic:
+    placeholder:
+      en: Your name
+      zh-CN: 你的名字
+  prompt_attachments:
+    placeholder:
+      en: The states an attachment goes through
+      zh-CN: 看看附件的几种状态
+    mockup:
+      en: Mockup.png
+      zh-CN: 设计稿.png
+    requirements:
+      en: Requirements.pdf
+      zh-CN: 需求说明.pdf
+    sales:
+      en: Sales figures.csv
+      zh-CN: 销售数据.csv
+    offline:
+      en: The network went down
+      zh-CN: 网络断开了
+    no_send:
+      en: This box only shows attachments, and sends nothing
+      zh-CN: 这个框只演示附件，不发送
+  home:
+    hello:
+      en: Hello
+      zh-CN: 你好
+    locale:
+      en: en
+      zh-CN: zh-CN

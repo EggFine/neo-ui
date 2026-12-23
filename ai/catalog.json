@@ -21552,7 +21552,7 @@
       "state": [
         {
           "name": "ai_sidebar",
-          "ty": "pages::ai_sidebar::SidebarDemo",
+          "ty": "SidebarDemo",
           "summary": ""
         }
       ],
@@ -21903,7 +21903,7 @@
       "state": [
         {
           "name": "chat_log",
-          "ty": "Entity<pages::chat_list::ChatLog>",
+          "ty": "Entity<ChatLog>",
           "summary": ""
         },
         {
@@ -22854,7 +22854,7 @@
         "zh-CN": "Excel 大小的工作表上的一份预算"
       },
       "note": {
-        "en": "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or 预算 into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Filters: the header row has filter buttons (超支's filter is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.",
+        "en": "The first two rows and the first column are frozen, and column H is hidden. Try Excel's keys:\n- Move: the arrows, Shift and Ctrl with them (Ctrl+Down goes to row 500,001, then to the last row), Tab and Enter round a selection, Ctrl+Home, Ctrl+End, Page Up and Down, Ctrl+Space, Shift+Space, Ctrl+A.\n- Size: drag a header's edge, double-click it to fit; drag or double-click just right of the double line between G and I to open H.\n- Edit: type to replace a cell, F2 or a double click to edit it; Enter, Tab and the arrows keep it, Ctrl+Enter fills the selection, Escape lets it go, Alt+Enter breaks the line. The months only take numbers.\n- Formulas: after an operator, an arrow or a click points at a cell; the names of functions are offered, and Tab takes one.\n- Formula bar and name box: click the bar to edit there; type B3, B3:D7 or Budget into the box to go there.\n- Copy and fill: Ctrl+C, Ctrl+X and Ctrl+V, as Excel's text; drag the square at the selection's corner to fill (here it repeats what is selected; an app fills by its own rules), back inside to clear, or double-click it to fill down as far as the column beside goes.\n- Filters: the header row has filter buttons (the filter of Over is on, and the numbers of the rows it keeps show in the accent): click one, or press Alt+Down on its cell.\n- Also: Ctrl+wheel zooms, Shift+F10 asks for the menu.",
         "zh-CN": "前两行和第一列已冻结，H 列已隐藏。可以试试 Excel 的快捷键：\n- 移动：方向键，以及配合 Shift、Ctrl（Ctrl+下会先到第 500,001 行，再到最后一行），Tab 和 Enter 在选区内循环，Ctrl+Home、Ctrl+End、Page Up 和 Page Down、Ctrl+空格、Shift+空格、Ctrl+A。\n- 大小：拖动标题的边缘调整，双击则自动适应；在 G 和 I 之间的双线右侧拖动或双击即可显示 H 列。\n- 编辑：直接打字替换单元格，按 F2 或双击则编辑它；Enter、Tab 和方向键确认，Ctrl+Enter 填满选区，Esc 放弃，Alt+Enter 换行。各月份只能填数字。\n- 公式：运算符后面按方向键或点单元格即可引用它；输入函数名时会列出可选的函数，按 Tab 选用。\n- 编辑栏和名称框：点编辑栏就在那里编辑；在名称框里输入 B3、B3:D7 或“预算”即可跳转。\n- 复制和填充：Ctrl+C、Ctrl+X、Ctrl+V，用的是 Excel 的文本格式；拖动选区角上的小方块即可填充（这里只是重复选中的内容，应用按自己的规则填充），拖回选区里面则清除，双击它则向下填到旁边一列数据的末尾。\n- 筛选：标题行有筛选按钮（“超支”一列已筛选，筛出的各行行号用强调色显示）：点一下，或在它的单元格上按 Alt+向下键。\n- 另外：Ctrl+滚轮缩放，Shift+F10 打开菜单。"
       },
       "page": "grid",
@@ -23638,7 +23638,7 @@
       "state": [
         {
           "name": "prompt_demo",
-          "ty": "pages::prompt::PromptDemo",
+          "ty": "PromptDemo",
           "summary": ""
         }
       ],
@@ -23676,7 +23676,7 @@
       "state": [
         {
           "name": "prompt_demo",
-          "ty": "pages::prompt::PromptDemo",
+          "ty": "PromptDemo",
           "summary": ""
         }
       ],
@@ -23695,7 +23695,7 @@
         "zh-CN": "对话下面的输入框"
       },
       "note": {
-        "en": "Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/清空对话 clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.",
+        "en": "Enter sends, and a made-up reply streams in while the send button stops it. Paste or drop files on the box, or press the paperclip; a long pasted text becomes a chip of its own. Type / at the start for commands (/clear clears the conversation), or @ for colleagues and files, found a moment later as a server would, also by pinyin initials such as zw; Up, Down and Enter pick one.",
         "zh-CN": "按 Enter 发送，会有一条演示回复一点点写出来，这时发送按钮可以停止它。把文件粘贴或拖到框里，或者点回形针添加；粘贴很长的文字会变成一个单独的附件。在开头输入 / 选命令（/清空对话 会清掉上面的消息），输入 @ 提及同事或文件：它们像从服务器查来的一样要等一下，也能用拼音首字母找，比如 zw；用上下键和 Enter 选。"
       },
       "page": "prompt",
@@ -23717,7 +23717,7 @@
       "state": [
         {
           "name": "prompt_demo",
-          "ty": "pages::prompt::PromptDemo",
+          "ty": "PromptDemo",
           "summary": ""
         }
       ],
@@ -24388,7 +24388,7 @@
         "zh-CN": "可搜索，带预览"
       },
       "note": {
-        "en": "As Word's font list, compact for a ribbon. Typing goes into the search, which finds 宋体 by \"SimSun\" too; each font is shown in itself.",
+        "en": "As Word's font list, compact for a ribbon. Typing goes into the search, which finds SimSun by its Chinese name and \"Songti\" too; each font is shown in itself.",
         "zh-CN": "和 Word 的字体列表一样，紧凑尺寸适合功能区。打字会输入到搜索框里，输入“SimSun”也能找到宋体；每种字体都用它自己显示。"
       },
       "page": "select",

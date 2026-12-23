@@ -26,13 +26,13 @@ impl Deck {
     pub(crate) fn new() -> Self {
         let colours = neo_look::theme_colours();
         let slides = [
-            "封面",
-            "目录",
-            "去年回顾",
-            "今年目标",
-            "预算",
-            "日程",
-            "总结",
+            say!("sample_text.thumbnails_slides.cover"),
+            say!("sample_text.thumbnails_slides.contents"),
+            say!("sample_text.thumbnails_slides.last_year"),
+            say!("sample_text.thumbnails_slides.goals"),
+            say!("sample_text.thumbnails_slides.budget"),
+            say!("sample_text.thumbnails_slides.schedule"),
+            say!("sample_text.thumbnails_slides.summary"),
         ]
         .into_iter()
         .enumerate()
@@ -77,8 +77,8 @@ impl Deck {
                     .and_then(|after| deck.slides.iter().position(|slide| slide.0 == after))
                     .map_or(0, |at| at + 1);
                 let colour = neo_look::theme_colours()[4 + key as usize % 6];
-                deck.slides
-                    .insert(at, (key, format!("新幻灯片 {key}").into(), colour));
+                let title = say!("sample_text.thumbnails_slides.new_slide", key = key);
+                deck.slides.insert(at, (key, title.into(), colour));
                 list.refresh(cx);
                 list.set_selection([key], Some(key), cx);
                 return;
@@ -127,7 +127,12 @@ impl ThumbnailDelegate for Deck {
     }
 
     fn label(&self, ix: usize, _: &App) -> SharedString {
-        format!("幻灯片 {}：{}", ix + 1, self.slides[ix].1).into()
+        say!(
+            "sample_text.thumbnails_slides.slide_label",
+            number = ix + 1,
+            title = self.slides[ix].1
+        )
+        .into()
     }
 
     fn dimmed(&self, ix: usize, _: &App) -> bool {

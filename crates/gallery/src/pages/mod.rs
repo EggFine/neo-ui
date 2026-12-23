@@ -11,6 +11,7 @@ pub(crate) mod chat;
 pub(crate) mod chat_list;
 mod feedback;
 pub(crate) mod grid;
+pub(crate) mod grid_board;
 
 mod input;
 mod layout;

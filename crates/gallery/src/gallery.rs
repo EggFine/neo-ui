@@ -167,6 +167,7 @@ pub struct Gallery {
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
     pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
     pub(crate) ledger_bar_expanded: bool,
+    pub(crate) board: Entity<neo_ui::grid::DataGrid<pages::grid_board::Board>>,
     pub(crate) workspace: Entity<SplitState>,
     pub(crate) editor_notes: Entity<SplitState>,
 
@@ -268,6 +269,15 @@ impl Gallery {
                 cx.notify();
             }),
         );
+        // A sheet with a chart and a picture over its cells; what is picked
+        // shows under it.
+        let board = cx.new(|cx| {
+            let mut grid = neo_ui::grid::DataGrid::new(pages::grid_board::Board::new(), window, cx)
+                .accessibility_label(ui_text!("sample.grid_floats.sales"));
+            pages::grid_board::Board::shape(&mut grid, cx);
+            grid
+        });
+        subscriptions.push(cx.observe(&board, |_, _, cx| cx.notify()));
         // A presentation's window: the outline, the slide over its notes,
         // and the properties.
         let workspace = cx.new(|_| {
@@ -460,6 +470,7 @@ impl Gallery {
             strip,
             ledger,
             ledger_bar_expanded: false,
+            board,
             workspace,
             editor_notes,
 

@@ -20,6 +20,7 @@ use neo_ui::grid::{
     a1_range, tsv,
 };
 
+use super::grid_board::Board;
 use crate::gallery::Gallery;
 use crate::sample::Sample;
 use crate::ui_text;
@@ -685,10 +686,17 @@ fn edit_mode(mode: Option<EditMode>) -> SharedString {
 
 impl Gallery {
     pub(super) fn grid_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {
-        vec![Sample::new(
-            "grid_sheet",
-            include_str!("samples/grid_sheet.rs"),
-            include!("samples/grid_sheet.rs"),
-        )]
+        vec![
+            Sample::new(
+                "grid_sheet",
+                include_str!("samples/grid_sheet.rs"),
+                include!("samples/grid_sheet.rs"),
+            ),
+            Sample::new(
+                "grid_floats",
+                include_str!("samples/grid_floats.rs"),
+                include!("samples/grid_floats.rs"),
+            ),
+        ]
     }
 }

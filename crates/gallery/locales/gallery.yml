@@ -1884,7 +1884,7 @@ sample_text:
       en: Send this address to the tool at example.com to see whether it still opens
       zh-CN: 把这个网址发给 example.com 的工具，看它还能不能打开
     placeholder:
-      en: Ask about this document, or type / for commands
+      en: Ask, or type / for commands
       zh-CN: 问问这份文档，输入 / 选命令
     summarize:
       en: "/summarize"

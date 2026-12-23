@@ -18,6 +18,7 @@ use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};
 
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 impl Gallery {
     pub(super) fn button_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

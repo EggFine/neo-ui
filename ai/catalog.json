@@ -21587,7 +21587,7 @@
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    // The arrow says it opens a menu. Small, as a copy button is, so that\n    // the row keeps one height.\n    .child(\n        Button::new(\"new-menu\")\n            .outline()\n            .small()\n            .icon(IconName::Plus)\n            .label(\"新建\")\n            .caret()\n            .dropdown_menu(|menu, _, _| {\n                menu.item(MenuItem::new(\"文档\"))\n                    .item(MenuItem::new(\"表格\"))\n                    .item(MenuItem::new(\"演示文稿\"))\n            }),\n    )\n    // It copies, then says so for a moment.\n    .child(CopyButton::new(\"copy-invite\", \"NEO-UI-2026\").tooltip(\"复制邀请码\"))\n    .child(\n        CopyButton::new(\"copy-version\", \"neo-ui Gallery 0.1.1\")\n            .outline()\n            .label(\"复制版本信息\"),\n    )",
+      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    // The arrow says it opens a menu. Small, as a copy button is, so that\n    // the row keeps one height.\n    .child(\n        Button::new(\"new-menu\")\n            .outline()\n            .small()\n            .icon(IconName::Plus)\n            .label(\"New\")\n            .caret()\n            .dropdown_menu(|menu, _, _| {\n                menu.item(MenuItem::new(\"Document\"))\n                    .item(MenuItem::new(\"Spreadsheet\"))\n                    .item(MenuItem::new(\"Presentation\"))\n            }),\n    )\n    // It copies, then says so for a moment.\n    .child(CopyButton::new(\"copy-invite\", \"NEO-UI-2026\").tooltip(\"Copy invite code\"))\n    .child(\n        CopyButton::new(\"copy-version\", \"neo-ui Gallery 0.1.1\")\n            .outline()\n            .label(\"Copy version info\"),\n    )",
       "uses": [
         "neo_ui::Button",
         "neo_ui::CopyButton",
@@ -21627,7 +21627,7 @@
           "summary": ""
         }
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_3()\n    .child(\n        Button::new(\"count\")\n            .primary()\n            .label(\"点我\")\n            .on_click(cx.listener(|this, _, _, cx| {\n                this.clicks += 1;\n                cx.notify();\n            })),\n    )\n    .child(format!(\"点了 {} 次\", self.clicks))",
+      "code": "h_flex()\n    .items_center()\n    .gap_3()\n    .child(\n        Button::new(\"count\")\n            .primary()\n            .label(\"Click me\")\n            .on_click(cx.listener(|this, _, _, cx| {\n                this.clicks += 1;\n                cx.notify();\n            })),\n    )\n    .child(format!(\"Clicked {} times\", self.clicks))",
       "uses": [
         "neo_ui::Button"
       ]
@@ -21657,7 +21657,7 @@
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"download\").primary().icon(IconName::Download).label(\"下载\"))\n    .child(Button::new(\"refresh\").outline().icon(IconName::RefreshCw).label(\"刷新\"))\n    .child(Button::new(\"settings\").ghost().icon(IconName::Settings).tooltip(\"设置\"))\n    .child(Button::new(\"trash\").ghost().icon(IconName::Trash).tooltip(\"删除\"))",
+      "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"download\").primary().icon(IconName::Download).label(\"Download\"))\n    .child(Button::new(\"refresh\").outline().icon(IconName::RefreshCw).label(\"Refresh\"))\n    .child(Button::new(\"settings\").ghost().icon(IconName::Settings).tooltip(\"Settings\"))\n    .child(Button::new(\"trash\").ghost().icon(IconName::Trash).tooltip(\"Delete\"))",
       "uses": [
         "neo_ui::Button"
       ]
@@ -21687,7 +21687,7 @@
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    .child(Button::new(\"xs\").outline().xsmall().label(\"特小\"))\n    .child(Button::new(\"sm\").outline().small().label(\"小\"))\n    .child(Button::new(\"md\").outline().label(\"默认\"))\n    .child(Button::new(\"lg\").outline().large().label(\"大\"))",
+      "code": "h_flex()\n    .items_center()\n    .gap_2()\n    .child(Button::new(\"xs\").outline().xsmall().label(\"Extra small\"))\n    .child(Button::new(\"sm\").outline().small().label(\"Small\"))\n    .child(Button::new(\"md\").outline().label(\"Default\"))\n    .child(Button::new(\"lg\").outline().large().label(\"Large\"))",
       "uses": [
         "neo_ui::Button"
       ]
@@ -21717,7 +21717,7 @@
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"off\").primary().label(\"不可用\").disabled(true))\n    .child(Button::new(\"busy\").outline().label(\"提交中\").loading(true))\n    .child(Button::new(\"on\").outline().label(\"已选中\").selected(true))",
+      "code": "h_flex()\n    .gap_2()\n    .child(Button::new(\"off\").primary().label(\"Unavailable\").disabled(true))\n    .child(Button::new(\"busy\").outline().label(\"Submitting\").loading(true))\n    .child(Button::new(\"on\").outline().label(\"Selected\").selected(true))",
       "uses": [
         "neo_ui::Button"
       ]
@@ -21747,7 +21747,7 @@
         "use neo_ui::{Button, Checkbox, Choice, CopyButton, DropdownMenu as _, MenuItem, Segmented, Slider, Switch, ZoomControl};",
         "use neo_ui::{ColourMenu, ColourSource, ColourSwatches, Popover, theme_shades};"
       ],
-      "code": "h_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(Button::new(\"primary\").primary().label(\"保存\"))\n    .child(Button::new(\"secondary\").secondary().label(\"稍后\"))\n    .child(Button::new(\"outline\").outline().label(\"导出\"))\n    .child(Button::new(\"ghost\").ghost().label(\"取消\"))\n    .child(Button::new(\"danger\").danger().label(\"移除\"))\n    .child(Button::new(\"danger-filled\").danger_filled().label(\"删除\"))",
+      "code": "h_flex()\n    .flex_wrap()\n    .gap_2()\n    .child(Button::new(\"primary\").primary().label(\"Save\"))\n    .child(Button::new(\"secondary\").secondary().label(\"Later\"))\n    .child(Button::new(\"outline\").outline().label(\"Export\"))\n    .child(Button::new(\"ghost\").ghost().label(\"Cancel\"))\n    .child(Button::new(\"danger\").danger().label(\"Remove\"))\n    .child(Button::new(\"danger-filled\").danger_filled().label(\"Delete\"))",
       "uses": [
         "neo_ui::Button"
       ]
@@ -22045,7 +22045,7 @@
           "summary": ""
         }
       ],
-      "code": "{\n    let done = self.chores.iter().filter(|done| **done).count();\n    let all = done == self.chores.len();\n    v_flex()\n        .gap_2()\n        .child(\n            Checkbox::new(\"all\")\n                .label(\"全部完成\")\n                .checked(all)\n                .indeterminate(done > 0 && !all)\n                .on_click(cx.listener(move |this, _, _, cx| {\n                    this.chores = [!all; 3];\n                    cx.notify();\n                })),\n        )\n        .children([\"洗碗\", \"倒垃圾\", \"浇花\"].into_iter().enumerate().map(\n            |(ix, chore)| {\n                Checkbox::new(chore)\n                    .ml_6()\n                    .label(chore)\n                    .checked(self.chores[ix])\n                    .on_click(cx.listener(move |this, checked: &bool, _, cx| {\n                        this.chores[ix] = *checked;\n                        cx.notify();\n                    }))\n            },\n        ))\n}",
+      "code": "{\n    let done = self.chores.iter().filter(|done| **done).count();\n    let all = done == self.chores.len();\n    v_flex()\n        .gap_2()\n        .child(\n            Checkbox::new(\"all\")\n                .label(\"All done\")\n                .checked(all)\n                .indeterminate(done > 0 && !all)\n                .on_click(cx.listener(move |this, _, _, cx| {\n                    this.chores = [!all; 3];\n                    cx.notify();\n                })),\n        )\n        .children([\"Wash the dishes\", \"Take out the trash\", \"Water the plants\"].into_iter().enumerate().map(\n            |(ix, chore)| {\n                Checkbox::new(chore)\n                    .ml_6()\n                    .label(chore)\n                    .checked(self.chores[ix])\n                    .on_click(cx.listener(move |this, checked: &bool, _, cx| {\n                        this.chores[ix] = *checked;\n                        cx.notify();\n                    }))\n            },\n        ))\n}",
       "uses": [
         "neo_ui::Checkbox"
       ]
@@ -22082,7 +22082,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .gap_3()\n    .child(\n        Checkbox::new(\"agree\")\n            .label(\"我已阅读并同意\")\n            .checked(self.agree)\n            .on_click(cx.listener(|this, checked: &bool, _, cx| {\n                this.agree = *checked;\n                cx.notify();\n            })),\n    )\n    .child(Checkbox::new(\"locked\").label(\"不能更改\").checked(true).disabled(true))",
+      "code": "v_flex()\n    .gap_3()\n    .child(\n        Checkbox::new(\"agree\")\n            .label(\"I have read and agree\")\n            .checked(self.agree)\n            .on_click(cx.listener(|this, checked: &bool, _, cx| {\n                this.agree = *checked;\n                cx.notify();\n            })),\n    )\n    .child(Checkbox::new(\"locked\").label(\"Can't be changed\").checked(true).disabled(true))",
       "uses": [
         "neo_ui::Checkbox"
       ]
@@ -22217,7 +22217,7 @@
           "summary": ""
         }
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"填充颜色\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"无填充\")\n                    .more(\"更多颜色…\")\n                    .selected(self.fill)\n                    .selected_from(self.fill_from)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |pick, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = pick.colour;\n                                // Where it was picked, so that only that\n                                // swatch is marked: a recent one or one from\n                                // the picker is the latest used now.\n                                this.fill_from = Some(match pick.from {\n                                    ColourSource::Recent(_) | ColourSource::More => {\n                                        ColourSource::Recent(0)\n                                    }\n                                    from => from,\n                                });\n                                if let Some(colour) = pick.colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .flex()\n            .items_center()\n            .justify_center()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .map(|this| match self.fill {\n                Some(fill) => this.bg(neo_look::picked(fill)),\n                // No fill: the mark the menu's \"No fill\" row shows.\n                None => this.child(\n                    Icon::new(IconName::Ban)\n                        .size_4()\n                        .text_color(cx.theme().muted_foreground),\n                ),\n            }),\n    )",
+      "code": "h_flex()\n    .items_center()\n    .gap_4()\n    .child(\n        Popover::new(\"fill-colour\")\n            .open(self.fill_open)\n            .on_open_change(cx.listener(|this, open: &bool, _, cx| {\n                this.fill_open = *open;\n                cx.notify();\n            }))\n            .trigger(\n                Button::new(\"fill-colour-button\")\n                    .outline()\n                    .small()\n                    .icon(IconName::Palette)\n                    .label(\"Fill color\")\n                    .caret(),\n            )\n            .p_2()\n            .child(\n                ColourMenu::new(\"fill-colour-menu\")\n                    .theme(theme_shades(&neo_look::theme_colours()))\n                    .standard(neo_look::standard_colours())\n                    .recent(self.fill_recent.clone())\n                    .none(\"No fill\")\n                    .more(\"More colors…\")\n                    .selected(self.fill)\n                    .selected_from(self.fill_from)\n                    .on_pick({\n                        let view = cx.weak_entity();\n                        move |pick, _, cx| {\n                            view.update(cx, |this, cx| {\n                                this.fill = pick.colour;\n                                // Where it was picked, so that only that\n                                // swatch is marked: a recent one or one from\n                                // the picker is the latest used now.\n                                this.fill_from = Some(match pick.from {\n                                    ColourSource::Recent(_) | ColourSource::More => {\n                                        ColourSource::Recent(0)\n                                    }\n                                    from => from,\n                                });\n                                if let Some(colour) = pick.colour {\n                                    ColourMenu::remember(&mut this.fill_recent, colour);\n                                }\n                                this.fill_open = false;\n                                cx.notify();\n                            })\n                            .ok();\n                        }\n                    }),\n            ),\n    )\n    .child(\n        div()\n            .size_8()\n            .flex()\n            .items_center()\n            .justify_center()\n            .rounded_md()\n            .border_1()\n            .border_color(cx.theme().border)\n            .map(|this| match self.fill {\n                Some(fill) => this.bg(neo_look::picked(fill)),\n                // No fill: the mark the menu's \"No fill\" row shows.\n                None => this.child(\n                    Icon::new(IconName::Ban)\n                        .size_4()\n                        .text_color(cx.theme().muted_foreground),\n                ),\n            }),\n    )",
       "uses": [
         "neo_look::Hex",
         "neo_look::picked",
@@ -22306,7 +22306,7 @@
           "summary": ""
         }
       ],
-      "code": "h_flex()\n    .items_center()\n    .gap_6()\n    .child(\n        ColourSwatches::new(\"tab-colours\", neo_look::standard_colours(), 5)\n            .accessibility_label(\"标签颜色\")\n            .selected(self.swatch)\n            .on_pick({\n                let view = cx.weak_entity();\n                move |colour, _, cx| {\n                    view.update(cx, |this, cx| {\n                        this.swatch = Some(colour);\n                        cx.notify();\n                    })\n                    .ok();\n                }\n            }),\n    )\n    .child(self.swatch.map(|colour| colour.text().to_uppercase()).unwrap_or_default())",
+      "code": "h_flex()\n    .items_center()\n    .gap_6()\n    .child(\n        ColourSwatches::new(\"tab-colours\", neo_look::standard_colours(), 5)\n            .accessibility_label(\"Tab color\")\n            .selected(self.swatch)\n            .on_pick({\n                let view = cx.weak_entity();\n                move |colour, _, cx| {\n                    view.update(cx, |this, cx| {\n                        this.swatch = Some(colour);\n                        cx.notify();\n                    })\n                    .ok();\n                }\n            }),\n    )\n    .child(self.swatch.map(|colour| colour.text().to_uppercase()).unwrap_or_default())",
       "uses": [
         "neo_look::Hex",
         "neo_look::standard_colours",
@@ -22344,7 +22344,7 @@
           "summary": ""
         }
       ],
-      "code": "{\n    let target = if self.warm { cx.theme().danger } else { cx.theme().primary };\n    let colour = transition_color(\"swatch\", target, SLOW, window, cx);\n    h_flex()\n        .items_center()\n        .gap_4()\n        .child(div().size_12().rounded(radius_lg(cx)).bg(colour))\n        .child(\n            Button::new(\"swap-colour\")\n                .outline()\n                .small()\n                .label(\"换个颜色\")\n                .on_click(cx.listener(|this, _, _, cx| {\n                    this.warm = !this.warm;\n                    cx.notify();\n                })),\n        )\n}",
+      "code": "{\n    let target = if self.warm { cx.theme().danger } else { cx.theme().primary };\n    let colour = transition_color(\"swatch\", target, SLOW, window, cx);\n    h_flex()\n        .items_center()\n        .gap_4()\n        .child(div().size_12().rounded(radius_lg(cx)).bg(colour))\n        .child(\n            Button::new(\"swap-colour\")\n                .outline()\n                .small()\n                .label(\"Change the color\")\n                .on_click(cx.listener(|this, _, _, cx| {\n                    this.warm = !this.warm;\n                    cx.notify();\n                })),\n        )\n}",
       "uses": [
         "neo_look::SLOW",
         "neo_look::radius_lg",
@@ -24176,7 +24176,7 @@
           "summary": ""
         }
       ],
-      "code": "Segmented::new(\"view\")\n    .trough()\n    .child(\"列表\")\n    .child(\"网格\")\n    .child(\"看板\")\n    .selected_index(self.view)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.view = *ix;\n        cx.notify();\n    }))",
+      "code": "Segmented::new(\"view\")\n    .trough()\n    .child(\"List\")\n    .child(\"Grid\")\n    .child(\"Board\")\n    .selected_index(self.view)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.view = *ix;\n        cx.notify();\n    }))",
       "uses": [
         "neo_ui::Segmented"
       ]
@@ -24213,7 +24213,7 @@
           "summary": ""
         }
       ],
-      "code": "Segmented::new(\"interpreter\")\n    .joined()\n    .child(\"Python 3.11\")\n    .description(\"/usr/bin/python3.11\")\n    .child(\"Python 3.12\")\n    .description(\"/usr/bin/python3.12\")\n    .child(\"自动\")\n    .description(\"用项目要求的版本\")\n    .selected_index(self.interpreter)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.interpreter = *ix;\n        cx.notify();\n    }))",
+      "code": "Segmented::new(\"interpreter\")\n    .joined()\n    .child(\"Python 3.11\")\n    .description(\"/usr/bin/python3.11\")\n    .child(\"Python 3.12\")\n    .description(\"/usr/bin/python3.12\")\n    .child(\"Automatic\")\n    .description(\"The version the project asks for\")\n    .selected_index(self.interpreter)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.interpreter = *ix;\n        cx.notify();\n    }))",
       "uses": [
         "neo_ui::Segmented"
       ]
@@ -24250,7 +24250,7 @@
           "summary": ""
         }
       ],
-      "code": "{\n    let choices = |segmented: Segmented| {\n        segmented\n            .child(\"紧凑\")\n            .child(\"标准\")\n            .child(\"宽松\")\n            .selected_index(self.density)\n    };\n    v_flex()\n        .items_start()\n        .gap_3()\n        .child(choices(Segmented::new(\"small\").small()))\n        .child(choices(Segmented::new(\"plain\")))\n        .child(choices(Segmented::new(\"joined\").joined()))\n        .child(choices(Segmented::new(\"off\").disabled(true)))\n}",
+      "code": "{\n    let choices = |segmented: Segmented| {\n        segmented\n            .child(\"Compact\")\n            .child(\"Standard\")\n            .child(\"Roomy\")\n            .selected_index(self.density)\n    };\n    v_flex()\n        .items_start()\n        .gap_3()\n        .child(choices(Segmented::new(\"small\").small()))\n        .child(choices(Segmented::new(\"plain\")))\n        .child(choices(Segmented::new(\"joined\").joined()))\n        .child(choices(Segmented::new(\"off\").disabled(true)))\n}",
       "uses": [
         "neo_ui::Segmented"
       ]
@@ -24287,7 +24287,7 @@
           "summary": ""
         }
       ],
-      "code": "Segmented::new(\"layout\")\n    .child_with(Icon::new(IconName::List).xsmall(), \"列表\")\n    .child_with(Icon::new(IconName::LayoutGrid).xsmall(), \"网格\")\n    .child_with(Icon::new(IconName::Columns2).xsmall(), \"分栏\")\n    .selected_index(self.align)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.align = *ix;\n        cx.notify();\n    }))",
+      "code": "Segmented::new(\"layout\")\n    .child_with(Icon::new(IconName::List).xsmall(), \"List\")\n    .child_with(Icon::new(IconName::LayoutGrid).xsmall(), \"Grid\")\n    .child_with(Icon::new(IconName::Columns2).xsmall(), \"Columns\")\n    .selected_index(self.align)\n    .on_click(cx.listener(|this, ix: &usize, _, cx| {\n        this.align = *ix;\n        cx.notify();\n    }))",
       "uses": [
         "neo_ui::Segmented"
       ]
@@ -24334,7 +24334,7 @@
           "summary": ""
         }
       ],
-      "code": "{\n    let muted = cx.theme().muted_foreground;\n    let caption = move |text: &'static str| {\n        div()\n            .text_size(neo_look::CAPTION)\n            .text_color(muted)\n            .child(text)\n    };\n    let colors = [\n        (\"青\", 0x14b8a6),\n        (\"绿\", 0x16a34a),\n        (\"蓝\", 0x2563eb),\n        (\"紫\", 0x7c3aed),\n        (\"橙\", 0xea580c),\n        (\"红\", 0xdc2626),\n        (\"粉\", 0xdb2777),\n        (\"灰\", 0x71717a),\n    ];\n    h_flex()\n        .flex_wrap()\n        .items_start()\n        .gap_8()\n        .child(\n            v_flex()\n                .gap_2()\n                .child(caption(\"一个短值：两到五个短选项\"))\n                .child(\n                    Segmented::new(\"pick-mode\")\n                        .joined()\n                        .child(\"浅色\")\n                        .child(\"深色\")\n                        .child(\"跟随系统\")\n                        .selected_index(self.pick_mode)\n                        .on_click(cx.listener(|this, ix: &usize, _, cx| {\n                            this.pick_mode = *ix;\n                            cx.notify();\n                        })),\n                ),\n        )\n        .child(\n            v_flex()\n                .gap_2()\n                .child(caption(\"切换下面显示的内容\"))\n                .child(\n                    Segmented::new(\"pick-pane\")\n                        .trough()\n                        .child(\"文件\")\n                        .child(\"日志\")\n                        .child(\"输出\")\n                        .selected_index(self.pick_pane)\n                        .on_click(cx.listener(|this, ix: &usize, _, cx| {\n                            this.pick_pane = *ix;\n                            cx.notify();\n                        })),\n                ),\n        )\n        .child(\n            v_flex()\n                .gap_2()\n                .max_w(rems(18.))\n                .child(caption(\"选项很多，或一行放不下\"))\n                .child(h_flex().flex_wrap().gap(rems(0.375)).children(\n                    colors.into_iter().enumerate().map(|(place, (name, hex))| {\n                        Choice::new((\"pick-color\", place), name)\n                            .dot(div().size_2().rounded_full().bg(rgb(hex)))\n                            .chosen(place == self.pick_color)\n                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {\n                                this.pick_color = place;\n                                cx.notify();\n                            }))\n                    }),\n                )),\n        )\n}",
+      "code": "{\n    let muted = cx.theme().muted_foreground;\n    let caption = move |text: &'static str| {\n        div()\n            .text_size(neo_look::CAPTION)\n            .text_color(muted)\n            .child(text)\n    };\n    let colors = [\n        (\"Teal\", 0x14b8a6),\n        (\"Green\", 0x16a34a),\n        (\"Blue\", 0x2563eb),\n        (\"Purple\", 0x7c3aed),\n        (\"Orange\", 0xea580c),\n        (\"Red\", 0xdc2626),\n        (\"Pink\", 0xdb2777),\n        (\"Gray\", 0x71717a),\n    ];\n    h_flex()\n        .flex_wrap()\n        .items_start()\n        .gap_8()\n        .child(\n            v_flex()\n                .gap_2()\n                .child(caption(\"One short value: two to five short options\"))\n                .child(\n                    Segmented::new(\"pick-mode\")\n                        .joined()\n                        .child(\"Light\")\n                        .child(\"Dark\")\n                        .child(\"System\")\n                        .selected_index(self.pick_mode)\n                        .on_click(cx.listener(|this, ix: &usize, _, cx| {\n                            this.pick_mode = *ix;\n                            cx.notify();\n                        })),\n                ),\n        )\n        .child(\n            v_flex()\n                .gap_2()\n                .child(caption(\"Switches what shows below\"))\n                .child(\n                    Segmented::new(\"pick-pane\")\n                        .trough()\n                        .child(\"Files\")\n                        .child(\"Log\")\n                        .child(\"Output\")\n                        .selected_index(self.pick_pane)\n                        .on_click(cx.listener(|this, ix: &usize, _, cx| {\n                            this.pick_pane = *ix;\n                            cx.notify();\n                        })),\n                ),\n        )\n        .child(\n            v_flex()\n                .gap_2()\n                .max_w(rems(18.))\n                .child(caption(\"Many options, or more than fit on a line\"))\n                .child(h_flex().flex_wrap().gap(rems(0.375)).children(\n                    colors.into_iter().enumerate().map(|(place, (name, hex))| {\n                        Choice::new((\"pick-color\", place), name)\n                            .dot(div().size_2().rounded_full().bg(rgb(hex)))\n                            .chosen(place == self.pick_color)\n                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {\n                                this.pick_color = place;\n                                cx.notify();\n                            }))\n                    }),\n                )),\n        )\n}",
       "uses": [
         "neo_look::CAPTION",
         "neo_ui::Choice",
@@ -24780,7 +24780,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .w(rems(18.))\n    .gap_2()\n    .child(\n        Slider::new(\"volume\", self.volume)\n            .accessibility_label(\"音量\")\n            .on_change(cx.listener(|this, volume: &f32, _, cx| {\n                this.volume = *volume;\n                cx.notify();\n            })),\n    )\n    .child(format!(\"音量 {:.0}\", self.volume))",
+      "code": "v_flex()\n    .w(rems(18.))\n    .gap_2()\n    .child(\n        Slider::new(\"volume\", self.volume)\n            .accessibility_label(\"Volume\")\n            .on_change(cx.listener(|this, volume: &f32, _, cx| {\n                this.volume = *volume;\n                cx.notify();\n            })),\n    )\n    .child(format!(\"Volume {:.0}\", self.volume))",
       "uses": [
         "neo_ui::Slider"
       ]
@@ -24817,7 +24817,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .w(rems(18.))\n    .gap_2()\n    .child(\n        Slider::new(\"brightness\", self.brightness)\n            .step(25.)\n            .accessibility_label(\"亮度\")\n            .on_change(cx.listener(|this, brightness: &f32, _, cx| {\n                this.brightness = *brightness;\n                cx.notify();\n            })),\n    )",
+      "code": "v_flex()\n    .w(rems(18.))\n    .gap_2()\n    .child(\n        Slider::new(\"brightness\", self.brightness)\n            .step(25.)\n            .accessibility_label(\"Brightness\")\n            .on_change(cx.listener(|this, brightness: &f32, _, cx| {\n                this.brightness = *brightness;\n                cx.notify();\n            })),\n    )",
       "uses": [
         "neo_ui::Slider"
       ]
@@ -25025,7 +25025,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .gap_3()\n    .child(\n        Switch::new(\"wifi\")\n            .label(\"无线网络\")\n            .checked(self.wifi)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.wifi = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"airplane\")\n            .label(\"飞行模式\")\n            .checked(self.airplane)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.airplane = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"managed\")\n            .label(\"由管理员设置\")\n            .checked(true)\n            .disabled(true),\n    )",
+      "code": "v_flex()\n    .gap_3()\n    .child(\n        Switch::new(\"wifi\")\n            .label(\"Wi-Fi\")\n            .checked(self.wifi)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.wifi = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"airplane\")\n            .label(\"Airplane mode\")\n            .checked(self.airplane)\n            .on_click(cx.listener(|this, on: &bool, _, cx| {\n                this.airplane = *on;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"managed\")\n            .label(\"Set by your administrator\")\n            .checked(true)\n            .disabled(true),\n    )",
       "uses": [
         "neo_ui::Switch"
       ]
@@ -25062,7 +25062,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .w_full()\n    .children(\n        [\n            (\"spelling\", \"拼写检查\", \"边写边标出拼错的词\", \"2.4.0\"),\n            (\"legacy-import\", \"旧版导入\", \"打开 2019 年以前的文件\", \"1.0.3\"),\n        ]\n        .into_iter()\n        .enumerate()\n        .map(|(place, (id, name, note, version))| {\n            let on = self.plugins[place];\n            let quiet = cx.theme().muted_foreground;\n            h_flex()\n                .w_full()\n                .gap_3()\n                .py_2()\n                .border_b_1()\n                .border_color(cx.theme().border)\n                .child(\n                    Switch::new(id)\n                        .accessibility_label(name)\n                        .checked(on)\n                        .on_click(cx.listener(move |this, on: &bool, _, cx| {\n                            this.plugins[place] = *on;\n                            cx.notify();\n                        })),\n                )\n                // A row that is turned off fades; its switch still works.\n                .child(\n                    h_flex()\n                        .flex_1()\n                        .gap_3()\n                        .when(!on, |faded| faded.opacity(0.5))\n                        .child(\n                            v_flex().flex_1().child(name).child(\n                                div()\n                                    .text_size(neo_look::CAPTION)\n                                    .text_color(quiet)\n                                    .child(note),\n                            ),\n                        )\n                        .child(\n                            div()\n                                .text_size(neo_look::CAPTION)\n                                .text_color(quiet)\n                                .child(version),\n                        ),\n                )\n        }),\n    )",
+      "code": "v_flex()\n    .w_full()\n    .children(\n        [\n            (\"spelling\", \"Spell check\", \"Marks misspelled words as you type\", \"2.4.0\"),\n            (\"legacy-import\", \"Legacy import\", \"Opens files from before 2019\", \"1.0.3\"),\n        ]\n        .into_iter()\n        .enumerate()\n        .map(|(place, (id, name, note, version))| {\n            let on = self.plugins[place];\n            let quiet = cx.theme().muted_foreground;\n            h_flex()\n                .w_full()\n                .gap_3()\n                .py_2()\n                .border_b_1()\n                .border_color(cx.theme().border)\n                .child(\n                    Switch::new(id)\n                        .accessibility_label(name)\n                        .checked(on)\n                        .on_click(cx.listener(move |this, on: &bool, _, cx| {\n                            this.plugins[place] = *on;\n                            cx.notify();\n                        })),\n                )\n                // A row that is turned off fades; its switch still works.\n                .child(\n                    h_flex()\n                        .flex_1()\n                        .gap_3()\n                        .when(!on, |faded| faded.opacity(0.5))\n                        .child(\n                            v_flex().flex_1().child(name).child(\n                                div()\n                                    .text_size(neo_look::CAPTION)\n                                    .text_color(quiet)\n                                    .child(note),\n                            ),\n                        )\n                        .child(\n                            div()\n                                .text_size(neo_look::CAPTION)\n                                .text_color(quiet)\n                                .child(version),\n                        ),\n                )\n        }),\n    )",
       "uses": [
         "neo_look::CAPTION",
         "neo_ui::Switch"
@@ -25583,7 +25583,7 @@
         "use neo_ui::RevealOrigin;",
         "use neo_ui::settings::{Appearance, Picked};"
       ],
-      "code": "v_flex()\n    .gap_2()\n    .child(div().text_size(HEADING).font_semibold().child(\"HEADING 标题\"))\n    .child(div().text_size(BODY).child(\"BODY 正文：界面上大多数文字的大小。\"))\n    .child(\n        div()\n            .text_size(CAPTION)\n            .text_color(cx.theme().muted_foreground)\n            .child(\"CAPTION 说明：数量、第二行、注释。\"),\n    )",
+      "code": "v_flex()\n    .gap_2()\n    .child(div().text_size(HEADING).font_semibold().child(\"HEADING: a title\"))\n    .child(div().text_size(BODY).child(\"BODY: the size of most text in an interface.\"))\n    .child(\n        div()\n            .text_size(CAPTION)\n            .text_color(cx.theme().muted_foreground)\n            .child(\"CAPTION: counts, second lines, notes.\"),\n    )",
       "uses": [
         "neo_look::BODY",
         "neo_look::CAPTION",
@@ -25709,7 +25709,7 @@
           "summary": ""
         }
       ],
-      "code": "v_flex()\n    .gap_2()\n    .child(\n        ZoomControl::new(\"zoom-document\", self.zoom)\n            .presets([50., 75., 100., 150., 200.])\n            .fit(\"page-width\", \"页宽\")\n            .fit(\"whole-page\", \"整页\")\n            .on_change(cx.listener(|this, percent: &f32, _, cx| {\n                this.zoom = *percent;\n                cx.notify();\n            }))\n            .on_fit(cx.listener(|this, fit: &SharedString, _, cx| {\n                this.zoom = if fit.as_ref() == \"page-width\" { 140. } else { 80. };\n                cx.notify();\n            })),\n    )\n    .child(format!(\"文档显示为 {:.0}%\", self.zoom))",
+      "code": "v_flex()\n    .gap_2()\n    .child(\n        ZoomControl::new(\"zoom-document\", self.zoom)\n            .presets([50., 75., 100., 150., 200.])\n            .fit(\"page-width\", \"Page width\")\n            .fit(\"whole-page\", \"Whole page\")\n            .on_change(cx.listener(|this, percent: &f32, _, cx| {\n                this.zoom = *percent;\n                cx.notify();\n            }))\n            .on_fit(cx.listener(|this, fit: &SharedString, _, cx| {\n                this.zoom = if fit.as_ref() == \"page-width\" { 140. } else { 80. };\n                cx.notify();\n            })),\n    )\n    .child(format!(\"The document is shown at {:.0}%\", self.zoom))",
       "uses": [
         "neo_ui::ZoomControl"
       ]
@@ -25751,7 +25751,7 @@
           "summary": ""
         }
       ],
-      "code": "h_flex()\n    .gap_4()\n    .items_center()\n    .child(\n        ZoomControl::new(\"zoom-slides\", self.slide_zoom)\n            .range(10., 400.)\n            .slider_shown(self.slide_zoom_slider)\n            .fit_button(\"fit-slide\", \"使幻灯片适应当前窗口\")\n            .on_change(cx.listener(|this, percent: &f32, _, cx| {\n                this.slide_zoom = *percent;\n                cx.notify();\n            }))\n            .on_fit(cx.listener(|this, _: &SharedString, _, cx| {\n                this.slide_zoom = 66.;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"zoom-slider-shown\")\n            .label(\"显示滑块\")\n            .checked(self.slide_zoom_slider)\n            .on_click(cx.listener(|this, checked: &bool, _, cx| {\n                this.slide_zoom_slider = *checked;\n                cx.notify();\n            })),\n    )",
+      "code": "h_flex()\n    .gap_4()\n    .items_center()\n    .child(\n        ZoomControl::new(\"zoom-slides\", self.slide_zoom)\n            .range(10., 400.)\n            .slider_shown(self.slide_zoom_slider)\n            .fit_button(\"fit-slide\", \"Fit the slide to the window\")\n            .on_change(cx.listener(|this, percent: &f32, _, cx| {\n                this.slide_zoom = *percent;\n                cx.notify();\n            }))\n            .on_fit(cx.listener(|this, _: &SharedString, _, cx| {\n                this.slide_zoom = 66.;\n                cx.notify();\n            })),\n    )\n    .child(\n        Switch::new(\"zoom-slider-shown\")\n            .label(\"Show the slider\")\n            .checked(self.slide_zoom_slider)\n            .on_click(cx.listener(|this, checked: &bool, _, cx| {\n                this.slide_zoom_slider = *checked;\n                cx.notify();\n            })),\n    )",
       "uses": [
         "neo_ui::Switch",
         "neo_ui::ZoomControl"

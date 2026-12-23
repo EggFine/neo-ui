@@ -1201,3 +1201,274 @@ motion:
     body:
       en: "Capture the window before the change, choose the new look, then hand the capture to ThemeReveal; the view draws its content through ThemeReveal::render."
       zh-CN: 先在切换前截下窗口，再选定新外观，然后把截图交给 ThemeReveal；视图通过 ThemeReveal::render 绘制内容。
+
+sample_text:
+  tokens_type:
+    heading:
+      en: "HEADING: a title"
+      zh-CN: HEADING 标题
+    body:
+      en: "BODY: the size of most text in an interface."
+      zh-CN: BODY 正文：界面上大多数文字的大小。
+    caption:
+      en: "CAPTION: counts, second lines, notes."
+      zh-CN: CAPTION 说明：数量、第二行、注释。
+  button_variants:
+    save:
+      en: Save
+      zh-CN: 保存
+    later:
+      en: Later
+      zh-CN: 稍后
+    export:
+      en: Export
+      zh-CN: 导出
+    cancel:
+      en: Cancel
+      zh-CN: 取消
+    remove:
+      en: Remove
+      zh-CN: 移除
+    delete:
+      en: Delete
+      zh-CN: 删除
+  button_sizes:
+    xsmall:
+      en: Extra small
+      zh-CN: 特小
+    small:
+      en: Small
+      zh-CN: 小
+    default:
+      en: Default
+      zh-CN: 默认
+    large:
+      en: Large
+      zh-CN: 大
+  button_icons:
+    download:
+      en: Download
+      zh-CN: 下载
+    refresh:
+      en: Refresh
+      zh-CN: 刷新
+    settings:
+      en: Settings
+      zh-CN: 设置
+    delete:
+      en: Delete
+      zh-CN: 删除
+  button_states:
+    off:
+      en: Unavailable
+      zh-CN: 不可用
+    busy:
+      en: Submitting
+      zh-CN: 提交中
+    on:
+      en: Selected
+      zh-CN: 已选中
+  button_click:
+    click_me:
+      en: Click me
+      zh-CN: 点我
+    clicked:
+      en: Clicked %{clicks} times
+      zh-CN: 点了 %{clicks} 次
+  button_caret_copy:
+    new:
+      en: New
+      zh-CN: 新建
+    document:
+      en: Document
+      zh-CN: 文档
+    sheet:
+      en: Spreadsheet
+      zh-CN: 表格
+    slides:
+      en: Presentation
+      zh-CN: 演示文稿
+    copy_invite:
+      en: Copy invite code
+      zh-CN: 复制邀请码
+    copy_version:
+      en: Copy version info
+      zh-CN: 复制版本信息
+  switch_basic:
+    wifi:
+      en: Wi-Fi
+      zh-CN: 无线网络
+    airplane:
+      en: Airplane mode
+      zh-CN: 飞行模式
+    managed:
+      en: Set by your administrator
+      zh-CN: 由管理员设置
+  switch_rows:
+    spelling:
+      en: Spell check
+      zh-CN: 拼写检查
+    spelling_note:
+      en: Marks misspelled words as you type
+      zh-CN: 边写边标出拼错的词
+    legacy:
+      en: Legacy import
+      zh-CN: 旧版导入
+    legacy_note:
+      en: Opens files from before 2019
+      zh-CN: 打开 2019 年以前的文件
+  checkbox_basic:
+    agree:
+      en: I have read and agree
+      zh-CN: 我已阅读并同意
+    locked:
+      en: "Can't be changed"
+      zh-CN: 不能更改
+  checkbox_all:
+    all:
+      en: All done
+      zh-CN: 全部完成
+    dishes:
+      en: Wash the dishes
+      zh-CN: 洗碗
+    trash:
+      en: Take out the trash
+      zh-CN: 倒垃圾
+    plants:
+      en: Water the plants
+      zh-CN: 浇花
+  segmented_basic:
+    list:
+      en: List
+      zh-CN: 列表
+    grid:
+      en: Grid
+      zh-CN: 网格
+    board:
+      en: Board
+      zh-CN: 看板
+  segmented_marks:
+    list:
+      en: List
+      zh-CN: 列表
+    grid:
+      en: Grid
+      zh-CN: 网格
+    columns:
+      en: Columns
+      zh-CN: 分栏
+  segmented_kinds:
+    compact:
+      en: Compact
+      zh-CN: 紧凑
+    standard:
+      en: Standard
+      zh-CN: 标准
+    roomy:
+      en: Roomy
+      zh-CN: 宽松
+  segmented_rule:
+    teal:
+      en: Teal
+      zh-CN: 青
+    green:
+      en: Green
+      zh-CN: 绿
+    blue:
+      en: Blue
+      zh-CN: 蓝
+    purple:
+      en: Purple
+      zh-CN: 紫
+    orange:
+      en: Orange
+      zh-CN: 橙
+    red:
+      en: Red
+      zh-CN: 红
+    pink:
+      en: Pink
+      zh-CN: 粉
+    gray:
+      en: Gray
+      zh-CN: 灰
+    short_value:
+      en: "One short value: two to five short options"
+      zh-CN: 一个短值：两到五个短选项
+    light:
+      en: Light
+      zh-CN: 浅色
+    dark:
+      en: Dark
+      zh-CN: 深色
+    system:
+      en: System
+      zh-CN: 跟随系统
+    switch_view:
+      en: Switches what shows below
+      zh-CN: 切换下面显示的内容
+    files:
+      en: Files
+      zh-CN: 文件
+    log:
+      en: Log
+      zh-CN: 日志
+    output:
+      en: Output
+      zh-CN: 输出
+    many:
+      en: Many options, or more than fit on a line
+      zh-CN: 选项很多，或一行放不下
+  segmented_described:
+    auto:
+      en: Automatic
+      zh-CN: 自动
+    auto_note:
+      en: The version the project asks for
+      zh-CN: 用项目要求的版本
+  slider_basic:
+    volume:
+      en: Volume
+      zh-CN: 音量
+    volume_is:
+      en: Volume %{volume}
+      zh-CN: 音量 %{volume}
+  slider_steps:
+    brightness:
+      en: Brightness
+      zh-CN: 亮度
+  zoom_document:
+    page_width:
+      en: Page width
+      zh-CN: 页宽
+    whole_page:
+      en: Whole page
+      zh-CN: 整页
+    shown_at:
+      en: The document is shown at %{zoom}%
+      zh-CN: 文档显示为 %{zoom}%
+  zoom_slides:
+    fit:
+      en: Fit the slide to the window
+      zh-CN: 使幻灯片适应当前窗口
+    slider:
+      en: Show the slider
+      zh-CN: 显示滑块
+  colour_swatches:
+    tab_colour:
+      en: Tab color
+      zh-CN: 标签颜色
+  colour_menu:
+    fill:
+      en: Fill color
+      zh-CN: 填充颜色
+    no_fill:
+      en: No fill
+      zh-CN: 无填充
+    more:
+      en: More colors…
+      zh-CN: 更多颜色…
+  colour_transition:
+    swap:
+      en: Change the color
+      zh-CN: 换个颜色

@@ -1,9 +1,9 @@
 {
     let choices = |segmented: Segmented| {
         segmented
-            .child("紧凑")
-            .child("标准")
-            .child("宽松")
+            .child(say!("sample_text.segmented_kinds.compact"))
+            .child(say!("sample_text.segmented_kinds.standard"))
+            .child(say!("sample_text.segmented_kinds.roomy"))
             .selected_index(self.density)
     };
     v_flex()

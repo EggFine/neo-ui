@@ -2,8 +2,8 @@ v_flex()
     .w_full()
     .children(
         [
-            ("spelling", "拼写检查", "边写边标出拼错的词", "2.4.0"),
-            ("legacy-import", "旧版导入", "打开 2019 年以前的文件", "1.0.3"),
+            ("spelling", say!("sample_text.switch_rows.spelling"), say!("sample_text.switch_rows.spelling_note"), "2.4.0"),
+            ("legacy-import", say!("sample_text.switch_rows.legacy"), say!("sample_text.switch_rows.legacy_note"), "1.0.3"),
         ]
         .into_iter()
         .enumerate()

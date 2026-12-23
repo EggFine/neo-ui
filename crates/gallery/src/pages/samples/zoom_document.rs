@@ -3,8 +3,8 @@ v_flex()
     .child(
         ZoomControl::new("zoom-document", self.zoom)
             .presets([50., 75., 100., 150., 200.])
-            .fit("page-width", "页宽")
-            .fit("whole-page", "整页")
+            .fit("page-width", say!("sample_text.zoom_document.page_width"))
+            .fit("whole-page", say!("sample_text.zoom_document.whole_page"))
             .on_change(cx.listener(|this, percent: &f32, _, cx| {
                 this.zoom = *percent;
                 cx.notify();
@@ -14,4 +14,4 @@ v_flex()
                 cx.notify();
             })),
     )
-    .child(format!("文档显示为 {:.0}%", self.zoom))
+    .child(say!("sample_text.zoom_document.shown_at", zoom = format!("{:.0}", self.zoom)))

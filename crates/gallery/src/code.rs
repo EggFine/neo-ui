@@ -130,9 +130,12 @@ fn keyed(key: &str, part: &str) -> ElementId {
 /// It is drawn as neo-ui's Markdown draws a code block, on the same fill with
 /// the same copy button and with long lines wrapped, so that the two kinds on
 /// one page look like one.
+///
+/// What it shows, and what the button copies, has each `say!` of a sample
+/// written out in the gallery's language (see [`crate::sample_text`]).
 pub fn code_panel(key: &str, source: &str, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let source = SharedString::from(source.trim().to_string());
+    let source = SharedString::from(crate::sample_text::shown_now(source.trim()));
     let fill = theme.muted;
     h_flex()
         .id(keyed(key, "panel"))

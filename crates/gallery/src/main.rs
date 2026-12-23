@@ -19,7 +19,11 @@ mod gallery;
 mod nav;
 mod pages;
 mod sample;
+mod sample_text;
 mod search;
+mod shown;
+
+pub(crate) use sample_text::say;
 
 use std::sync::Arc;
 

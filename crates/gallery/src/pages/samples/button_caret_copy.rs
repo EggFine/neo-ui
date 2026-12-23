@@ -8,18 +8,18 @@ h_flex()
             .outline()
             .small()
             .icon(IconName::Plus)
-            .label("新建")
+            .label(say!("sample_text.button_caret_copy.new"))
             .caret()
             .dropdown_menu(|menu, _, _| {
-                menu.item(MenuItem::new("文档"))
-                    .item(MenuItem::new("表格"))
-                    .item(MenuItem::new("演示文稿"))
+                menu.item(MenuItem::new(say!("sample_text.button_caret_copy.document")))
+                    .item(MenuItem::new(say!("sample_text.button_caret_copy.sheet")))
+                    .item(MenuItem::new(say!("sample_text.button_caret_copy.slides")))
             }),
     )
     // It copies, then says so for a moment.
-    .child(CopyButton::new("copy-invite", "NEO-UI-2026").tooltip("复制邀请码"))
+    .child(CopyButton::new("copy-invite", "NEO-UI-2026").tooltip(say!("sample_text.button_caret_copy.copy_invite")))
     .child(
         CopyButton::new("copy-version", "neo-ui Gallery 0.1.1")
             .outline()
-            .label("复制版本信息"),
+            .label(say!("sample_text.button_caret_copy.copy_version")),
     )

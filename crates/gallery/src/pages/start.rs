@@ -18,6 +18,7 @@ use crate::code::code_block;
 use crate::gallery::Gallery;
 use crate::nav::{GROUPS, Page};
 use crate::sample::Sample;
+use crate::say;
 use crate::ui_text;
 
 const CARGO: &str = r#"[dependencies]

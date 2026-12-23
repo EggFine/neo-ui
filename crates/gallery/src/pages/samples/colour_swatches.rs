@@ -3,7 +3,7 @@ h_flex()
     .gap_6()
     .child(
         ColourSwatches::new("tab-colours", neo_look::standard_colours(), 5)
-            .accessibility_label("标签颜色")
+            .accessibility_label(say!("sample_text.colour_swatches.tab_colour"))
             .selected(self.swatch)
             .on_pick({
                 let view = cx.weak_entity();

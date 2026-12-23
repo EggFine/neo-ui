@@ -9,7 +9,7 @@
             Button::new("swap-colour")
                 .outline()
                 .small()
-                .label("换个颜色")
+                .label(say!("sample_text.colour_transition.swap"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.warm = !this.warm;
                     cx.notify();

@@ -898,20 +898,20 @@ h_flex()
             .outline()
             .small()
             .icon(IconName::Plus)
-            .label("新建")
+            .label("New")
             .caret()
             .dropdown_menu(|menu, _, _| {
-                menu.item(MenuItem::new("文档"))
-                    .item(MenuItem::new("表格"))
-                    .item(MenuItem::new("演示文稿"))
+                menu.item(MenuItem::new("Document"))
+                    .item(MenuItem::new("Spreadsheet"))
+                    .item(MenuItem::new("Presentation"))
             }),
     )
     // It copies, then says so for a moment.
-    .child(CopyButton::new("copy-invite", "NEO-UI-2026").tooltip("复制邀请码"))
+    .child(CopyButton::new("copy-invite", "NEO-UI-2026").tooltip("Copy invite code"))
     .child(
         CopyButton::new("copy-version", "neo-ui Gallery 0.1.1")
             .outline()
-            .label("复制版本信息"),
+            .label("Copy version info"),
     )
 ```
 
@@ -928,13 +928,13 @@ h_flex()
     .child(
         Button::new("count")
             .primary()
-            .label("点我")
+            .label("Click me")
             .on_click(cx.listener(|this, _, _, cx| {
                 this.clicks += 1;
                 cx.notify();
             })),
     )
-    .child(format!("点了 {} 次", self.clicks))
+    .child(format!("Clicked {} times", self.clicks))
 ```
 
 ### `button_icons`: With icons (page `button`)
@@ -944,10 +944,10 @@ A button with only an icon needs a tooltip that says what it does.
 ```rust
 h_flex()
     .gap_2()
-    .child(Button::new("download").primary().icon(IconName::Download).label("下载"))
-    .child(Button::new("refresh").outline().icon(IconName::RefreshCw).label("刷新"))
-    .child(Button::new("settings").ghost().icon(IconName::Settings).tooltip("设置"))
-    .child(Button::new("trash").ghost().icon(IconName::Trash).tooltip("删除"))
+    .child(Button::new("download").primary().icon(IconName::Download).label("Download"))
+    .child(Button::new("refresh").outline().icon(IconName::RefreshCw).label("Refresh"))
+    .child(Button::new("settings").ghost().icon(IconName::Settings).tooltip("Settings"))
+    .child(Button::new("trash").ghost().icon(IconName::Trash).tooltip("Delete"))
 ```
 
 ### `button_sizes`: Sizes (page `button`)
@@ -958,10 +958,10 @@ Small in toolbars and dense rows; large for the one action a page is about.
 h_flex()
     .items_center()
     .gap_2()
-    .child(Button::new("xs").outline().xsmall().label("特小"))
-    .child(Button::new("sm").outline().small().label("小"))
-    .child(Button::new("md").outline().label("默认"))
-    .child(Button::new("lg").outline().large().label("大"))
+    .child(Button::new("xs").outline().xsmall().label("Extra small"))
+    .child(Button::new("sm").outline().small().label("Small"))
+    .child(Button::new("md").outline().label("Default"))
+    .child(Button::new("lg").outline().large().label("Large"))
 ```
 
 ### `button_states`: States (page `button`)
@@ -971,9 +971,9 @@ Loading keeps the button's width, so nothing beside it moves.
 ```rust
 h_flex()
     .gap_2()
-    .child(Button::new("off").primary().label("不可用").disabled(true))
-    .child(Button::new("busy").outline().label("提交中").loading(true))
-    .child(Button::new("on").outline().label("已选中").selected(true))
+    .child(Button::new("off").primary().label("Unavailable").disabled(true))
+    .child(Button::new("busy").outline().label("Submitting").loading(true))
+    .child(Button::new("on").outline().label("Selected").selected(true))
 ```
 
 ### `button_variants`: Variants (page `button`)
@@ -984,12 +984,12 @@ Danger is for what removes something; filled danger for what cannot be undone.
 h_flex()
     .flex_wrap()
     .gap_2()
-    .child(Button::new("primary").primary().label("保存"))
-    .child(Button::new("secondary").secondary().label("稍后"))
-    .child(Button::new("outline").outline().label("导出"))
-    .child(Button::new("ghost").ghost().label("取消"))
-    .child(Button::new("danger").danger().label("移除"))
-    .child(Button::new("danger-filled").danger_filled().label("删除"))
+    .child(Button::new("primary").primary().label("Save"))
+    .child(Button::new("secondary").secondary().label("Later"))
+    .child(Button::new("outline").outline().label("Export"))
+    .child(Button::new("ghost").ghost().label("Cancel"))
+    .child(Button::new("danger").danger().label("Remove"))
+    .child(Button::new("danger-filled").danger_filled().label("Delete"))
 ```
 
 ### `checkbox_all`: Select all (page `toggles`)
@@ -1006,7 +1006,7 @@ State: `chores: [bool; 3]`.
         .gap_2()
         .child(
             Checkbox::new("all")
-                .label("全部完成")
+                .label("All done")
                 .checked(all)
                 .indeterminate(done > 0 && !all)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1014,7 +1014,7 @@ State: `chores: [bool; 3]`.
                     cx.notify();
                 })),
         )
-        .children(["洗碗", "倒垃圾", "浇花"].into_iter().enumerate().map(
+        .children(["Wash the dishes", "Take out the trash", "Water the plants"].into_iter().enumerate().map(
             |(ix, chore)| {
                 Checkbox::new(chore)
                     .ml_6()
@@ -1040,14 +1040,14 @@ v_flex()
     .gap_3()
     .child(
         Checkbox::new("agree")
-            .label("我已阅读并同意")
+            .label("I have read and agree")
             .checked(self.agree)
             .on_click(cx.listener(|this, checked: &bool, _, cx| {
                 this.agree = *checked;
                 cx.notify();
             })),
     )
-    .child(Checkbox::new("locked").label("不能更改").checked(true).disabled(true))
+    .child(Checkbox::new("locked").label("Can't be changed").checked(true).disabled(true))
 ```
 
 ### `colour_alpha`: With opacity (page `colour`)
@@ -1096,7 +1096,7 @@ h_flex()
                     .outline()
                     .small()
                     .icon(IconName::Palette)
-                    .label("填充颜色")
+                    .label("Fill color")
                     .caret(),
             )
             .p_2()
@@ -1105,8 +1105,8 @@ h_flex()
                     .theme(theme_shades(&neo_look::theme_colours()))
                     .standard(neo_look::standard_colours())
                     .recent(self.fill_recent.clone())
-                    .none("无填充")
-                    .more("更多颜色…")
+                    .none("No fill")
+                    .more("More colors…")
                     .selected(self.fill)
                     .selected_from(self.fill_from)
                     .on_pick({
@@ -1186,7 +1186,7 @@ h_flex()
     .gap_6()
     .child(
         ColourSwatches::new("tab-colours", neo_look::standard_colours(), 5)
-            .accessibility_label("标签颜色")
+            .accessibility_label("Tab color")
             .selected(self.swatch)
             .on_pick({
                 let view = cx.weak_entity();
@@ -1211,9 +1211,9 @@ State: `view: usize`.
 ```rust
 Segmented::new("view")
     .trough()
-    .child("列表")
-    .child("网格")
-    .child("看板")
+    .child("List")
+    .child("Grid")
+    .child("Board")
     .selected_index(self.view)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.view = *ix;
@@ -1234,8 +1234,8 @@ Segmented::new("interpreter")
     .description("/usr/bin/python3.11")
     .child("Python 3.12")
     .description("/usr/bin/python3.12")
-    .child("自动")
-    .description("用项目要求的版本")
+    .child("Automatic")
+    .description("The version the project asks for")
     .selected_index(self.interpreter)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.interpreter = *ix;
@@ -1253,9 +1253,9 @@ State: `density: usize`.
 {
     let choices = |segmented: Segmented| {
         segmented
-            .child("紧凑")
-            .child("标准")
-            .child("宽松")
+            .child("Compact")
+            .child("Standard")
+            .child("Roomy")
             .selected_index(self.density)
     };
     v_flex()
@@ -1276,9 +1276,9 @@ State: `align: usize`.
 
 ```rust
 Segmented::new("layout")
-    .child_with(Icon::new(IconName::List).xsmall(), "列表")
-    .child_with(Icon::new(IconName::LayoutGrid).xsmall(), "网格")
-    .child_with(Icon::new(IconName::Columns2).xsmall(), "分栏")
+    .child_with(Icon::new(IconName::List).xsmall(), "List")
+    .child_with(Icon::new(IconName::LayoutGrid).xsmall(), "Grid")
+    .child_with(Icon::new(IconName::Columns2).xsmall(), "Columns")
     .selected_index(self.align)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.align = *ix;
@@ -1302,14 +1302,14 @@ State: `pick_mode: usize`, `pick_pane: usize`, `pick_color: usize`.
             .child(text)
     };
     let colors = [
-        ("青", 0x14b8a6),
-        ("绿", 0x16a34a),
-        ("蓝", 0x2563eb),
-        ("紫", 0x7c3aed),
-        ("橙", 0xea580c),
-        ("红", 0xdc2626),
-        ("粉", 0xdb2777),
-        ("灰", 0x71717a),
+        ("Teal", 0x14b8a6),
+        ("Green", 0x16a34a),
+        ("Blue", 0x2563eb),
+        ("Purple", 0x7c3aed),
+        ("Orange", 0xea580c),
+        ("Red", 0xdc2626),
+        ("Pink", 0xdb2777),
+        ("Gray", 0x71717a),
     ];
     h_flex()
         .flex_wrap()
@@ -1318,13 +1318,13 @@ State: `pick_mode: usize`, `pick_pane: usize`, `pick_color: usize`.
         .child(
             v_flex()
                 .gap_2()
-                .child(caption("一个短值：两到五个短选项"))
+                .child(caption("One short value: two to five short options"))
                 .child(
                     Segmented::new("pick-mode")
                         .joined()
-                        .child("浅色")
-                        .child("深色")
-                        .child("跟随系统")
+                        .child("Light")
+                        .child("Dark")
+                        .child("System")
                         .selected_index(self.pick_mode)
                         .on_click(cx.listener(|this, ix: &usize, _, cx| {
                             this.pick_mode = *ix;
@@ -1335,13 +1335,13 @@ State: `pick_mode: usize`, `pick_pane: usize`, `pick_color: usize`.
         .child(
             v_flex()
                 .gap_2()
-                .child(caption("切换下面显示的内容"))
+                .child(caption("Switches what shows below"))
                 .child(
                     Segmented::new("pick-pane")
                         .trough()
-                        .child("文件")
-                        .child("日志")
-                        .child("输出")
+                        .child("Files")
+                        .child("Log")
+                        .child("Output")
                         .selected_index(self.pick_pane)
                         .on_click(cx.listener(|this, ix: &usize, _, cx| {
                             this.pick_pane = *ix;
@@ -1353,7 +1353,7 @@ State: `pick_mode: usize`, `pick_pane: usize`, `pick_color: usize`.
             v_flex()
                 .gap_2()
                 .max_w(rems(18.))
-                .child(caption("选项很多，或一行放不下"))
+                .child(caption("Many options, or more than fit on a line"))
                 .child(h_flex().flex_wrap().gap(rems(0.375)).children(
                     colors.into_iter().enumerate().map(|(place, (name, hex))| {
                         Choice::new(("pick-color", place), name)
@@ -1381,13 +1381,13 @@ v_flex()
     .gap_2()
     .child(
         Slider::new("volume", self.volume)
-            .accessibility_label("音量")
+            .accessibility_label("Volume")
             .on_change(cx.listener(|this, volume: &f32, _, cx| {
                 this.volume = *volume;
                 cx.notify();
             })),
     )
-    .child(format!("音量 {:.0}", self.volume))
+    .child(format!("Volume {:.0}", self.volume))
 ```
 
 ### `slider_steps`: In steps (page `slider`)
@@ -1403,7 +1403,7 @@ v_flex()
     .child(
         Slider::new("brightness", self.brightness)
             .step(25.)
-            .accessibility_label("亮度")
+            .accessibility_label("Brightness")
             .on_change(cx.listener(|this, brightness: &f32, _, cx| {
                 this.brightness = *brightness;
                 cx.notify();
@@ -1422,7 +1422,7 @@ v_flex()
     .gap_3()
     .child(
         Switch::new("wifi")
-            .label("无线网络")
+            .label("Wi-Fi")
             .checked(self.wifi)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.wifi = *on;
@@ -1431,7 +1431,7 @@ v_flex()
     )
     .child(
         Switch::new("airplane")
-            .label("飞行模式")
+            .label("Airplane mode")
             .checked(self.airplane)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.airplane = *on;
@@ -1440,7 +1440,7 @@ v_flex()
     )
     .child(
         Switch::new("managed")
-            .label("由管理员设置")
+            .label("Set by your administrator")
             .checked(true)
             .disabled(true),
     )
@@ -1457,8 +1457,8 @@ v_flex()
     .w_full()
     .children(
         [
-            ("spelling", "拼写检查", "边写边标出拼错的词", "2.4.0"),
-            ("legacy-import", "旧版导入", "打开 2019 年以前的文件", "1.0.3"),
+            ("spelling", "Spell check", "Marks misspelled words as you type", "2.4.0"),
+            ("legacy-import", "Legacy import", "Opens files from before 2019", "1.0.3"),
         ]
         .into_iter()
         .enumerate()
@@ -1517,8 +1517,8 @@ v_flex()
     .child(
         ZoomControl::new("zoom-document", self.zoom)
             .presets([50., 75., 100., 150., 200.])
-            .fit("page-width", "页宽")
-            .fit("whole-page", "整页")
+            .fit("page-width", "Page width")
+            .fit("whole-page", "Whole page")
             .on_change(cx.listener(|this, percent: &f32, _, cx| {
                 this.zoom = *percent;
                 cx.notify();
@@ -1528,7 +1528,7 @@ v_flex()
                 cx.notify();
             })),
     )
-    .child(format!("文档显示为 {:.0}%", self.zoom))
+    .child(format!("The document is shown at {:.0}%", self.zoom))
 ```
 
 ### `zoom_slides`: With a fit button (page `zoom`)
@@ -1545,7 +1545,7 @@ h_flex()
         ZoomControl::new("zoom-slides", self.slide_zoom)
             .range(10., 400.)
             .slider_shown(self.slide_zoom_slider)
-            .fit_button("fit-slide", "使幻灯片适应当前窗口")
+            .fit_button("fit-slide", "Fit the slide to the window")
             .on_change(cx.listener(|this, percent: &f32, _, cx| {
                 this.slide_zoom = *percent;
                 cx.notify();
@@ -1557,7 +1557,7 @@ h_flex()
     )
     .child(
         Switch::new("zoom-slider-shown")
-            .label("显示滑块")
+            .label("Show the slider")
             .checked(self.slide_zoom_slider)
             .on_click(cx.listener(|this, checked: &bool, _, cx| {
                 this.slide_zoom_slider = *checked;
@@ -1930,7 +1930,7 @@ State: `warm: bool`.
             Button::new("swap-colour")
                 .outline()
                 .small()
-                .label("换个颜色")
+                .label("Change the color")
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.warm = !this.warm;
                     cx.notify();
@@ -3396,13 +3396,13 @@ In rem, so they grow with the interface size.
 ```rust
 v_flex()
     .gap_2()
-    .child(div().text_size(HEADING).font_semibold().child("HEADING 标题"))
-    .child(div().text_size(BODY).child("BODY 正文：界面上大多数文字的大小。"))
+    .child(div().text_size(HEADING).font_semibold().child("HEADING: a title"))
+    .child(div().text_size(BODY).child("BODY: the size of most text in an interface."))
     .child(
         div()
             .text_size(CAPTION)
             .text_color(cx.theme().muted_foreground)
-            .child("CAPTION 说明：数量、第二行、注释。"),
+            .child("CAPTION: counts, second lines, notes."),
     )
 ```
 

@@ -1,6 +1,6 @@
 # neo-ui
 
-> neo-ui 0.2.0 is a desktop UI layer for Rust on GPUI Kit 1.1 (gpui-fast): its own controls (`neo_ui`), the look and design tokens (`neo_look`), desktop integration (`neo_desktop`), shared i18n (`neo_i18n`), runtime helpers (`neo_runtime`), images (`neo_media`) and Windows resources (`neo_winres`). GPL-3.0-only, or a commercial licence.
+> neo-ui 0.3.0 is a desktop UI layer for Rust on GPUI Kit 1.1 (gpui-fast): its own controls (`neo_ui`), the look and design tokens (`neo_look`), desktop integration (`neo_desktop`), shared i18n (`neo_i18n`), runtime helpers (`neo_runtime`), images (`neo_media`) and Windows resources (`neo_winres`). GPL-3.0-only, or a commercial licence.
 
 Use neo-ui's own controls (`neo_ui::Button`, `Select`, `Dialog`…) rather than the kit's `gpui_kit::component` ones; import `gpui_kit::*` and `neo_ui::prelude::*`; take sizes, corners and durations from `neo_look`; give every interactive element a stable id; write UI text in locale files (en and zh-CN).
 

@@ -4638,7 +4638,7 @@ dependencies = [
 
 [[package]]
 name = "neo-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -4660,7 +4660,7 @@ dependencies = [
 
 [[package]]
 name = "neo-gallery"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gpui-kit",
  "neo-desktop",
@@ -4673,7 +4673,7 @@ dependencies = [
 
 [[package]]
 name = "neo-i18n"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gpui-kit",
  "rust-i18n",
@@ -4681,7 +4681,7 @@ dependencies = [
 
 [[package]]
 name = "neo-look"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gpui-kit",
  "image",
@@ -4691,7 +4691,7 @@ dependencies = [
 
 [[package]]
 name = "neo-media"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "futures",
@@ -4710,7 +4710,7 @@ dependencies = [
 
 [[package]]
 name = "neo-runtime"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -4723,7 +4723,7 @@ dependencies = [
 
 [[package]]
 name = "neo-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gpui-kit",
  "neo-i18n",
@@ -4733,7 +4733,7 @@ dependencies = [
 
 [[package]]
 name = "neo-ui-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "proc-macro2",
@@ -4748,7 +4748,7 @@ dependencies = [
 
 [[package]]
 name = "neo-winres"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tempfile",
 ]

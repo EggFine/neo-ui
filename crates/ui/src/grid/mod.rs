@@ -56,6 +56,15 @@
 //! beside holds data. Let go of, the grid selects that range and asks the
 //! owner to fill it with [`GridEvent::FillRequested`]: the grid never
 //! decides what cells hold. Escape ends a drag with nothing asked.
+//!
+//! The owner's own things, charts and pictures, go over the cells as
+//! [`GridFloat`]s ([`DataGrid::set_floats`]): each is pinned to a cell
+//! ([`GridAnchor`]) and drawn by the owner's element, which the grid
+//! places as the sheet scrolls and its lines change size, over the
+//! selection and under the headers, the freeze lines and the scroll bars;
+//! the pointer over one is the element's. [`DataGrid::anchor_at`] and
+//! [`DataGrid::anchor_position`] turn a point into an anchor and back, so
+//! that the owner can move one.
 
 mod a11y;
 mod axis;
@@ -66,6 +75,7 @@ mod edit;
 mod editing;
 mod element;
 mod fill;
+mod floats;
 mod formula_bar;
 mod frame;
 mod hit;
@@ -95,6 +105,7 @@ use gpui_kit::*;
 pub use axis::AxisSizes;
 pub use delegate::{DATA_EDGE_WALK, GridDelegate, walk_data_edge};
 pub use edit::{CellEdit, CellEditEvent, EditCaret, EditMode, EditSurface};
+pub use floats::{GridAnchor, GridFloat};
 pub use formula_bar::FormulaBar;
 pub use selection::GridSelection;
 pub use types::{
@@ -283,6 +294,9 @@ pub struct DataGrid<D: GridDelegate> {
     /// What is being typed, shared with a formula bar.
     edit: Entity<CellEdit>,
     _edit_events: Subscription,
+    /// The app's items over the cells, and where they were last drawn.
+    floats: Vec<GridFloat>,
+    drawn: Vec<floats::Drawn>,
 }
 
 impl<D: GridDelegate> EventEmitter<GridEvent> for DataGrid<D> {}
@@ -350,6 +364,8 @@ impl<D: GridDelegate> DataGrid<D> {
             spill_found: RefCell::new(HashMap::new()),
             edit,
             _edit_events: edit_events,
+            floats: Vec::new(),
+            drawn: Vec::new(),
         };
         grid.sync_edit(cx);
         grid.fall_back_on(

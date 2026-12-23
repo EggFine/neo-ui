@@ -7,16 +7,24 @@
 //! the selection's tint, text, borders, the cells' buttons, the copied
 //! range's marquee, what a drag of the fill handle reaches, the
 //! selection's outline and the references of a formula being typed; then,
-//! over the cells, the fill handle; then the freeze lines and the headers,
-//! with the selected rows and columns picked out and a double line where
-//! hidden ones sit.
+//! over the cells, the fill handle ([`paint_cells`]); then, over the app's
+//! items on the cells, the freeze lines and the headers, with the selected
+//! rows and columns picked out and a double line where hidden ones sit
+//! ([`paint_chrome`]).
 
 use gpui_kit::{App, Bounds, ContentMask, Pixels, TextAlign, Window, fill, point, px, size};
 
 use super::buttons::paint_button;
 use super::frame::{Frame, HeaderLabel, PaneFrame, Shaped, TextItem};
 
-pub(crate) fn paint(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+/// The desk, each pane's cells and the fill handle: what the app's items
+/// are painted over.
+pub(crate) fn paint_cells(
+    frame: &Frame,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let inks = frame.inks;
     window.paint_quad(fill(bounds, inks.desk));
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
@@ -32,6 +40,19 @@ pub(crate) fn paint(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, 
                 window.paint_quad(fill(handle.square, inks.outline));
             });
         }
+    });
+}
+
+/// What is painted over the cells and the app's items on them: the freeze
+/// lines, the headers and a header edge being dragged.
+pub(crate) fn paint_chrome(
+    frame: &Frame,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let inks = frame.inks;
+    window.with_content_mask(Some(ContentMask { bounds }), |window| {
         if let Some(x) = frame.freeze_x {
             let top = bounds.top() + frame.geometry.header.height;
             window.paint_quad(fill(

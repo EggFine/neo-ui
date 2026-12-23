@@ -20,6 +20,7 @@ use super::buttons::CellButton;
 use super::cells::Lay;
 use super::delegate::GridDelegate;
 use super::fill::FillHandle;
+use super::floats::Placed;
 use super::hit::{Divider, GRIP, Geometry, Pane};
 use super::types::{GridCell, GridPaper, GridRange};
 use super::{DataGrid, Drag};
@@ -222,6 +223,8 @@ pub(crate) struct Frame {
     /// Where the pointer grabs a header edge or the fill handle, and the
     /// cursor it shows.
     pub(crate) grips: Vec<(Bounds<Pixels>, CursorStyle)>,
+    /// The app's items in view, over the cells and under the headers.
+    pub(crate) floats: Vec<Placed>,
     /// How many times the delegate was asked for a cell this frame.
     pub(crate) asked: usize,
     /// Whether the wheel is still easing: another frame is wanted.
@@ -285,6 +288,7 @@ impl<D: GridDelegate> DataGrid<D> {
             resize_line: None,
             fill_handle: None,
             grips: Vec::new(),
+            floats: Vec::new(),
             asked: 0,
             animating,
         };
@@ -321,6 +325,7 @@ impl<D: GridDelegate> DataGrid<D> {
         if let Some(handle) = frame.fill_handle {
             frame.grips.push((handle.grab, CursorStyle::Crosshair));
         }
+        frame.floats = self.place_floats(&geometry);
         if let Some(Drag::Resize {
             divider, size: now, ..
         }) = &self.drag

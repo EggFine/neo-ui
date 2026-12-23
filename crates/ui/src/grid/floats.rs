@@ -222,6 +222,10 @@ impl<D: GridDelegate> DataGrid<D> {
         cx: &mut Context<Self>,
     ) {
         self.floats = floats.into_iter().collect();
+        // An item no longer given is no longer anywhere.
+        let floats = &self.floats;
+        self.drawn
+            .retain(|drawn| floats.iter().any(|float| float.id == drawn.id));
         cx.notify();
     }
 

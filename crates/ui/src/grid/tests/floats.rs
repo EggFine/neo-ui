@@ -252,8 +252,13 @@ async fn only_items_with_some_of_them_in_view_are_drawn(cx: &mut TestAppContext)
         grid.scroll_to(cell(5_010, 2), cx)
     });
     assert!(far_ears.borrow().built > 0, "scrolled to, it is drawn");
-    assert!(drawn(&harness, cx, "far").is_some());
+    let far = drawn(&harness, cx, "far").expect("drawn");
     assert!(drawn(&harness, cx, "near").is_none());
+    // Taken away, it is nowhere, at once.
+    let grid = cx.update(|cx| harness.read(cx).grid.clone());
+    cx.update(|cx| grid.update(cx, |grid, cx| grid.set_floats([], cx)));
+    assert!(drawn(&harness, cx, "far").is_none());
+    assert_eq!(float_at(&harness, cx, far.center()), None);
 }
 
 #[gpui_kit::test]
@@ -598,4 +603,39 @@ async fn a_screen_reader_meets_the_items_among_the_grids_children(cx: &mut TestA
     assert!(tree.contains("图表 chart"), "{tree}");
     let cells = tree.matches("\"role\": \"GridCell\"").count();
     assert!(cells > 100, "the cells in view are still said: {cells}");
+}
+
+#[gpui_kit::test]
+async fn the_field_a_cell_is_edited_in_is_over_an_item(cx: &mut TestAppContext) {
+    let (window, harness) = open(cx).await;
+    let ears = ears();
+    set(
+        &harness,
+        window,
+        cx,
+        vec![item(
+            "chart",
+            GridAnchor::at(cell(2, 2)),
+            size(px(200.), px(60.)),
+            &ears,
+        )],
+    );
+    update(&harness, window, cx, |grid, cx| {
+        grid.set_selection(GridSelection::cell(cell(2, 2)), cx)
+    });
+    let grid = cx.update(|cx| harness.read(cx).grid.clone());
+    let started = with_window(window, cx, |window, cx| {
+        grid.update(cx, |grid, cx| {
+            grid.begin_edit(Some("12".into()), window, cx)
+        })
+    });
+    assert!(started);
+    settle(window, cx);
+    let field = with_window(window, cx, |window, _| window.find("grid-editor").bounds());
+    let chart = drawn(&harness, cx, "chart").expect("in view");
+    assert!(chart.contains(&field.center()), "{field:?} {chart:?}");
+    click(window, cx, field.center(), Modifiers::default());
+    assert_eq!(ears.borrow().left, 0, "the field takes the press");
+    let editing = cx.update(|cx| grid.read(cx).edit().read(cx).is_editing());
+    assert!(editing);
 }

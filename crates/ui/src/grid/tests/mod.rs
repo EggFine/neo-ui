@@ -8,6 +8,7 @@ mod axis;
 mod bar;
 mod edit;
 mod filter;
+mod floats;
 mod inks;
 mod logic;
 mod parts;

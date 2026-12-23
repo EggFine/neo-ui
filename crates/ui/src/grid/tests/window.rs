@@ -27,13 +27,13 @@ use super::super::{
     GridDelegate, GridEvent, GridHit, GridRange, GridSelection,
 };
 
-fn cell(row: u32, col: u32) -> GridCell {
+pub(super) fn cell(row: u32, col: u32) -> GridCell {
     GridCell::new(row, col)
 }
 
 /// A sparse sheet as a workbook keeps one, with indexes by row and column
 /// for Ctrl+arrows, and a count of how often a cell is asked for.
-struct Sheet {
+pub(super) struct Sheet {
     cells: HashMap<GridCell, CellView>,
     by_col: BTreeMap<u32, BTreeSet<u32>>,
     by_row: BTreeMap<u32, BTreeSet<u32>>,
@@ -147,8 +147,8 @@ impl GridDelegate for Sheet {
 }
 
 /// The grid in a pane, and what it told.
-struct Harness {
-    grid: Entity<DataGrid<Sheet>>,
+pub(super) struct Harness {
+    pub(super) grid: Entity<DataGrid<Sheet>>,
     heard: Vec<GridEvent>,
     _subscription: Subscription,
 }
@@ -159,7 +159,7 @@ impl Render for Harness {
     }
 }
 
-async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
+pub(super) async fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Harness>) {
     open_with(Motion::Off, cx).await
 }
 
@@ -210,7 +210,7 @@ async fn open_with(motion: Motion, cx: &mut TestAppContext) -> (AnyWindowHandle,
     (window, harness)
 }
 
-fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
+pub(super) fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
     for _ in 0..3 {
         cx.update_window(window, |_, window, cx| window.render_frame(cx))
             .expect("window is open");
@@ -218,7 +218,7 @@ fn settle(window: AnyWindowHandle, cx: &mut TestAppContext) {
     }
 }
 
-fn with_window<R>(
+pub(super) fn with_window<R>(
     window: AnyWindowHandle,
     cx: &mut TestAppContext,
     f: impl FnOnce(&mut Window, &mut App) -> R,
@@ -227,11 +227,11 @@ fn with_window<R>(
         .expect("window is open")
 }
 
-fn grid(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Entity<DataGrid<Sheet>> {
+pub(super) fn grid(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Entity<DataGrid<Sheet>> {
     cx.update(|cx| harness.read(cx).grid.clone())
 }
 
-fn read<R>(
+pub(super) fn read<R>(
     harness: &Entity<Harness>,
     cx: &mut TestAppContext,
     f: impl FnOnce(&DataGrid<Sheet>) -> R,
@@ -240,7 +240,7 @@ fn read<R>(
     cx.update(|cx| f(grid.read(cx)))
 }
 
-fn update(
+pub(super) fn update(
     harness: &Entity<Harness>,
     window: AnyWindowHandle,
     cx: &mut TestAppContext,
@@ -251,16 +251,16 @@ fn update(
     settle(window, cx);
 }
 
-fn selection(harness: &Entity<Harness>, cx: &mut TestAppContext) -> GridSelection {
+pub(super) fn selection(harness: &Entity<Harness>, cx: &mut TestAppContext) -> GridSelection {
     read(harness, cx, |grid| grid.selection().clone())
 }
 
-fn active(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (u32, u32) {
+pub(super) fn active(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (u32, u32) {
     let active = selection(harness, cx).active();
     (active.row, active.col)
 }
 
-fn heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<GridEvent> {
+pub(super) fn heard(harness: &Entity<Harness>, cx: &mut TestAppContext) -> Vec<GridEvent> {
     cx.update(|cx| {
         harness.update(cx, |this, _| {
             std::mem::take(&mut this.heard)
@@ -279,7 +279,11 @@ fn press(keys: &str, window: AnyWindowHandle, cx: &mut TestAppContext) {
 }
 
 /// Where `at` was drawn, in the window.
-fn centre(harness: &Entity<Harness>, cx: &mut TestAppContext, at: GridCell) -> Point<Pixels> {
+pub(super) fn centre(
+    harness: &Entity<Harness>,
+    cx: &mut TestAppContext,
+    at: GridCell,
+) -> Point<Pixels> {
     read(harness, cx, |grid| grid.cell_bounds(at))
         .unwrap_or_else(|| panic!("{at:?} is in view"))
         .center()
@@ -301,7 +305,7 @@ fn shift() -> Modifiers {
 }
 
 /// A press and release of `button` at `at`, `count` clicks in.
-fn click_at(
+pub(super) fn click_at(
     window: AnyWindowHandle,
     cx: &mut TestAppContext,
     at: Point<Pixels>,
@@ -346,7 +350,7 @@ fn click_at(
     settle(window, cx);
 }
 
-fn click(
+pub(super) fn click(
     window: AnyWindowHandle,
     cx: &mut TestAppContext,
     at: Point<Pixels>,
@@ -355,7 +359,7 @@ fn click(
     click_at(window, cx, at, modifiers, MouseButton::Left, 1);
 }
 
-fn wheel(
+pub(super) fn wheel(
     window: AnyWindowHandle,
     cx: &mut TestAppContext,
     at: Point<Pixels>,
@@ -417,7 +421,7 @@ fn drain_frames(window: AnyWindowHandle, cx: &mut TestAppContext) -> Vec<usize> 
     panic!("frames are still asked for: {asks:?}");
 }
 
-fn scroll(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (f64, f64) {
+pub(super) fn scroll(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (f64, f64) {
     read(harness, cx, |grid| {
         let scroll = grid.scroll.borrow();
         (scroll.x, scroll.y)
@@ -425,7 +429,7 @@ fn scroll(harness: &Entity<Harness>, cx: &mut TestAppContext) -> (f64, f64) {
 }
 
 /// Clicks A1, which gives the grid the focus.
-fn focus(harness: &Entity<Harness>, window: AnyWindowHandle, cx: &mut TestAppContext) {
+pub(super) fn focus(harness: &Entity<Harness>, window: AnyWindowHandle, cx: &mut TestAppContext) {
     let a1 = centre(harness, cx, cell(0, 0));
     click(window, cx, a1, Modifiers::default());
     heard(harness, cx);

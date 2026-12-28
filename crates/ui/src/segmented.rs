@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::base::{
-    ElementExt as _, MotionStatus, ReducedMotion, Toggle, ToggleGroup, Transition, TransitionState,
+    ElementExt as _, MotionStatus, ReducedMotion, Toggle, Transition, TransitionState,
 };
 use gpui_kit::component::{ActiveTheme as _, Selectable};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -228,9 +228,25 @@ impl Styled for Segmented {
     }
 }
 
+// GPUI Kit 1.2's ToggleGroup makes all descendant toggles one Tab stop.
+// Segmented keeps each choice (including a custom one added with after)
+// reachable by Tab and handles the arrow keys for the preset choices.
+fn choice_group(id: ElementId, focuses: Vec<FocusHandle>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(Role::Toolbar)
+        .aria_orientation(Orientation::Horizontal)
+        .on_key_down(move |event, window, cx| {
+            move_focus(&focuses, Along::Row, event, window, cx);
+        })
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+}
+
 impl Segmented {
     /// The trough and its smoothly sliding lifted selection pill.
-    fn render_trough(self, window: &mut Window, cx: &mut App) -> ToggleGroup {
+    fn render_trough(self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         let theme = cx.theme();
         let dark = theme.is_dark();
         let (foreground, background, trough) = (theme.foreground, theme.background, theme.muted);
@@ -413,14 +429,8 @@ impl Segmented {
         }
 
         let measured_for_group = measured_rc;
-        let mut group = ToggleGroup::new(self.id)
-            .on_key_down(move |event, window, cx| {
-                move_focus(&focuses, Along::Row, event, window, cx);
-            })
+        let mut group = choice_group(self.id, focuses)
             .relative()
-            .flex()
-            .flex_shrink_0()
-            .items_center()
             .h(if self.small { CONTROL_SM } else { rems(2.375) })
             .p_1()
             .rounded(outer)
@@ -507,16 +517,7 @@ impl RenderOnce for Segmented {
                 .when(ringed, |this| focus_ring(this, Ring::Edge, window, cx)),
             );
         }
-        // Each choice keeps its stop for Tab; the arrow keys also move between
-        // them, as in the kit's tabs and radio groups. Only the focus moves:
-        // Enter or Space chooses.
-        let mut group = ToggleGroup::new(self.id)
-            .on_key_down(move |event, window, cx| {
-                move_focus(&focuses, Along::Row, event, window, cx);
-            })
-            .flex()
-            .flex_shrink_0()
-            .items_center()
+        let mut group = choice_group(self.id, focuses)
             .when(!joined, |this| this.flex_wrap().gap(rems(0.375)))
             .children(choices)
             .children(self.after);
@@ -1066,9 +1067,15 @@ mod keys {
         press("home", window, cx);
         assert!(focused("orientation", 0, window, cx));
         // Each choice is still a stop for Tab, and the trough moves the same.
-        for _ in 0..3 {
+        for place in 1..3 {
             press("tab", window, cx);
+            assert!(focused("orientation", place, window, cx));
         }
+        press("tab", window, cx);
+        assert!(focused("view", 0, window, cx));
+        press("tab", window, cx);
+        assert!(focused("view", 1, window, cx));
+        press("shift-tab", window, cx);
         assert!(focused("view", 0, window, cx));
         press("end", window, cx);
         assert!(focused("view", 1, window, cx));

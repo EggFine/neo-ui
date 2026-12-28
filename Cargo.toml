@@ -28,7 +28,7 @@ unimplemented = "warn"
 unused_workspace_dependencies = "warn"
 
 [workspace.dependencies]
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
 rust-i18n = "4.2"
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 chrono = "0.4"

@@ -1,6 +1,6 @@
 ---
 name: neo-ui
-description: Building desktop apps in Rust with neo-ui, a UI layer on GPUI Kit 1.1 (gpui-fast). Covers choosing neo-ui's own controls over the kit's, views and element builders, stable ids and window.use_keyed_state, callbacks with cx.listener, menus, dialogs and toasts, neo-look's design tokens and Look, i18n with locale files in en and zh-CN, keyboard and screen-reader rules, and headless tests with #[gpui_kit::test]. Use it when code imports neo_ui, neo_look, neo_i18n or neo_desktop, when a Cargo.toml depends on neo-ui, or when asked to build or change a GPUI Kit desktop interface that uses neo-ui.
+description: Building desktop apps in Rust with neo-ui, a UI layer on GPUI Kit 1.2 (gpui-fast). Covers choosing neo-ui's own controls over the kit's, views and element builders, stable ids and window.use_keyed_state, callbacks with cx.listener, menus, dialogs and toasts, neo-look's design tokens and Look, i18n with locale files in en and zh-CN, keyboard and screen-reader rules, and headless tests with #[gpui_kit::test]. Use it when code imports neo_ui, neo_look, neo_i18n or neo_desktop, when a Cargo.toml depends on neo-ui, or when asked to build or change a GPUI Kit desktop interface that uses neo-ui.
 license: GPL-3.0-only
 metadata:
   source: https://github.com/EggFine/neo-ui
@@ -9,7 +9,7 @@ metadata:
 
 # neo-ui
 
-neo-ui is a desktop UI layer for Rust on GPUI Kit 1.1: its own controls
+neo-ui is a desktop UI layer for Rust on GPUI Kit 1.2: its own controls
 (`neo_ui`: `Button`, `Switch`, `Select`, `Dialog`, `Toast`, menus, a ribbon,
 sheet tabs…), the look and its design tokens (`neo_look`), shared words in
 English and Chinese (`neo_i18n`), desktop integration (`neo_desktop`) and

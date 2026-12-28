@@ -14,7 +14,7 @@ Controls | Themes | App shell | Desktop integration | Chinese and English
 <a href="https://github.com/EggFine/neo-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EggFine/neo-ui/ci.yml?branch=main&style=flat-square&labelColor=0C1D26&label=CI" alt="CI"></a>
 <br>
 <img src="https://img.shields.io/badge/Rust-1.100-5FDFCB?style=flat-square&labelColor=0C1D26&logo=rust&logoColor=white" alt="Rust 1.100">
-<img src="https://img.shields.io/badge/GPUI%20Kit-1.1-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.1">
+<img src="https://img.shields.io/badge/GPUI%20Kit-1.2-A3EA6E?style=flat-square&labelColor=0C1D26" alt="GPUI Kit 1.2">
 <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-8CE6FF?style=flat-square&labelColor=0C1D26" alt="Windows | macOS | Linux">
 <a href="COMMERCIAL.md"><img src="https://img.shields.io/badge/License-GPL--3.0%20%7C%20Commercial-8FA6AE?style=flat-square&labelColor=0C1D26" alt="GPL-3.0 | Commercial"></a>
 
@@ -90,7 +90,7 @@ cargo run -p neo-gallery -- --lang=en --dark --page=button
 
 ```toml
 [dependencies]
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }

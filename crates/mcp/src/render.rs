@@ -589,7 +589,7 @@ fn overview(catalog: &Catalog) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "> neo-ui {} is a desktop UI layer for Rust on GPUI Kit 1.1 (gpui-fast): its own \
+        "> neo-ui {} is a desktop UI layer for Rust on GPUI Kit 1.2 (gpui-fast): its own \
          controls (`neo_ui`), the look and design tokens (`neo_look`), desktop integration \
          (`neo_desktop`), shared i18n (`neo_i18n`), runtime helpers (`neo_runtime`), images \
          (`neo_media`) and Windows resources (`neo_winres`). GPL-3.0-only, or a commercial \

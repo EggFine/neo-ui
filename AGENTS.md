@@ -4,7 +4,7 @@ Instructions for coding agents working **on** neo-ui itself. To write an app
 **with** neo-ui, read the Skill in [`skills/neo-ui/`](skills/neo-ui/SKILL.md)
 or [`llms.txt`](llms.txt), or run the MCP server (`cargo run -p neo-ui-mcp`).
 
-neo-ui is a desktop UI layer on GPUI Kit 1.1 (gpui-fast): seven library
+neo-ui is a desktop UI layer on GPUI Kit 1.2 (gpui-fast): seven library
 crates under `crates/` (`ui`, `look`, `i18n`, `runtime`, `media`, `desktop`,
 `winres`), the gallery app (`crates/gallery`) and `neo-ui-mcp`
 (`crates/mcp`), which generates the AI-facing files and serves them over

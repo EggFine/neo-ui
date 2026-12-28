@@ -21,7 +21,7 @@ use crate::sample::Sample;
 use crate::ui_text;
 
 const CARGO: &str = r#"[dependencies]
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-fast", "component", "assets"] }
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-i18n = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }"#;

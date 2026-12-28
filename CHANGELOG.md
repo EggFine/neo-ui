@@ -407,6 +407,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- Updated GPUI Kit to 1.2.0 and gpui-fast to 0.1.25. Apps with a direct
+  dependency on `gpui-kit` can use the same version and keep their existing
+  feature flags.
 - What a `Dialog` holds starts a rem under its title, or under the line
   under the title, in every dialog: it stood half a rem under the title and
   right under the line, so a label at the top of a form read as a second
@@ -622,6 +625,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- Tab and Shift+Tab still reach each option in `Segmented` on GPUI Kit
+  1.2, including the custom accent and tone on the Appearance page.
 - A large `RibbonButton` and a large `RibbonSplitButton` side by side put
   their icons on one line and their names on another, as an icon tile of a
   `RibbonGallery` does: the icon and the name stand as one in the middle of

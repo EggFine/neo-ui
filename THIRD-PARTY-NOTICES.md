@@ -911,8 +911,8 @@ Apache License
 Used by:
 
 - dunce 1.0.5: <https://crates.io/crates/dunce/1.0.5> (authors: Kornel <kornel@geekhood.net>)
-- gpui-kit-assets 1.1.0: <https://crates.io/crates/gpui-kit-assets/1.1.0>
-- gpui-kit 1.1.0: <https://crates.io/crates/gpui-kit/1.1.0>
+- gpui-kit-assets 1.2.0: <https://crates.io/crates/gpui-kit-assets/1.2.0>
+- gpui-kit 1.2.0: <https://crates.io/crates/gpui-kit/1.2.0>
 - ryu 1.0.23: <https://crates.io/crates/ryu/1.0.23> (authors: David Tolnay <dtolnay@gmail.com>)
 - spirv 0.4.0+sdk-1.4.341.0: <https://crates.io/crates/spirv/0.4.0+sdk-1.4.341.0> (authors: Lei Zhang <antiagainst@gmail.com>)
 
@@ -1231,16 +1231,16 @@ Apache License
 
 Used by:
 
-- gpui-fast-apple 0.1.24: <https://crates.io/crates/gpui-fast-apple/0.1.24>
-- gpui-fast-d3d11 0.1.24: <https://crates.io/crates/gpui-fast-d3d11/0.1.24>
-- gpui-fast-linux 0.1.24: <https://crates.io/crates/gpui-fast-linux/0.1.24>
-- gpui-fast-macos 0.1.24: <https://crates.io/crates/gpui-fast-macos/0.1.24>
-- gpui-fast-macros 0.1.24: <https://crates.io/crates/gpui-fast-macros/0.1.24>
-- gpui-fast-platform 0.1.24: <https://crates.io/crates/gpui-fast-platform/0.1.24>
-- gpui-fast-scheduler 0.1.24: <https://crates.io/crates/gpui-fast-scheduler/0.1.24>
-- gpui-fast-wgpu 0.1.24: <https://crates.io/crates/gpui-fast-wgpu/0.1.24>
-- gpui-fast-windows 0.1.24: <https://crates.io/crates/gpui-fast-windows/0.1.24>
-- gpui-fast 0.1.24: <https://crates.io/crates/gpui-fast/0.1.24>
+- gpui-fast-apple 0.1.25: <https://crates.io/crates/gpui-fast-apple/0.1.25>
+- gpui-fast-d3d11 0.1.25: <https://crates.io/crates/gpui-fast-d3d11/0.1.25>
+- gpui-fast-linux 0.1.25: <https://crates.io/crates/gpui-fast-linux/0.1.25>
+- gpui-fast-macos 0.1.25: <https://crates.io/crates/gpui-fast-macos/0.1.25>
+- gpui-fast-macros 0.1.25: <https://crates.io/crates/gpui-fast-macros/0.1.25>
+- gpui-fast-platform 0.1.25: <https://crates.io/crates/gpui-fast-platform/0.1.25>
+- gpui-fast-scheduler 0.1.25: <https://crates.io/crates/gpui-fast-scheduler/0.1.25>
+- gpui-fast-wgpu 0.1.25: <https://crates.io/crates/gpui-fast-wgpu/0.1.25>
+- gpui-fast-windows 0.1.25: <https://crates.io/crates/gpui-fast-windows/0.1.25>
+- gpui-fast 0.1.25: <https://crates.io/crates/gpui-fast/0.1.25>
 
 ``````text
 Copyright 2022 - 2025 Zed Industries, Inc.
@@ -1454,9 +1454,9 @@ Apache License
 
 Used by:
 
-- gpui-base 1.1.0: <https://crates.io/crates/gpui-base/1.1.0>
-- gpui-component-macros 1.1.0: <https://crates.io/crates/gpui-component-macros/1.1.0>
-- gpui-component 1.1.0: <https://crates.io/crates/gpui-component/1.1.0>
+- gpui-base 1.2.0: <https://crates.io/crates/gpui-base/1.2.0>
+- gpui-component-macros 1.2.0: <https://crates.io/crates/gpui-component-macros/1.2.0>
+- gpui-component 1.2.0: <https://crates.io/crates/gpui-component/1.2.0>
 
 ``````text
 Copyright 2024 - 2026 Longbridge <https://longbridge.com>
@@ -2461,7 +2461,7 @@ THIS SOFTWARE.
 
 Used by:
 
-- gpui-kit-assets 1.1.0: <https://crates.io/crates/gpui-kit-assets/1.1.0>
+- gpui-kit-assets 1.2.0: <https://crates.io/crates/gpui-kit-assets/1.2.0>
 
 ``````text
 ISC License
@@ -10175,7 +10175,7 @@ THE SOFTWARE.
 
 Used by:
 
-- gpui-kit-assets 1.1.0: <https://crates.io/crates/gpui-kit-assets/1.1.0>
+- gpui-kit-assets 1.2.0: <https://crates.io/crates/gpui-kit-assets/1.2.0>
 
 ``````text
 The following Lucide icons are derived from the Feather project:
@@ -11099,7 +11099,7 @@ their own.
 
 ### Icons
 
-gpui-kit-assets 1.1.0 embeds icons from Lucide (ISC License, Copyright (c)
+gpui-kit-assets 1.2.0 embeds icons from Lucide (ISC License, Copyright (c)
 Lucide Icons and Contributors), some of which are derived from Feather (MIT License,
 Copyright (c) Cole Bemis). Both texts are above, under the ISC and MIT licences used
 by gpui-kit-assets.

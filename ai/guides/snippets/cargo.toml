@@ -11,7 +11,7 @@ rust-version = "1.100"
 
 [dependencies]
 # GPUI Kit without its default features, on gpui-fast, the backend neo-ui is built on.
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
 # Pin neo-ui to a commit: its API still changes with the apps built on it.
 neo-ui = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }
 neo-look = { git = "https://github.com/EggFine/neo-ui", rev = "<commit>" }

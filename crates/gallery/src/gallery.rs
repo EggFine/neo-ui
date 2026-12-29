@@ -33,6 +33,7 @@ use crate::nav::{GROUPS, Page, group_title};
 use crate::pages::ai_sidebar::SidebarDemo;
 use crate::pages::chat_list::ChatLog;
 use crate::pages::grid::Ledger;
+use crate::pages::grid_board::Board;
 use crate::pages::office::Deck;
 use crate::pages::prompt::PromptDemo;
 use crate::sample_text::{text, text_in};
@@ -171,6 +172,7 @@ pub struct Gallery {
     pub(crate) strip: Entity<ThumbnailList<Deck>>,
     pub(crate) ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
     pub(crate) ledger_bar_expanded: bool,
+    pub(crate) board: Entity<neo_ui::grid::DataGrid<Board>>,
     pub(crate) workspace: Entity<SplitState>,
     pub(crate) editor_notes: Entity<SplitState>,
 
@@ -210,10 +212,9 @@ const SHEETS: [&str; 4] = [
     "sample_text.sheet_tabs_workbook.summary",
 ];
 
-/// The samples' content that is made up in words as it is made: the budget
-/// sheet, the slides and the conversations. A change of the gallery's
-/// language makes it again, in the new language.
+/// Rebuild localized sample content when the gallery language changes.
 struct Content {
+    board: Entity<neo_ui::grid::DataGrid<Board>>,
     ledger: Entity<neo_ui::grid::DataGrid<Ledger>>,
     deck: Entity<ThumbnailList<Deck>>,
     strip: Entity<ThumbnailList<Deck>>,
@@ -225,7 +226,7 @@ struct Content {
 }
 
 impl Content {
-    fn new(window: &mut Window, cx: &mut Context<Gallery>) -> Self {
+    fn new(board: Board, window: &mut Window, cx: &mut Context<Gallery>) -> Self {
         let mut subscriptions = Vec::new();
         let (chat_log, chat_list) = pages::chat_list::new_chat_log(cx);
         let deck = cx.new(|cx| ThumbnailList::new(Deck::new(), window, cx));
@@ -257,11 +258,19 @@ impl Content {
                 cx.notify();
             }),
         );
+        let board = cx.new(|cx| {
+            let mut grid = neo_ui::grid::DataGrid::new(board, window, cx)
+                .accessibility_label(ui_text!("sample.grid_floats.sales"));
+            Board::shape(&mut grid, cx);
+            grid
+        });
+        subscriptions.push(cx.observe(&board, |_, _, cx| cx.notify()));
         let (prompt_demo, prompt_subscriptions) = PromptDemo::new(window, cx);
         subscriptions.extend(prompt_subscriptions);
         let (ai_sidebar, sidebar_subscriptions) = SidebarDemo::new(window, cx);
         subscriptions.extend(sidebar_subscriptions);
         Self {
+            board,
             ledger,
             deck,
             strip,
@@ -322,7 +331,7 @@ impl Gallery {
             },
         ));
         subscriptions.push(cx.observe(&see_through, |_, _, cx| cx.notify()));
-        let content = Content::new(window, cx);
+        let content = Content::new(Board::new(), window, cx);
         // A presentation's window: the outline, the slide over its notes,
         // and the properties.
         let workspace = cx.new(|_| {
@@ -467,6 +476,7 @@ impl Gallery {
             strip: content.strip,
             ledger: content.ledger,
             ledger_bar_expanded: false,
+            board: content.board,
             workspace,
             editor_notes,
 
@@ -660,7 +670,9 @@ impl Gallery {
             }
         }
 
-        let content = Content::new(window, cx);
+        let board = self.board.read(cx).delegate().in_current_language();
+        let content = Content::new(board, window, cx);
+        self.board = content.board;
         self.ledger = content.ledger;
         self.deck = content.deck;
         self.strip = content.strip;
@@ -1213,6 +1225,14 @@ mod tests {
                     .cell(GridCell::new(0, 0), cx)
                     .map(|cell| cell.text.to_string())
                     .unwrap_or_default();
+                let month = gallery
+                    .board
+                    .read(cx)
+                    .delegate()
+                    .cell(GridCell::new(1, 0), cx)
+                    .expect("the first month of sales")
+                    .text
+                    .to_string();
                 let slide = gallery.deck.read(cx).delegate().slides[0].1.to_string();
                 let line = gallery.chat_log.read(cx).lines[0].text.to_string();
                 let sheets: Vec<String> = gallery
@@ -1226,18 +1246,20 @@ mod tests {
                     gallery.album_name.read(cx).value().to_string(),
                     sheets,
                     title,
+                    month,
                     slide,
                     line,
                 )
             })
         };
-        let (fruit, album, field, sheets, title, slide, line) = said(&gallery, cx);
+        let (fruit, album, field, sheets, title, month, slide, line) = said(&gallery, cx);
         assert_eq!(
             (fruit.as_str(), album.as_str(), field.as_str()),
             ("苹果", "春游", "春游")
         );
         assert_eq!(sheets, ["一月", "二月", "三月", "汇总"]);
         assert_eq!(title, "2027 年第一季度预算");
+        assert_eq!(month, "1月");
         assert_eq!(slide, "封面");
         assert!(line.contains('慢'), "{line}");
 
@@ -1247,13 +1269,14 @@ mod tests {
             gallery.update(cx, |gallery, cx| gallery.set_locale("en", window, cx));
         })
         .expect("window is open");
-        let (fruit, album, field, sheets, title, slide, line) = said(&gallery, cx);
+        let (fruit, album, field, sheets, title, month, slide, line) = said(&gallery, cx);
         assert_eq!(
             (fruit.as_str(), album.as_str(), field.as_str()),
             ("Apple", "Spring outing", "Spring outing")
         );
         assert_eq!(sheets, ["January", "Q2", "March", "Summary"]);
         assert_eq!(title, "Budget for the first quarter of 2027");
+        assert_eq!(month, "Jan");
         assert_eq!(slide, "Cover");
         assert!(line.contains("slower"), "{line}");
         assert_eq!(neo_i18n::current_locale(), "en");

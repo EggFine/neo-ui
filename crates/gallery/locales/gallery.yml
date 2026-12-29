@@ -603,6 +603,34 @@ sample:
     filter:
       en: "The filter of “%{column}” would open here."
       zh-CN: "这里会打开“%{column}”的筛选。"
+  grid_floats:
+    title:
+      en: A chart and a picture over the cells
+      zh-CN: 单元格上的图表和图片
+    note:
+      en: "The app's own things sit over the sheet, each pinned to a cell, as Excel's charts and pictures are. The first row and the first column are frozen:\n- Scroll down or across: both move with the cells and go under the frozen row and column and under the headers, cut off at the freeze line.\n- The chart keeps its size; the picture is pinned at two corners, so it stretches with the rows and columns between. Zoom with Ctrl+wheel and both grow with the cells.\n- Click one to pick it, drag it to move it: where it is let go of, its top left is pinned to the cell there. A click on the cells lets it go.\n- The wheel over either still scrolls the sheet."
+      zh-CN: "应用自己的内容浮在工作表上，各自固定在某个单元格上，就像 Excel 的图表和图片。第一行和第一列已冻结：\n- 向下或向右滚动：两者随单元格移动，滚到冻结的行列和标题下面，在冻结线处被裁掉。\n- 图表大小不变；图片的两个角都固定在单元格上，所以会随中间的行列一起伸缩。按住 Ctrl 滚动滚轮缩放，两者都会随单元格变大变小。\n- 单击即可选中，拖动即可移动：松开时，左上角固定到所在的单元格。单击单元格即取消选中。\n- 在两者上滚动滚轮，照样滚动工作表。"
+    months:
+      en: Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
+      zh-CN: 1月, 2月, 3月, 4月, 5月, 6月, 7月, 8月, 9月, 10月, 11月, 12月
+    month:
+      en: Month
+      zh-CN: 月份
+    sales:
+      en: Sales
+      zh-CN: 销量
+    chart:
+      en: Sales by month
+      zh-CN: 每月销量
+    picture:
+      en: The shop in spring
+      zh-CN: 春天的店面
+    none:
+      en: Click the chart or the picture to pick it.
+      zh-CN: 单击图表或图片即可选中。
+    picked:
+      en: "Picked: %{item}, its top left pinned to %{cell}, %{x} by %{y} px into it."
+      zh-CN: "已选中：%{item}，左上角固定在 %{cell}，向内 %{x} × %{y} 像素。"
   sheet_tabs_workbook:
     title:
       en: A workbook

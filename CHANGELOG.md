@@ -12,6 +12,27 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- The app's own things over a grid's cells, as Excel's charts and pictures
+  sit over a sheet (`neo_ui::grid`): `DataGrid::set_floats(..)` takes
+  `GridFloat`s, each with an id, a `GridAnchor` (a cell and an offset into
+  it, pixels at 100%) and either a size (`GridFloat::new`, Excel's one-cell
+  anchor) or a bottom right anchor (`GridFloat::spanning`, a two-cell anchor
+  that stretches with the rows and columns between), and a closure that
+  makes its element. The grid places each item on every frame from its
+  anchor, so that it follows column widths, row heights, hidden lines, the
+  zoom and the scroll, and makes only those with some of their box in view.
+  Items are drawn over the cells, the selection and the fill handle, and
+  under the headers, the freeze lines, the scroll bars and the cell editor;
+  one pinned in the part that scrolls is cut off under frozen rows and
+  columns and the headers, one pinned in a frozen part stays put. A press,
+  a drag, the right button and hovering over an item are the item's (the
+  grid selects nothing there and keeps the focus); the wheel still scrolls
+  the grid. `float_bounds(..)` and `float_at(..)` say where items were last
+  drawn, and `anchor_at(..)` and `anchor_position(..)` turn a point into an
+  anchor and back, so that an app can move and resize its items. A screen
+  reader meets each item's element among the grid's children. The gallery's
+  Grid page has a sample with a chart and a picture over frozen panes, and
+  the grid guide a section.
 - A question in the conversation before an AI acts (`neo_ui::chat`):
   `ApprovalCard::new(id, what)`, a card with a shield in the warning colour,
   what will be done and sent where, `.description(..)` and any child under

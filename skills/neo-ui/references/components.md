@@ -230,9 +230,11 @@ A spreadsheet's grid of cells, as Excel draws one: 1,048,576 rows by 16,384 colu
 - `neo_ui::grid::EditSurface` (enum) — Where the text is being typed.
 - `neo_ui::grid::FormulaBar` (element) — The formula bar over a [`DataGrid`](super::DataGrid), sharing its [`CellEdit`]: one text field, here or over the cell, never both.
 - `neo_ui::grid::FormulaReference` (struct) — A reference in a formula being typed, for colouring it and the range it points at: its bytes in the text, the range, and whether it is on this sheet.
+- `neo_ui::grid::GridAnchor` (struct) — Where a corner of a [`GridFloat`] is pinned: a cell, and how far into it from its top left, in logical pixels at 100% zoom, as Excel pins a drawing to a cell (…
 - `neo_ui::grid::GridCell` (struct) — A cell: its row and its column, both counted from 0 (A1 is row 0, column 0).
 - `neo_ui::grid::GridDelegate` (trait) — What a [`DataGrid`] asks of its owner. The sheet's shape (rows, columns, their sizes, merges, frozen panes) is pushed to the grid with its setters; the delegat…
 - `neo_ui::grid::GridEvent` (enum) — What the user asks of the owner of a [`DataGrid`].
+- `neo_ui::grid::GridFloat` (struct) — Something of the app's drawn over a [`DataGrid`]'s cells and pinned to them, such as a chart or a picture: an id, where it is pinned, how large it is, and what…
 - `neo_ui::grid::GridHit` (enum) — What a point of the grid is over.
 - `neo_ui::grid::GridPaper` (enum) — What the cells are drawn on.
 - `neo_ui::grid::GridRange` (struct) — The cells from `start` to `end`, both included: `start` is the top left and `end` the bottom right, as [`GridRange::new`] puts them.

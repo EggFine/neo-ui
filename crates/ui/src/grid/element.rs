@@ -12,6 +12,7 @@ use gpui_kit::{
 };
 
 use super::delegate::GridDelegate;
+use super::floats::{self, Built};
 use super::frame::Frame;
 use super::{DataGrid, Drag, paint};
 
@@ -32,6 +33,8 @@ pub(crate) struct Prepainted {
     /// The cells' buttons, which a pointer presses, in a grid only read too.
     buttons: Vec<Hitbox>,
     grips: Vec<(Hitbox, CursorStyle)>,
+    /// The app's items, over the cells, the buttons and the fill handle.
+    floats: Vec<Built>,
 }
 
 impl<D: GridDelegate> Element for GridElement<D> {
@@ -68,7 +71,7 @@ impl<D: GridDelegate> Element for GridElement<D> {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        let frame = self.grid.update(cx, |grid, cx| {
+        let mut frame = self.grid.update(cx, |grid, cx| {
             let frame = grid.prepare(bounds, window, cx);
             grid.asked = frame.asked;
             frame
@@ -94,11 +97,16 @@ impl<D: GridDelegate> Element for GridElement<D> {
                 )
             })
             .collect();
+        // The app's items, made once the grid is no longer being updated
+        // (one may read it), taking the pointer from the cells under them.
+        let placed = std::mem::take(&mut frame.floats);
+        let floats = floats::build(placed, window, cx);
         Prepainted {
             frame,
             hitbox,
             buttons,
             grips,
+            floats,
         }
     }
 
@@ -134,7 +142,7 @@ impl<D: GridDelegate> Element for GridElement<D> {
         if state.frame.animating {
             window.request_animation_frame();
         }
-        paint::paint(&state.frame, bounds, window, cx);
+        paint::paint_cells(&state.frame, bounds, window, cx);
 
         // Text typed, or composed, while the grid has the focus starts
         // editing; while editing, the field takes it.
@@ -183,5 +191,11 @@ impl<D: GridDelegate> Element for GridElement<D> {
                 grid.update(cx, |grid, cx| grid.wheel(event, cx));
             }
         });
+
+        // The app's items over the cells, and over them the headers: the
+        // items' own handlers, registered after the grid's, hear the
+        // pointer first.
+        floats::paint(&mut state.floats, window, cx);
+        paint::paint_chrome(&state.frame, bounds, window, cx);
     }
 }

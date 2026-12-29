@@ -1,3 +1,3 @@
-SectionHeader::new("最近使用")
-    .subtitle("按打开时间排列")
-    .action(Button::new("see-all").ghost().small().label("查看全部"))
+SectionHeader::new(say!("sample_text.section_header.title"))
+    .subtitle(say!("sample_text.section_header.subtitle"))
+    .action(Button::new("see-all").ghost().small().label(say!("sample_text.section_header.all")))

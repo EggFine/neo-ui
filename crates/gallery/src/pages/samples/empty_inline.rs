@@ -1,5 +1,5 @@
-EmptyState::new("没有匹配的结果")
+EmptyState::new(say!("sample_text.empty_inline.title"))
     .inline()
     .icon(IconName::SearchX)
-    .description("换个关键词试试。")
+    .description(say!("sample_text.empty_inline.note"))
     .action(ClearFiltersButton::new("clear").on_click(|_, _, _| {}))

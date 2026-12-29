@@ -1,8 +1,8 @@
 Segmented::new("view")
     .trough()
-    .child("列表")
-    .child("网格")
-    .child("看板")
+    .child(say!("sample_text.segmented_basic.list"))
+    .child(say!("sample_text.segmented_basic.grid"))
+    .child(say!("sample_text.segmented_basic.board"))
     .selected_index(self.view)
     .on_click(cx.listener(|this, ix: &usize, _, cx| {
         this.view = *ix;

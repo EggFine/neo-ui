@@ -11,32 +11,32 @@
         }
     };
     let menu = move |menu: Menu, _: &mut Window, _: &mut App| {
-        menu.accessibility_label("季度报告.docx")
+        menu.accessibility_label(say!("sample_text.menu_dropdown.file"))
             .item(
-                MenuItem::new("打开")
+                MenuItem::new(say!("sample_text.menu_dropdown.open"))
                     .icon(IconName::FolderOpen)
-                    .hint("双击")
-                    .on_click(did("打开")),
+                    .hint(say!("sample_text.menu_dropdown.double_click"))
+                    .on_click(did(say!("sample_text.menu_dropdown.open"))),
             )
             .item(
-                MenuItem::new("导出")
+                MenuItem::new(say!("sample_text.menu_dropdown.export"))
                     .icon(IconName::Download)
-                    .description("存成 PDF 或纯文本")
-                    .on_click(did("导出")),
+                    .description(say!("sample_text.menu_dropdown.export_note"))
+                    .on_click(did(say!("sample_text.menu_dropdown.export"))),
             )
-            .item(MenuItem::new("共享").icon(IconName::Share2).disabled(true))
+            .item(MenuItem::new(say!("sample_text.menu_dropdown.share")).icon(IconName::Share2).disabled(true))
             .separator()
             .item(
-                MenuItem::new("删除")
+                MenuItem::new(say!("sample_text.menu_dropdown.delete"))
                     .icon(IconName::Trash)
                     .danger()
-                    .on_click(did("删除")),
+                    .on_click(did(say!("sample_text.menu_dropdown.delete"))),
             )
     };
     h_flex()
         .items_center()
         .gap_3()
-        .child("季度报告.docx")
+        .child(say!("sample_text.menu_dropdown.file"))
         .child(
             more_button("report-more")
                 .small()
@@ -45,6 +45,6 @@
         .child(
             div()
                 .text_color(cx.theme().muted_foreground)
-                .child(format!("上次选的：{}", self.menu_said)),
+                .child(say!("sample_text.menu_dropdown.last", said = self.menu_said)),
         )
 }

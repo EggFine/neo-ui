@@ -16,6 +16,7 @@ use neo_ui::{Button, MotionDirection, MotionStage, RevealOrigin, Segmented, tran
 use crate::code::code_block;
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 use crate::ui_text;
 
 impl Gallery {

@@ -3,7 +3,7 @@ h_flex()
     .gap_3()
     .child(
         Button::new("share-open")
-            .label("共享相册…")
+            .label(say!("sample_text.dialog_fields.open"))
             .on_click(cx.listener(|this, _, window, cx| {
                 let (to, note) = (this.share_to.clone(), this.share_note.clone());
                 let view = cx.weak_entity();
@@ -11,7 +11,7 @@ h_flex()
                     let (to_value, view) = (to.clone(), view.clone());
                     let send = Button::new("share-send")
                         .primary()
-                        .label("共享")
+                        .label(say!("sample_text.dialog_fields.share"))
                         .on_click(move |_, window, cx| {
                             let who = to_value.read(cx).value().trim().to_string();
                             if who.is_empty() {
@@ -24,18 +24,18 @@ h_flex()
                             Dialog::close(window, cx);
                         });
                     dialog
-                        .title("共享“春游”")
+                        .title(say!("sample_text.dialog_fields.title"))
                         .w(rems(28.))
                         // A label at the top stands as far under the title
                         // as a field without one would.
                         .child(
                             fields()
-                                .child(field().label("共享给").control(Input::new(&to)))
+                                .child(field().label(say!("sample_text.dialog_fields.to")).control(Input::new(&to)))
                                 .child(
                                     field()
-                                        .label("附言")
+                                        .label(say!("sample_text.dialog_fields.message"))
                                         .control(Input::new(&note))
-                                        .description("对方打开相册时会看到。"),
+                                        .description(say!("sample_text.dialog_fields.message_note")),
                                 ),
                         )
                         .footer(DialogFooter::new().cancel("share-cancel").child(send))
@@ -44,5 +44,5 @@ h_flex()
             })),
     )
     .when(!self.shared_with.is_empty(), |row| {
-        row.child(format!("已共享给：{}", self.shared_with))
+        row.child(say!("sample_text.dialog_fields.shared", who = self.shared_with))
     })

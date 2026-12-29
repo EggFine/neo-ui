@@ -5,7 +5,7 @@ v_flex()
     .h(rems(9.))
     .child(
         Switch::new("dirty")
-            .label("有未保存的改动")
+            .label(say!("sample_text.save_bar.dirty"))
             .checked(self.dirty)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.dirty = *on;

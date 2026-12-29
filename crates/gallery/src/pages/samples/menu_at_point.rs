@@ -11,7 +11,7 @@
         .border_1()
         .border_color(cx.theme().border)
         .text_color(cx.theme().muted_foreground)
-        .child(format!("在这里点右键，菜单开在按下的那一点：{said}"))
+        .child(say!("sample_text.menu_at_point.area", said = said))
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -31,9 +31,9 @@
                     window,
                     cx,
                     move |menu, _, _| {
-                        menu.item(MenuItem::new("剪切").on_click(did("剪切")))
-                            .item(MenuItem::new("复制").on_click(did("复制")))
-                            .item(MenuItem::new("粘贴").on_click(did("粘贴")))
+                        menu.item(MenuItem::new(say!("sample_text.menu_at_point.cut")).on_click(did(say!("sample_text.menu_at_point.cut"))))
+                            .item(MenuItem::new(say!("sample_text.menu_at_point.copy")).on_click(did(say!("sample_text.menu_at_point.copy"))))
+                            .item(MenuItem::new(say!("sample_text.menu_at_point.paste")).on_click(did(say!("sample_text.menu_at_point.paste"))))
                     },
                     |this, _, cx| {
                         this.point_menu = None;

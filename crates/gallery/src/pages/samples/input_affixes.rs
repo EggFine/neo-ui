@@ -1,11 +1,11 @@
 Input::new(&self.site)
-    .accessibility_label("网址")
+    .accessibility_label(say!("sample_text.input_affixes.address"))
     .prefix(Icon::new(IconName::Globe).xsmall())
     .suffix(
         div()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child("已验证"),
+            .child(say!("sample_text.input_affixes.verified")),
     )
     .cleanable(true)
     .w(rems(22.))

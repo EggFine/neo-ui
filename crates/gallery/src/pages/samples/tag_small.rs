@@ -1,5 +1,5 @@
 h_flex()
     .gap_2()
-    .child(Tag::primary().small().child("新"))
+    .child(Tag::primary().small().child(say!("sample_text.tag_small.new")))
     .child(Tag::secondary().small().child("v1.2"))
-    .child(Tag::outline().small().child("只读"))
+    .child(Tag::outline().small().child(say!("sample_text.tag_small.read_only")))

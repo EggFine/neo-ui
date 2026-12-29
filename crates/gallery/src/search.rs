@@ -473,7 +473,13 @@ mod tests {
     /// bar's search box, the gallery's one search, and leaves the sidebar as
     /// it is, open or folded to a rail.
     #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
     async fn ctrl_k_puts_the_focus_in_the_title_bars_search(cx: &mut TestAppContext) {
+        // The pages it finds are found by their titles in this language.
+        let _language = crate::sample_text::hold_language();
         let (window, gallery) = open(1280., cx).await;
         assert!(
             has(window, "gallery-search", cx),
@@ -509,7 +515,13 @@ mod tests {
     /// empties the box, all with the sidebar folded too, which no search
     /// filters.
     #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
     async fn typing_lists_the_pages_found_and_enter_opens_one(cx: &mut TestAppContext) {
+        // The pages it finds are found by their titles in this language.
+        let _language = crate::sample_text::hold_language();
         let (window, gallery) = open(1280., cx).await;
         gallery.update(cx, |gallery, cx| {
             gallery.sidebar_folded = true;
@@ -567,7 +579,13 @@ mod tests {
     /// With nothing found the list says so in one line; Escape closes it,
     /// then empties the box, then leaves it.
     #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
     async fn escape_closes_the_list_and_nothing_found_says_so(cx: &mut TestAppContext) {
+        // The pages it finds are found by their titles in this language.
+        let _language = crate::sample_text::hold_language();
         let (window, gallery) = open(1280., cx).await;
         press("search", window, cx);
         type_in("zzq", window, cx);
@@ -594,7 +612,13 @@ mod tests {
     /// A press in the box, and a drag across what is typed, select text:
     /// they do not move the window, as the rest of the title bar does.
     #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
     async fn a_drag_in_the_box_does_not_move_the_window(cx: &mut TestAppContext) {
+        // The pages it finds are found by their titles in this language.
+        let _language = crate::sample_text::hold_language();
         use gpui_kit::{Modifiers, MouseButton, VisualTestContext, point};
 
         let (window, gallery) = open(1280., cx).await;
@@ -623,7 +647,13 @@ mod tests {
     /// A title bar too narrow for the box shows a magnifier in its place,
     /// which opens it, as Ctrl+K does; left empty, it folds again.
     #[gpui_kit::test]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "a test runs on one thread; the lock only keeps other tests' language apart"
+    )]
     async fn a_title_bar_too_narrow_for_the_box_folds_it_to_a_magnifier(cx: &mut TestAppContext) {
+        // The pages it finds are found by their titles in this language.
+        let _language = crate::sample_text::hold_language();
         let (window, gallery) = open(640., cx).await;
         assert!(!has(window, "gallery-search", cx));
         assert!(

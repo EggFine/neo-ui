@@ -18,6 +18,7 @@ use neo_ui::settings::{About, AboutLink};
 use crate::app_icon;
 use crate::gallery::Gallery;
 use crate::sample::Sample;
+use crate::say;
 
 impl Gallery {
     pub(super) fn header_samples(&mut self, cx: &mut Context<Self>) -> Vec<Sample> {

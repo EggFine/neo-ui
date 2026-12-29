@@ -7,6 +7,8 @@
 //! `include!` and shows with `include_str!`, so it is code that compiles. Its
 //! title and note come from `gallery.yml`, its imports from the page that
 //! includes it, and the state it reads (`self.clicks`) from `Gallery`'s fields.
+//! The words it says, `say!("sample_text.…")`, are written out in English, as
+//! the English gallery shows them.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -16,6 +18,11 @@ use syn::visit::Visit;
 
 use crate::catalog::{Field, Localized, Sample};
 use crate::scan::one_line;
+
+/// The gallery's own rewriting of a sample's `say!` calls, so that the code
+/// published is the code the English gallery shows.
+#[path = "../../gallery/src/shown.rs"]
+mod shown;
 
 const PAGES: &str = "crates/gallery/src/pages";
 const SAMPLES: &str = "crates/gallery/src/pages/samples";
@@ -58,7 +65,11 @@ pub fn samples(root: &Path) -> Result<Vec<Sample>> {
         let path = dir.join(format!("{id}.rs"));
         let code = std::fs::read_to_string(&path)
             .with_context(|| format!("reading {}", path.display()))?;
-        let code = code.trim_end().to_string();
+        // The words a sample says, in English, as the string literals an
+        // app would write; the gallery shows them so too.
+        let code = shown::shown(code.trim_end(), |key| {
+            words.get(&format!("{key}.en")).cloned()
+        });
         let local = |key: &str| Localized {
             en: words.get(&format!("{key}.en")).cloned().unwrap_or_default(),
             zh_cn: words

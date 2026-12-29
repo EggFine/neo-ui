@@ -4,21 +4,21 @@ h_flex()
     .child(
         Button::new("close-document")
             .outline()
-            .label("关闭文档…")
+            .label(say!("sample_text.question_ask.open"))
             .on_click(cx.listener(|_, _, window, cx| {
                 let view = cx.weak_entity();
-                Question::new("要保存对“季度报告”的更改吗？")
-                    .detail("不保存，这次的更改就会丢失。")
-                    .primary("保存")
-                    .danger("不保存")
-                    .answer("取消")
+                Question::new(say!("sample_text.question_ask.title"))
+                    .detail(say!("sample_text.question_ask.detail"))
+                    .primary(say!("sample_text.question_ask.save"))
+                    .danger(say!("sample_text.question_ask.dont_save"))
+                    .answer(say!("sample_text.question_ask.cancel"))
                     .escape(2)
                     .ask(window, cx, move |answer, _, cx| {
                         let _ = view.update(cx, |this, cx| {
-                            this.close_answer = Some(["保存", "不保存", "取消"][answer]);
+                            this.close_answer = Some([say!("sample_text.question_ask.save"), say!("sample_text.question_ask.dont_save"), say!("sample_text.question_ask.cancel")][answer]);
                             cx.notify();
                         });
                     });
             })),
     )
-    .when_some(self.close_answer, |row, answer| row.child(format!("回答：{answer}")))
+    .when_some(self.close_answer, |row, answer| row.child(say!("sample_text.question_ask.answered", answer = answer)))

@@ -7,7 +7,7 @@ v_flex()
     .gap_3()
     .child(h_flex().child(
         Button::new("approval-again")
-            .label("再问一次")
+            .label(say!("sample_text.chat_approval.again"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.approval = None;
                 this.approval_round += 1;
@@ -17,23 +17,23 @@ v_flex()
     .child(
         ChatMessage::new("approval-answer", ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name(say!("sample_text.chat_approval.assistant"))
             .time("10:06")
-            .text("要查最新的数据，得用网上的搜索工具。")
+            .text(say!("sample_text.chat_approval.needs"))
             .child(
                 div().pt_2().child(
                     ApprovalCard::new(
                         ("approval", self.approval_round),
-                        "把选中的 3 段发给 example.com 的搜索工具",
+                        say!("sample_text.chat_approval.send"),
                     )
-                    .description("search_web：文字会发到 example.com，并在那里保存 30 天。")
+                    .description(say!("sample_text.chat_approval.send_details"))
                     .decided(self.approval)
                     .focus_on_appear(self.approval_round > 0)
                     .on_decide(cx.listener(|this, choice: &ApprovalChoice, window, cx| {
                         this.approval = Some(*choice);
                         let said = match choice {
-                            ApprovalChoice::Deny => "没有发送",
-                            _ => "应用在这里调用工具",
+                            ApprovalChoice::Deny => say!("sample_text.chat_approval.denied"),
+                            _ => say!("sample_text.chat_approval.allowed"),
                         };
                         Toast::info(said).show(window, cx);
                         cx.notify();
@@ -43,6 +43,6 @@ v_flex()
     )
     .child(
         // One answered earlier, as the conversation's history keeps it.
-        ApprovalCard::new("approval-earlier", "把整篇文档发给 example.com 的翻译工具")
+        ApprovalCard::new("approval-earlier", say!("sample_text.chat_approval.earlier"))
             .decided(Some(ApprovalChoice::Deny)),
     )

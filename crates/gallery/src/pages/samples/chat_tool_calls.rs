@@ -8,9 +8,9 @@ v_flex()
     .child(h_flex().child(
         Button::new("tool-run")
             .label(if self.tool_running {
-                "正在修改…"
+                say!("sample_text.chat_tool_calls.editing")
             } else {
-                "再改一次"
+                say!("sample_text.chat_tool_calls.again")
             })
             .disabled(self.tool_running)
             .on_click(cx.listener(|this, _, _, cx| this.run_tool_demo(cx))),
@@ -18,17 +18,17 @@ v_flex()
     .child(
         ChatMessage::new("tools-answer", ChatRole::Assistant)
             .avatar(ChatAvatar::icon(IconName::Bot))
-            .name("助手")
+            .name(say!("sample_text.chat_tool_calls.assistant"))
             .time("10:05")
             // What it did with its tools, over what it says.
             .tool_call(
-                ToolCall::new("tool-read", "读取了第 2 节")
+                ToolCall::new("tool-read", say!("sample_text.chat_tool_calls.read"))
                     .icon(IconName::FileSearch)
                     .status(ToolCallStatus::Done)
-                    .details("read_section({\"section\": 2})\n→ 3 段，412 字"),
+                    .details(say!("sample_text.chat_tool_calls.read_details")),
             )
             .tool_call(
-                ToolCall::new("tool-edit", "修改了 3 处")
+                ToolCall::new("tool-edit", say!("sample_text.chat_tool_calls.edited"))
                     .icon(IconName::FilePenLine)
                     .status(if self.tool_running {
                         ToolCallStatus::Running
@@ -38,10 +38,10 @@ v_flex()
                     .details("replace_text({\"paragraph\": 2, \"edits\": 3})"),
             )
             .tool_call(
-                ToolCall::new("tool-web", "打开 example.com 上的报告")
+                ToolCall::new("tool-web", say!("sample_text.chat_tool_calls.web"))
                     .icon(IconName::Globe)
-                    .status(ToolCallStatus::failed("侧栏里的助手不能上网")),
+                    .status(ToolCallStatus::failed(say!("sample_text.chat_tool_calls.offline"))),
             )
-            .markdown("第二段改短了一半，两个错别字也改好了。")
+            .markdown(say!("sample_text.chat_tool_calls.answer"))
             .latest(true),
     )

@@ -18,6 +18,7 @@ use crate::code::code_block;
 use crate::gallery::Gallery;
 use crate::nav::{GROUPS, Page};
 use crate::sample::Sample;
+use crate::say;
 use crate::ui_text;
 
 const CARGO: &str = r#"[dependencies]
@@ -34,7 +35,7 @@ struct Hello;
 
 impl Render for Hello {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().p_6().child(Button::new("hello").primary().label("你好"))
+        div().p_6().child(Button::new("hello").primary().label(say!("sample_text.home.hello")))
     }
 }
 
@@ -43,7 +44,7 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
-            neo_i18n::set_locale("zh-CN");
+            neo_i18n::set_locale(say!("sample_text.home.locale"));
             neo_look::choose(Look::default().with_mode(Mode::Light), cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
                 .detach();

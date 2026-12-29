@@ -2,7 +2,7 @@ v_flex()
     .w_full()
     .gap_px()
     .children(
-        ["周报.knd", "预算.kns", "发布会.knp"]
+        [say!("sample_text.hover_rows.weekly"), say!("sample_text.hover_rows.budget"), say!("sample_text.hover_rows.launch")]
             .into_iter()
             .enumerate()
             .map(|(ix, name)| {
@@ -27,7 +27,7 @@ v_flex()
                             div()
                                 .text_size(CAPTION)
                                 .opacity(hover.progress)
-                                .child("昨天修改"),
+                                .child(say!("sample_text.hover_rows.changed")),
                         )
                     })
             }),

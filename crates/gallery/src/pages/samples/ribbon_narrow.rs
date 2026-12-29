@@ -1,21 +1,21 @@
 div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
     Ribbon::new("narrow-ribbon")
-        .tab(RibbonTab::new("home", "开始"))
+        .tab(RibbonTab::new("home", say!("sample_text.ribbon_narrow.home")))
         .selected("home")
         .group(
-            RibbonGroup::new("clipboard", "剪贴板")
+            RibbonGroup::new("clipboard", say!("sample_text.ribbon_narrow.clipboard"))
                 .icon(IconName::Clipboard)
-                .child(RibbonButton::new("narrow-paste", IconName::ClipboardPaste, "粘贴")),
+                .child(RibbonButton::new("narrow-paste", IconName::ClipboardPaste, say!("sample_text.ribbon_narrow.paste"))),
         )
         .group(
-            RibbonGroup::new("font", "字体").icon(IconName::Type).child(
+            RibbonGroup::new("font", say!("sample_text.ribbon_narrow.font")).icon(IconName::Type).child(
                 ribbon_rows()
                     .child(
                         ribbon_row().child(
                             Select::new("narrow-fruit", self.fruits.clone())
                                 .selected(Some(self.fruit.clone()))
                                 .size(SelectSize::Compact)
-                                .accessibility_label("水果")
+                                .accessibility_label(say!("sample_text.ribbon_narrow.fruit"))
                                 .on_change(cx.listener(|this, fruit: &SharedString, _, cx| {
                                     this.fruit = fruit.clone();
                                     cx.notify();
@@ -25,15 +25,15 @@ div().w(rems(22.)).border_1().border_color(cx.theme().border).child(
                     )
                     .child(
                         ribbon_row()
-                            .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip("加粗"))
-                            .child(Button::new("narrow-italic").ghost().compact().icon(IconName::Italic).tooltip("倾斜")),
+                            .child(Button::new("narrow-bold").ghost().compact().icon(IconName::Bold).tooltip(say!("sample_text.ribbon_narrow.bold")))
+                            .child(Button::new("narrow-italic").ghost().compact().icon(IconName::Italic).tooltip(say!("sample_text.ribbon_narrow.italic"))),
                     ),
             ),
         )
         .group(
-            RibbonGroup::new("editing", "编辑")
+            RibbonGroup::new("editing", say!("sample_text.ribbon_narrow.editing"))
                 .icon(IconName::Search)
-                .child(RibbonButton::new("narrow-find", IconName::Search, "查找"))
-                .child(RibbonButton::new("narrow-replace", IconName::Replace, "替换")),
+                .child(RibbonButton::new("narrow-find", IconName::Search, say!("sample_text.ribbon_narrow.find")))
+                .child(RibbonButton::new("narrow-replace", IconName::Replace, say!("sample_text.ribbon_narrow.replace"))),
         ),
 )

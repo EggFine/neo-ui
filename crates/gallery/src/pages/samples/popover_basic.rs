@@ -1,12 +1,12 @@
 h_flex().child(
     Popover::new("view-options")
-        .title("显示")
+        .title(say!("sample_text.popover_basic.view"))
         .trigger(
             Button::new("view-options-trigger")
                 .outline()
                 .small()
                 .icon(IconName::SlidersHorizontal)
-                .label("显示"),
+                .label(say!("sample_text.popover_basic.view")),
         )
         .child(
             v_flex()
@@ -14,7 +14,7 @@ h_flex().child(
                 .gap_3()
                 .child(
                     Switch::new("show-hidden")
-                        .label("显示隐藏的文件")
+                        .label(say!("sample_text.popover_basic.hidden"))
                         .checked(self.popover_hidden)
                         .on_click(cx.listener(|this, on: &bool, _, cx| {
                             this.popover_hidden = *on;
@@ -23,7 +23,7 @@ h_flex().child(
                 )
                 .child(
                     Switch::new("show-sizes")
-                        .label("显示文件大小")
+                        .label(say!("sample_text.popover_basic.sizes"))
                         .checked(self.popover_sizes)
                         .on_click(cx.listener(|this, on: &bool, _, cx| {
                             this.popover_sizes = *on;

@@ -1,7 +1,7 @@
 h_flex().child(
     Popover::new("rename-popover")
         .anchor(Anchor::TopRight)
-        .title("重命名")
+        .title(say!("sample_text.popover_controlled.rename"))
         .open(self.popover_open)
         .on_open_change(cx.listener(|this, open: &bool, _, cx| {
             this.popover_open = *open;
@@ -12,7 +12,7 @@ h_flex().child(
                 .outline()
                 .small()
                 .icon(IconName::Pencil)
-                .label("重命名"),
+                .label(say!("sample_text.popover_controlled.rename")),
         )
         .child(
             v_flex()
@@ -27,7 +27,7 @@ h_flex().child(
                             Button::new("rename-cancel")
                                 .ghost()
                                 .small()
-                                .label("取消")
+                                .label(say!("sample_text.popover_controlled.cancel"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.popover_open = false;
                                     cx.notify();
@@ -37,7 +37,7 @@ h_flex().child(
                             Button::new("rename-save")
                                 .primary()
                                 .small()
-                                .label("保存")
+                                .label(say!("sample_text.popover_controlled.save"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.popover_open = false;
                                     cx.notify();

@@ -7,10 +7,10 @@
                 .suggestions(self.range_names.clone())
                 .filter(ComboFilter::Prefix)
                 .size(SelectSize::Small)
-                .accessibility_label("名称框")
+                .accessibility_label(say!("sample_text.combobox_name_box.label"))
                 .on_commit(move |text, _, cx| {
                     if text.trim().is_empty() {
-                        return Err("请输入单元格或区域的名称".into());
+                        return Err(say!("sample_text.combobox_name_box.empty").into());
                     }
                     view.update(cx, |this, cx| {
                         this.cell_name = text.trim().to_uppercase().into();
@@ -21,5 +21,5 @@
                 })
                 .w(rems(9.)),
         )
-        .child(format!("转到 {}", self.cell_name))
+        .child(say!("sample_text.combobox_name_box.go_to", cell = self.cell_name))
 }

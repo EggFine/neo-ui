@@ -26,24 +26,24 @@
                 .child(
                     Split::new("workspace", &self.workspace)
                         .named_pane(
-                            "大纲",
-                            pane("大纲", "拖动右边的分隔条；拖得比最窄还窄一半就收起，双击分隔条再打开。"),
+                            say!("sample_text.split_workspace.outline"),
+                            pane(say!("sample_text.split_workspace.outline"), say!("sample_text.split_workspace.outline_note")),
                         )
                         .named_pane(
-                            "编辑区",
+                            say!("sample_text.split_workspace.editor"),
                             Split::new("editor-notes", &self.editor_notes)
                                 .named_pane(
-                                    "幻灯片",
-                                    pane("幻灯片", "窗口变宽时变宽的是这里，两边的窗格宽度不变。"),
+                                    say!("sample_text.split_workspace.slides"),
+                                    pane(say!("sample_text.split_workspace.slides"), say!("sample_text.split_workspace.slides_note")),
                                 )
                                 .named_pane(
-                                    "备注",
-                                    pane("备注", "上下拖动分隔条，或者按 Tab 到它上面，用上下方向键移动。"),
+                                    say!("sample_text.split_workspace.notes"),
+                                    pane(say!("sample_text.split_workspace.notes"), say!("sample_text.split_workspace.notes_note")),
                                 ),
                         )
                         .named_pane(
-                            "属性",
-                            pane("属性", "Home 和 End 让它最窄或最宽，Enter 收起或打开，加 Shift 一次移动更多。"),
+                            say!("sample_text.split_workspace.properties"),
+                            pane(say!("sample_text.split_workspace.properties"), say!("sample_text.split_workspace.properties_note")),
                         ),
                 ),
         )
@@ -51,6 +51,6 @@
             div()
                 .text_size(CAPTION)
                 .text_color(muted)
-                .child(format!("大纲宽 {outline}，备注高 {notes}")),
+                .child(say!("sample_text.split_workspace.sizes", outline = outline, notes = notes)),
         )
 }

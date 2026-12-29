@@ -2,7 +2,7 @@ v_flex()
     .gap_3()
     .child(
         Switch::new("wifi")
-            .label("无线网络")
+            .label(say!("sample_text.switch_basic.wifi"))
             .checked(self.wifi)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.wifi = *on;
@@ -11,7 +11,7 @@ v_flex()
     )
     .child(
         Switch::new("airplane")
-            .label("飞行模式")
+            .label(say!("sample_text.switch_basic.airplane"))
             .checked(self.airplane)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.airplane = *on;
@@ -20,7 +20,7 @@ v_flex()
     )
     .child(
         Switch::new("managed")
-            .label("由管理员设置")
+            .label(say!("sample_text.switch_basic.managed"))
             .checked(true)
             .disabled(true),
     )

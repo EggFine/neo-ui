@@ -1,22 +1,22 @@
 h_flex()
     .flex_wrap()
     .gap_2()
-    .child(Tag::primary().child("推荐"))
-    .child(Tag::secondary().child("测试版"))
-    .child(Tag::warning().child("即将过期"))
-    .child(Tag::danger().child("已停用"))
-    .child(Tag::outline().child("实验"))
+    .child(Tag::primary().child(say!("sample_text.tag_kinds.recommended")))
+    .child(Tag::secondary().child(say!("sample_text.tag_kinds.beta")))
+    .child(Tag::warning().child(say!("sample_text.tag_kinds.expiring")))
+    .child(Tag::danger().child(say!("sample_text.tag_kinds.disabled")))
+    .child(Tag::outline().child(say!("sample_text.tag_kinds.experimental")))
     // A filter that can be taken off: the app puts its × in.
     .child(
-        Tag::chip().pr_0p5().child("筛选条件").child(
+        Tag::chip().pr_0p5().child(say!("sample_text.tag_kinds.filter")).child(
             Button::new("chip-remove")
                 .ghost()
                 .compact()
                 .size(rems(1.))
                 .icon(IconName::X)
-                .tooltip("移除筛选条件")
+                .tooltip(say!("sample_text.tag_kinds.remove"))
                 .on_click(|_, window, cx| {
-                    Toast::info("移除：应用在这里去掉这个筛选条件").show(window, cx)
+                    Toast::info(say!("sample_text.tag_kinds.removed")).show(window, cx)
                 }),
         ),
     )

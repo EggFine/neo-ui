@@ -3,10 +3,10 @@ v_flex()
     .gap_2()
     .child(
         Slider::new("volume", self.volume)
-            .accessibility_label("音量")
+            .accessibility_label(say!("sample_text.slider_basic.volume"))
             .on_change(cx.listener(|this, volume: &f32, _, cx| {
                 this.volume = *volume;
                 cx.notify();
             })),
     )
-    .child(format!("音量 {:.0}", self.volume))
+    .child(say!("sample_text.slider_basic.volume_is", volume = format!("{:.0}", self.volume)))

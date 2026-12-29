@@ -1,18 +1,18 @@
 v_flex()
     .w_full()
     .child(
-        TaskRow::new("download", TaskStatus::Running, "下载资源包")
+        TaskRow::new("download", TaskStatus::Running, say!("sample_text.task_rows.download"))
             .subtitle("assets.zip")
             .progress(Some(41.))
             .bytes_text("12.4 MB / 30 MB")
             .speed_text("2.1 MB/s")
-            .eta_text("8 秒"),
+            .eta_text(say!("sample_text.task_rows.eta")),
     )
     .child(
-        TaskRow::new("verify", TaskStatus::Completed, "校验文件")
-            .subtitle("1,204 个文件"),
+        TaskRow::new("verify", TaskStatus::Completed, say!("sample_text.task_rows.verify"))
+            .subtitle(say!("sample_text.task_rows.files")),
     )
     .child(
-        TaskRow::new("upload", TaskStatus::Failed, "上传备份")
-            .error_text("服务器拒绝了连接"),
+        TaskRow::new("upload", TaskStatus::Failed, say!("sample_text.task_rows.upload"))
+            .error_text(say!("sample_text.task_rows.refused")),
     )

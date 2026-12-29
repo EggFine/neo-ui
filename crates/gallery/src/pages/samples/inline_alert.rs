@@ -1,6 +1,6 @@
 InlineErrorAlert::new("save-failed")
-    .title("保存失败")
-    .detail("磁盘空间不足，腾出空间后再试一次。")
+    .title(say!("sample_text.inline_alert.title"))
+    .detail(say!("sample_text.inline_alert.detail"))
     .retrying(self.retrying)
     .on_retry(cx.listener(|this, _, _, cx| {
         this.retrying = true;

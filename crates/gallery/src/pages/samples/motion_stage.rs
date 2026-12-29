@@ -6,7 +6,7 @@ v_flex()
             .outline()
             .small()
             .icon(IconName::RefreshCw)
-            .label("换一张")
+            .label(say!("sample_text.motion_stage.next"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.card += 1;
                 cx.notify();
@@ -25,7 +25,7 @@ v_flex()
                     .gap_1()
                     .rounded(radius_lg(cx))
                     .bg(cx.theme().muted)
-                    .child(div().font_semibold().child(format!("第 {} 张", self.card + 1)))
-                    .child(div().text_sm().child("换卡片时，新内容从下方淡入。")),
+                    .child(div().font_semibold().child(say!("sample_text.motion_stage.card", number = self.card + 1)))
+                    .child(div().text_sm().child(say!("sample_text.motion_stage.note"))),
             ),
     )

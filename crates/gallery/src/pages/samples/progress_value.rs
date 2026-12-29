@@ -3,7 +3,7 @@ v_flex()
     .gap_3()
     .child(
         Progress::new("upload")
-            .accessibility_label("上传")
+            .accessibility_label(say!("sample_text.progress_value.upload"))
             .value(self.progress * 100.),
     )
     .child(
@@ -14,7 +14,7 @@ v_flex()
                     .outline()
                     .small()
                     .icon(IconName::Minus)
-                    .tooltip("减少")
+                    .tooltip(say!("sample_text.progress_value.less"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.progress = (this.progress - 0.1).max(0.);
                         cx.notify();
@@ -25,7 +25,7 @@ v_flex()
                     .outline()
                     .small()
                     .icon(IconName::Plus)
-                    .tooltip("增加")
+                    .tooltip(say!("sample_text.progress_value.more"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.progress = (this.progress + 0.1).min(1.);
                         cx.notify();

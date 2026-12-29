@@ -3,7 +3,7 @@ v_flex()
     .gap_3()
     .child(
         Switch::new("rows-loading")
-            .label("正在加载")
+            .label(say!("sample_text.skeleton_rows.loading"))
             .checked(self.rows_loading)
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.rows_loading = *on;
@@ -18,12 +18,12 @@ v_flex()
             });
             column.child(
                 SkeletonGroup::new("albums-loading")
-                    .accessibility_label("正在加载相册")
+                    .accessibility_label(say!("sample_text.skeleton_rows.loading_albums"))
                     .gap_2()
                     .children(rows),
             )
         } else {
-            let rows = ["春游", "毕业旅行", "家里的猫"].map(|name| {
+            let rows = [say!("sample_text.skeleton_rows.spring"), say!("sample_text.skeleton_rows.graduation"), say!("sample_text.skeleton_rows.cats")].map(|name| {
                 h_flex()
                     .h_11()
                     .px_3()

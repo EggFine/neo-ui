@@ -5,13 +5,13 @@ h_flex()
         Button::new("tip-bold")
             .ghost()
             .icon(IconName::Bold)
-            .tooltip("加粗"),
+            .tooltip(say!("sample_text.tooltip_basic.bold")),
     )
     .child(
         div()
             .id("tip-long-name")
             .w(rems(10.))
             .truncate()
-            .child("二〇二六年第四季度工作总结（定稿）.docx")
-            .tooltip(tooltip("二〇二六年第四季度工作总结（定稿）.docx")),
+            .child(say!("sample_text.tooltip_basic.file"))
+            .tooltip(tooltip(say!("sample_text.tooltip_basic.file"))),
     )
